@@ -277,8 +277,8 @@ int main(int argc, char*argv[])
   assert(CUBLAS_STATUS_SUCCESS == cublasStat);
   /* step 4: prepare workspace */
   // NOTE: CUDA 10.0
-  // CHECK: status = hipsparseSgtsvInterleavedBatch_bufferSizeExt(
-    status = cusparseSgtsvInterleavedBatch_bufferSizeExt(
+  // TODO: status = hipsparseSgtsvInterleavedBatch_bufferSizeExt(
+  status = cusparseSgtsvInterleavedBatch_bufferSizeExt(
     cusparseH,
     algo,
     n,
@@ -299,7 +299,7 @@ int main(int argc, char*argv[])
 
   /* step 5: solve Aj*xj = bj */
   // NOTE: CUDA 10.0
-  // CHECK: status = hipsparseSgtsvInterleavedBatch(
+  // TODO: status = hipsparseSgtsvInterleavedBatch(
    status = cusparseSgtsvInterleavedBatch(
     cusparseH,
     algo,
