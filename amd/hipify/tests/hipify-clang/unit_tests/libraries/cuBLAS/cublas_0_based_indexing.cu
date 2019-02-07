@@ -1,5 +1,6 @@
 // RUN: %run_test hipify "%s" "%t" %hipify_args %clang_args
 
+// CHECK: #include <hip/hip_runtime.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -33,6 +34,7 @@ int main(void) {
   }
   // cublasInit is not supported yet
   cublasInit();
+  // cublasAlloc is not supported yet
   stat = cublasAlloc(M*N, sizeof(*a), (void**)&devPtrA);
   // CHECK: if (stat != HIPBLAS_STATUS_SUCCESS) {
   if (stat != CUBLAS_STATUS_SUCCESS) {
