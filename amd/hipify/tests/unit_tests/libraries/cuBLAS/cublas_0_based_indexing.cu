@@ -5,16 +5,25 @@
 #include <stdlib.h>
 #include <math.h>
 // CHECK: #include "hipblas.h"
+// CHECK-NOT: #include "cublas_v2.h"
 #include "cublas.h"
+#include "cublas_v2.h"
+// CHECK-NOT: #include "hipblas.h"
 #define M 6
 #define N 5
 #define IDX2C(i,j,ld) (((j)*(ld))+(i))
 static __inline__ void modify(float *m, int ldm, int n, int p, int q, float
   alpha, float beta) {
-  // CHECK: hipblasSscal(n - p, alpha, &m[IDX2C(p, q, ldm)], ldm);
-  // CHECK: hipblasSscal(ldm - p, beta, &m[IDX2C(p, q, ldm)], 1);
-  cublasSscal(n - p, alpha, &m[IDX2C(p, q, ldm)], ldm);
-  cublasSscal(ldm - p, beta, &m[IDX2C(p, q, ldm)], 1);
+  // CHECK: hipblasHandle_t blasHandle;
+  cublasHandle_t blasHandle;
+  // CHECK: hipblasStatus_t blasStatus = hipblasCreate(&blasHandle);
+  cublasStatus blasStatus = cublasCreate(&blasHandle);
+  // CHECK: hipblasSscal(blasHandle, n - p, &alpha, &m[IDX2C(p, q, ldm)], ldm);
+  cublasSscal(blasHandle, n - p, &alpha, &m[IDX2C(p, q, ldm)], ldm);
+  // CHECK: hipblasSscal(blasHandle, ldm - p, &beta, &m[IDX2C(p, q, ldm)], 1);
+  cublasSscal(blasHandle, ldm - p, &beta, &m[IDX2C(p, q, ldm)], 1);
+  // CHECK: hipblasDestroy(blasHandle);
+  cublasDestroy(blasHandle);
 }
 int main(void) {
   int i, j;
