@@ -151,6 +151,7 @@ struct MLIRToLLVMPassPipelineConfig : public FlangEPCallBacks {
     DwarfDebugFlags = opts.DwarfDebugFlags;
     DebugNameTable = opts.getDebugNameTable();
     CompensatedSum = opts.CompensatedSum;
+    ImplicitWorkdistribute = opts.getImplicitWorkdistribute();
   }
 
   llvm::OptimizationLevel OptLevel; ///< optimisation level
@@ -206,6 +207,10 @@ struct MLIRToLLVMPassPipelineConfig : public FlangEPCallBacks {
           None; ///< Name table to emit in the debug info
   Fortran::common::FPMaxminBehavior fpMaxminBehavior =
       Fortran::common::FPMaxminBehavior::Legacy;
+  /// Implicit workdistribute mode for OpenMP. None disables the feature.
+  Fortran::frontend::CodeGenOptions::ImplicitWorkdistributeKind
+      ImplicitWorkdistribute = Fortran::frontend::CodeGenOptions::
+          ImplicitWorkdistributeKind::IWK_None;
 };
 
 /// Create OffloadModuleOpts from Flang LangOptions.
