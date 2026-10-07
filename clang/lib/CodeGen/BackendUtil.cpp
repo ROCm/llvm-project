@@ -1333,9 +1333,8 @@ void EmitAssemblyHelper::emitAssembly(BackendAction Action,
 
   if (RequiresCodeGen && !TM)
     return;
-  if (TM && TheModule->getDataLayout().isDefault())
-    TheModule->setDataLayout(TheModule->getTargetTriple().computeDataLayout(
-        TM->getTargetABIName(*TheModule)));
+  if (TM)
+    TheModule->setDataLayout(TM->createDataLayout());
 
   // Before executing passes, print the final values of the LLVM options.
   cl::PrintOptionValues();
@@ -1574,7 +1573,8 @@ bool clang::passPluginArguments(CompilerInstance &CI) {
 }
 
 void clang::emitBackendOutput(CompilerInstance &CI, CodeGenOptions &CGOpts,
-                              llvm::Module *M, BackendAction Action,
+                              StringRef TDesc, llvm::Module *M,
+                              BackendAction Action,
                               IntrusiveRefCntPtr<llvm::vfs::FileSystem> VFS,
                               std::unique_ptr<raw_pwrite_stream> OS,
                               BackendConsumer *BC) {
@@ -1648,12 +1648,9 @@ void clang::emitBackendOutput(CompilerInstance &CI, CodeGenOptions &CGOpts,
   EmitAssemblyHelper AsmHelper(CI, CGOpts, M, VFS);
   AsmHelper.emitAssembly(Action, std::move(OS), BC);
 
-  // Verify the module's DataLayout against the one the target computes for the
-  // module's ABI. This respects the target-abi module flag rather than assuming
-  // the DataLayout is a fixed property of the target options.
+  // Verify clang's TargetInfo DataLayout against the LLVM TargetMachine's
+  // DataLayout.
   if (AsmHelper.TM) {
-    std::string TDesc = M->getTargetTriple().computeDataLayout(
-        AsmHelper.TM->getTargetABIName(*M));
     if (M->getDataLayout() != DataLayout(TDesc)) {
       Diags.Report(diag::err_data_layout_mismatch)
           << M->getDataLayout().getStringRepresentation() << TDesc;
