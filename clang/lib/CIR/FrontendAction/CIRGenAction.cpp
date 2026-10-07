@@ -242,8 +242,9 @@ static void emitCIRModuleOutput(
     EmbedBitcode(LLVMModule.get(), CGO, llvm::MemoryBufferRef());
 
     BackendAction BEAction = getBackendActionFromOutputType(Action);
-    emitBackendOutput(CI, CGO, LLVMModule.get(), BEAction,
-                      CI.getVirtualFileSystemPtr(), std::move(OutputStream));
+    emitBackendOutput(CI, CGO, CI.getTarget().getDataLayoutString(),
+                      LLVMModule.get(), BEAction, CI.getVirtualFileSystemPtr(),
+                      std::move(OutputStream));
     break;
   }
   }
