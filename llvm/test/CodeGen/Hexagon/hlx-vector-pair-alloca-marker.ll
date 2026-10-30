@@ -45,7 +45,7 @@ entry:
   ret <1024 x i16> %half
 }
 
-!7 = distinct !{!7, i1 false,  !"domain"}
+!7 = distinct !{!7, !"domain"}
 !8 = !{!9}
 !9 = distinct !{!9, !7, !"alias"}
 !10 = !{!11}
