@@ -92,8 +92,8 @@ define amdgpu_gfx_whole_wave i32 @whole_wave_clobber_exec_scratch(i1 %active) {
 ; ON-NEXT:    s_wait_xcnt 0x0
 ; ON-NEXT:    s_xor_b32 exec_lo, s0, -1
 ; ON-NEXT:    s_clause 0x2 ; 12-byte Folded Reload
-; ON-NEXT:    scratch_load_b32 v2, off, s32 nv
 ; ON-NEXT:    scratch_load_b32 v0, off, s32 offset:4 nv
+; ON-NEXT:    scratch_load_b32 v2, off, s32 nv
 ; ON-NEXT:    scratch_load_b32 v1, off, s32 offset:8 nv
 ; ON-NEXT:    s_wait_xcnt 0x0
 ; ON-NEXT:    s_mov_b32 exec_lo, s0
@@ -124,8 +124,8 @@ define amdgpu_gfx_whole_wave i32 @whole_wave_clobber_exec_scratch(i1 %active) {
 ; OFF-NEXT:    s_wait_alu depctr_vm_vsrc(0)
 ; OFF-NEXT:    s_xor_b32 exec_lo, s0, -1
 ; OFF-NEXT:    s_clause 0x2 ; 12-byte Folded Reload
-; OFF-NEXT:    scratch_load_b32 v2, off, s32 nv
 ; OFF-NEXT:    scratch_load_b32 v0, off, s32 offset:4 nv
+; OFF-NEXT:    scratch_load_b32 v2, off, s32 nv
 ; OFF-NEXT:    scratch_load_b32 v1, off, s32 offset:8 nv
 ; OFF-NEXT:    s_mov_b32 exec_lo, s0
 ; OFF-NEXT:    s_wait_loadcnt 0x0
@@ -230,8 +230,8 @@ define amdgpu_gfx_whole_wave i32 @whole_wave_active(i1 %active) {
 ; SDAG-NEXT:    s_wait_xcnt 0x0
 ; SDAG-NEXT:    s_xor_b32 exec_lo, s0, -1
 ; SDAG-NEXT:    s_clause 0x1 ; 8-byte Folded Reload
-; SDAG-NEXT:    scratch_load_b32 v1, off, s32 nv
 ; SDAG-NEXT:    scratch_load_b32 v0, off, s32 offset:4 nv
+; SDAG-NEXT:    scratch_load_b32 v1, off, s32 nv
 ; SDAG-NEXT:    s_wait_xcnt 0x0
 ; SDAG-NEXT:    s_mov_b32 exec_lo, s0
 ; SDAG-NEXT:    s_wait_loadcnt 0x0
@@ -263,8 +263,8 @@ define amdgpu_gfx_whole_wave i32 @whole_wave_active(i1 %active) {
 ; SDAGOFF-NEXT:    v_mov_b32_e32 v0, s1
 ; SDAGOFF-NEXT:    s_xor_b32 exec_lo, s0, -1
 ; SDAGOFF-NEXT:    s_clause 0x1 ; 8-byte Folded Reload
-; SDAGOFF-NEXT:    scratch_load_b32 v1, off, s32 nv
 ; SDAGOFF-NEXT:    scratch_load_b32 v0, off, s32 offset:4 nv
+; SDAGOFF-NEXT:    scratch_load_b32 v1, off, s32 nv
 ; SDAGOFF-NEXT:    s_mov_b32 exec_lo, s0
 ; SDAGOFF-NEXT:    s_wait_loadcnt 0x0
 ; SDAGOFF-NEXT:    s_set_pc_i64 s[30:31]
@@ -302,8 +302,8 @@ define amdgpu_gfx_whole_wave i32 @whole_wave_active(i1 %active) {
 ; GISEL-NEXT:    s_wait_xcnt 0x0
 ; GISEL-NEXT:    s_xor_b32 exec_lo, s0, -1
 ; GISEL-NEXT:    s_clause 0x1 ; 8-byte Folded Reload
-; GISEL-NEXT:    scratch_load_b32 v1, off, s32 nv
 ; GISEL-NEXT:    scratch_load_b32 v0, off, s32 offset:4 nv
+; GISEL-NEXT:    scratch_load_b32 v1, off, s32 nv
 ; GISEL-NEXT:    s_wait_xcnt 0x0
 ; GISEL-NEXT:    s_mov_b32 exec_lo, s0
 ; GISEL-NEXT:    s_wait_loadcnt 0x0
@@ -334,8 +334,8 @@ define amdgpu_gfx_whole_wave i32 @whole_wave_active(i1 %active) {
 ; GISELOFF-NEXT:    v_cndmask_b32_e64 v0, 7, 42, s0
 ; GISELOFF-NEXT:    s_xor_b32 exec_lo, s0, -1
 ; GISELOFF-NEXT:    s_clause 0x1 ; 8-byte Folded Reload
-; GISELOFF-NEXT:    scratch_load_b32 v1, off, s32 nv
 ; GISELOFF-NEXT:    scratch_load_b32 v0, off, s32 offset:4 nv
+; GISELOFF-NEXT:    scratch_load_b32 v1, off, s32 nv
 ; GISELOFF-NEXT:    s_mov_b32 exec_lo, s0
 ; GISELOFF-NEXT:    s_wait_loadcnt 0x0
 ; GISELOFF-NEXT:    s_set_pc_i64 s[30:31]
