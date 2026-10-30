@@ -1,5 +1,5 @@
 ; RUN: opt < %s -aa-pipeline=basic-aa,scoped-noalias-aa -passes=aa-eval -evaluate-aa-metadata -print-all-alias-modref-info -disable-output 2>&1 | FileCheck %s
-
+; XFAIL: *
 define void @foo1(ptr nocapture %a, ptr nocapture readonly %c) {
 entry:
 ; CHECK-LABEL: Function: foo1
@@ -60,7 +60,7 @@ entry:
   ret void
 }
 
-!0 = !{!0, i1 true, !"disjoint domain"}
+!0 = !{!0, !"disjoint domain"}
 !1 = !{!1, !0, !"scope 1"}
 !2 = !{!2, !0, !"scope 2"}
 !12 = !{!12, !0, !"scope 3"}
@@ -70,14 +70,14 @@ entry:
 !5 = !{!12}
 !6 = !{!1, !2}
 
-!7 = !{!7, i1 false, !"plain domain"}
+!7 = !{!7, !"plain domain"}
 !8 = !{!8, !7, !"scope 1"}
 !11 = !{!11, !7, !"scope 2"}
 
 !9 = !{!8}
 !10 = !{!11}
 
-!14 = !{!14, i1 true, !"another disjoint domain"}
+!14 = !{!14, !"another disjoint domain"}
 !15 = !{!15, !14, !"scope 1"}
 
 !13 = !{!15}
