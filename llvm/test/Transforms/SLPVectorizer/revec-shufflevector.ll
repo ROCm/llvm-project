@@ -372,28 +372,20 @@ define <2 x i64> @test_poison_mask(<4 x i64> %x, <2 x i1> %c, <2 x i1> %d) {
 ; CHECK-LABEL: @test_poison_mask(
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    [[A:%.*]] = add <4 x i64> [[X:%.*]], splat (i64 1)
-; CHECK-NEXT:    [[TMP0:%.*]] = shufflevector <4 x i64> [[A]], <4 x i64> poison, <8 x i32> <i32 0, i32 1, i32 2, i32 3, i32 poison, i32 poison, i32 poison, i32 poison>
-; CHECK-NEXT:    [[TMP1:%.*]] = shufflevector <4 x i64> [[A]], <4 x i64> poison, <4 x i32> <i32 poison, i32 3, i32 1, i32 poison>
-; CHECK-NEXT:    [[TMP2:%.*]] = shufflevector <2 x i1> [[C:%.*]], <2 x i1> poison, <4 x i32> <i32 0, i32 1, i32 poison, i32 poison>
-; CHECK-NEXT:    [[TMP3:%.*]] = shufflevector <2 x i1> [[D:%.*]], <2 x i1> poison, <4 x i32> <i32 0, i32 1, i32 poison, i32 poison>
-; CHECK-NEXT:    [[TMP4:%.*]] = shufflevector <4 x i1> [[TMP2]], <4 x i1> [[TMP3]], <4 x i32> <i32 0, i32 1, i32 4, i32 5>
-; CHECK-NEXT:    [[TMP5:%.*]] = select <4 x i1> [[TMP4]], <4 x i64> zeroinitializer, <4 x i64> [[TMP1]]
-; CHECK-NEXT:    [[TMP6:%.*]] = shufflevector <4 x i64> [[TMP5]], <4 x i64> poison, <2 x i32> <i32 0, i32 1>
-; CHECK-NEXT:    [[TMP7:%.*]] = shufflevector <4 x i64> [[TMP5]], <4 x i64> poison, <2 x i32> <i32 2, i32 3>
+; CHECK-NEXT:    [[S0:%.*]] = shufflevector <4 x i64> [[A]], <4 x i64> poison, <2 x i32> <i32 poison, i32 3>
+; CHECK-NEXT:    [[S1:%.*]] = shufflevector <4 x i64> [[A]], <4 x i64> poison, <2 x i32> <i32 1, i32 poison>
+; CHECK-NEXT:    [[TMP6:%.*]] = select <2 x i1> [[C:%.*]], <2 x i64> zeroinitializer, <2 x i64> [[S0]]
+; CHECK-NEXT:    [[TMP7:%.*]] = select <2 x i1> [[D:%.*]], <2 x i64> zeroinitializer, <2 x i64> [[S1]]
 ; CHECK-NEXT:    [[R:%.*]] = sub <2 x i64> [[TMP6]], [[TMP7]]
 ; CHECK-NEXT:    ret <2 x i64> [[R]]
 ;
 ; COMBINE-LABEL: @test_poison_mask(
 ; COMBINE-NEXT:  entry:
 ; COMBINE-NEXT:    [[A:%.*]] = add <4 x i64> [[X:%.*]], splat (i64 1)
-; COMBINE-NEXT:    [[TMP0:%.*]] = shufflevector <4 x i64> [[A]], <4 x i64> poison, <8 x i32> <i32 0, i32 1, i32 2, i32 3, i32 poison, i32 poison, i32 poison, i32 poison>
-; COMBINE-NEXT:    [[TMP1:%.*]] = shufflevector <4 x i64> [[A]], <4 x i64> poison, <4 x i32> <i32 poison, i32 3, i32 1, i32 poison>
-; COMBINE-NEXT:    [[TMP2:%.*]] = shufflevector <2 x i1> [[C:%.*]], <2 x i1> poison, <4 x i32> <i32 0, i32 1, i32 poison, i32 poison>
-; COMBINE-NEXT:    [[TMP3:%.*]] = shufflevector <2 x i1> [[D:%.*]], <2 x i1> poison, <4 x i32> <i32 0, i32 1, i32 poison, i32 poison>
-; COMBINE-NEXT:    [[TMP4:%.*]] = shufflevector <4 x i1> [[TMP2]], <4 x i1> [[TMP3]], <4 x i32> <i32 0, i32 1, i32 4, i32 5>
-; COMBINE-NEXT:    [[TMP5:%.*]] = select <4 x i1> [[TMP4]], <4 x i64> zeroinitializer, <4 x i64> [[TMP1]]
-; COMBINE-NEXT:    [[TMP6:%.*]] = shufflevector <4 x i64> [[TMP5]], <4 x i64> poison, <2 x i32> <i32 0, i32 1>
-; COMBINE-NEXT:    [[TMP7:%.*]] = shufflevector <4 x i64> [[TMP5]], <4 x i64> poison, <2 x i32> <i32 2, i32 3>
+; COMBINE-NEXT:    [[S0:%.*]] = shufflevector <4 x i64> [[A]], <4 x i64> poison, <2 x i32> <i32 poison, i32 3>
+; COMBINE-NEXT:    [[S1:%.*]] = shufflevector <4 x i64> [[A]], <4 x i64> poison, <2 x i32> <i32 1, i32 poison>
+; COMBINE-NEXT:    [[TMP6:%.*]] = select <2 x i1> [[C:%.*]], <2 x i64> zeroinitializer, <2 x i64> [[S0]]
+; COMBINE-NEXT:    [[TMP7:%.*]] = select <2 x i1> [[D:%.*]], <2 x i64> zeroinitializer, <2 x i64> [[S1]]
 ; COMBINE-NEXT:    [[R:%.*]] = sub <2 x i64> [[TMP6]], [[TMP7]]
 ; COMBINE-NEXT:    ret <2 x i64> [[R]]
 ;

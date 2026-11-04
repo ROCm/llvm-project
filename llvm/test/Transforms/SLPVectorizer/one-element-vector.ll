@@ -27,10 +27,11 @@ define float @insert_one_elem_vec_arg(<1 x float> %v) {
 ; CHECK-LABEL: define float @insert_one_elem_vec_arg(
 ; CHECK-SAME: <1 x float> [[V:%.*]]) {
 ; CHECK-NEXT:  entry:
-; CHECK-NEXT:    [[TMP0:%.*]] = call <2 x float> @llvm.fmuladd.v2f32(<2 x float> zeroinitializer, <2 x float> zeroinitializer, <2 x float> zeroinitializer)
-; CHECK-NEXT:    [[TMP1:%.*]] = fmul <2 x float> [[TMP0]], zeroinitializer
-; CHECK-NEXT:    [[TMP2:%.*]] = shufflevector <2 x float> [[TMP1]], <2 x float> poison, <1 x i32> zeroinitializer
-; CHECK-NEXT:    [[TMP3:%.*]] = extractelement <2 x float> [[TMP1]], i64 1
+; CHECK-NEXT:    [[TMP0:%.*]] = call float @llvm.fmuladd.f32(float 0.000000e+00, float 0.000000e+00, float 0.000000e+00)
+; CHECK-NEXT:    [[MUL0:%.*]] = fmul float [[TMP0]], 0.000000e+00
+; CHECK-NEXT:    [[INS:%.*]] = insertelement <1 x float> [[V]], float [[MUL0]], i64 0
+; CHECK-NEXT:    [[TMP1:%.*]] = call float @llvm.fmuladd.f32(float 0.000000e+00, float 0.000000e+00, float 0.000000e+00)
+; CHECK-NEXT:    [[TMP3:%.*]] = fmul float [[TMP1]], 0.000000e+00
 ; CHECK-NEXT:    ret float [[TMP3]]
 ;
 entry:
@@ -46,12 +47,16 @@ define <1 x i64> @insert_one_elem_vec_live(<1 x i64> %v, ptr %src, ptr %dst) {
 ; CHECK-LABEL: define <1 x i64> @insert_one_elem_vec_live(
 ; CHECK-SAME: <1 x i64> [[V:%.*]], ptr [[SRC:%.*]], ptr [[DST:%.*]]) {
 ; CHECK-NEXT:  entry:
-; CHECK-NEXT:    [[TMP0:%.*]] = load <2 x i64>, ptr [[SRC]], align 8
-; CHECK-NEXT:    [[TMP1:%.*]] = or <2 x i64> [[TMP0]], <i64 3, i64 4>
-; CHECK-NEXT:    [[TMP2:%.*]] = add <2 x i64> [[TMP1]], <i64 5, i64 6>
-; CHECK-NEXT:    [[TMP3:%.*]] = xor <2 x i64> [[TMP2]], <i64 7, i64 8>
-; CHECK-NEXT:    [[TMP4:%.*]] = shufflevector <2 x i64> [[TMP3]], <2 x i64> poison, <1 x i32> <i32 1>
-; CHECK-NEXT:    [[TMP5:%.*]] = extractelement <2 x i64> [[TMP3]], i64 0
+; CHECK-NEXT:    [[A:%.*]] = load i64, ptr [[SRC]], align 8
+; CHECK-NEXT:    [[SRC1:%.*]] = getelementptr inbounds i64, ptr [[SRC]], i64 1
+; CHECK-NEXT:    [[B:%.*]] = load i64, ptr [[SRC1]], align 8
+; CHECK-NEXT:    [[OR0:%.*]] = or i64 [[A]], 3
+; CHECK-NEXT:    [[ADD0:%.*]] = add i64 [[OR0]], 5
+; CHECK-NEXT:    [[TMP5:%.*]] = xor i64 [[ADD0]], 7
+; CHECK-NEXT:    [[OR1:%.*]] = or i64 [[B]], 4
+; CHECK-NEXT:    [[ADD1:%.*]] = add i64 [[OR1]], 6
+; CHECK-NEXT:    [[XOR1:%.*]] = xor i64 [[ADD1]], 8
+; CHECK-NEXT:    [[TMP4:%.*]] = insertelement <1 x i64> [[V]], i64 [[XOR1]], i64 0
 ; CHECK-NEXT:    store i64 [[TMP5]], ptr [[DST]], align 8
 ; CHECK-NEXT:    ret <1 x i64> [[TMP4]]
 ;
@@ -75,12 +80,16 @@ define <1 x i64> @insert_one_elem_vec_dyn_base(<1 x i64> %v, i64 %x, i64 %idx, p
 ; CHECK-SAME: <1 x i64> [[V:%.*]], i64 [[X:%.*]], i64 [[IDX:%.*]], ptr [[SRC:%.*]], ptr [[DST:%.*]]) {
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    [[BASE:%.*]] = insertelement <1 x i64> [[V]], i64 [[X]], i64 [[IDX]]
-; CHECK-NEXT:    [[TMP0:%.*]] = load <2 x i64>, ptr [[SRC]], align 8
-; CHECK-NEXT:    [[TMP1:%.*]] = or <2 x i64> [[TMP0]], <i64 3, i64 4>
-; CHECK-NEXT:    [[TMP2:%.*]] = add <2 x i64> [[TMP1]], <i64 5, i64 6>
-; CHECK-NEXT:    [[TMP3:%.*]] = xor <2 x i64> [[TMP2]], <i64 7, i64 8>
-; CHECK-NEXT:    [[TMP4:%.*]] = shufflevector <2 x i64> [[TMP3]], <2 x i64> poison, <1 x i32> zeroinitializer
-; CHECK-NEXT:    [[TMP5:%.*]] = extractelement <2 x i64> [[TMP3]], i64 1
+; CHECK-NEXT:    [[A:%.*]] = load i64, ptr [[SRC]], align 8
+; CHECK-NEXT:    [[SRC1:%.*]] = getelementptr inbounds i64, ptr [[SRC]], i64 1
+; CHECK-NEXT:    [[B:%.*]] = load i64, ptr [[SRC1]], align 8
+; CHECK-NEXT:    [[OR0:%.*]] = or i64 [[A]], 3
+; CHECK-NEXT:    [[ADD0:%.*]] = add i64 [[OR0]], 5
+; CHECK-NEXT:    [[XOR0:%.*]] = xor i64 [[ADD0]], 7
+; CHECK-NEXT:    [[OR1:%.*]] = or i64 [[B]], 4
+; CHECK-NEXT:    [[ADD1:%.*]] = add i64 [[OR1]], 6
+; CHECK-NEXT:    [[TMP5:%.*]] = xor i64 [[ADD1]], 8
+; CHECK-NEXT:    [[TMP4:%.*]] = insertelement <1 x i64> [[BASE]], i64 [[XOR0]], i64 0
 ; CHECK-NEXT:    store i64 [[TMP5]], ptr [[DST]], align 8
 ; CHECK-NEXT:    ret <1 x i64> [[TMP4]]
 ;
