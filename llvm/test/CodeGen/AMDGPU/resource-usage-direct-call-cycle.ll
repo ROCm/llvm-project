@@ -1,12 +1,23 @@
 ; RUN: split-file %s %t
+; RUN: llc -mtriple=amdgpu9.00-amd-amdhsa -enable-new-pm=0 %t/input.ll -o %t/sdag-legacy.s
+; RUN: FileCheck %s --check-prefixes=CHECK,LEGACY < %t/sdag-legacy.s
+; RUN: cat %t/sdag-legacy.s %t/check.s | llvm-mc -triple=amdgpu9.00-amd-amdhsa \
+; RUN:   -filetype=obj | llvm-readobj --hex-dump=.resource_check - | \
+; RUN:   FileCheck %s --check-prefix=RESOURCES
+; RUN: llc -mtriple=amdgpu9.00-amd-amdhsa -enable-new-pm=0 -global-isel=1 \
+; RUN:   -global-isel-abort=1 %t/input.ll -o %t/gisel-legacy.s
+; RUN: FileCheck %s --check-prefixes=CHECK,LEGACY < %t/gisel-legacy.s
+; RUN: cat %t/gisel-legacy.s %t/check.s | llvm-mc -triple=amdgpu9.00-amd-amdhsa \
+; RUN:   -filetype=obj | llvm-readobj --hex-dump=.resource_check - | \
+; RUN:   FileCheck %s --check-prefix=RESOURCES
 ; RUN: llc -mtriple=amdgpu9.00-amd-amdhsa %t/input.ll -o %t/sdag.s
-; RUN: FileCheck %s < %t/sdag.s
+; RUN: FileCheck %s --check-prefixes=CHECK,NPM < %t/sdag.s
 ; RUN: cat %t/sdag.s %t/check.s | llvm-mc -triple=amdgpu9.00-amd-amdhsa \
 ; RUN:   -filetype=obj | llvm-readobj --hex-dump=.resource_check - | \
 ; RUN:   FileCheck %s --check-prefix=RESOURCES
 ; RUN: llc -mtriple=amdgpu9.00-amd-amdhsa -global-isel=1 \
 ; RUN:   -global-isel-abort=1 %t/input.ll -o %t/gisel.s
-; RUN: FileCheck %s < %t/gisel.s
+; RUN: FileCheck %s --check-prefixes=CHECK,NPM < %t/gisel.s
 ; RUN: cat %t/gisel.s %t/check.s | llvm-mc -triple=amdgpu9.00-amd-amdhsa \
 ; RUN:   -filetype=obj | llvm-readobj --hex-dump=.resource_check - | \
 ; RUN:   FileCheck %s --check-prefix=RESOURCES
@@ -14,11 +25,13 @@
 ; a calls b and c, b calls a, and c calls b, but no call re-enters a
 ; function: a(0) calls b(1), which returns; b(0) calls a(1), which calls
 ; c(1); c(0) calls b(1), which returns. All norecurse attributes are
-; therefore valid. With c defined first, codegen emits a, b, c, so b closes
-; the cycle while c's symbols are still undefined, and b must still get
-; c's v47 and dynamically sized frame through a.
+; therefore valid. With c defined first, the legacy pass manager emits a, b,
+; c, so b closes the cycle while c's symbols are still undefined, and b must
+; still get c's v47 and dynamically sized frame through a. The new pass
+; manager emits the cycle in the reverse order, c, b, a, so a closes it.
 ;
-; CHECK: .set .Lc.num_vgpr, 48
+; LEGACY: .set .Lc.num_vgpr, 48
+; NPM:    .set .La.num_vgpr, 48
 ; CHECK: .amdhsa_kernel kernel_b
 ; CHECK: .amdhsa_uses_dynamic_stack 1
 ; CHECK: .amdhsa_next_free_vgpr 48

@@ -11,11 +11,11 @@
 ; CHECK-LABEL: {{^}}chain_callee_larger_stack:
 ; CHECK:         .set .Lchain_callee_larger_stack.private_seg_size, 8{{$}}
 
-; CHECK-LABEL: {{^}}chain_and_wwf:
-; CHECK:         .set .Lchain_and_wwf.private_seg_size, 80+max(.Lwwf_alloca.private_seg_size){{$}}
-
 ; CHECK-LABEL: {{^}}wwf_alloca:
 ; CHECK:         .set .Lwwf_alloca.private_seg_size, 28{{$}}
+
+; CHECK-LABEL: {{^}}chain_and_wwf:
+; CHECK:         .set .Lchain_and_wwf.private_seg_size, 80+max(.Lwwf_alloca.private_seg_size){{$}}
 
 ; CHECK-LABEL: {{^}}gfx_alloca:
 ; CHECK:         .set .Lgfx_alloca.private_seg_size, 28{{$}}
@@ -152,6 +152,13 @@ define amdgpu_cs_chain void @chain_callee_larger_stack(<40 x i32> %v) {
   unreachable
 }
 
+define amdgpu_gfx_whole_wave void @wwf_alloca(i1 %active, ptr addrspace(5) %p) norecurse {
+  %a = alloca [4 x i32], addrspace(5)
+  store volatile i32 3, ptr addrspace(5) %a
+  store i32 4, ptr addrspace(5) %p
+  ret void
+}
+
 define amdgpu_cs_chain void @chain_and_wwf(<40 x i32> %v) {
 .entry:
   %a = alloca [16 x i32], addrspace(5)
@@ -159,13 +166,6 @@ define amdgpu_cs_chain void @chain_and_wwf(<40 x i32> %v) {
   call void (ptr, ...) @llvm.amdgcn.call.whole.wave(ptr @wwf_alloca, ptr addrspace(5) %a)
   call void (ptr, i32, {}, <40 x i32>, i32, ...) @llvm.amdgcn.cs.chain.p0.i32.s.v40i32(ptr @amdgpu_cs_chain_func, i32 -1, {} inreg poison, <40 x i32> %v, i32 0)
   unreachable
-}
-
-define amdgpu_gfx_whole_wave void @wwf_alloca(i1 %active, ptr addrspace(5) %p) norecurse {
-  %a = alloca [4 x i32], addrspace(5)
-  store volatile i32 3, ptr addrspace(5) %a
-  store i32 4, ptr addrspace(5) %p
-  ret void
 }
 
 define amdgpu_cs_chain void @chain_and_gfx(<40 x i32> %v) {
