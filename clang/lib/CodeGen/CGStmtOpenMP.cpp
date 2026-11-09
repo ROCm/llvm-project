@@ -7232,106 +7232,12 @@ static void emitOMPAtomicWriteExpr(CodeGenFunction &CGF,
   CGF.CGM.getOpenMPRuntime().checkAndEmitLastprivateConditional(CGF, X);
 }
 
-static bool canUseAMDGPUFastFPAtomics(CodeGenFunction &CGF, LValue X,
-                                      RValue Update, BinaryOperatorKind BO,
-                                      const Expr *Hint, SourceLocation Loc) {
-
-  if (!Update.isScalar())
-    return false;
-
-  if (!X.isSimple())
-    return false;
-
+static std::pair<bool, RValue> emitOMPAtomicRMW(CodeGenFunction &CGF, LValue X,
+                                                RValue Update,
+                                                BinaryOperatorKind BO,
+                                                llvm::AtomicOrdering AO,
+                                                bool IsXLHSInRHSPart) {
   ASTContext &Context = CGF.getContext();
-
-  // Handle fast FP atomics for AMDGPU target (call intrinsic)
-  // Flag\Hint|  None | Fast | Safe |
-  //----------------------------------
-  //           |       |      |      |
-  //   Fast    | Fast  | Fast | Safe |
-  // (unsafe)  |       |      |      |
-  //----------------------------------
-  //           |       |      |      |
-  //   Safe    | Safe  | Fast | Safe |
-  //(no-unsafe)|       |      |      |
-  //----------------------------------
-
-  bool userRequestsAMDGPUFastFPAtomics = true;
-
-  if (CGF.CGM.getOpenMPRuntime().needsHintsForFastFPAtomics()) {
-
-    userRequestsAMDGPUFastFPAtomics =
-      CGF.CGM.getLangOpts().AtomicIgnoreDenormalMode;
-
-    if (Hint) {
-      if (Hint->getIntegerConstantExpr(Context).value() ==
-          HintClause::OpenMPSyncHintExpr::AMD_fast_fp_atomics)
-        userRequestsAMDGPUFastFPAtomics = true;
-      else if (Hint->getIntegerConstantExpr(Context).value() ==
-               HintClause::OpenMPSyncHintExpr::AMD_safe_fp_atomics)
-        userRequestsAMDGPUFastFPAtomics = false;
-    }
-  }
-  bool supportsFastFPAtomics =
-      Context.getTargetInfo().getTriple().isAMDGCN() &&
-      CGF.CGM.getOpenMPRuntime().supportFastFPAtomics() &&
-      CGF.CGM.getLangOpts().OpenMPIsTargetDevice &&
-      userRequestsAMDGPUFastFPAtomics;
-
-  bool addOpHasAMDGPUFastVersion =
-      BO == BO_Add && (Update.getScalarVal()->getType()->isDoubleTy() ||
-                       Update.getScalarVal()->getType()->isFloatTy());
-
-  bool minMaxOpHasAMDGPUFastVersion =
-      (BO == BO_LT || BO == BO_GT) &&
-      Update.getScalarVal()->getType()->isDoubleTy();
-
-  if (!supportsFastFPAtomics ||
-      (!addOpHasAMDGPUFastVersion && !minMaxOpHasAMDGPUFastVersion))
-    return false;
-
-  llvm::Type *UpdateType = Update.getScalarVal()->getType();
-  llvm::Type *XType = X.getAddress().getElementType();
-
-  bool isUpdateLosslesslyCastableToX =
-      UpdateType->canLosslesslyBitCastTo(XType);
-
-  if (!isUpdateLosslesslyCastableToX) {
-
-    auto getTypeNameAsString = [](llvm::Type* T) -> std::string {
-      std::string TypeNameStr;
-      llvm::raw_string_ostream OutputStream(TypeNameStr);
-      T->print(OutputStream);
-      return TypeNameStr;
-    };
-
-    unsigned DiagID = CGF.CGM.getDiags().getCustomDiagID(
-        DiagnosticsEngine::Warning,
-        "Can't emit fast FP atomic call due to type mismatch. The operation "
-        "tries to assign %0 to %1. A fallback atomic operation is "
-        "emitted which ignores the type conflict. Result may be incorrect!");
-    clang::DiagnosticBuilder DB = CGF.CGM.getDiags().Report(Loc, DiagID);
-    DB.AddString(getTypeNameAsString(UpdateType));
-    DB.AddString(getTypeNameAsString(XType));
-  }
-
-  return isUpdateLosslesslyCastableToX;
-}
-
-static std::pair<bool, RValue>
-emitOMPAtomicRMW(CodeGenFunction &CGF, LValue X, RValue Update,
-                 BinaryOperatorKind BO, llvm::AtomicOrdering AO,
-                 bool IsXLHSInRHSPart, const Expr *Hint, SourceLocation Loc) {
-  ASTContext &Context = CGF.getContext();
-
-  bool useFPAtomics = canUseAMDGPUFastFPAtomics(CGF, X, Update, BO, Hint, Loc);
-  if (useFPAtomics) {
-    auto Ret = CGF.CGM.getOpenMPRuntime().emitFastFPAtomicCall(
-        CGF, X, Update, BO, IsXLHSInRHSPart);
-    if (Ret.first)
-      return Ret;
-  }
-
   // Allow atomicrmw only if 'x' and 'update' are integer values, lvalue for 'x'
   // expression is simple and atomic is allowed for the given type for the
   // target platform.
@@ -7447,14 +7353,14 @@ emitOMPAtomicRMW(CodeGenFunction &CGF, LValue X, RValue Update,
 std::pair<bool, RValue> CodeGenFunction::EmitOMPAtomicSimpleUpdateExpr(
     LValue X, RValue E, BinaryOperatorKind BO, bool IsXLHSInRHSPart,
     llvm::AtomicOrdering AO, SourceLocation Loc,
-    const llvm::function_ref<RValue(RValue)> CommonGen, const Expr *Hint) {
+    const llvm::function_ref<RValue(RValue)> CommonGen) {
   // Update expressions are allowed to have the following forms:
   // x binop= expr; -> xrval + expr;
   // x++, ++x -> xrval + 1;
   // x--, --x -> xrval - 1;
   // x = x binop expr; -> xrval binop expr
   // x = expr Op x; - > expr binop xrval;
-  auto Res = emitOMPAtomicRMW(*this, X, E, BO, AO, IsXLHSInRHSPart, Hint, Loc);
+  auto Res = emitOMPAtomicRMW(*this, X, E, BO, AO, IsXLHSInRHSPart);
   if (!Res.first) {
     if (X.isGlobalReg()) {
       // Emit an update expression: 'xrval' binop 'expr' or 'expr' binop
@@ -7472,8 +7378,7 @@ std::pair<bool, RValue> CodeGenFunction::EmitOMPAtomicSimpleUpdateExpr(
 static void emitOMPAtomicUpdateExpr(CodeGenFunction &CGF,
                                     llvm::AtomicOrdering AO, const Expr *X,
                                     const Expr *E, const Expr *UE,
-                                    bool IsXLHSInRHSPart, SourceLocation Loc,
-                                    const Expr *Hint) {
+                                    bool IsXLHSInRHSPart, SourceLocation Loc) {
   assert(isa<BinaryOperator>(UE->IgnoreImpCasts()) &&
          "Update expr in 'atomic update' must be a binary operator.");
   const auto *BOUE = cast<BinaryOperator>(UE->IgnoreImpCasts());
@@ -7495,9 +7400,8 @@ static void emitOMPAtomicUpdateExpr(CodeGenFunction &CGF,
     CodeGenFunction::OpaqueValueMapping MapX(CGF, XRValExpr, XRValue);
     return CGF.EmitAnyExpr(UE);
   };
-  (void)CGF.EmitOMPAtomicSimpleUpdateExpr(XLValue, ExprRValue,
-                                          BOUE->getOpcode(), IsXLHSInRHSPart,
-                                          AO, Loc, Gen, Hint);
+  (void)CGF.EmitOMPAtomicSimpleUpdateExpr(
+      XLValue, ExprRValue, BOUE->getOpcode(), IsXLHSInRHSPart, AO, Loc, Gen);
   CGF.CGM.getOpenMPRuntime().checkAndEmitLastprivateConditional(CGF, X);
 }
 
@@ -7599,7 +7503,7 @@ static void emitOMPAtomicCompareExpr(
     CodeGenFunction &CGF, llvm::AtomicOrdering AO, llvm::AtomicOrdering FailAO,
     const Expr *X, const Expr *V, const Expr *R, const Expr *E, const Expr *D,
     const Expr *CE, bool IsXBinopExpr, bool IsPostfixUpdate, bool IsFailOnly,
-    const Expr *Hint, SourceLocation Loc) {
+    SourceLocation Loc) {
   llvm::OpenMPIRBuilder &OMPBuilder =
       CGF.CGM.getOpenMPRuntime().getOMPBuilder();
 
@@ -7633,17 +7537,6 @@ static void emitOMPAtomicCompareExpr(
   };
 
   llvm::Value *EVal = EmitRValueWithCastIfNeeded(X, E);
-
-  // Check if fast AMDGPU FP atomics can be used for the current operation:
-  bool canUseFastAtomics = canUseAMDGPUFastFPAtomics(
-      CGF, XLVal, RValue::get(EVal), cast<BinaryOperator>(CE)->getOpcode(),
-      Hint, Loc);
-  if (canUseFastAtomics) {
-    CGF.CGM.getOpenMPRuntime().emitFastFPAtomicCall(
-        CGF, XLVal, RValue::get(EVal), cast<BinaryOperator>(CE)->getOpcode(),
-        IsXBinopExpr);
-    return;
-  }
 
   llvm::Value *DVal = D ? EmitRValueWithCastIfNeeded(X, D) : nullptr;
   if (auto *CI = dyn_cast<llvm::ConstantInt>(EVal))
@@ -7702,8 +7595,7 @@ static void emitOMPAtomicExpr(CodeGenFunction &CGF, OpenMPClauseKind Kind,
                               const Expr *X, const Expr *V, const Expr *R,
                               const Expr *E, const Expr *UE, const Expr *D,
                               const Expr *CE, bool IsXLHSInRHSPart,
-                              bool IsFailOnly, SourceLocation Loc,
-                              const Expr *Hint) {
+                              bool IsFailOnly, SourceLocation Loc) {
   switch (Kind) {
   case OMPC_read:
     emitOMPAtomicReadExpr(CGF, AO, X, V, Loc);
@@ -7713,7 +7605,7 @@ static void emitOMPAtomicExpr(CodeGenFunction &CGF, OpenMPClauseKind Kind,
     break;
   case OMPC_unknown:
   case OMPC_update:
-    emitOMPAtomicUpdateExpr(CGF, AO, X, E, UE, IsXLHSInRHSPart, Loc, Hint);
+    emitOMPAtomicUpdateExpr(CGF, AO, X, E, UE, IsXLHSInRHSPart, Loc);
     break;
   case OMPC_capture:
     emitOMPAtomicCaptureExpr(CGF, AO, IsPostfixUpdate, V, X, E, UE,
@@ -7721,7 +7613,7 @@ static void emitOMPAtomicExpr(CodeGenFunction &CGF, OpenMPClauseKind Kind,
     break;
   case OMPC_compare: {
     emitOMPAtomicCompareExpr(CGF, AO, FailAO, X, V, R, E, D, CE,
-                             IsXLHSInRHSPart, IsPostfixUpdate, IsFailOnly, Hint, Loc);
+                             IsXLHSInRHSPart, IsPostfixUpdate, IsFailOnly, Loc);
     break;
   }
   case OMPC_fail: {
@@ -7810,9 +7702,6 @@ void CodeGenFunction::EmitOMPAtomicDirective(const OMPAtomicDirective &S) {
                                        : llvm::AtomicOrdering::AcquireRelease;
     }
   }
-  const Expr *Hint = nullptr;
-  if (const auto *HintClause = S.getSingleClause<OMPHintClause>())
-    Hint = HintClause->getHint();
 
   if (KindsEncountered.contains(OMPC_compare) &&
       KindsEncountered.contains(OMPC_fail)) {
@@ -7848,7 +7737,7 @@ void CodeGenFunction::EmitOMPAtomicDirective(const OMPAtomicDirective &S) {
   emitOMPAtomicExpr(*this, Kind, AO, FailAO, S.isPostfixUpdate(), S.getX(),
                     S.getV(), S.getR(), S.getExpr(), S.getUpdateExpr(),
                     S.getD(), S.getCondExpr(), S.isXLHSInRHSPart(),
-                    S.isFailOnly(), S.getBeginLoc(), Hint);
+                    S.isFailOnly(), S.getBeginLoc());
 }
 
 static void emitCommonOMPTargetDirective(CodeGenFunction &CGF,

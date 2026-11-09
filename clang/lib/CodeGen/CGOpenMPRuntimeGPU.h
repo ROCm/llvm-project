@@ -184,19 +184,6 @@ public:
   void emitSpecializedKernelEnvironment(CodeGenFunction &CGF,
                                         llvm::omp::OMPTgtExecModeFlags Mode);
 
-  // Returns whether the hint expressions for an architecture should be
-  // evaluated to decide which kind of atomic ops should be generated.
-  bool needsHintsForFastFPAtomics() override final;
-
-  /// Returns whether the current architecture supports fast FP atomics
-  bool supportFastFPAtomics() override;
-
-  // Emit call to fast FP intrinsics
-  std::pair<bool, RValue> emitFastFPAtomicCall(CodeGenFunction &CGF, LValue X,
-                                               RValue Update,
-                                               BinaryOperatorKind BO,
-                                               bool IsXBinopExpr) override;
-
   // Emit call to CAS loop
   std::pair<bool, RValue> emitAtomicCASLoop(CodeGenFunction &CGF, LValue X,
                                             RValue Update,
