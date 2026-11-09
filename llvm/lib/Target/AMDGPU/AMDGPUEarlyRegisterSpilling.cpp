@@ -1908,16 +1908,9 @@ bool AMDGPUEarlyRegisterSpilling::runOnMachineFunction(MachineFunction &MF) {
   TgSplit =
       ST.hasTgSplitSupport() && AMDGPU::isTgSplitEnabled(MF.getFunction());
 
-  unsigned VgprNum = getMaxPressure(MF).getVGPRNum(false);
-  unsigned Occupancy =
-      ST.getOccupancyWithNumVGPRs(VgprNum, ST.getDynamicVGPRBlockSize());
-  MaxVGPRs =
-      VGPRMaxNums > 0
-          ? VGPRMaxNums
-          : std::min(ST.getMaxNumVGPRs(Occupancy, ST.getDynamicVGPRBlockSize()),
-                     ST.getMaxNumVGPRs(MF));
-  MaxSGPRs =
-      std::min(ST.getMaxNumSGPRs(Occupancy, true), ST.getMaxNumSGPRs(MF));
+  MaxSGPRs = ST.getMaxNumSGPRs(MF);
+  unsigned MaxAVGPRs = 0;
+  std::tie(MaxVGPRs, MaxAVGPRs) = ST.getMaxNumVectorRegs(F);
 
   LLVM_DEBUG(dbgs() << "===========================================\n");
   LLVM_DEBUG(dbgs() << "Early Register Spilling\n");
@@ -1947,6 +1940,15 @@ bool AMDGPUEarlyRegisterSpilling::runOnMachineFunction(MachineFunction &MF) {
 
       if (MI->isDebugInstr())
         continue;
+
+      if (MI->isPHI()) {
+        if (MI == &MBB->back())
+          continue;
+
+        RPTracker.reset(*MI->getNextNode(), MBB->end());
+        RPTracker.advance();
+        continue;
+      }
 
       const MachineInstr *LastTrackedMI = RPTracker.getLastTrackedMI();
       assert(MI == LastTrackedMI && "The tracker and the loop iteration "
