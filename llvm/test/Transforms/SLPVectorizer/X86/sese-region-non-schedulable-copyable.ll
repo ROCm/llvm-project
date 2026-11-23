@@ -135,16 +135,15 @@ define void @fp_arg_lane(ptr %p, ptr %q, i1 %c, float %y) {
 ; CHECK-NEXT:    [[A0:%.*]] = fadd float [[X0]], 3.000000e+00
 ; CHECK-NEXT:    br i1 [[C]], label %[[THEN:.*]], label %[[EXIT:.*]]
 ; CHECK:       [[THEN]]:
-; CHECK-NEXT:    [[TMP0:%.*]] = insertelement <2 x float> poison, float [[X1]], i64 0
-; CHECK-NEXT:    [[TMP1:%.*]] = insertelement <2 x float> [[TMP0]], float [[X3]], i64 1
-; CHECK-NEXT:    [[TMP2:%.*]] = fadd <2 x float> [[TMP1]], <float 5.000000e+00, float 7.000000e+00>
+; CHECK-NEXT:    [[A1:%.*]] = fadd float [[X1]], 5.000000e+00
+; CHECK-NEXT:    [[A3:%.*]] = fadd float [[X3]], 7.000000e+00
 ; CHECK-NEXT:    [[TMP3:%.*]] = insertelement <4 x float> poison, float [[Y]], i64 2
 ; CHECK-NEXT:    [[TMP4:%.*]] = insertelement <4 x float> [[TMP3]], float [[A0]], i64 0
-; CHECK-NEXT:    [[TMP5:%.*]] = shufflevector <2 x float> [[TMP2]], <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 poison, i32 poison>
-; CHECK-NEXT:    [[TMP6:%.*]] = shufflevector <4 x float> [[TMP4]], <4 x float> [[TMP5]], <4 x i32> <i32 0, i32 4, i32 2, i32 5>
+; CHECK-NEXT:    [[TMP2:%.*]] = insertelement <4 x float> [[TMP4]], float [[A1]], i64 1
+; CHECK-NEXT:    [[TMP5:%.*]] = insertelement <4 x float> [[TMP2]], float [[A3]], i64 3
 ; CHECK-NEXT:    br label %[[EXIT]]
 ; CHECK:       [[EXIT]]:
-; CHECK-NEXT:    [[TMP7:%.*]] = phi <4 x float> [ [[TMP6]], %[[THEN]] ], [ zeroinitializer, %[[BB]] ]
+; CHECK-NEXT:    [[TMP7:%.*]] = phi <4 x float> [ [[TMP5]], %[[THEN]] ], [ zeroinitializer, %[[BB]] ]
 ; CHECK-NEXT:    store <4 x float> [[TMP7]], ptr [[Q]], align 4
 ; CHECK-NEXT:    ret void
 ;
@@ -196,16 +195,15 @@ define void @fp_arg_lane_preserve_sign(ptr %p, ptr %q, i1 %c, float %y) denormal
 ; CHECK-NEXT:    [[A0:%.*]] = fmul float [[X0]], 3.000000e+00
 ; CHECK-NEXT:    br i1 [[C]], label %[[THEN:.*]], label %[[EXIT:.*]]
 ; CHECK:       [[THEN]]:
-; CHECK-NEXT:    [[TMP0:%.*]] = insertelement <2 x float> poison, float [[X1]], i64 0
-; CHECK-NEXT:    [[TMP1:%.*]] = insertelement <2 x float> [[TMP0]], float [[X3]], i64 1
-; CHECK-NEXT:    [[TMP2:%.*]] = fmul <2 x float> [[TMP1]], <float 5.000000e+00, float 7.000000e+00>
+; CHECK-NEXT:    [[A1:%.*]] = fmul float [[X1]], 5.000000e+00
+; CHECK-NEXT:    [[A3:%.*]] = fmul float [[X3]], 7.000000e+00
 ; CHECK-NEXT:    [[TMP3:%.*]] = insertelement <4 x float> poison, float [[Y]], i64 2
 ; CHECK-NEXT:    [[TMP4:%.*]] = insertelement <4 x float> [[TMP3]], float [[A0]], i64 0
-; CHECK-NEXT:    [[TMP5:%.*]] = shufflevector <2 x float> [[TMP2]], <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 poison, i32 poison>
-; CHECK-NEXT:    [[TMP6:%.*]] = shufflevector <4 x float> [[TMP4]], <4 x float> [[TMP5]], <4 x i32> <i32 0, i32 4, i32 2, i32 5>
+; CHECK-NEXT:    [[TMP2:%.*]] = insertelement <4 x float> [[TMP4]], float [[A1]], i64 1
+; CHECK-NEXT:    [[TMP5:%.*]] = insertelement <4 x float> [[TMP2]], float [[A3]], i64 3
 ; CHECK-NEXT:    br label %[[EXIT]]
 ; CHECK:       [[EXIT]]:
-; CHECK-NEXT:    [[TMP7:%.*]] = phi <4 x float> [ [[TMP6]], %[[THEN]] ], [ zeroinitializer, %[[BB]] ]
+; CHECK-NEXT:    [[TMP7:%.*]] = phi <4 x float> [ [[TMP5]], %[[THEN]] ], [ zeroinitializer, %[[BB]] ]
 ; CHECK-NEXT:    store <4 x float> [[TMP7]], ptr [[Q]], align 4
 ; CHECK-NEXT:    ret void
 ;
@@ -532,18 +530,17 @@ define void @arg_lane_ce(ptr %p, ptr %q, i1 %c, i32 %y) {
 ; CHECK-NEXT:    [[A0:%.*]] = mul i32 [[X0]], 3
 ; CHECK-NEXT:    br i1 [[C]], label %[[THEN:.*]], label %[[SKIP:.*]]
 ; CHECK:       [[THEN]]:
-; CHECK-NEXT:    [[TMP0:%.*]] = insertelement <2 x i32> poison, i32 [[X1]], i64 0
-; CHECK-NEXT:    [[TMP1:%.*]] = insertelement <2 x i32> [[TMP0]], i32 [[X3]], i64 1
-; CHECK-NEXT:    [[TMP2:%.*]] = mul <2 x i32> [[TMP1]], <i32 5, i32 7>
+; CHECK-NEXT:    [[A1:%.*]] = mul i32 [[X1]], 5
+; CHECK-NEXT:    [[A3:%.*]] = mul i32 [[X3]], 7
 ; CHECK-NEXT:    [[TMP3:%.*]] = insertelement <4 x i32> poison, i32 [[A0]], i64 0
 ; CHECK-NEXT:    [[TMP4:%.*]] = insertelement <4 x i32> [[TMP3]], i32 [[Y]], i64 2
-; CHECK-NEXT:    [[TMP5:%.*]] = shufflevector <2 x i32> [[TMP2]], <2 x i32> poison, <4 x i32> <i32 0, i32 1, i32 poison, i32 poison>
-; CHECK-NEXT:    [[TMP7:%.*]] = shufflevector <4 x i32> [[TMP4]], <4 x i32> [[TMP5]], <4 x i32> <i32 0, i32 4, i32 2, i32 5>
+; CHECK-NEXT:    [[TMP2:%.*]] = insertelement <4 x i32> [[TMP4]], i32 [[A1]], i64 1
+; CHECK-NEXT:    [[TMP5:%.*]] = insertelement <4 x i32> [[TMP2]], i32 [[A3]], i64 3
 ; CHECK-NEXT:    br label %[[EXIT:.*]]
 ; CHECK:       [[SKIP]]:
 ; CHECK-NEXT:    br label %[[THEN]]
 ; CHECK:       [[EXIT]]:
-; CHECK-NEXT:    [[TMP6:%.*]] = phi <4 x i32> [ [[TMP7]], %[[THEN]] ]
+; CHECK-NEXT:    [[TMP6:%.*]] = phi <4 x i32> [ [[TMP5]], %[[THEN]] ]
 ; CHECK-NEXT:    store <4 x i32> [[TMP6]], ptr [[Q]], align 4
 ; CHECK-NEXT:    ret void
 ;
@@ -598,18 +595,17 @@ define void @fp_arg_lane_ce(ptr %p, ptr %q, i1 %c, float %y) {
 ; CHECK-NEXT:    [[A0:%.*]] = fadd float [[X0]], 3.000000e+00
 ; CHECK-NEXT:    br i1 [[C]], label %[[THEN:.*]], label %[[SKIP:.*]]
 ; CHECK:       [[THEN]]:
-; CHECK-NEXT:    [[TMP0:%.*]] = insertelement <2 x float> poison, float [[X1]], i64 0
-; CHECK-NEXT:    [[TMP1:%.*]] = insertelement <2 x float> [[TMP0]], float [[X3]], i64 1
-; CHECK-NEXT:    [[TMP2:%.*]] = fadd <2 x float> [[TMP1]], <float 5.000000e+00, float 7.000000e+00>
+; CHECK-NEXT:    [[A1:%.*]] = fadd float [[X1]], 5.000000e+00
+; CHECK-NEXT:    [[A3:%.*]] = fadd float [[X3]], 7.000000e+00
 ; CHECK-NEXT:    [[TMP3:%.*]] = insertelement <4 x float> poison, float [[A0]], i64 0
 ; CHECK-NEXT:    [[TMP4:%.*]] = insertelement <4 x float> [[TMP3]], float [[Y]], i64 2
-; CHECK-NEXT:    [[TMP5:%.*]] = shufflevector <2 x float> [[TMP2]], <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 poison, i32 poison>
-; CHECK-NEXT:    [[TMP6:%.*]] = shufflevector <4 x float> [[TMP4]], <4 x float> [[TMP5]], <4 x i32> <i32 0, i32 4, i32 2, i32 5>
+; CHECK-NEXT:    [[TMP2:%.*]] = insertelement <4 x float> [[TMP4]], float [[A1]], i64 1
+; CHECK-NEXT:    [[TMP5:%.*]] = insertelement <4 x float> [[TMP2]], float [[A3]], i64 3
 ; CHECK-NEXT:    br label %[[EXIT:.*]]
 ; CHECK:       [[SKIP]]:
 ; CHECK-NEXT:    br label %[[THEN]]
 ; CHECK:       [[EXIT]]:
-; CHECK-NEXT:    [[TMP7:%.*]] = phi <4 x float> [ [[TMP6]], %[[THEN]] ]
+; CHECK-NEXT:    [[TMP7:%.*]] = phi <4 x float> [ [[TMP5]], %[[THEN]] ]
 ; CHECK-NEXT:    store <4 x float> [[TMP7]], ptr [[Q]], align 4
 ; CHECK-NEXT:    ret void
 ;
@@ -664,18 +660,17 @@ define void @fp_arg_lane_preserve_sign_ce(ptr %p, ptr %q, i1 %c, float %y) denor
 ; CHECK-NEXT:    [[A0:%.*]] = fmul float [[X0]], 3.000000e+00
 ; CHECK-NEXT:    br i1 [[C]], label %[[THEN:.*]], label %[[SKIP:.*]]
 ; CHECK:       [[THEN]]:
-; CHECK-NEXT:    [[TMP0:%.*]] = insertelement <2 x float> poison, float [[X1]], i64 0
-; CHECK-NEXT:    [[TMP1:%.*]] = insertelement <2 x float> [[TMP0]], float [[X3]], i64 1
-; CHECK-NEXT:    [[TMP2:%.*]] = fmul <2 x float> [[TMP1]], <float 5.000000e+00, float 7.000000e+00>
+; CHECK-NEXT:    [[A1:%.*]] = fmul float [[X1]], 5.000000e+00
+; CHECK-NEXT:    [[A3:%.*]] = fmul float [[X3]], 7.000000e+00
 ; CHECK-NEXT:    [[TMP3:%.*]] = insertelement <4 x float> poison, float [[A0]], i64 0
 ; CHECK-NEXT:    [[TMP4:%.*]] = insertelement <4 x float> [[TMP3]], float [[Y]], i64 2
-; CHECK-NEXT:    [[TMP5:%.*]] = shufflevector <2 x float> [[TMP2]], <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 poison, i32 poison>
-; CHECK-NEXT:    [[TMP6:%.*]] = shufflevector <4 x float> [[TMP4]], <4 x float> [[TMP5]], <4 x i32> <i32 0, i32 4, i32 2, i32 5>
+; CHECK-NEXT:    [[TMP2:%.*]] = insertelement <4 x float> [[TMP4]], float [[A1]], i64 1
+; CHECK-NEXT:    [[TMP5:%.*]] = insertelement <4 x float> [[TMP2]], float [[A3]], i64 3
 ; CHECK-NEXT:    br label %[[EXIT:.*]]
 ; CHECK:       [[SKIP]]:
 ; CHECK-NEXT:    br label %[[THEN]]
 ; CHECK:       [[EXIT]]:
-; CHECK-NEXT:    [[TMP7:%.*]] = phi <4 x float> [ [[TMP6]], %[[THEN]] ]
+; CHECK-NEXT:    [[TMP7:%.*]] = phi <4 x float> [ [[TMP5]], %[[THEN]] ]
 ; CHECK-NEXT:    store <4 x float> [[TMP7]], ptr [[Q]], align 4
 ; CHECK-NEXT:    ret void
 ;

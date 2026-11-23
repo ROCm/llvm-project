@@ -393,22 +393,25 @@ define i32 @once_used_producer(ptr %p, ptr %in, i1 %c1, i1 %c2) {
 ; CHECK:       [[MAIN_LOOP]]:
 ; CHECK-NEXT:    [[IV:%.*]] = phi i64 [ 0, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[MAIN_LOOP]] ]
 ; CHECK-NEXT:    [[G0:%.*]] = getelementptr inbounds i32, ptr [[IN]], i64 [[IV]]
-; CHECK-NEXT:    [[TMP0:%.*]] = load <2 x i32>, ptr [[G0]], align 4
-; CHECK-NEXT:    [[TMP1:%.*]] = add <2 x i32> [[TMP0]], <i32 3, i32 5>
-; CHECK-NEXT:    [[TMP2:%.*]] = mul <2 x i32> [[TMP1]], <i32 17, i32 19>
-; CHECK-NEXT:    [[TMP3:%.*]] = xor <2 x i32> [[TMP2]], <i32 7, i32 11>
+; CHECK-NEXT:    [[G1:%.*]] = getelementptr inbounds i32, ptr [[G0]], i64 1
+; CHECK-NEXT:    [[L0:%.*]] = load i32, ptr [[G0]], align 4
+; CHECK-NEXT:    [[L1:%.*]] = load i32, ptr [[G1]], align 4
+; CHECK-NEXT:    [[A0:%.*]] = add i32 [[L0]], 3
+; CHECK-NEXT:    [[A1:%.*]] = add i32 [[L1]], 5
+; CHECK-NEXT:    [[M0:%.*]] = mul i32 [[A0]], 17
+; CHECK-NEXT:    [[M1:%.*]] = mul i32 [[A1]], 19
+; CHECK-NEXT:    [[R0:%.*]] = xor i32 [[M0]], 7
+; CHECK-NEXT:    [[R1:%.*]] = xor i32 [[M1]], 11
 ; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i64 [[IV]], 2
 ; CHECK-NEXT:    br i1 [[C1]], label %[[TAIL_PH:.*]], label %[[MAIN_LOOP]]
 ; CHECK:       [[TAIL_PH]]:
 ; CHECK-NEXT:    [[P1:%.*]] = getelementptr inbounds nuw i8, ptr [[P]], i64 1
 ; CHECK-NEXT:    [[X0:%.*]] = load i8, ptr [[P]], align 1
 ; CHECK-NEXT:    [[X1:%.*]] = load i8, ptr [[P1]], align 1
-; CHECK-NEXT:    [[TMP4:%.*]] = extractelement <2 x i32> [[TMP3]], i64 0
-; CHECK-NEXT:    [[TMP5:%.*]] = extractelement <2 x i32> [[TMP3]], i64 1
 ; CHECK-NEXT:    br label %[[TAIL_LOOP:.*]]
 ; CHECK:       [[TAIL_LOOP]]:
-; CHECK-NEXT:    [[TA:%.*]] = phi i32 [ [[TA_NEXT:%.*]], %[[TAIL_LOOP]] ], [ [[TMP4]], %[[TAIL_PH]] ]
-; CHECK-NEXT:    [[TB:%.*]] = phi i32 [ [[TB_NEXT:%.*]], %[[TAIL_LOOP]] ], [ [[TMP5]], %[[TAIL_PH]] ]
+; CHECK-NEXT:    [[TA:%.*]] = phi i32 [ [[TA_NEXT:%.*]], %[[TAIL_LOOP]] ], [ [[R0]], %[[TAIL_PH]] ]
+; CHECK-NEXT:    [[TB:%.*]] = phi i32 [ [[TB_NEXT:%.*]], %[[TAIL_LOOP]] ], [ [[R1]], %[[TAIL_PH]] ]
 ; CHECK-NEXT:    [[Z0:%.*]] = zext i8 [[X0]] to i32
 ; CHECK-NEXT:    [[TB_NEXT]] = or i32 [[TB]], [[Z0]]
 ; CHECK-NEXT:    [[Z1:%.*]] = zext i8 [[X1]] to i32
@@ -682,22 +685,25 @@ define void @once_used_both(ptr %p, ptr %in, i1 %c1, i1 %c2) {
 ; CHECK:       [[MAIN_LOOP]]:
 ; CHECK-NEXT:    [[IV:%.*]] = phi i64 [ 0, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[MAIN_LOOP]] ]
 ; CHECK-NEXT:    [[G0:%.*]] = getelementptr inbounds i32, ptr [[IN]], i64 [[IV]]
-; CHECK-NEXT:    [[TMP0:%.*]] = load <2 x i32>, ptr [[G0]], align 4
-; CHECK-NEXT:    [[TMP1:%.*]] = add <2 x i32> [[TMP0]], <i32 3, i32 5>
-; CHECK-NEXT:    [[TMP2:%.*]] = mul <2 x i32> [[TMP1]], <i32 17, i32 19>
-; CHECK-NEXT:    [[TMP3:%.*]] = xor <2 x i32> [[TMP2]], <i32 7, i32 11>
+; CHECK-NEXT:    [[G1:%.*]] = getelementptr inbounds i32, ptr [[G0]], i64 1
+; CHECK-NEXT:    [[L0:%.*]] = load i32, ptr [[G0]], align 4
+; CHECK-NEXT:    [[L1:%.*]] = load i32, ptr [[G1]], align 4
+; CHECK-NEXT:    [[A0:%.*]] = add i32 [[L0]], 3
+; CHECK-NEXT:    [[A1:%.*]] = add i32 [[L1]], 5
+; CHECK-NEXT:    [[M0:%.*]] = mul i32 [[A0]], 17
+; CHECK-NEXT:    [[M1:%.*]] = mul i32 [[A1]], 19
+; CHECK-NEXT:    [[R0:%.*]] = xor i32 [[M0]], 7
+; CHECK-NEXT:    [[R1:%.*]] = xor i32 [[M1]], 11
 ; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i64 [[IV]], 2
 ; CHECK-NEXT:    br i1 [[C1]], label %[[TAIL_PH:.*]], label %[[MAIN_LOOP]]
 ; CHECK:       [[TAIL_PH]]:
 ; CHECK-NEXT:    [[P1:%.*]] = getelementptr inbounds nuw i8, ptr [[P]], i64 1
 ; CHECK-NEXT:    [[X0:%.*]] = load i8, ptr [[P]], align 1
 ; CHECK-NEXT:    [[X1:%.*]] = load i8, ptr [[P1]], align 1
-; CHECK-NEXT:    [[TMP4:%.*]] = extractelement <2 x i32> [[TMP3]], i64 0
-; CHECK-NEXT:    [[TMP5:%.*]] = extractelement <2 x i32> [[TMP3]], i64 1
 ; CHECK-NEXT:    br label %[[TAIL_LOOP:.*]]
 ; CHECK:       [[TAIL_LOOP]]:
-; CHECK-NEXT:    [[TA:%.*]] = phi i32 [ [[TA_NEXT:%.*]], %[[TAIL_LOOP]] ], [ [[TMP4]], %[[TAIL_PH]] ]
-; CHECK-NEXT:    [[TB:%.*]] = phi i32 [ [[TB_NEXT:%.*]], %[[TAIL_LOOP]] ], [ [[TMP5]], %[[TAIL_PH]] ]
+; CHECK-NEXT:    [[TA:%.*]] = phi i32 [ [[TA_NEXT:%.*]], %[[TAIL_LOOP]] ], [ [[R0]], %[[TAIL_PH]] ]
+; CHECK-NEXT:    [[TB:%.*]] = phi i32 [ [[TB_NEXT:%.*]], %[[TAIL_LOOP]] ], [ [[R1]], %[[TAIL_PH]] ]
 ; CHECK-NEXT:    [[Z0:%.*]] = zext i8 [[X0]] to i32
 ; CHECK-NEXT:    [[TB_NEXT]] = or i32 [[TB]], [[Z0]]
 ; CHECK-NEXT:    [[Z1:%.*]] = zext i8 [[X1]] to i32
