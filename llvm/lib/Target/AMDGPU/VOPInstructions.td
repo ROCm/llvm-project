@@ -6,6 +6,21 @@
 //
 //===----------------------------------------------------------------------===//
 
+// Pipe a VALU completes on with gfx125x. It orders the VA_VDST decrements.
+class VALUCompletionGroup;
+def CompletionCoreSide : VALUCompletionGroup;
+def CompletionTrans : VALUCompletionGroup;
+def CompletionDP : VALUCompletionGroup;
+def CompletionXDL : VALUCompletionGroup;
+def CompletionUnordered : VALUCompletionGroup;
+// DP-MACC with full-rate 64-bit ops, side MACC with side-macc-64bit-ops,
+// unordered otherwise.
+def CompletionDPOrCoreSide : VALUCompletionGroup;
+
+def VALUCompletionGroup : GenericEnum {
+  let FilterClass = "VALUCompletionGroup";
+}
+
 // dummies for outer let
 class LetDummies {
   bit TRANS;
@@ -19,6 +34,7 @@ class LetDummies {
   bit isAsCheapAsAMove;
   bit FPDPRounding;
   bit IsDPMACCInstruction;
+  VALUCompletionGroup GFX125xCompletion;
   Predicate SubtargetPredicate;
   string Constraints;
   string DisableEncoding;
@@ -76,6 +92,11 @@ class VOP_Pseudo <string opName, string suffix, VOPProfile P, dag outs, dag ins,
   Instruction Opcode = !cast<Instruction>(NAME);
   bit IsTrue16 = P.IsTrue16;
   bit IsDPMACCInstruction = 0;
+  VALUCompletionGroup GFX125xCompletion =
+    !cond(IsDPMACCInstruction : CompletionDP,
+          TRANS               : CompletionTrans,
+          true                : CompletionCoreSide);
+  bit HasGFX125xCompletion = !ne(GFX125xCompletion, CompletionCoreSide);
   VOPProfile Pfl = P;
 
   string AsmOperands;
@@ -2497,6 +2518,17 @@ def DPMACCInstructionTable : GenericTable {
 
   let PrimaryKey = ["Opcode"];
   let PrimaryKeyName = "isDPMACCInstructionHelper";
+}
+
+def GFX125xCompletionTable : GenericTable {
+  let FilterClass = "VOP_Pseudo";
+  let FilterClassField = "HasGFX125xCompletion";
+  let CppTypeName = "GFX125xCompletionInfo";
+  let Fields = ["Opcode", "GFX125xCompletion"];
+  string TypeOf_GFX125xCompletion = "VALUCompletionGroup";
+
+  let PrimaryKey = ["Opcode"];
+  let PrimaryKeyName = "getGFX125xCompletionInfo";
 }
 
 // BlockingCycles indicates how many cycles until a new instruction can acquire
