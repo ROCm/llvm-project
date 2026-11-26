@@ -29,6 +29,12 @@ VERS1.0 {
     __tgt_target_teams_nowait_mapper;
     __tgt_target_kernel;
     __tgt_target_kernel_nowait;
+    __tgt_target_kernel_stream;
+    __tgt_target_data_begin_stream_mapper;
+    __tgt_target_data_end_stream_mapper;
+    __tgt_target_data_update_stream_mapper;
+    __tgt_target_stream_wait;
+    __tgt_target_task_finish;
     __tgt_target_nowait_query;
     __tgt_target_kernel_replay;
     __tgt_activate_record_replay;

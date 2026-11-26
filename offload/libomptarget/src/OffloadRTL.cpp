@@ -16,6 +16,7 @@
 #include "PluginManager.h"
 
 #include "Profile.h"
+#include "PseudoStream.h"
 #include "Shared/Debug.h"
 
 #include <thread>
@@ -67,6 +68,7 @@ static void teardownRuntimeLocked() {
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
   // Must precede device deinit: the backends may be unloaded afterwards.
+  llvm::omp::target::pseudo_stream::releaseAll();
   PM->InteropTbl.clear();
   // AMD: init() is skipped when offload is disabled, so there is nothing to
   // deinitialize (and the OMPT trace record manager was never created).

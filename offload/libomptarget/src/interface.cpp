@@ -22,6 +22,7 @@
 
 #include "APITypes.h"
 #include "Profile.h"
+#include "PseudoStream.h"
 #include "Shared/EnvironmentVar.h"
 
 #include "Utils/ExponentialBackoff.h"
@@ -42,6 +43,7 @@ using namespace llvm::omp::target::ompt;
 #endif
 using namespace llvm::omp::target::debug;
 using namespace llvm::omp::target::helpers;
+namespace pseudo_stream = llvm::omp::target::pseudo_stream;
 
 // If offload is enabled, ensure that device DeviceID has been initialized.
 //
@@ -117,13 +119,16 @@ EXTERN void __tgt_unregister_lib(__tgt_bin_desc *Desc) {
   deinitRuntime();
 }
 
+/// Issue a data construct. With a \p StreamKey, issue it on that pseudo-stream
+/// of the encountering task (see PseudoStream.h) and return without waiting;
+/// otherwise wait for it, or let \p TargetAsyncInfoTy do so.
 template <typename TargetAsyncInfoTy>
 static inline void
 targetData(ident_t *Loc, int64_t DeviceId, int32_t ArgNum, void **ArgsBase,
            void **Args, int64_t *ArgSizes, int64_t *ArgTypes,
            map_var_info_t *ArgNames, void **ArgMappers,
            TargetDataFuncPtrTy TargetDataFunction, const char *RegionTypeMsg,
-           const char *RegionName) {
+           const char *RegionName, void *StreamKey = nullptr) {
   assert(PM && "Runtime not initialized");
   static_assert(std::is_convertible_v<TargetAsyncInfoTy &, AsyncInfoTy &>,
                 "TargetAsyncInfoTy must be convertible to AsyncInfoTy.");
@@ -154,8 +159,15 @@ targetData(ident_t *Loc, int64_t DeviceId, int32_t ArgNum, void **ArgsBase,
   if (!DeviceOrErr)
     FATAL_MESSAGE(DeviceId, "%s", toString(DeviceOrErr.takeError()).c_str());
 
-  TargetAsyncInfoTy TargetAsyncInfo(*DeviceOrErr);
-  AsyncInfoTy &AsyncInfo = TargetAsyncInfo;
+  // A pseudo-stream outlives this call. Without an encountering task to own
+  // it, the construct is issued synchronously instead.
+  AsyncInfoTy *Stream =
+      StreamKey ? pseudo_stream::get(*DeviceOrErr, StreamKey) : nullptr;
+  std::unique_ptr<TargetAsyncInfoTy> TargetAsyncInfo;
+  if (!Stream)
+    TargetAsyncInfo = std::make_unique<TargetAsyncInfoTy>(*DeviceOrErr);
+  AsyncInfoTy &AsyncInfo =
+      Stream ? *Stream : static_cast<AsyncInfoTy &>(*TargetAsyncInfo);
 
   /// RAII to establish tool anchors before and after data begin / end / update
   OMPT_IF_BUILT(
@@ -198,11 +210,15 @@ targetData(ident_t *Loc, int64_t DeviceId, int32_t ArgNum, void **ArgsBase,
     if (StateInfo && !StateInfo->AttachEntries.empty())
       Rc = processAttachEntries(*DeviceOrErr, *StateInfo, AsyncInfo);
 
-    if (Rc == OFFLOAD_SUCCESS) {
+    if (Rc == OFFLOAD_SUCCESS && !Stream) {
       printSyncInfo(Loc, DeviceId, AsyncInfo);
       Rc = AsyncInfo.synchronize();
     }
   }
+
+  // Leave the stream complete on failure, as __tgt_target_kernel_stream does.
+  if (Rc != OFFLOAD_SUCCESS && Stream)
+    (void)Stream->synchronize();
 
   handleTargetOutcome(Rc == OFFLOAD_SUCCESS, Loc);
 }
@@ -290,6 +306,48 @@ EXTERN void __tgt_target_data_update_nowait_mapper(
       ArgMappers, targetDataUpdate,
       "Updating data within the OpenMP data region with update_nowait_mapper",
       "update");
+}
+
+/// The data constructs 'target enter data', 'target exit data' and
+/// 'target update' issued on the pseudo-stream named \p StreamKey of the
+/// encountering task (see PseudoStream.h), without waiting for them. The
+/// compiler calls these instead of creating a target task for a 'nowait'
+/// construct whose only dependence, depend(inout: x) or depend(out: x), is on a
+/// variable x that no other construct depends on. Other arguments are as for
+/// the corresponding *_mapper entry points.
+EXTERN void __tgt_target_data_begin_stream_mapper(
+    ident_t *Loc, int64_t DeviceId, int32_t ArgNum, void **ArgsBase,
+    void **Args, int64_t *ArgSizes, int64_t *ArgTypes, map_var_info_t *ArgNames,
+    void **ArgMappers, void *StreamKey) {
+  OMPT_IF_BUILT(ReturnAddressSetterRAII RA(__builtin_return_address(0)));
+  targetData<AsyncInfoTy>(
+      Loc, DeviceId, ArgNum, ArgsBase, Args, ArgSizes, ArgTypes, ArgNames,
+      ArgMappers, targetDataBegin,
+      "Entering OpenMP data region with begin_stream_mapper", "begin",
+      StreamKey);
+}
+
+EXTERN void __tgt_target_data_end_stream_mapper(
+    ident_t *Loc, int64_t DeviceId, int32_t ArgNum, void **ArgsBase,
+    void **Args, int64_t *ArgSizes, int64_t *ArgTypes, map_var_info_t *ArgNames,
+    void **ArgMappers, void *StreamKey) {
+  OMPT_IF_BUILT(ReturnAddressSetterRAII RA(__builtin_return_address(0)));
+  targetData<AsyncInfoTy>(Loc, DeviceId, ArgNum, ArgsBase, Args, ArgSizes,
+                          ArgTypes, ArgNames, ArgMappers, targetDataEnd,
+                          "Exiting OpenMP data region with end_stream_mapper",
+                          "end", StreamKey);
+}
+
+EXTERN void __tgt_target_data_update_stream_mapper(
+    ident_t *Loc, int64_t DeviceId, int32_t ArgNum, void **ArgsBase,
+    void **Args, int64_t *ArgSizes, int64_t *ArgTypes, map_var_info_t *ArgNames,
+    void **ArgMappers, void *StreamKey) {
+  OMPT_IF_BUILT(ReturnAddressSetterRAII RA(__builtin_return_address(0)));
+  targetData<AsyncInfoTy>(
+      Loc, DeviceId, ArgNum, ArgsBase, Args, ArgSizes, ArgTypes, ArgNames,
+      ArgMappers, targetDataUpdate,
+      "Updating data within the OpenMP data region with update_stream_mapper",
+      "update", StreamKey);
 }
 
 /// Holds dynamically allocated argument arrays when upgrading old-format
@@ -384,14 +442,14 @@ static KernelArgsTy *upgradeKernelArgs(KernelArgsTy *KernelArgs,
   return KernelArgs;
 }
 
-template <typename TargetAsyncInfoTy>
-static inline int targetKernel(ident_t *Loc, int64_t DeviceId, int32_t NumTeams,
-                               int32_t ThreadLimit, void *HostPtr,
-                               KernelArgsTy *KernelArgs) {
+/// Prepare a kernel launch and pass it to \p Launch with the device and the
+/// (possibly upgraded) kernel arguments, inside the OMPT target region.
+template <typename LaunchFnTy>
+static inline int targetKernelCommon(ident_t *Loc, int64_t DeviceId,
+                                     int32_t NumTeams, int32_t ThreadLimit,
+                                     void *HostPtr, KernelArgsTy *KernelArgs,
+                                     LaunchFnTy &&Launch) {
   assert(PM && "Runtime not initialized");
-  static_assert(std::is_convertible_v<TargetAsyncInfoTy &, AsyncInfoTy &>,
-                "Target AsyncInfoTy must be convertible to AsyncInfoTy.");
-
   ODBG(ODT_Interface) << "Entering target region for device " << DeviceId
                       << " with entry point " << HostPtr;
 
@@ -446,8 +504,7 @@ static inline int targetKernel(ident_t *Loc, int64_t DeviceId, int32_t NumTeams,
   if (!DeviceOrErr)
     FATAL_MESSAGE(DeviceId, "%s", toString(DeviceOrErr.takeError()).c_str());
 
-  TargetAsyncInfoTy TargetAsyncInfo(*DeviceOrErr);
-  AsyncInfoTy &AsyncInfo = TargetAsyncInfo;
+  /// RAII to establish tool anchors before and after target region
   OMPT_IF_BUILT(InterfaceRAII TargetRAII(
                     RegionInterface.getCallbacks<ompt_target>(), DeviceId,
                     /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);
@@ -455,19 +512,35 @@ static inline int targetKernel(ident_t *Loc, int64_t DeviceId, int32_t NumTeams,
                     RegionInterface.getTraceGenerators<ompt_target>(), DeviceId,
                     /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);)
 
-  int Rc = OFFLOAD_SUCCESS;
-  Rc = target(Loc, *DeviceOrErr, HostPtr, *KernelArgs, AsyncInfo);
-  { // required to show synchronization
-    TIMESCOPE_WITH_DETAILS_AND_IDENT("Runtime: synchronize", "", Loc);
-    if (Rc == OFFLOAD_SUCCESS) {
-      printSyncInfo(Loc, DeviceId, AsyncInfo);
-      Rc = AsyncInfo.synchronize();
-    }
+  return Launch(*DeviceOrErr, *KernelArgs);
+}
 
-    handleTargetOutcome(Rc == OFFLOAD_SUCCESS, Loc);
-    assert(Rc == OFFLOAD_SUCCESS && "__tgt_target_kernel unexpected failure!");
-  }
-  return OMP_TGT_SUCCESS;
+template <typename TargetAsyncInfoTy>
+static inline int targetKernel(ident_t *Loc, int64_t DeviceId, int32_t NumTeams,
+                               int32_t ThreadLimit, void *HostPtr,
+                               KernelArgsTy *KernelArgs) {
+  static_assert(std::is_convertible_v<TargetAsyncInfoTy &, AsyncInfoTy &>,
+                "Target AsyncInfoTy must be convertible to AsyncInfoTy.");
+  return targetKernelCommon(
+      Loc, DeviceId, NumTeams, ThreadLimit, HostPtr, KernelArgs,
+      [&](DeviceTy &Device, KernelArgsTy &Args) {
+        TargetAsyncInfoTy TargetAsyncInfo(Device);
+        AsyncInfoTy &AsyncInfo = TargetAsyncInfo;
+
+        int Rc = target(Loc, Device, HostPtr, Args, AsyncInfo);
+        { // required to show synchronization
+          TIMESCOPE_WITH_DETAILS_AND_IDENT("Runtime: synchronize", "", Loc);
+          if (Rc == OFFLOAD_SUCCESS) {
+            printSyncInfo(Loc, Device.DeviceID, AsyncInfo);
+            Rc = AsyncInfo.synchronize();
+          }
+
+          handleTargetOutcome(Rc == OFFLOAD_SUCCESS, Loc);
+          assert(Rc == OFFLOAD_SUCCESS &&
+                 "__tgt_target_kernel unexpected failure!");
+        }
+        return OMP_TGT_SUCCESS;
+      });
 }
 
 /// Implements a kernel entry that executes the target region on the specified
@@ -490,6 +563,64 @@ EXTERN int __tgt_target_kernel(ident_t *Loc, int64_t DeviceId, int32_t NumTeams,
         Loc, DeviceId, NumTeams, ThreadLimit, HostPtr, KernelArgs);
   return targetKernel<AsyncInfoTy>(Loc, DeviceId, NumTeams, ThreadLimit,
                                    HostPtr, KernelArgs);
+}
+
+/// Issue a target region on the pseudo-stream named \p StreamKey of the
+/// encountering task (see PseudoStream.h) and return without waiting for it.
+/// The compiler calls this instead of creating a target task for a 'nowait'
+/// construct whose only dependence, depend(inout: x) or depend(out: x), is on
+/// a variable x that no other construct depends on. Arguments are as for
+/// __tgt_target_kernel. A failure return means the region was not issued and
+/// every earlier region on the stream has completed, so the host fallback may
+/// run at once.
+EXTERN int __tgt_target_kernel_stream(ident_t *Loc, int64_t DeviceId,
+                                      int32_t NumTeams, int32_t ThreadLimit,
+                                      void *HostPtr, KernelArgsTy *KernelArgs,
+                                      void *StreamKey) {
+  OMPT_IF_BUILT(ReturnAddressSetterRAII RA(__builtin_return_address(0)));
+  int Rc = targetKernelCommon(
+      Loc, DeviceId, NumTeams, ThreadLimit, HostPtr, KernelArgs,
+      [&](DeviceTy &Device, KernelArgsTy &Args) {
+        AsyncInfoTy *Stream = pseudo_stream::get(Device, StreamKey);
+        if (!Stream) {
+          // No encountering task to own the work: issue it synchronously.
+          AsyncInfoTy AsyncInfo(Device);
+          int Rc = target(Loc, Device, HostPtr, Args, AsyncInfo);
+          if (Rc == OFFLOAD_SUCCESS)
+            Rc = AsyncInfo.synchronize();
+          handleTargetOutcome(Rc == OFFLOAD_SUCCESS, Loc);
+          return OMP_TGT_SUCCESS;
+        }
+
+        int Rc = target(Loc, Device, HostPtr, Args, *Stream);
+        if (Rc != OFFLOAD_SUCCESS) {
+          (void)Stream->synchronize();
+          handleTargetOutcome(false, Loc);
+        }
+        return OMP_TGT_SUCCESS;
+      });
+  if (Rc != OMP_TGT_SUCCESS)
+    pseudo_stream::wait(StreamKey);
+  return Rc;
+}
+
+/// Complete the work issued on the pseudo-stream named \p StreamKey by the
+/// encountering task: 'taskwait depend(...: x)', or a construct depending on
+/// x that runs on the host.
+EXTERN void __tgt_target_stream_wait(ident_t *Loc, void *StreamKey) {
+  (void)Loc;
+  if (!RTLAlive)
+    return;
+  pseudo_stream::wait(StreamKey);
+}
+
+/// Called by libomp when an explicit task finishes executing, before it
+/// completes: complete and release the task's pseudo-streams.
+EXTERN void __tgt_target_task_finish(int Gtid, void *Task) {
+  (void)Gtid;
+  if (!RTLAlive)
+    return;
+  pseudo_stream::releaseTask(Task);
 }
 
 /// Activates the record replay mechanism.

@@ -24,6 +24,7 @@
 #include "OpenMP/OMPT/Interface.h"
 #include "OpenMP/omp.h"
 #include "Profile.h"
+#include "PseudoStream.h"
 
 #include "llvm/ADT/SmallVector.h"
 
@@ -822,6 +823,7 @@ EXTERN void __tgt_target_sync(ident_t *loc_ref, int gtid, void *current_task,
   }
 
   syncImplicitInterops(gtid, event);
+  llvm::omp::target::pseudo_stream::syncTask(current_task);
 
   RTLOngoingSyncs--;
 }

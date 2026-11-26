@@ -718,6 +718,7 @@ variables is defined below.
 > - `LIBOMPTARGET_MIN_THREADS_FOR_LOW_TRIP_COUNT=<Num> (default: 32)`
 > - `LIBOMPTARGET_REUSE_BLOCKS_FOR_HIGH_TRIP_COUNT=[TRUE/FALSE] (default TRUE)`
 > - `LIBOMPTARGET_TEAMS_REDUCTION_WAVES_PER_CU=<Num> (default: per device)`
+> - `LIBOMPTARGET_PSEUDO_STREAM_MAX_PENDING=<Num> (default 4096)`
 > - `OFFLOAD_TRACK_ALLOCATION_TRACES=[TRUE/FALSE] (default FALSE)`
 > - `OFFLOAD_TRACK_NUM_KERNEL_LAUNCH_TRACES=<Num> (default 0)`
 
@@ -1155,6 +1156,16 @@ are sized this way. The `num_teams` clause sets the number of blocks, and
 `OMP_NUM_TEAMS` caps it. The default on AMDGPU devices is `16`. On other
 devices, the default is `0`: kernels with a cross-team reduction get the same
 number of blocks as other kernels.
+
+#### LIBOMPTARGET_PSEUDO_STREAM_MAX_PENDING
+
+With `-fopenmp-pseudo-streams`, the compiler issues some `nowait` target
+constructs on an in-order device queue owned by the encountering task (a
+pseudo-stream) instead of in target tasks. The runtime keeps some state for
+every construct on a stream until the stream completes, normally at the next
+`taskwait`, end of a `taskgroup` or barrier. This environment variable sets how
+many constructs a stream issues before the runtime completes it anyway, which
+waits for the device to finish them. The default value is `4096`.
 
 #### OFFLOAD_TRACK_ALLOCATION_TRACES
 

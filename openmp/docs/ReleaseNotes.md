@@ -33,6 +33,14 @@ from the [LLVM releases web site](https://llvm.org/releases/).
   on a stream, with system-scope releases where results leave the device
   (`LIBOMPTARGET_AMDGPU_AGENT_SCOPE_FENCES`, default off).
 
+- libomptarget can issue `nowait` target constructs on in-order device queues
+  owned by the encountering task, keyed by an address (pseudo-streams; new entry
+  points `__tgt_target_kernel_stream`,
+  `__tgt_target_data_{begin,end,update}_stream_mapper`,
+  `__tgt_target_stream_wait` and `__tgt_target_task_finish`). Compilers use them
+  with `-fopenmp-pseudo-streams`. `LIBOMPTARGET_PSEUDO_STREAM_MAX_PENDING`
+  bounds the work a stream holds before it is completed.
+
 ### Device Runtime
 
 - Changed the OpenMP DeviceRTL to use 'generic' IR. The

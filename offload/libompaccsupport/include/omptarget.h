@@ -444,6 +444,38 @@ void __tgt_target_data_update_nowait_mapper(
 int __tgt_target_kernel(ident_t *Loc, int64_t DeviceId, int32_t NumTeams,
                         int32_t ThreadLimit, void *HostPtr, KernelArgsTy *Args);
 
+// Pseudo-streams: in-order device queues owned by the encountering task and
+// named by an address, the key (see libomptarget's PseudoStream.h). The
+// compiler issues a 'nowait' construct whose only dependence is on a variable
+// that no other construct depends on through these entry points instead of in
+// a target task. They take the arguments of their non-stream counterparts and
+// the key, and return without waiting. __tgt_target_stream_wait completes one
+// stream; __tgt_target_task_finish, called by libomp, completes and releases
+// the streams of an explicit task that is finishing.
+int __tgt_target_kernel_stream(ident_t *Loc, int64_t DeviceId, int32_t NumTeams,
+                               int32_t ThreadLimit, void *HostPtr,
+                               KernelArgsTy *Args, void *StreamKey);
+void __tgt_target_data_begin_stream_mapper(ident_t *Loc, int64_t DeviceId,
+                                           int32_t ArgNum, void **ArgsBase,
+                                           void **Args, int64_t *ArgSizes,
+                                           int64_t *ArgTypes,
+                                           map_var_info_t *ArgNames,
+                                           void **ArgMappers, void *StreamKey);
+void __tgt_target_data_end_stream_mapper(ident_t *Loc, int64_t DeviceId,
+                                         int32_t ArgNum, void **ArgsBase,
+                                         void **Args, int64_t *ArgSizes,
+                                         int64_t *ArgTypes,
+                                         map_var_info_t *ArgNames,
+                                         void **ArgMappers, void *StreamKey);
+void __tgt_target_data_update_stream_mapper(ident_t *Loc, int64_t DeviceId,
+                                            int32_t ArgNum, void **ArgsBase,
+                                            void **Args, int64_t *ArgSizes,
+                                            int64_t *ArgTypes,
+                                            map_var_info_t *ArgNames,
+                                            void **ArgMappers, void *StreamKey);
+void __tgt_target_stream_wait(ident_t *Loc, void *StreamKey);
+void __tgt_target_task_finish(int Gtid, void *Task);
+
 // Non-blocking synchronization for target nowait regions. This function
 // acquires the asynchronous context from task data of the current task being
 // executed and tries to query for the completion of its operations. If the

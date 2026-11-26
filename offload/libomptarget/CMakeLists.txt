@@ -12,6 +12,7 @@ add_library(omptarget SHARED
 
   src/API.cpp
   src/InteropAPI.cpp
+  src/PseudoStream.cpp
   src/OMPT/Callback.cpp
   src/OMPT/OmptTracing.cpp
   src/OMPT/OmptTracingBuffer.cpp
