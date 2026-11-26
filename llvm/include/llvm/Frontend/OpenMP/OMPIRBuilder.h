@@ -1641,12 +1641,28 @@ public:
     Value *NumDeps; // number of kmp_depend_info entries (used by iterator path)
     Value *DepArray; // kmp_depend_info array (used by iterator path)
 
+    /// If set on a 'nowait' construct, it is issued on the encountering task's
+    /// pseudo-stream named by this address instead of in a target task: an
+    /// in-order device queue the offload runtime keeps for that task and key.
+    /// A frontend may set this when the construct's only dependence is
+    /// depend(inout|out: x) and every other task depending on x is such a
+    /// construct, so that program order among them is the only ordering
+    /// required. The other dependences are then ignored.
+    Value *StreamKey = nullptr;
+
     DependenciesInfo() : Deps(), NumDeps(nullptr), DepArray(nullptr) {}
     DependenciesInfo(SmallVector<DependData> D)
         : Deps(std::move(D)), NumDeps(nullptr), DepArray(nullptr) {}
 
-    bool empty() const { return Deps.empty() && DepArray == nullptr; }
+    bool empty() const {
+      return Deps.empty() && DepArray == nullptr && StreamKey == nullptr;
+    }
   };
+
+  /// Wait for the work issued on the encountering task's pseudo-stream named
+  /// by \p Key (__tgt_target_stream_wait). See DependenciesInfo::StreamKey.
+  LLVM_ABI void emitPseudoStreamWait(const LocationDescription &Loc,
+                                     Value *Key);
 
   /// Store one kmp_depend_info entry at the given \p Entry pointer.
   LLVM_ABI void emitTaskDependency(IRBuilderBase &Builder, Value *Entry,
@@ -2697,12 +2713,12 @@ public:
   /// \param NumThreads Number of threads via the 'thread_limit' clause.
   /// \param HostPtr Pointer to the host-side pointer of the target kernel.
   /// \param KernelArgs Array of arguments to the kernel.
-  LLVM_ABI InsertPointTy emitTargetKernel(const LocationDescription &Loc,
-                                          InsertPointTy AllocaIP,
-                                          Value *&Return, Value *Ident,
-                                          Value *DeviceID, Value *NumTeams,
-                                          Value *NumThreads, Value *HostPtr,
-                                          ArrayRef<Value *> KernelArgs);
+  /// \param StreamKey If set, issue the kernel on the encountering task's
+  ///                  pseudo-stream with this key instead of waiting for it.
+  LLVM_ABI InsertPointTy emitTargetKernel(
+      const LocationDescription &Loc, InsertPointTy AllocaIP, Value *&Return,
+      Value *Ident, Value *DeviceID, Value *NumTeams, Value *NumThreads,
+      Value *HostPtr, ArrayRef<Value *> KernelArgs, Value *StreamKey = nullptr);
 
   /// Generate a flush: a fence on a GPU, and a runtime call otherwise.
   ///
@@ -3012,6 +3028,9 @@ public:
     /// The fallback mechanism for the shared memory.
     omp::OMPDynGroupprivateFallbackType DynCGroupMemFallback =
         omp::OMPDynGroupprivateFallbackType::Abort;
+    /// If set, the kernel is issued on the encountering task's pseudo-stream
+    /// with this key (__tgt_target_kernel_stream) and not waited for.
+    Value *StreamKey = nullptr;
 
     // Constructors for TargetKernelArgs.
     TargetKernelArgs() = default;
@@ -3944,6 +3963,9 @@ public:
   /// \param BodyGenCB Optional Callback to generate the region code.
   /// \param DeviceAddrCB Optional callback to generate code related to
   /// use_device_ptr and use_device_addr.
+  /// \param SrcLocInfo Optional source location identifier.
+  /// \param Dependencies The 'depend' clause of a standalone construct ('target
+  /// enter data', 'target exit data' or 'target update').
   LLVM_ABI InsertPointOrErrorTy createTargetData(
       const LocationDescription &Loc, InsertPointTy AllocaIP,
       InsertPointTy CodeGenIP, ArrayRef<BasicBlock *> DeallocBlocks,
@@ -3954,7 +3976,8 @@ public:
                                         BodyGenTy BodyGenType)>
           BodyGenCB = nullptr,
       function_ref<void(unsigned int, Value *)> DeviceAddrCB = nullptr,
-      Value *SrcLocInfo = nullptr);
+      Value *SrcLocInfo = nullptr,
+      const DependenciesInfo &Dependencies = DependenciesInfo());
 
   using TargetBodyGenCallbackTy = function_ref<InsertPointOrErrorTy(
       InsertPointTy AllocaIP, InsertPointTy CodeGenIP,

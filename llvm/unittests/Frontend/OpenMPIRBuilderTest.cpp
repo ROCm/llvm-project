@@ -6407,6 +6407,73 @@ TEST_F(OpenMPIRBuilderTest, TargetEnterData) {
   EXPECT_FALSE(verifyModule(*M, &errs()));
 }
 
+// A 'nowait' standalone data construct with a pseudo-stream key is issued
+// directly with the stream variant of its runtime function, not in a task.
+TEST_F(OpenMPIRBuilderTest, TargetUpdateStream) {
+  OpenMPIRBuilder OMPBuilder(*M);
+  OMPBuilder.initialize();
+  F->setName("func");
+  IRBuilder<> Builder(BB);
+  OpenMPIRBuilder::LocationDescription Loc({Builder.saveIP(), DL});
+
+  AllocaInst *Val1 =
+      Builder.CreateAlloca(Builder.getInt32Ty(), Builder.getInt64(1));
+  AllocaInst *Key =
+      Builder.CreateAlloca(Builder.getInt32Ty(), Builder.getInt64(1));
+
+  IRBuilder<>::InsertPoint AllocaIP(F->getEntryBlock().getFirstInsertionPt());
+
+  llvm::OpenMPIRBuilder::MapInfosTy CombinedInfo;
+  using InsertPointTy = OpenMPIRBuilder::InsertPointTy;
+  auto GenMapInfoCB =
+      [&](InsertPointTy codeGenIP) -> llvm::OpenMPIRBuilder::MapInfosTy & {
+    Builder.restoreIP(codeGenIP);
+    CombinedInfo.BasePointers.emplace_back(Val1);
+    CombinedInfo.Pointers.emplace_back(Val1);
+    CombinedInfo.DevicePointers.emplace_back(
+        llvm::OpenMPIRBuilder::DeviceInfoTy::None);
+    CombinedInfo.Sizes.emplace_back(Builder.getInt64(4));
+    CombinedInfo.Types.emplace_back(llvm::omp::OpenMPOffloadMappingFlags(2));
+    uint32_t Temp;
+    CombinedInfo.Names.emplace_back(
+        OMPBuilder.getOrCreateSrcLocStr("unknown", Temp));
+    return CombinedInfo;
+  };
+
+  auto CustomMapperCB = [&](unsigned int I) { return nullptr; };
+  llvm::OpenMPIRBuilder::TargetDataInfo Info(
+      /*RequiresDevicePointerInfo=*/false,
+      /*SeparateBeginEndCalls=*/true);
+  Info.HasNoWait = true;
+
+  OpenMPIRBuilder::DependenciesInfo Dependencies;
+  Dependencies.StreamKey = Key;
+
+  OMPBuilder.Config.setIsGPU(false);
+
+  llvm::omp::RuntimeFunction RTLFunc =
+      OMPRTL___tgt_target_data_update_nowait_mapper;
+  ASSERT_EXPECTED_INIT(
+      OpenMPIRBuilder::InsertPointTy, AfterIP,
+      OMPBuilder.createTargetData(
+          Loc, AllocaIP, Builder.saveIP(), {}, Builder.getInt64(-1),
+          /*IfCond=*/nullptr, Info, GenMapInfoCB, CustomMapperCB, &RTLFunc,
+          /*BodyGenCB=*/nullptr, /*DeviceAddrCB=*/nullptr,
+          /*SrcLocInfo=*/nullptr, Dependencies));
+  Builder.restoreIP(AfterIP);
+
+  CallInst *TargetDataCall = dyn_cast<CallInst>(&BB->back());
+  ASSERT_NE(TargetDataCall, nullptr);
+  EXPECT_EQ(TargetDataCall->getCalledFunction()->getName(),
+            "__tgt_target_data_update_stream_mapper");
+  EXPECT_EQ(TargetDataCall->arg_size(), 10U);
+  EXPECT_EQ(TargetDataCall->getArgOperand(9), Key);
+  EXPECT_EQ(M->getFunction("__kmpc_omp_target_task_alloc"), nullptr);
+
+  Builder.CreateRetVoid();
+  EXPECT_FALSE(verifyModule(*M, &errs()));
+}
+
 TEST_F(OpenMPIRBuilderTest, TargetExitData) {
   OpenMPIRBuilder OMPBuilder(*M);
   OMPBuilder.initialize();

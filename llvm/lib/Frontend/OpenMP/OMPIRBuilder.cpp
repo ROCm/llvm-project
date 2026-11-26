@@ -1577,7 +1577,7 @@ OpenMPIRBuilder::createCancellationPoint(const LocationDescription &Loc,
 OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::emitTargetKernel(
     const LocationDescription &Loc, InsertPointTy AllocaIP, Value *&Return,
     Value *Ident, Value *DeviceID, Value *NumTeams, Value *NumThreads,
-    Value *HostPtr, ArrayRef<Value *> KernelArgs) {
+    Value *HostPtr, ArrayRef<Value *> KernelArgs, Value *StreamKey) {
   if (!updateToLocation(Loc))
     return Loc.IP;
 
@@ -1597,9 +1597,16 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::emitTargetKernel(
   SmallVector<Value *> OffloadingArgs{Ident,      DeviceID, NumTeams,
                                       NumThreads, HostPtr,  KernelArgsPtr};
 
-  Return = createRuntimeFunctionCall(
-      getOrCreateRuntimeFunction(M, OMPRTL___tgt_target_kernel),
-      OffloadingArgs);
+  if (StreamKey) {
+    OffloadingArgs.push_back(StreamKey);
+    Return = createRuntimeFunctionCall(
+        getOrCreateRuntimeFunction(M, OMPRTL___tgt_target_kernel_stream),
+        OffloadingArgs);
+  } else {
+    Return = createRuntimeFunctionCall(
+        getOrCreateRuntimeFunction(M, OMPRTL___tgt_target_kernel),
+        OffloadingArgs);
+  }
 
   return Builder.saveIP();
 }
@@ -1646,7 +1653,7 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::emitKernelLaunch(
   // Check the error code and execute the host version if required.
   Builder.restoreIP(emitTargetKernel(
       Builder, AllocaIP, Return, RTLoc, DeviceID, Args.NumTeams.front(),
-      Args.NumThreads.front(), OutlinedFnID, ArgsVector));
+      Args.NumThreads.front(), OutlinedFnID, ArgsVector, Args.StreamKey));
 
   BasicBlock *OffloadFailedBlock =
       BasicBlock::Create(Builder.getContext(), "omp_offload.failed");
@@ -9116,7 +9123,8 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createTargetData(
     function_ref<InsertPointOrErrorTy(InsertPointTy CodeGenIP,
                                       BodyGenTy BodyGenType)>
         BodyGenCB,
-    function_ref<void(unsigned int, Value *)> DeviceAddrCB, Value *SrcLocInfo) {
+    function_ref<void(unsigned int, Value *)> DeviceAddrCB, Value *SrcLocInfo,
+    const DependenciesInfo &Dependencies) {
   if (!updateToLocation(Loc))
     return InsertPointTy();
 
@@ -9158,6 +9166,31 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createTargetData(
     if (IsStandAlone) {
       assert(MapperFunc && "MapperFunc missing for standalone target data");
 
+      // A pseudo-stream construct is issued directly on the stream.
+      if (Info.HasNoWait && Dependencies.StreamKey) {
+        omp::RuntimeFunction StreamFunc;
+        switch (*MapperFunc) {
+        case omp::OMPRTL___tgt_target_data_begin_mapper:
+        case omp::OMPRTL___tgt_target_data_begin_nowait_mapper:
+          StreamFunc = omp::OMPRTL___tgt_target_data_begin_stream_mapper;
+          break;
+        case omp::OMPRTL___tgt_target_data_end_mapper:
+        case omp::OMPRTL___tgt_target_data_end_nowait_mapper:
+          StreamFunc = omp::OMPRTL___tgt_target_data_end_stream_mapper;
+          break;
+        case omp::OMPRTL___tgt_target_data_update_mapper:
+        case omp::OMPRTL___tgt_target_data_update_nowait_mapper:
+          StreamFunc = omp::OMPRTL___tgt_target_data_update_stream_mapper;
+          break;
+        default:
+          llvm_unreachable("unexpected standalone target data function");
+        }
+        OffloadingArgs.push_back(Dependencies.StreamKey);
+        createRuntimeFunctionCall(getOrCreateRuntimeFunctionPtr(StreamFunc),
+                                  OffloadingArgs);
+        return Error::success();
+      }
+
       auto TaskBodyCB = [&](Value *, Value *,
                             IRBuilderBase::InsertPoint) -> Error {
         if (Info.HasNoWait) {
@@ -9180,13 +9213,13 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createTargetData(
         return Error::success();
       };
 
-      bool RequiresOuterTargetTask = Info.HasNoWait;
+      bool RequiresOuterTargetTask = Info.HasNoWait || !Dependencies.empty();
       if (!RequiresOuterTargetTask)
         cantFail(TaskBodyCB(/*DeviceID=*/nullptr, /*RTLoc=*/nullptr,
                             /*TargetTaskAllocaIP=*/{}));
       else
         cantFail(emitTargetTask(TaskBodyCB, DeviceID, SrcLocInfo, AllocaIP,
-                                /*Dependencies=*/{}, RTArgs, Info.HasNoWait));
+                                Dependencies, RTArgs, Info.HasNoWait));
     } else {
       Function *BeginMapperFunc = getOrCreateRuntimeFunctionPtr(
           omp::OMPRTL___tgt_target_data_begin_mapper);
@@ -10284,6 +10317,18 @@ Error OpenMPIRBuilder::emitOffloadingArraysAndArgs(
   return Error::success();
 }
 
+void OpenMPIRBuilder::emitPseudoStreamWait(const LocationDescription &Loc,
+                                           Value *Key) {
+  if (!updateToLocation(Loc))
+    return;
+  uint32_t SrcLocStrSize;
+  Constant *SrcLocStr = getOrCreateSrcLocStr(Loc, SrcLocStrSize);
+  Value *Ident = getOrCreateIdent(SrcLocStr, SrcLocStrSize);
+  createRuntimeFunctionCall(
+      getOrCreateRuntimeFunction(M, OMPRTL___tgt_target_stream_wait),
+      {Ident, Key});
+}
+
 static Error emitTargetCall(
     OpenMPIRBuilder &OMPBuilder, IRBuilderBase &Builder, Value *RTLocOverride,
     OpenMPIRBuilder::InsertPointTy AllocaIP,
@@ -10310,8 +10355,10 @@ static Error emitTargetCall(
     return Builder.saveIP();
   };
 
+  // A pseudo-stream construct is issued directly, without the target task.
+  Value *StreamKey = HasNoWait ? Dependencies.StreamKey : nullptr;
   bool HasDependencies = !Dependencies.empty();
-  bool RequiresOuterTargetTask = HasNoWait || HasDependencies;
+  bool RequiresOuterTargetTask = !StreamKey && (HasNoWait || HasDependencies);
 
   OpenMPIRBuilder::TargetKernelArgs KArgs;
 
@@ -10361,6 +10408,12 @@ static Error emitTargetCall(
         return OMPBuilder.emitTargetTask(TaskBodyCB, /*DeviceID=*/nullptr,
                                          /*RTLoc=*/nullptr, AllocaIP,
                                          Dependencies, EmptyRTArgs, HasNoWait);
+      }
+      // The host version runs now, after the stream's earlier work.
+      if (StreamKey) {
+        Builder.restoreIP(CodeGenIP);
+        OMPBuilder.emitPseudoStreamWait(Builder, StreamKey);
+        return EmitTargetCallFallbackCB(Builder.saveIP());
       }
       return EmitTargetCallFallbackCB(CodeGenIP);
     }());
@@ -10448,6 +10501,9 @@ static Error emitTargetCall(
         NumTargetItems, RTArgs, TripCount, NumTeamsC, NumThreadsC, DynCGroupMem,
         HasNoWait, /*StrictBlocks=*/false, /*StrictThreads=*/false,
         DynCGroupMemFallback);
+    // On failure the runtime has completed the stream, so the fallback runs
+    // in order.
+    KArgs.StreamKey = StreamKey;
 
     // Assume no error was returned because TaskBodyCB and
     // EmitTargetCallFallbackCB don't produce any.
