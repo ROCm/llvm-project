@@ -516,11 +516,13 @@ def OffloadModuleInterface : OpInterface<"OffloadModuleInterface"> {
             "bool":$assumeNoThreadState,
             "bool":$assumeNoNestedParallelism,
             "uint32_t":$openmpDeviceVersion,
-            "bool":$noGPULib), [{}], [{
+            "bool":$noGPULib,
+            "bool":$pseudoStreams), [{}], [{
         $_op->setDiscardableAttr(("omp." + mlir::omp::FlagsAttr::getMnemonic()).str(),
                   mlir::omp::FlagsAttr::get($_op->getContext(), debugKind,
                       assumeTeamsOversubscription, assumeThreadsOversubscription,
-                      assumeNoThreadState, assumeNoNestedParallelism, noGPULib, openmpDeviceVersion));
+                      assumeNoThreadState, assumeNoNestedParallelism, noGPULib, openmpDeviceVersion,
+                      pseudoStreams));
       }]>,
     InterfaceMethod<
       /*description=*/[{

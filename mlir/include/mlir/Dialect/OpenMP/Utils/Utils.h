@@ -57,6 +57,8 @@ struct OffloadModuleOpts {
   std::string hostIRFile = {};
   std::vector<llvm::Triple> targetTriples = {};
   bool noGPULib = false;
+  /// Issue eligible 'nowait' target constructs on pseudo-streams.
+  bool pseudoStreams = false;
 };
 
 /// Sets OpenMP offload module interface attributes on a ModuleOp, shared

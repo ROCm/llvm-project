@@ -27,11 +27,11 @@ void mlir::omp::setOffloadModuleInterfaceAttributes(
     if (opts.forceUSM)
       offloadMod.setRequires(offloadMod.getRequires() |
                              ClauseRequires::unified_shared_memory);
-    offloadMod.setFlags(opts.targetDebugKind, opts.assumeTeamsOversubscription,
-                        opts.assumeThreadsOversubscription,
-                        opts.assumeNoThreadState,
-                        opts.assumeNoNestedParallelism,
-                        opts.openMPDeviceVersion, opts.noGPULib);
+    offloadMod.setFlags(
+        opts.targetDebugKind, opts.assumeTeamsOversubscription,
+        opts.assumeThreadsOversubscription, opts.assumeNoThreadState,
+        opts.assumeNoNestedParallelism, opts.openMPDeviceVersion, opts.noGPULib,
+        opts.pseudoStreams);
     if (opts.isTargetDevice && !opts.hostIRFile.empty())
       offloadMod.setHostIRFilePath(opts.hostIRFile);
 

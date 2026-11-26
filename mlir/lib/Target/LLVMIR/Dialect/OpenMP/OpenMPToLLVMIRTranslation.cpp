@@ -4982,6 +4982,152 @@ convertOmpInteropUseOp(omp::InteropUseOp useOp, llvm::IRBuilderBase &builder,
   return success();
 }
 
+/// Whether pseudo-streams are enabled for the module containing \p op (the
+/// pseudo_streams flag of omp.flags, set by -fopenmp-pseudo-streams).
+static bool pseudoStreamsEnabled(Operation *op) {
+  auto module = op->getParentOfType<ModuleOp>();
+  auto flags = module ? dyn_cast_if_present<omp::FlagsAttr>(
+                            module->getDiscardableAttr("omp.flags"))
+                      : omp::FlagsAttr();
+  return flags && flags.getPseudoStreams();
+}
+
+/// If \p op is a 'nowait' omp.target, omp.target_enter_data,
+/// omp.target_exit_data or omp.target_update that needs a target task only for
+/// 'nowait' and a single depend(inout|out: x), return x, else a null value.
+static Value getPseudoStreamDependVar(Operation *op) {
+  auto getVar = [](auto op) -> Value {
+    if (!op.getNowait() || !op.getDependIterated().empty() ||
+        op.getDependVars().size() != 1)
+      return {};
+    auto kind =
+        cast<omp::ClauseTaskDependAttr>(op.getDependKinds()->getValue().front())
+            .getValue();
+    if (kind != omp::ClauseTaskDepend::taskdependinout &&
+        kind != omp::ClauseTaskDepend::taskdependout)
+      return {};
+    return op.getDependVars().front();
+  };
+  return llvm::TypeSwitch<Operation *, Value>(op)
+      .Case([&](omp::TargetOp targetOp) -> Value {
+        if (!targetOp.getInReductionVars().empty())
+          return {};
+        return getVar(targetOp);
+      })
+      .Case<omp::TargetEnterDataOp, omp::TargetExitDataOp, omp::TargetUpdateOp>(
+          [&](auto op) { return getVar(op); })
+      .Default([](Operation *) { return Value(); });
+}
+
+/// Whether every use of \p var is a pseudo-stream use: the only dependence of
+/// a construct for which getPseudoStreamDependVar returns it, a dependence of
+/// an omp.taskwait without 'nowait', or a debug intrinsic. Flang maps a depend
+/// variable into the target region implicitly; such a map is not a use if the
+/// region never reads it (it may still describe it to the debugger). With
+/// \p elementKeys, \p var is a local array and an element address whose own
+/// uses are all pseudo-stream uses is a pseudo-stream use too: each element
+/// names its own stream.
+static bool hasOnlyPseudoStreamUses(Value var, bool elementKeys = false) {
+  auto isDebugUse = [](Operation *user) {
+    return isa<LLVM::DbgDeclareOp, LLVM::DbgValueOp>(user);
+  };
+  auto isUnusedTargetMap = [&](Value mapVal) {
+    for (OpOperand &mapUse : mapVal.getUses()) {
+      auto targetOp = dyn_cast<omp::TargetOp>(mapUse.getOwner());
+      if (!targetOp)
+        return false;
+      auto iface = cast<omp::BlockArgOpenMPOpInterface>(*targetOp);
+      bool found = false;
+      for (auto [mapVar, blockArg] :
+           llvm::zip_equal(targetOp.getMapVars(), iface.getMapBlockArgs()))
+        if (mapVar == mapVal) {
+          if (!llvm::all_of(blockArg.getUsers(), isDebugUse))
+            return false;
+          found = true;
+        }
+      if (!found)
+        return false;
+    }
+    return true;
+  };
+
+  for (OpOperand &use : var.getUses()) {
+    Operation *user = use.getOwner();
+    if (isa<omp::TargetOp, omp::TargetEnterDataOp, omp::TargetExitDataOp,
+            omp::TargetUpdateOp>(user)) {
+      // The only operand naming var must be the single dependence.
+      if (getPseudoStreamDependVar(user) != var ||
+          llvm::count(user->getOperands(), var) != 1)
+        return false;
+      continue;
+    }
+    if (auto taskwaitOp = dyn_cast<omp::TaskwaitOp>(user)) {
+      if (taskwaitOp.getNowait() || !taskwaitOp.getDependIterated().empty())
+        return false;
+      continue;
+    }
+    if (auto gepOp = dyn_cast<LLVM::GEPOp>(user)) {
+      if (!elementKeys || gepOp.getBase() != var ||
+          !hasOnlyPseudoStreamUses(gepOp.getResult()))
+        return false;
+      continue;
+    }
+    if (auto mapOp = dyn_cast<omp::MapInfoOp>(user)) {
+      if (mapOp.getVarPtr() != var || mapOp.getVarPtrPtr() ||
+          !mapOp.getMembers().empty() || !mapOp.getBounds().empty() ||
+          !isUnusedTargetMap(mapOp.getResult()))
+        return false;
+      continue;
+    }
+    if (isDebugUse(user))
+      continue;
+    return false;
+  }
+  return true;
+}
+
+/// Whether \p var names a pseudo-stream, so that the constructs depending on
+/// it can be issued on the encountering task's in-order device queue keyed by
+/// its address instead of in target tasks (see
+/// llvm::OpenMPIRBuilder::DependenciesInfo::StreamKey). It must be a local
+/// variable (an llvm.alloca), or a global with internal or private linkage
+/// (a Fortran SAVE variable), that only pseudo-stream uses name: then every
+/// task depending on it is one of these constructs, ordered only by program
+/// order among themselves.
+static bool isPseudoStreamVar(Value var) {
+  Operation *def = var.getDefiningOp();
+  if (!def || !pseudoStreamsEnabled(def))
+    return false;
+  if (isa<LLVM::AllocaOp>(def))
+    return hasOnlyPseudoStreamUses(var, /*elementKeys=*/true);
+  // An element of a local array.
+  if (auto gepOp = dyn_cast<LLVM::GEPOp>(def))
+    return gepOp.getBase().getDefiningOp<LLVM::AllocaOp>() &&
+           hasOnlyPseudoStreamUses(gepOp.getBase(), /*elementKeys=*/true);
+
+  auto addressOf = dyn_cast<LLVM::AddressOfOp>(def);
+  if (!addressOf)
+    return false;
+  auto module = def->getParentOfType<ModuleOp>();
+  auto global = dyn_cast_if_present<LLVM::GlobalOp>(
+      SymbolTable::lookupSymbolIn(module, addressOf.getGlobalNameAttr()));
+  if (!global || (global.getLinkage() != LLVM::Linkage::Internal &&
+                  global.getLinkage() != LLVM::Linkage::Private))
+    return false;
+  // Every reference to the global in the module must be an address whose
+  // uses are all pseudo-stream uses.
+  std::optional<SymbolTable::UseRange> uses =
+      SymbolTable::getSymbolUses(global, module);
+  if (!uses)
+    return false;
+  for (const SymbolTable::SymbolUse &use : *uses) {
+    auto useAddressOf = dyn_cast<LLVM::AddressOfOp>(use.getUser());
+    if (!useAddressOf || !hasOnlyPseudoStreamUses(useAddressOf.getResult()))
+      return false;
+  }
+  return true;
+}
+
 static LogicalResult
 convertOmpTaskwaitOp(omp::TaskwaitOp twOp, llvm::IRBuilderBase &builder,
                      LLVM::ModuleTranslation &moduleTranslation) {
@@ -4994,6 +5140,15 @@ convertOmpTaskwaitOp(omp::TaskwaitOp twOp, llvm::IRBuilderBase &builder,
           twOp.getDependIteratedKinds(), builder, moduleTranslation, dds))) {
     return failure();
   }
+
+  // Work on a pseudo-stream is not a task, so the dependences below do not
+  // wait for it.
+  if (!twOp.getNowait())
+    for (Value dependVar : twOp.getDependVars())
+      if (isPseudoStreamVar(dependVar))
+        getOpenMPBuilder(moduleTranslation)
+            ->emitPseudoStreamWait(builder,
+                                   moduleTranslation.lookupValue(dependVar));
 
   getOpenMPBuilder(moduleTranslation)
       ->createTaskwait(builder, dds, twOp.getNowait());
@@ -9349,6 +9504,9 @@ convertOmpTargetData(Operation *op, llvm::IRBuilderBase &builder,
 
   if (failed(result))
     return failure();
+  if (Value streamVar = getPseudoStreamDependVar(op))
+    if (isPseudoStreamVar(streamVar))
+      dds.StreamKey = moduleTranslation.lookupValue(streamVar);
   // Pretend we have IF(false) if we're not doing offload.
   if (!isOffloadEntry)
     ifCond = builder.getFalse();
@@ -10701,6 +10859,10 @@ convertOmpTarget(Operation &opInst, llvm::IRBuilderBase &builder,
           targetOp.getDependIterated(), targetOp.getDependIteratedKinds(),
           builder, moduleTranslation, dependencies)))
     return failure();
+  if (!ompBuilder->Config.isTargetDevice())
+    if (Value streamVar = getPseudoStreamDependVar(targetOp))
+      if (isPseudoStreamVar(streamVar))
+        dependencies.StreamKey = moduleTranslation.lookupValue(streamVar);
 
   llvm::OpenMPIRBuilder::LocationDescription ompLoc(builder);
 
