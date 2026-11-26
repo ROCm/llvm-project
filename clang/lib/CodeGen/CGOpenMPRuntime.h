@@ -307,6 +307,10 @@ public:
 
   llvm::OpenMPIRBuilder &getOMPBuilder() { return OMPBuilder; }
 
+private:
+  /// Cache for isPseudoStreamVar().
+  llvm::DenseMap<const VarDecl *, bool> PseudoStreamVars;
+
 protected:
   CodeGenModule &CGM;
 
@@ -1438,6 +1442,26 @@ public:
   /// non-closure function if \a FD is a closure, otherwise \a FD itself;
   /// constructors and destructors use their complete variant.
   StringRef getTargetRegionParentName(const FunctionDecl *FD) const;
+
+  /// If the target directive or standalone target data directive \p D can be
+  /// issued on a pseudo-stream instead of in a target task, return the depend
+  /// item naming the stream, else null. See isPseudoStreamVar().
+  const Expr *getPseudoStreamKey(const OMPExecutableDirective &D);
+
+  /// Whether \p VD names a pseudo-stream (with -fopenmp-pseudo-streams): a
+  /// local variable or function-local static whose every use in its scope is
+  /// either the only dependence, depend(inout|out: VD), of a 'nowait' target
+  /// directive or standalone target data directive that would otherwise need
+  /// a target task only for those two clauses, or a dependence of a
+  /// 'taskwait'. Every task that depends on it is then one of those
+  /// directives, ordered only by program order among themselves, so they can
+  /// be issued directly on an in-order device queue owned by the encountering
+  /// task (__tgt_target_kernel_stream and friends).
+  bool isPseudoStreamVar(const VarDecl *VD);
+
+  /// Wait for the work issued on the pseudo-stream named by \p Key.
+  void emitPseudoStreamWait(CodeGenFunction &CGF, SourceLocation Loc,
+                            const Expr *Key);
 
   /// Emit the target offloading code associated with \a D. The emitted
   /// code attempts offloading the execution to the device, an the event of

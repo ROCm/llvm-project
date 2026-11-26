@@ -6365,6 +6365,18 @@ void CodeGenFunction::EmitOMPTaskwaitDirective(const OMPTaskwaitDirective &S) {
   // Build list of dependences
   buildDependences(S, Data);
   Data.HasNowaitClause = S.hasClausesOfKind<OMPNowaitClause>();
+  // Work on a pseudo-stream is not a task, so the dependences below do not
+  // wait for it.
+  if (!Data.HasNowaitClause)
+    for (const auto *C : S.getClausesOfKind<OMPDependClause>())
+      if (!C->getModifier())
+        for (const Expr *Item : C->varlist())
+          if (const auto *DRE =
+                  dyn_cast<DeclRefExpr>(Item->IgnoreParenImpCasts()))
+            if (const auto *VD = dyn_cast<VarDecl>(DRE->getDecl()))
+              if (CGM.getOpenMPRuntime().isPseudoStreamVar(VD))
+                CGM.getOpenMPRuntime().emitPseudoStreamWait(
+                    *this, S.getBeginLoc(), Item);
   CGM.getOpenMPRuntime().emitTaskwaitCall(*this, S.getBeginLoc(), Data);
 }
 

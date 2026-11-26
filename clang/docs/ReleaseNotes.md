@@ -425,6 +425,11 @@ documentation](CIR/index.md) for more information regarding ClangIR's status and
 
 ### New Compiler Flags
 
+- Added `-fopenmp-pseudo-streams`, which issues a `nowait` target construct whose
+  only dependence is on a local variable used for nothing else on an in-order
+  device queue, without a target task. See the
+  [OpenMP support](OpenMPSupport.md) page.
+
 - Added `-fpch-base-dir-is-cwd` to serialize precompiled header input paths
   relative to the current working directory. Paths resolve against the
   consumer's working directory when loading the PCH, allowing a build tree

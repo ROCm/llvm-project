@@ -7289,6 +7289,10 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
                        options::OPT_fno_openmp_optimistic_collapse,
                        /*Default=*/false))
         CmdArgs.push_back("-fopenmp-optimistic-collapse");
+      if (Args.hasFlag(options::OPT_fopenmp_pseudo_streams,
+                       options::OPT_fno_openmp_pseudo_streams,
+                       /*Default=*/false))
+        CmdArgs.push_back("-fopenmp-pseudo-streams");
 
       if (isTargetFastUsed(Args)) {
         if (!Args.hasArg(options::OPT_O_Group))

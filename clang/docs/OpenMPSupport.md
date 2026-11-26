@@ -84,6 +84,45 @@ between the threads in the parallel regions. Often, the optimizer is able to
 reduce the cost of `Generic` mode to the level of `Cuda` mode, but the flag,
 as well as other assumption flags, can be used for tuning.
 
+### Issuing `nowait` target constructs on in-order device queues
+
+A common pattern orders a sequence of `nowait` target constructs through a
+dependence on a variable that serves no other purpose, then waits for them:
+
+```c
+int dummy;
+#pragma omp target teams loop nowait depend(inout: dummy)
+for (...) ...
+#pragma omp target teams loop nowait depend(inout: dummy)
+for (...) ...
+#pragma omp taskwait
+```
+
+Each construct is a target task, and the runtime orders the tasks through their
+dependences. With `-fopenmp-pseudo-streams`, Clang instead issues such
+constructs directly on an in-order device queue that the encountering task owns,
+named by the variable's address (a pseudo-stream). This removes the target task,
+the dependence tracking and a completion round trip through the host for each
+construct. A construct qualifies when:
+
+- it is a target construct or a `target enter data`, `target exit data` or
+  `target update` construct, with `nowait`, and with no `in_reduction` clause
+  and no `thread_limit` clause that needs the target task;
+- its only dependence is `depend(inout: x)` or `depend(out: x)`, without an
+  iterator;
+- `x` is a local variable or a function-local `static` variable, and every
+  reference to `x` in the function that declares it is such a dependence or a
+  dependence of a `taskwait` without `nowait`.
+
+No other task can then depend on `x`, so program order among these constructs
+is the only ordering required, which the queue provides. The work belongs to
+the encountering task, and it completes at every point that would complete a
+child task: `taskwait` (with or without `depend`), the end of a `taskgroup`,
+barriers, and the end of the task. A construct that runs on the host, for
+example with an `if` clause that evaluates to false, first waits for the queue.
+OMPT tools see the target region and data callbacks of such a construct, but no
+target task.
+
 ### Features not supported or with limited support for Cuda devices
 
 - Cancellation constructs are not supported.

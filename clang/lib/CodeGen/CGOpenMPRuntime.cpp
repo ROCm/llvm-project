@@ -22,6 +22,7 @@
 #include "clang/AST/Attr.h"
 #include "clang/AST/Decl.h"
 #include "clang/AST/OpenMPClause.h"
+#include "clang/AST/RecursiveASTVisitor.h"
 #include "clang/AST/StmtOpenMP.h"
 #include "clang/AST/StmtVisitor.h"
 #include "clang/Basic/DiagnosticFrontend.h"
@@ -11324,11 +11325,173 @@ emitClauseForBareTargetDirective(CodeGenFunction &CGF,
   }
 }
 
+/// The variable named by \p E if it can name a pseudo-stream: a local variable
+/// or function-local static of the scope it is declared in, not a parameter or
+/// reference, so that only code in that scope can name it.
+static const VarDecl *getPseudoStreamVarCandidate(const Expr *E) {
+  const auto *DRE = dyn_cast<DeclRefExpr>(E->IgnoreParenImpCasts());
+  if (!DRE)
+    return nullptr;
+  const auto *VD = dyn_cast<VarDecl>(DRE->getDecl());
+  if (!VD || !(VD->hasLocalStorage() || VD->isStaticLocal()) ||
+      isa<ParmVarDecl>(VD) || VD->getType()->isReferenceType() ||
+      VD->hasAttr<BlocksAttr>())
+    return nullptr;
+  return VD->getCanonicalDecl();
+}
+
+/// If \p D is a target directive or standalone target data directive that
+/// needs a target task only for 'nowait' and a single depend(inout|out: x)
+/// item, return that item, else null.
+static const Expr *getPseudoStreamDependItem(const OMPExecutableDirective &D,
+                                             const ASTContext &Ctx) {
+  const LangOptions &LangOpts = Ctx.getLangOpts();
+  OpenMPDirectiveKind DKind = D.getDirectiveKind();
+  if (!isOpenMPTargetExecutionDirective(DKind) &&
+      DKind != OMPD_target_enter_data && DKind != OMPD_target_exit_data &&
+      DKind != OMPD_target_update)
+    return nullptr;
+
+  const auto *Nowait = D.getSingleClause<OMPNowaitClause>();
+  if (!Nowait)
+    return nullptr;
+  if (const Expr *Cond = Nowait->getCondition()) {
+    bool Value;
+    if (Cond->isValueDependent() ||
+        !Cond->EvaluateAsBooleanCondition(Value, Ctx) || !Value)
+      return nullptr;
+  }
+
+  // Anything else that needs the task keeps it.
+  if (D.hasClausesOfKind<OMPInReductionClause>() ||
+      (LangOpts.OpenMP >= 51 && needsTaskBasedThreadLimit(DKind) &&
+       D.hasClausesOfKind<OMPThreadLimitClause>()))
+    return nullptr;
+
+  auto Depends = D.getClausesOfKind<OMPDependClause>();
+  auto It = Depends.begin();
+  if (It == Depends.end())
+    return nullptr;
+  const OMPDependClause *C = *It;
+  if (++It != Depends.end())
+    return nullptr;
+  if ((C->getDependencyKind() != OMPC_DEPEND_inout &&
+       C->getDependencyKind() != OMPC_DEPEND_out) ||
+      C->getModifier() || C->varlist_size() != 1)
+    return nullptr;
+  return *C->varlist_begin();
+}
+
+namespace {
+/// Counts the references to a variable in a scope, and how many of them are
+/// pseudo-stream uses (see CGOpenMPRuntime::isPseudoStreamVar).
+class PseudoStreamUseCounter
+    : public RecursiveASTVisitor<PseudoStreamUseCounter> {
+  const VarDecl *VD;
+  const ASTContext &Ctx;
+
+  bool namesVar(const Expr *E) const {
+    return getPseudoStreamVarCandidate(E) == VD;
+  }
+
+public:
+  unsigned Refs = 0;
+  unsigned StreamUses = 0;
+
+  PseudoStreamUseCounter(const VarDecl *VD, const ASTContext &Ctx)
+      : VD(VD), Ctx(Ctx) {}
+
+  bool shouldVisitImplicitCode() const { return true; }
+
+  // A region outlined by a directive refers to the variables it captures
+  // twice: in its body, which is traversed, and in the capture initializers,
+  // which are not uses of their own. Skip the latter, or a variable used
+  // inside 'target data' or 'parallel' would never qualify. Lambda captures
+  // are still counted: a lambda can carry the variable elsewhere.
+  bool TraverseCapturedStmt(CapturedStmt *S) {
+    return TraverseDecl(S->getCapturedDecl());
+  }
+
+  bool VisitDeclRefExpr(DeclRefExpr *E) {
+    if (E->getDecl()->getCanonicalDecl() == VD)
+      ++Refs;
+    return true;
+  }
+
+  bool VisitOMPExecutableDirective(OMPExecutableDirective *D) {
+    if (const Expr *Item = getPseudoStreamDependItem(*D, Ctx)) {
+      if (namesVar(Item))
+        ++StreamUses;
+      return true;
+    }
+    // A taskwait waits for the stream. With 'nowait' it would be a task.
+    if (isa<OMPTaskwaitDirective>(D) && !D->hasClausesOfKind<OMPNowaitClause>())
+      for (const auto *C : D->getClausesOfKind<OMPDependClause>())
+        if (!C->getModifier())
+          for (const Expr *Item : C->varlist())
+            if (namesVar(Item))
+              ++StreamUses;
+    return true;
+  }
+};
+} // namespace
+
+bool CGOpenMPRuntime::isPseudoStreamVar(const VarDecl *VD) {
+  if (!CGM.getLangOpts().OpenMPPseudoStreams ||
+      CGM.getLangOpts().OpenMPIsTargetDevice)
+    return false;
+  VD = VD->getCanonicalDecl();
+  auto [It, Inserted] = PseudoStreamVars.try_emplace(VD, false);
+  if (!Inserted)
+    return It->second;
+
+  // A local variable, or a static one, can only be named in the scope it is
+  // declared in. That includes lambdas and local classes in the scope, which
+  // name a static local without capturing it; the traversal below visits
+  // them.
+  const auto *Scope = dyn_cast<Decl>(VD->getDeclContext());
+  Stmt *Body = Scope ? Scope->getBody() : nullptr;
+  if (!Body)
+    return false;
+
+  PseudoStreamUseCounter Counter(VD, CGM.getContext());
+  Counter.TraverseStmt(Body);
+  bool Result = Counter.Refs != 0 && Counter.Refs == Counter.StreamUses;
+  PseudoStreamVars[VD] = Result;
+  return Result;
+}
+
+const Expr *
+CGOpenMPRuntime::getPseudoStreamKey(const OMPExecutableDirective &D) {
+  if (!CGM.getLangOpts().OpenMPPseudoStreams ||
+      CGM.getLangOpts().OpenMPIsTargetDevice)
+    return nullptr;
+  const Expr *Item = getPseudoStreamDependItem(D, CGM.getContext());
+  if (!Item)
+    return nullptr;
+  const VarDecl *VD = getPseudoStreamVarCandidate(Item);
+  if (!VD || !isPseudoStreamVar(VD))
+    return nullptr;
+  return Item;
+}
+
+void CGOpenMPRuntime::emitPseudoStreamWait(CodeGenFunction &CGF,
+                                           SourceLocation Loc,
+                                           const Expr *Key) {
+  if (!CGF.HaveInsertPoint())
+    return;
+  llvm::Value *Args[] = {emitUpdateLocation(CGF, Loc),
+                         CGF.EmitLValue(Key).emitRawPointer(CGF)};
+  CGF.EmitRuntimeCall(OMPBuilder.getOrCreateRuntimeFunction(
+                          CGM.getModule(), OMPRTL___tgt_target_stream_wait),
+                      Args);
+}
+
 static void emitTargetCallKernelLaunch(
     CGOpenMPRuntime *OMPRuntime, llvm::Function *OutlinedFn,
     const OMPExecutableDirective &D,
     llvm::SmallVectorImpl<llvm::Value *> &CapturedVars, bool RequiresOuterTask,
-    const CapturedStmt &CS, bool OffloadingMandatory,
+    const Expr *StreamKey, const CapturedStmt &CS, bool OffloadingMandatory,
     llvm::PointerIntPair<const Expr *, 2, OpenMPDeviceClauseModifier> Device,
     llvm::Value *OutlinedFnID, CodeGenFunction::OMPTargetDataInfo &InputInfo,
     llvm::Value *&MapTypesArray, llvm::Value *&MapNamesArray,
@@ -11376,12 +11539,15 @@ static void emitTargetCallKernelLaunch(
   MapNamesArray = Info.RTArgs.MapNamesArray;
 
   auto &&ThenGen = [&OMPRuntime, OutlinedFn, &D, &CapturedVars,
-                    RequiresOuterTask, &CS, OffloadingMandatory, Device,
-                    OutlinedFnID, &InputInfo, &MapTypesArray, &MapNamesArray,
+                    RequiresOuterTask, StreamKey, &CS, OffloadingMandatory,
+                    Device, OutlinedFnID, &InputInfo, &MapTypesArray,
+                    &MapNamesArray,
                     SizeEmitter](CodeGenFunction &CGF, PrePostActionTy &) {
     bool IsReverseOffloading = Device.getInt() == OMPC_DEVICE_ancestor;
 
     if (IsReverseOffloading) {
+      if (StreamKey)
+        OMPRuntime->emitPseudoStreamWait(CGF, D.getBeginLoc(), StreamKey);
       // Reverse offloading is not supported, so just execute on the host.
       // FIXME: This fallback solution is incorrect since it ignores the
       // OMP_TARGET_OFFLOAD environment variable. Instead it would be better to
@@ -11439,6 +11605,10 @@ static void emitTargetCallKernelLaunch(
         NumTargetItems, RTArgs, NumIterations, NumTeams, NumThreads,
         DynCGroupMem, HasNoWait, /*StrictBlocks=*/IsBare,
         /*StrictThreads=*/IsBare, DynCGroupMemFallback);
+    // On failure the runtime has completed the stream, so the fallback below
+    // runs in order.
+    if (StreamKey)
+      Args.StreamKey = CGF.EmitLValue(StreamKey).emitRawPointer(CGF);
 
     llvm::OpenMPIRBuilder::InsertPointTy AfterIP =
         cantFail(OMPRuntime->getOMPBuilder().emitKernelLaunch(
@@ -11457,13 +11627,18 @@ static void
 emitTargetCallElse(CGOpenMPRuntime *OMPRuntime, llvm::Function *OutlinedFn,
                    const OMPExecutableDirective &D,
                    llvm::SmallVectorImpl<llvm::Value *> &CapturedVars,
-                   bool RequiresOuterTask, const CapturedStmt &CS,
-                   bool OffloadingMandatory, CodeGenFunction &CGF) {
+                   bool RequiresOuterTask, const Expr *StreamKey,
+                   const CapturedStmt &CS, bool OffloadingMandatory,
+                   CodeGenFunction &CGF) {
 
   // Notify that the host version must be executed.
   auto &&ElseGen =
-      [&OMPRuntime, OutlinedFn, &D, &CapturedVars, RequiresOuterTask, &CS,
-       OffloadingMandatory](CodeGenFunction &CGF, PrePostActionTy &) {
+      [&OMPRuntime, OutlinedFn, &D, &CapturedVars, RequiresOuterTask, StreamKey,
+       &CS, OffloadingMandatory](CodeGenFunction &CGF, PrePostActionTy &) {
+        // The host version runs now, so the stream's earlier work must be
+        // complete.
+        if (StreamKey)
+          OMPRuntime->emitPseudoStreamWait(CGF, D.getBeginLoc(), StreamKey);
         emitTargetCallFallback(OMPRuntime, OutlinedFn, D, CapturedVars,
                                RequiresOuterTask, CS, OffloadingMandatory, CGF);
       };
@@ -11491,13 +11666,15 @@ void CGOpenMPRuntime::emitTargetCall(
 
   assert((OffloadingMandatory || OutlinedFn) && "Invalid outlined function!");
 
+  // A pseudo-stream construct is issued directly, without the target task.
+  const Expr *StreamKey = getPseudoStreamKey(D);
   const bool RequiresOuterTask =
-      D.hasClausesOfKind<OMPDependClause>() ||
-      D.hasClausesOfKind<OMPNowaitClause>() ||
-      D.hasClausesOfKind<OMPInReductionClause>() ||
-      (CGM.getLangOpts().OpenMP >= 51 &&
-       needsTaskBasedThreadLimit(D.getDirectiveKind()) &&
-       D.hasClausesOfKind<OMPThreadLimitClause>());
+      !StreamKey && (D.hasClausesOfKind<OMPDependClause>() ||
+                     D.hasClausesOfKind<OMPNowaitClause>() ||
+                     D.hasClausesOfKind<OMPInReductionClause>() ||
+                     (CGM.getLangOpts().OpenMP >= 51 &&
+                      needsTaskBasedThreadLimit(D.getDirectiveKind()) &&
+                      D.hasClausesOfKind<OMPThreadLimitClause>()));
   llvm::SmallVector<llvm::Value *, 16> CapturedVars;
   const CapturedStmt &CS = *D.getCapturedStmt(OMPD_target);
   auto &&ArgsCodegen = [&CS, &CapturedVars](CodeGenFunction &CGF,
@@ -11510,22 +11687,21 @@ void CGOpenMPRuntime::emitTargetCall(
   llvm::Value *MapTypesArray = nullptr;
   llvm::Value *MapNamesArray = nullptr;
 
-  auto &&TargetThenGen = [this, OutlinedFn, &D, &CapturedVars,
-                          RequiresOuterTask, &CS, OffloadingMandatory, Device,
-                          OutlinedFnID, &InputInfo, &MapTypesArray,
-                          &MapNamesArray, SizeEmitter](CodeGenFunction &CGF,
-                                                       PrePostActionTy &) {
-    emitTargetCallKernelLaunch(this, OutlinedFn, D, CapturedVars,
-                               RequiresOuterTask, CS, OffloadingMandatory,
-                               Device, OutlinedFnID, InputInfo, MapTypesArray,
-                               MapNamesArray, SizeEmitter, CGF, CGM);
-  };
+  auto &&TargetThenGen =
+      [this, OutlinedFn, &D, &CapturedVars, RequiresOuterTask, StreamKey, &CS,
+       OffloadingMandatory, Device, OutlinedFnID, &InputInfo, &MapTypesArray,
+       &MapNamesArray, SizeEmitter](CodeGenFunction &CGF, PrePostActionTy &) {
+        emitTargetCallKernelLaunch(
+            this, OutlinedFn, D, CapturedVars, RequiresOuterTask, StreamKey, CS,
+            OffloadingMandatory, Device, OutlinedFnID, InputInfo, MapTypesArray,
+            MapNamesArray, SizeEmitter, CGF, CGM);
+      };
 
   auto &&TargetElseGen =
-      [this, OutlinedFn, &D, &CapturedVars, RequiresOuterTask, &CS,
+      [this, OutlinedFn, &D, &CapturedVars, RequiresOuterTask, StreamKey, &CS,
        OffloadingMandatory](CodeGenFunction &CGF, PrePostActionTy &) {
         emitTargetCallElse(this, OutlinedFn, D, CapturedVars, RequiresOuterTask,
-                           CS, OffloadingMandatory, CGF);
+                           StreamKey, CS, OffloadingMandatory, CGF);
       };
 
   // If we have a target function ID it means that we need to support
@@ -12208,9 +12384,12 @@ void CGOpenMPRuntime::emitTargetDataStandAloneCall(
   CodeGenFunction::OMPTargetDataInfo InputInfo;
   llvm::Value *MapTypesArray = nullptr;
   llvm::Value *MapNamesArray = nullptr;
+  // A pseudo-stream construct is issued directly, without the target task.
+  const Expr *StreamKey = getPseudoStreamKey(D);
   // Generate the code for the opening of the data environment.
   auto &&ThenGen = [this, &D, Device, &InputInfo, &MapTypesArray,
-                    &MapNamesArray](CodeGenFunction &CGF, PrePostActionTy &) {
+                    &MapNamesArray,
+                    StreamKey](CodeGenFunction &CGF, PrePostActionTy &) {
     // Emit device ID if any.
     llvm::Value *DeviceID = nullptr;
     if (Device) {
@@ -12240,16 +12419,19 @@ void CGOpenMPRuntime::emitTargetDataStandAloneCall(
     RuntimeFunction RTLFn;
     switch (D.getDirectiveKind()) {
     case OMPD_target_enter_data:
-      RTLFn = HasNowait ? OMPRTL___tgt_target_data_begin_nowait_mapper
-                        : OMPRTL___tgt_target_data_begin_mapper;
+      RTLFn = StreamKey   ? OMPRTL___tgt_target_data_begin_stream_mapper
+              : HasNowait ? OMPRTL___tgt_target_data_begin_nowait_mapper
+                          : OMPRTL___tgt_target_data_begin_mapper;
       break;
     case OMPD_target_exit_data:
-      RTLFn = HasNowait ? OMPRTL___tgt_target_data_end_nowait_mapper
-                        : OMPRTL___tgt_target_data_end_mapper;
+      RTLFn = StreamKey   ? OMPRTL___tgt_target_data_end_stream_mapper
+              : HasNowait ? OMPRTL___tgt_target_data_end_nowait_mapper
+                          : OMPRTL___tgt_target_data_end_mapper;
       break;
     case OMPD_target_update:
-      RTLFn = HasNowait ? OMPRTL___tgt_target_data_update_nowait_mapper
-                        : OMPRTL___tgt_target_data_update_mapper;
+      RTLFn = StreamKey   ? OMPRTL___tgt_target_data_update_stream_mapper
+              : HasNowait ? OMPRTL___tgt_target_data_update_nowait_mapper
+                          : OMPRTL___tgt_target_data_update_mapper;
       break;
     case OMPD_parallel:
     case OMPD_for:
@@ -12322,7 +12504,9 @@ void CGOpenMPRuntime::emitTargetDataStandAloneCall(
       llvm_unreachable("Unexpected standalone target data directive.");
       break;
     }
-    if (HasNowait) {
+    if (StreamKey) {
+      OffloadingArgs.push_back(CGF.EmitLValue(StreamKey).emitRawPointer(CGF));
+    } else if (HasNowait) {
       OffloadingArgs.push_back(llvm::Constant::getNullValue(CGF.Int32Ty));
       OffloadingArgs.push_back(llvm::Constant::getNullValue(CGF.VoidPtrTy));
       OffloadingArgs.push_back(llvm::Constant::getNullValue(CGF.Int32Ty));
@@ -12334,8 +12518,8 @@ void CGOpenMPRuntime::emitTargetDataStandAloneCall(
   };
 
   auto &&TargetThenGen = [this, &ThenGen, &D, &InputInfo, &MapTypesArray,
-                          &MapNamesArray](CodeGenFunction &CGF,
-                                          PrePostActionTy &) {
+                          &MapNamesArray,
+                          StreamKey](CodeGenFunction &CGF, PrePostActionTy &) {
     // Fill up the arrays with all the mapped variables.
     MappableExprsHandler::MapCombinedInfoTy CombinedInfo;
     CGOpenMPRuntime::TargetDataInfo Info;
@@ -12344,8 +12528,9 @@ void CGOpenMPRuntime::emitTargetDataStandAloneCall(
     emitOffloadingArraysAndArgs(CGF, CombinedInfo, Info, OMPBuilder,
                                 /*IsNonContiguous=*/true, /*ForEndCall=*/false);
 
-    bool RequiresOuterTask = D.hasClausesOfKind<OMPDependClause>() ||
-                             D.hasClausesOfKind<OMPNowaitClause>();
+    bool RequiresOuterTask =
+        !StreamKey && (D.hasClausesOfKind<OMPDependClause>() ||
+                       D.hasClausesOfKind<OMPNowaitClause>());
 
     InputInfo.NumberOfTargetItems = Info.NumberOfPtrs;
     InputInfo.BasePointersArray = Address(Info.RTArgs.BasePointersArray,
