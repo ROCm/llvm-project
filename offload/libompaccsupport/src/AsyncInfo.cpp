@@ -87,6 +87,14 @@ int32_t AsyncInfoTy::runPostProcessing() {
   const auto *PrevBegin = PostProcessingFunctions.begin();
   PostProcessingFunctions.erase(PrevBegin, PrevBegin + Size);
 
+  // Unless the post-processing issued new work, no transfer reads these any
+  // more. Releasing them keeps a long-lived AsyncInfoTy (a pseudo-stream) from
+  // growing.
+  if (isQueueEmpty()) {
+    BufferLocations.clear();
+    KernelLaunchEnvironments.clear();
+  }
+
   return OFFLOAD_SUCCESS;
 }
 

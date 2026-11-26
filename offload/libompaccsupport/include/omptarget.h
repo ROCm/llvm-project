@@ -135,8 +135,11 @@ private:
   ol_queue_handle_t Queue = nullptr;
   DeviceTy &Device;
 
-  /// See getKernelLaunchEnvironment().
-  KernelLaunchEnvironmentTy KernelLaunchEnvironment;
+  /// See getKernelLaunchEnvironment(). One element per launch: a long-lived
+  /// AsyncInfoTy (a pseudo-stream) issues several launches before it is
+  /// synchronized, and an earlier launch's copy may still be reading its
+  /// element. Cleared once the queue has drained.
+  std::deque<KernelLaunchEnvironmentTy> KernelLaunchEnvironments;
 
 public:
   /// Synchronization method to be used.
@@ -152,11 +155,11 @@ public:
   AsyncInfoTy(AsyncInfoTy &&) = delete;
   AsyncInfoTy &operator=(AsyncInfoTy &&) = delete;
 
-  /// The kernel launch environment used to issue a kernel. Stored here to
-  /// ensure it is a valid location while the transfer to the device is
-  /// happening.
+  /// A new kernel launch environment for the kernel about to be issued.
+  /// Stored here to ensure it is a valid location while the transfer to the
+  /// device is happening.
   KernelLaunchEnvironmentTy &getKernelLaunchEnvironment() {
-    return KernelLaunchEnvironment;
+    return KernelLaunchEnvironments.emplace_back();
   }
 
   /// Downstream: the queue's __tgt_async_info, used for OMPT device tracing
