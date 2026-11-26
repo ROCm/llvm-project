@@ -1352,6 +1352,7 @@ There are several environment variables to change the behavior of the plugins:
 - `LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES`
 - `LIBOMPTARGET_AMDGPU_NUM_INITIAL_HSA_SIGNALS`
 - `LIBOMPTARGET_AMDGPU_STREAM_BUSYWAIT`
+- `LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT`
 
 The environment variables `LIBOMPTARGET_STACK_SIZE` and
 `LIBOMPTARGET_HEAP_SIZE` are described in
@@ -1453,6 +1454,19 @@ This environment variable controls the timeout hint in microseconds for the
 HSA wait state within the AMDGPU plugin. For the duration of this value
 the HSA runtime may busy wait. This can reduce overall latency.
 The default value is `2000000`.
+
+#### LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT
+
+This environment variable controls how the AMDGPU plugin orders a kernel after
+the previous operation on its stream when both run on the same HSA queue: a
+kernel, or a barrier that waits for another stream. When enabled, the plugin
+sets the BARRIER bit of the kernel's dispatch packet, so the packet processor
+does not launch the kernel until every earlier packet on the queue has
+completed. Otherwise, it pushes a separate barrier-AND packet that waits for
+the previous operation's completion signal. The BARRIER bit saves a packet and
+a signal wait for each dependent kernel. It also orders the kernel after any
+other stream's earlier packets on the same queue. Dependences on copies and on
+other queues always use a barrier-AND packet. The default value is `false`.
 
 (remote_offloading_plugin)=
 

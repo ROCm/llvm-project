@@ -416,6 +416,50 @@ TEST_P(olLaunchKernelSingleCounterSyncEventTest, SuccessSyncEvent) {
   ASSERT_SUCCESS(olMemFree(Context, ResNum));
 }
 
+// A chain of kernels on one queue, each reading the result of the one before.
+// A kernel that started before its predecessor finished would read a stale
+// value. With nothing else on the queue, the kernel-to-kernel ordering is
+// the only thing being tested.
+TEST_P(olLaunchKernelSingleCounterSyncEventTest, SuccessSameQueueChain) {
+  constexpr size_t NumKernels = 8;
+  constexpr size_t Size = sizeof(uint32_t);
+
+  void *Results[NumKernels + 1];
+  uint32_t HostInitVal = 0;
+  for (void *&Result : Results) {
+    ASSERT_SUCCESS(
+        olMemAlloc(Context, Device, OL_ALLOC_TYPE_DEVICE, Size, &Result));
+    ASSERT_SUCCESS(olMemcpy(Queue, Result, Device, &HostInitVal, Host, Size));
+  }
+  ASSERT_SUCCESS(olSyncQueue(Queue));
+
+  // See the SuccessSyncEvent test for the choice of these values.
+  int32_t LoopRange = 1000000;
+  int32_t NumberToAdd = 2;
+
+  ArgsSingleCounter Args[NumKernels];
+  size_t ArgSizes[] = {sizeof(Args[0].InitLoop), sizeof(Args[0].Addend),
+                       sizeof(Args[0].InitVal), sizeof(Args[0].Out)};
+  for (size_t I = 0; I < NumKernels; ++I) {
+    Args[I] = ArgsSingleCounter{LoopRange, NumberToAdd, (uint32_t *)Results[I],
+                                (uint32_t *)Results[I + 1]};
+    void *ArgPtrs[] = {&Args[I].InitLoop, &Args[I].Addend, &Args[I].InitVal,
+                       &Args[I].Out};
+    ASSERT_SUCCESS(olLaunchKernel(Queue, Device, Kernel, &LaunchArgs, nullptr,
+                                  std::size(ArgPtrs), ArgPtrs, ArgSizes));
+  }
+
+  uint32_t FinalResVal = 0;
+  ASSERT_SUCCESS(olMemcpy(Queue, &FinalResVal, Host, Results[NumKernels],
+                          Device, Size));
+  ASSERT_SUCCESS(olSyncQueue(Queue));
+
+  ASSERT_EQ(FinalResVal, NumKernels * NumberToAdd * LoopRange);
+
+  for (void *Result : Results)
+    ASSERT_SUCCESS(olMemFree(Context, Result));
+}
+
 // The test checks the correctness of the synchronization between queues using
 // events. Enqueueing the kernel on the queue `Q1` should produce `Result1`,
 // which is used as an initial value for the queue `Q2`. Therefore, before

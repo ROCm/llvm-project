@@ -21,6 +21,10 @@ from the [LLVM releases web site](https://llvm.org/releases/).
 - `LIBOMPTARGET_INFO` and offloading error messages now report the full path to
   the source file instead of only the base filename
 
+- The AMDGPU plugin can order a kernel after the previous operation of its
+  stream with the dispatch packet's BARRIER bit instead of a barrier-AND packet
+  (`LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT`, default off).
+
 ### Device Runtime
 
 - Changed the OpenMP DeviceRTL to use 'generic' IR. The

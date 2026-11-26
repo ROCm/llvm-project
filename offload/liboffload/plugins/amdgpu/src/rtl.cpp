@@ -1279,8 +1279,11 @@ struct AMDGPUQueueTy {
                          uint32_t NumThreads[3], uint32_t NumBlocks[3],
                          uint32_t GroupSize, uint64_t StackSize,
                          AMDGPUSignalTy *OutputSignal,
-                         AMDGPUSignalTy *InputSignal) {
+                         AMDGPUSignalTy *InputSignal,
+                         bool UseBarrierBit = false) {
     assert(OutputSignal && "Invalid kernel output signal");
+    assert((!UseBarrierBit || !InputSignal) &&
+           "the BARRIER bit replaces the input signal");
 
     // Lock the queue during the packet publishing process. Notice this blocks
     // the addition of other packets to the queue. The following piece of code
@@ -1292,7 +1295,8 @@ struct AMDGPUQueueTy {
     // preceding operation. The barrier packet will delay the processing of
     // subsequent queue's packets until the barrier input signal are satisfied.
     // No need output signal needed because the dependency is already guaranteed
-    // by the queue barrier itself.
+    // by the queue barrier itself. With UseBarrierBit, the dispatch packet's
+    // BARRIER bit orders the kernel instead.
     if (InputSignal && InputSignal->load())
       if (auto Err = pushBarrierImpl(nullptr, InputSignal))
         return Err;
@@ -1327,7 +1331,7 @@ struct AMDGPUQueueTy {
     Packet->completion_signal = OutputSignal->get();
 
     // Publish the packet. Do not modify the packet after this point.
-    publishKernelPacket(PacketId, Setup, Packet);
+    publishKernelPacket(PacketId, Setup, Packet, UseBarrierBit);
 
     return Plugin::success();
   }
@@ -1411,12 +1415,18 @@ private:
   /// the kernel launch. Do not modify the packet once this function is called.
   /// Assumes the queue lock is acquired.
   void publishKernelPacket(uint64_t PacketId, uint16_t Setup,
-                           hsa_kernel_dispatch_packet_t *Packet) {
+                           hsa_kernel_dispatch_packet_t *Packet,
+                           bool SetBarrierBit) {
     uint32_t *PacketPtr = reinterpret_cast<uint32_t *>(Packet);
 
     uint16_t Header = HSA_PACKET_TYPE_KERNEL_DISPATCH << HSA_PACKET_HEADER_TYPE;
     Header |= HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE;
     Header |= HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE;
+
+    // A packet with the BARRIER bit set is not launched until every preceding
+    // packet on the queue has completed.
+    if (SetBarrierBit)
+      Header |= 1u << HSA_PACKET_HEADER_BARRIER;
 
     // Publish the packet. Do not modify the package after this point.
     uint32_t HeaderWord = Header | (Setup << 16u);
@@ -1543,6 +1553,15 @@ private:
     };
 
     llvm::SmallVector<ActionArgsTy> ActionArgs;
+
+    /// Whether the operation in this slot is a packet on the stream's queue
+    /// whose completion implies that every earlier operation of the stream has
+    /// completed: a kernel dispatch, or a barrier-AND that also waits on the
+    /// previous slot's signal. A kernel that follows such a slot can then be
+    /// ordered with the dispatch packet's BARRIER bit, which only covers
+    /// preceding packets on the same queue. Copies and host callbacks do not
+    /// run on the queue and never qualify.
+    bool IsQueueOrdered = false;
 
     /// Create an empty slot.
     StreamSlotTy() : Signal(nullptr), Callbacks({}), ActionArgs({}) {}
@@ -1693,6 +1712,10 @@ private:
   /// Arguments for callback function to collect kernel duration.
   KernelDurationTracingArgsTy KernelDurationTracingArgs;
 
+  /// Order a kernel after a queue-ordered slot with the dispatch packet's
+  /// BARRIER bit instead of a barrier-AND packet.
+  bool UseKernelBarrierBit;
+
   struct CallbackDataType {
     HostFnType UserFn;
     void *UserData;
@@ -1731,6 +1754,9 @@ private:
 
     // Set the output signal of the current slot.
     Slots[Curr].Signal = OutputSignal;
+
+    // Operations that qualify set this after consuming the slot.
+    Slots[Curr].IsQueueOrdered = false;
 
     return {Curr, InputSignal};
   }
@@ -1812,6 +1838,9 @@ private:
     // Setup the post action to release the signal.
     if (auto Err = Slots[Curr].schedReleaseSignal(OtherSignal, &SignalManager))
       return Err;
+
+    // The barrier also waits on the previous slot's signal.
+    Slots[Curr].IsQueueOrdered = true;
 
     // Push a barrier into the queue with both input signals.
     return Queue->pushBarrier(OutputSignal, InputSignal, OtherSignal);
@@ -1982,6 +2011,15 @@ public:
     // Consume stream slot and compute dependencies.
     auto [Curr, InputSignal] = consume(OutputSignal);
 
+    // If the previous operation is still pending and is queue-ordered, the
+    // dispatch packet's BARRIER bit can order this kernel after it instead of
+    // a barrier-AND packet. The bit only covers packets on this queue, so it
+    // cannot replace a dependency on a copy or on another queue.
+    const bool UseBarrierBit = UseKernelBarrierBit && InputSignal &&
+                               Slots[Curr - 1].IsQueueOrdered &&
+                               InputSignal->load();
+    Slots[Curr].IsQueueOrdered = true;
+
     // Setup the post action to release the kernel args buffer.
     if (auto Err = Slots[Curr].schedReleaseBuffer(KernelArgs, MemoryManager))
       return Err;
@@ -2019,10 +2057,10 @@ public:
     if (Device.getRPCServer())
       Device.Plugin.getRPCServer().Thread->notify();
 
-    // Push the kernel with the output signal and an input signal (optional)
-    if (auto Err = Queue->pushKernelLaunch(Kernel, KernelArgs, NumThreads,
-                                           NumBlocks, GroupSize, StackSize,
-                                           OutputSignal, InputSignal))
+    // Push the kernel with the output signal and an input signal (optional).
+    if (auto Err = Queue->pushKernelLaunch(
+            Kernel, KernelArgs, NumThreads, NumBlocks, GroupSize, StackSize,
+            OutputSignal, UseBarrierBit ? nullptr : InputSignal, UseBarrierBit))
       return Err;
 
     // Register a callback to indicate when the kernel is complete.
@@ -2601,6 +2639,9 @@ Error AMDGPUStreamTy::recordEventWithProfiling(AMDGPUEventTy &Event,
     return Err;
   }
 
+  // The marker waits on the previous slot's signal.
+  Slots[Curr].IsQueueOrdered = true;
+
   Event.RecordedSlot = Curr;
   Event.RecordedSyncCycle = SyncCycle;
   Event.TimingSignal = OutputSignal;
@@ -2974,6 +3015,7 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
                                64),
         OMPX_ForceSyncRegions("OMPX_FORCE_SYNC_REGIONS", 0),
         OMPX_StreamBusyWait("LIBOMPTARGET_AMDGPU_STREAM_BUSYWAIT", 2000000),
+        OMPX_KernelBarrierBit("LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT", false),
         OMPX_ApuMaps("OMPX_APU_MAPS", false),
         OMPX_EnableGFX90ACoarseGrainUsmMaps(
             "OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS", false),
@@ -4710,6 +4752,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
   }
 
   bool useStrictSanityChecks() const { return OMPX_StrictSanityChecks; }
+  /// Whether a kernel that depends on a queue-ordered operation of its stream
+  /// uses the dispatch packet's BARRIER bit instead of a barrier-AND packet.
+  bool useKernelBarrierBit() const { return OMPX_KernelBarrierBit; }
 
 private:
   using AMDGPUEventRef = AMDGPUResourceRef<AMDGPUEventTy>;
@@ -4881,6 +4926,10 @@ private:
   /// before going into a blocking HSA wait state. The unit for these variables
   /// are microseconds.
   UInt32Envar OMPX_StreamBusyWait;
+
+  /// Value of LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT. Use the dispatch packet's
+  /// BARRIER bit to order a kernel after a queue-ordered stream operation.
+  BoolEnvar OMPX_KernelBarrierBit;
 
   /// Value of OMPX_APU_MAPS env var used to force
   /// automatic zero-copy behavior on non-APU GPUs.
@@ -5211,7 +5260,8 @@ AMDGPUStreamTy::AMDGPUStreamTy(AMDGPUDeviceTy &Device)
       UseMultipleSdmaEngines(Device.useMultipleSdmaEngines()),
       UseSyncCopyBack(Device.syncCopyBack()),
       OMPX_MinHostToHostAsyncCopySize(
-          "LIBOMPTARGET_AMDGPU_MIN_HOST_TO_HOST_ASYNC_COPY_SIZE", 2048) {}
+          "LIBOMPTARGET_AMDGPU_MIN_HOST_TO_HOST_ASYNC_COPY_SIZE", 2048),
+      UseKernelBarrierBit(Device.useKernelBarrierBit()) {}
 
 Error AMDGPUEventTy::releaseTimingSignal(AMDGPUSignalTy **ReusableSignalPtr) {
   AMDGPUSignalTy *Signal = TimingSignal;
