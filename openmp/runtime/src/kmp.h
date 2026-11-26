@@ -4336,6 +4336,7 @@ KMP_EXPORT int __kmp_get_teams_thread_limit(void);
 /* Interface target task integration */
 KMP_EXPORT void **__kmpc_omp_get_target_async_handle_ptr(kmp_int32 gtid);
 KMP_EXPORT bool __kmpc_omp_has_task_team(kmp_int32 gtid);
+KMP_EXPORT void *__kmpc_omp_get_current_task(kmp_int32 gtid);
 
 /* Lock interface routines (fast versions with gtid passed in) */
 KMP_EXPORT void __kmpc_init_lock(ident_t *loc, kmp_int32 gtid,
@@ -4597,6 +4598,9 @@ static inline int __kmp_adjust_gtid_for_hidden_helpers(int gtid) {
 // task progress.
 extern void (*kmp_target_sync_cb)(ident_t *loc_ref, int gtid,
                                   void *current_task, void *event);
+// Called when an explicit task finishes executing, before it completes, so the
+// offload library can drain device work the task issued without a child task.
+extern void (*kmp_target_task_finish_cb)(int gtid, void *task);
 #endif // ENABLE_LIBOMPTARGET
 
 // Support for error directive

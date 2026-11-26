@@ -9367,9 +9367,12 @@ void __kmp_set_nesting_mode_threads() {
 #if ENABLE_LIBOMPTARGET
 void (*kmp_target_sync_cb)(ident_t *loc_ref, int gtid, void *current_task,
                            void *event) = NULL;
+void (*kmp_target_task_finish_cb)(int gtid, void *task) = NULL;
 void __kmp_target_init() {
   // Look for hooks in the libomptarget library
   *(void **)(&kmp_target_sync_cb) = KMP_DLSYM("__tgt_target_sync");
+  *(void **)(&kmp_target_task_finish_cb) =
+      KMP_DLSYM("__tgt_target_task_finish");
 }
 #endif // ENABLE_LIBOMPTARGET
 
