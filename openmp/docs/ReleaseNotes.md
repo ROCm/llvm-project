@@ -29,6 +29,10 @@ from the [LLVM releases web site](https://llvm.org/releases/).
   in device memory instead of the fine-grained kernarg pool
   (`LIBOMPTARGET_AMDGPU_KERNARG_MEMORY=fine|coarse|device`, default `fine`).
 
+- The AMDGPU plugin can use agent-scope memory fences between dependent kernels
+  on a stream, with system-scope releases where results leave the device
+  (`LIBOMPTARGET_AMDGPU_AGENT_SCOPE_FENCES`, default off).
+
 ### Device Runtime
 
 - Changed the OpenMP DeviceRTL to use 'generic' IR. The

@@ -460,6 +460,99 @@ TEST_P(olLaunchKernelSingleCounterSyncEventTest, SuccessSameQueueChain) {
     ASSERT_SUCCESS(olMemFree(Context, Result));
 }
 
+// A long chain of kernels on one queue, each with different arguments, so that
+// the plugin reuses kernel argument memory without the queue draining. A kernel
+// that read stale arguments would add the wrong amount or read the wrong
+// buffer.
+TEST_P(olLaunchKernelSingleCounterSyncEventTest, SuccessLongSameQueueChain) {
+  constexpr uint32_t NumKernels = 600;
+  constexpr size_t Size = sizeof(uint32_t);
+
+  void *Results[2];
+  uint32_t HostInitVal = 0;
+  for (void *&Result : Results) {
+    ASSERT_SUCCESS(
+        olMemAlloc(Context, Device, OL_ALLOC_TYPE_DEVICE, Size, &Result));
+    ASSERT_SUCCESS(olMemcpy(Queue, Result, Device, &HostInitVal, Host, Size));
+  }
+  ASSERT_SUCCESS(olSyncQueue(Queue));
+
+  size_t ArgSizes[] = {sizeof(int32_t), sizeof(int32_t), sizeof(uint32_t *),
+                       sizeof(uint32_t *)};
+  for (uint32_t I = 0; I < NumKernels; ++I) {
+    ArgsSingleCounter Args{/*InitLoop=*/1, /*Addend=*/int32_t(I + 1),
+                           (uint32_t *)Results[I % 2],
+                           (uint32_t *)Results[(I + 1) % 2]};
+    void *ArgPtrs[] = {&Args.InitLoop, &Args.Addend, &Args.InitVal, &Args.Out};
+    ASSERT_SUCCESS(olLaunchKernel(Queue, Device, Kernel, &LaunchArgs, nullptr,
+                                  std::size(ArgPtrs), ArgPtrs, ArgSizes));
+  }
+
+  uint32_t FinalResVal = 0;
+  ASSERT_SUCCESS(olMemcpy(Queue, &FinalResVal, Host, Results[NumKernels % 2],
+                          Device, Size));
+  ASSERT_SUCCESS(olSyncQueue(Queue));
+
+  ASSERT_EQ(FinalResVal, NumKernels * (NumKernels + 1) / 2);
+
+  for (void *Result : Results)
+    ASSERT_SUCCESS(olMemFree(Context, Result));
+}
+
+// A kernel reads a value that the host then overwrites, synchronously, before
+// the next kernel on the same queue reads it again. The second reader must see
+// the new value although the first may have left the old one in a GPU cache,
+// and although the queue is still in a run of kernels: the host waits on an
+// event recorded before an unrelated kernel, so the queue is not drained.
+TEST_P(olLaunchKernelSingleCounterSyncEventTest,
+       SuccessHostWriteBetweenKernels) {
+  constexpr size_t Size = sizeof(uint32_t);
+  void *Input, *Result1, *Result2, *Other, *OtherResult;
+  for (void **Ptr : {&Input, &Result1, &Result2, &Other, &OtherResult})
+    ASSERT_SUCCESS(
+        olMemAlloc(Context, Device, OL_ALLOC_TYPE_DEVICE, Size, Ptr));
+
+  uint32_t HostVal = 0;
+  ASSERT_SUCCESS(olMemcpy(nullptr, Other, Device, &HostVal, Host, Size));
+  HostVal = 1;
+  ASSERT_SUCCESS(olMemcpy(nullptr, Input, Device, &HostVal, Host, Size));
+
+  int32_t LoopRange = 1000;
+  int32_t NumberToAdd = 2;
+  size_t ArgSizes[] = {sizeof(int32_t), sizeof(int32_t), sizeof(uint32_t *),
+                       sizeof(uint32_t *)};
+  auto Launch = [&](void *In, void *Out) {
+    ArgsSingleCounter Args{LoopRange, NumberToAdd, (uint32_t *)In,
+                           (uint32_t *)Out};
+    void *ArgPtrs[] = {&Args.InitLoop, &Args.Addend, &Args.InitVal,
+                       &Args.Out};
+    return olLaunchKernel(Queue, Device, Kernel, &LaunchArgs, nullptr,
+                          std::size(ArgPtrs), ArgPtrs, ArgSizes);
+  };
+
+  ASSERT_SUCCESS(Launch(Input, Result1));
+  ol_event_handle_t Event = nullptr;
+  ASSERT_SUCCESS(olCreateEvent(Queue, OL_EVENT_FLAGS_NONE, &Event));
+  ASSERT_SUCCESS(Launch(Other, OtherResult));
+  ASSERT_SUCCESS(olSyncEvent(Event));
+
+  HostVal = 100;
+  ASSERT_SUCCESS(olMemcpy(nullptr, Input, Device, &HostVal, Host, Size));
+  ASSERT_SUCCESS(Launch(Input, Result2));
+
+  uint32_t Final1 = 0, Final2 = 0;
+  ASSERT_SUCCESS(olMemcpy(Queue, &Final1, Host, Result1, Device, Size));
+  ASSERT_SUCCESS(olMemcpy(Queue, &Final2, Host, Result2, Device, Size));
+  ASSERT_SUCCESS(olSyncQueue(Queue));
+
+  ASSERT_EQ(Final1, 1 + NumberToAdd * LoopRange);
+  ASSERT_EQ(Final2, 100 + NumberToAdd * LoopRange);
+
+  ASSERT_SUCCESS(olDestroyEvent(Event));
+  for (void *Ptr : {Input, Result1, Result2, Other, OtherResult})
+    ASSERT_SUCCESS(olMemFree(Context, Ptr));
+}
+
 // The test checks the correctness of the synchronization between queues using
 // events. Enqueueing the kernel on the queue `Q1` should produce `Result1`,
 // which is used as an initial value for the queue `Q2`. Therefore, before

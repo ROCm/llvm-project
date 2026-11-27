@@ -214,6 +214,40 @@ namespace llvm {
 namespace offload {
 namespace plugin {
 
+/// One counter per device, indexed by device id, of the points after which
+/// memory of that device may have been written behind its L2 cache without
+/// its streams being told: a host-initiated data operation targeting it, or
+/// the host observing the completion of work on another device, which may
+/// have written this device's memory through peer access. A kernel may only
+/// use an agent-scope acquire fence if its device's counter has not changed
+/// since its stream last used a system-scope one. See
+/// AMDGPUStreamTy::pushKernelLaunch. Allocated when the plugin is initialized.
+static std::atomic<uint64_t> *DeviceEpochs = nullptr;
+static int32_t NumDeviceEpochs = 0;
+
+/// The epoch of device \p DeviceId.
+static uint64_t loadDeviceEpoch(int32_t DeviceId) {
+  assert(DeviceId < NumDeviceEpochs && "no epoch for this device");
+  return DeviceEpochs[DeviceId].load(std::memory_order_acquire);
+}
+
+/// Record that memory of device \p DeviceId may have been written behind its
+/// L2 cache.
+static void bumpDeviceEpoch(int32_t DeviceId) {
+  if (DeviceId < NumDeviceEpochs)
+    DeviceEpochs[DeviceId].fetch_add(1, std::memory_order_acq_rel);
+}
+
+/// Record that the host has observed the completion of work on device
+/// \p DeviceId, which may have written the memory of any other device.
+/// Kernels on the same device share its L2 cache, so that device's epoch is
+/// unaffected.
+static void bumpOtherDeviceEpochs(int32_t DeviceId) {
+  for (int32_t I = 0; I < NumDeviceEpochs; ++I)
+    if (I != DeviceId)
+      DeviceEpochs[I].fetch_add(1, std::memory_order_acq_rel);
+}
+
 /// Forward declarations for all specialized data structures.
 struct AMDGPUKernelTy;
 struct AMDGPUDeviceTy;
@@ -1290,8 +1324,9 @@ struct AMDGPUQueueTy {
                          uint32_t NumThreads[3], uint32_t NumBlocks[3],
                          uint32_t GroupSize, uint64_t StackSize,
                          AMDGPUSignalTy *OutputSignal,
-                         AMDGPUSignalTy *InputSignal,
-                         bool UseBarrierBit = false) {
+                         AMDGPUSignalTy *InputSignal, bool UseBarrierBit,
+                         hsa_fence_scope_t AcquireScope,
+                         hsa_fence_scope_t ReleaseScope) {
     assert(OutputSignal && "Invalid kernel output signal");
     assert((!UseBarrierBit || !InputSignal) &&
            "the BARRIER bit replaces the input signal");
@@ -1342,22 +1377,28 @@ struct AMDGPUQueueTy {
     Packet->completion_signal = OutputSignal->get();
 
     // Publish the packet. Do not modify the packet after this point.
-    publishKernelPacket(PacketId, Setup, Packet, UseBarrierBit);
+    publishKernelPacket(PacketId, Setup, Packet, UseBarrierBit, AcquireScope,
+                        ReleaseScope);
 
     return Plugin::success();
   }
 
   /// Push a barrier packet that will wait up to two input signals. All signals
-  /// are optional (nullptr if none).
+  /// are optional (nullptr if none). The barrier's fences have the given
+  /// scopes.
   Error pushBarrier(AMDGPUSignalTy *OutputSignal,
                     const AMDGPUSignalTy *InputSignal1,
-                    const AMDGPUSignalTy *InputSignal2) {
+                    const AMDGPUSignalTy *InputSignal2,
+                    hsa_fence_scope_t AcquireScope = HSA_FENCE_SCOPE_SYSTEM,
+                    hsa_fence_scope_t ReleaseScope = HSA_FENCE_SCOPE_SYSTEM,
+                    bool SetBarrierBit = false) {
     // Lock the queue during the packet publishing process.
     std::lock_guard<std::mutex> Lock(Mutex);
     assert(Queue && "Interacted with a non-initialized queue!");
 
     // Push the barrier with the lock acquired.
-    return pushBarrierImpl(OutputSignal, InputSignal1, InputSignal2);
+    return pushBarrierImpl(OutputSignal, InputSignal1, InputSignal2,
+                           AcquireScope, ReleaseScope, SetBarrierBit);
   }
 
   /// Return the pointer to the underlying HSA queue
@@ -1371,7 +1412,10 @@ private:
   /// the queue lock is acquired.
   Error pushBarrierImpl(AMDGPUSignalTy *OutputSignal,
                         const AMDGPUSignalTy *InputSignal1,
-                        const AMDGPUSignalTy *InputSignal2 = nullptr) {
+                        const AMDGPUSignalTy *InputSignal2 = nullptr,
+                        hsa_fence_scope_t AcquireScope = HSA_FENCE_SCOPE_SYSTEM,
+                        hsa_fence_scope_t ReleaseScope = HSA_FENCE_SCOPE_SYSTEM,
+                        bool SetBarrierBit = false) {
     // Add a queue barrier waiting on both the other stream's operation and the
     // last operation on the current stream (if any).
     uint64_t PacketId;
@@ -1398,7 +1442,8 @@ private:
       Packet->dep_signal[1] = InputSignal2->get();
 
     // Publish the packet. Do not modify the packet after this point.
-    publishBarrierPacket(PacketId, Packet);
+    publishBarrierPacket(PacketId, Packet, AcquireScope, ReleaseScope,
+                         SetBarrierBit);
 
     return Plugin::success();
   }
@@ -1427,12 +1472,13 @@ private:
   /// Assumes the queue lock is acquired.
   void publishKernelPacket(uint64_t PacketId, uint16_t Setup,
                            hsa_kernel_dispatch_packet_t *Packet,
-                           bool SetBarrierBit) {
+                           bool SetBarrierBit, hsa_fence_scope_t AcquireScope,
+                           hsa_fence_scope_t ReleaseScope) {
     uint32_t *PacketPtr = reinterpret_cast<uint32_t *>(Packet);
 
     uint16_t Header = HSA_PACKET_TYPE_KERNEL_DISPATCH << HSA_PACKET_HEADER_TYPE;
-    Header |= HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE;
-    Header |= HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE;
+    Header |= AcquireScope << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE;
+    Header |= ReleaseScope << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE;
 
     // A packet with the BARRIER bit set is not launched until every preceding
     // packet on the queue has completed.
@@ -1450,13 +1496,17 @@ private:
   /// Publish the barrier packet so that the HSA runtime can start processing
   /// the barrier. Next packets in the queue will not be processed until all
   /// barrier dependencies (signals) are satisfied. Assumes the queue is locked
-  void publishBarrierPacket(uint64_t PacketId,
-                            hsa_barrier_and_packet_t *Packet) {
+  void publishBarrierPacket(uint64_t PacketId, hsa_barrier_and_packet_t *Packet,
+                            hsa_fence_scope_t AcquireScope,
+                            hsa_fence_scope_t ReleaseScope,
+                            bool SetBarrierBit) {
     uint32_t *PacketPtr = reinterpret_cast<uint32_t *>(Packet);
     uint16_t Setup = 0;
     uint16_t Header = HSA_PACKET_TYPE_BARRIER_AND << HSA_PACKET_HEADER_TYPE;
-    Header |= HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE;
-    Header |= HSA_FENCE_SCOPE_SYSTEM << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE;
+    Header |= AcquireScope << HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE;
+    Header |= ReleaseScope << HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE;
+    if (SetBarrierBit)
+      Header |= 1u << HSA_PACKET_HEADER_BARRIER;
 
     // Publish the packet. Do not modify the package after this point.
     uint32_t HeaderWord = Header | (Setup << 16u);
@@ -1573,6 +1623,9 @@ private:
     /// preceding packets on the same queue. Copies and host callbacks do not
     /// run on the queue and never qualify.
     bool IsQueueOrdered = false;
+
+    /// Whether the operation in this slot is a kernel dispatch.
+    bool IsKernel = false;
 
     /// Create an empty slot.
     StreamSlotTy() : Signal(nullptr), Callbacks({}), ActionArgs({}) {}
@@ -1727,6 +1780,46 @@ private:
   /// BARRIER bit instead of a barrier-AND packet.
   bool UseKernelBarrierBit;
 
+  /// Whether a kernel that follows a kernel on this stream may use an
+  /// agent-scope acquire fence or an agent-scope release fence.
+  bool AgentScopeAcquire;
+  bool AgentScopeRelease;
+
+  /// The device's epoch (see DeviceEpochs) when this stream last published a
+  /// kernel with a system-scope acquire fence.
+  uint64_t AcquireEpoch = 0;
+
+  /// Whether the device's kernel arguments live in memory the GPU caches.
+  bool KernargsCached;
+
+  /// A ring of kernel argument memory, used for GPU-cached kernel arguments
+  /// when kernels may use agent-scope acquire fences. See
+  /// allocateKernelArgs().
+  struct KernargRingTy {
+    static constexpr size_t NumChunks = 4;
+    static constexpr size_t ChunkSize = 64 * 1024;
+    /// Allocations are this aligned, and followed by this much unused space,
+    /// so that no cache line holds the arguments of two kernels and a read
+    /// past the end of one kernel's arguments cannot bring the next kernel's
+    /// line into the cache before the host has written it.
+    static constexpr size_t Alignment = 256;
+    static constexpr size_t Guard = 256;
+
+    char *Base = nullptr;
+    AMDGPUMemoryManagerTy *MemoryManager = nullptr;
+    size_t Chunk = 0;
+    size_t Offset = 0;
+    /// Completion signal of the barrier pushed when the chunk was last left.
+    AMDGPUSignalTy *ChunkSignals[NumChunks] = {};
+  } KernargRing;
+  bool UseKernargRing;
+
+  /// Whether a kernel on this stream used an agent-scope release fence and no
+  /// system-scope release has followed it yet. Its results may then still be
+  /// in the device's L2 cache, invisible to the host, to copy engines and to
+  /// other devices. See releaseToSystem().
+  bool PendingSystemRelease = false;
+
   struct CallbackDataType {
     HostFnType UserFn;
     void *UserData;
@@ -1766,8 +1859,9 @@ private:
     // Set the output signal of the current slot.
     Slots[Curr].Signal = OutputSignal;
 
-    // Operations that qualify set this after consuming the slot.
+    // Operations that qualify set these after consuming the slot.
     Slots[Curr].IsQueueOrdered = false;
+    Slots[Curr].IsKernel = false;
 
     return {Curr, InputSignal};
   }
@@ -1784,9 +1878,46 @@ private:
     --NextSlot;
   }
 
+  /// If a kernel's results may still be in the device's L2 cache, push a
+  /// barrier with a system-scope release fence, which writes them back once the
+  /// previous operation has completed. Every operation through which the
+  /// stream's results can leave the device calls this first: copies, host
+  /// callbacks, event records, synchronization and queries. Assumes the stream
+  /// lock is acquired.
+  Error releaseToSystem() {
+    if (!PendingSystemRelease)
+      return Plugin::success();
+
+    AMDGPUSignalTy *OutputSignal = nullptr;
+    if (auto Err = SignalManager.getResource(OutputSignal))
+      return Err;
+    OutputSignal->reset();
+    OutputSignal->increaseUseCount();
+
+    auto [Curr, InputSignal] = consume(OutputSignal);
+    if (auto Err =
+            Queue->pushBarrier(OutputSignal, InputSignal, nullptr,
+                               HSA_FENCE_SCOPE_NONE, HSA_FENCE_SCOPE_SYSTEM)) {
+      rollbackConsumedSlot(Curr);
+      if (OutputSignal->decreaseUseCount())
+        if (auto ReturnErr = SignalManager.returnResource(OutputSignal))
+          return joinErrors(std::move(Err), std::move(ReturnErr));
+      return Err;
+    }
+
+    // The barrier waits on the previous slot's signal.
+    Slots[Curr].IsQueueOrdered = true;
+    PendingSystemRelease = false;
+    return Plugin::success();
+  }
+
   /// Complete all pending post actions and reset the stream after synchronizing
   /// or positively querying the stream.
   Error complete() {
+    // The host has observed the completion of the stream's work.
+    assert(!PendingSystemRelease && "completed without a system release");
+    bumpOtherDeviceEpochs(Device.getDeviceId());
+
     for (uint32_t Slot = 0; Slot < NextSlot; ++Slot) {
       // Take the post action of the operation if any.
       if (auto Err = Slots[Slot].performAction())
@@ -1812,6 +1943,9 @@ private:
   /// Complete pending post actions until and including the event in target
   /// slot.
   Error completeUntil(uint32_t TargetSlot) {
+    // The host has observed the completion of some of the stream's work.
+    bumpOtherDeviceEpochs(Device.getDeviceId());
+
     for (uint32_t Slot = 0; Slot <= TargetSlot; ++Slot) {
       // Take the post action of the operation if any.
       if (auto Err = Slots[Slot].performAction())
@@ -1991,8 +2125,98 @@ public:
   /// Initialize the stream's signals.
   Error init() { return Plugin::success(); }
 
-  /// Deinitialize the stream's signals.
-  Error deinit() { return Plugin::success(); }
+  /// Deinitialize the stream's signals and its kernel argument ring.
+  Error deinit() {
+    for (AMDGPUSignalTy *&Signal : KernargRing.ChunkSignals) {
+      if (!Signal)
+        continue;
+      if (auto Err = Signal->wait(StreamBusyWaitMicroseconds, &Device))
+        return Err;
+      if (Signal->decreaseUseCount())
+        if (auto Err = SignalManager.returnResource(Signal))
+          return Err;
+      Signal = nullptr;
+    }
+    if (KernargRing.Base) {
+      if (auto Err = KernargRing.MemoryManager->deallocate(KernargRing.Base))
+        return Err;
+      KernargRing.Base = nullptr;
+    }
+    return Plugin::success();
+  }
+
+  /// Allocate \p Size bytes of kernel argument memory from \p MemoryManager
+  /// or, if the stream uses one, from its kernel argument ring. \p InRing tells
+  /// which; pass it to pushKernelLaunch.
+  ///
+  /// A kernel may only use an agent-scope acquire fence, which does not
+  /// invalidate the L2 cache, if no stale copy of its arguments can be in the
+  /// cache. Kernel arguments in GPU-cached memory are written by the host
+  /// behind the cache, so their memory must not have been read by the GPU
+  /// since the cache last dropped it. The ring guarantees this, as ROCclr's
+  /// kernel argument pool does: it is split into chunks, allocated from in
+  /// order. When the stream leaves a chunk, it pushes a barrier packet with
+  /// the BARRIER bit and a system-scope acquire fence, which invalidates the L2
+  /// cache once every earlier packet on the queue, including every kernel
+  /// that read the chunk, has completed. A chunk is only used again once that
+  /// barrier has completed, so memory in the current chunk has not been read
+  /// since. Kernels of this stream that ran on another queue completed before
+  /// the stream was released and assigned a new queue.
+  Error allocateKernelArgs(size_t Size, AMDGPUMemoryManagerTy &MemoryManager,
+                           void *&Ptr, bool &InRing) {
+    using RingTy = KernargRingTy;
+    InRing = false;
+    const size_t Needed =
+        llvm::alignTo(Size + RingTy::Guard, RingTy::Alignment);
+    if (!UseKernargRing || !Size || Needed > RingTy::ChunkSize)
+      return MemoryManager.allocate(Size, &Ptr);
+
+    std::lock_guard<std::mutex> Lock(Mutex);
+    if (!KernargRing.Base) {
+      void *Base = nullptr;
+      if (auto Err = MemoryManager.allocate(
+              RingTy::NumChunks * RingTy::ChunkSize, &Base))
+        return Err;
+      KernargRing.Base = static_cast<char *>(Base);
+      KernargRing.MemoryManager = &MemoryManager;
+    }
+    assert(KernargRing.MemoryManager == &MemoryManager &&
+           "kernel argument memory manager changed");
+
+    if (KernargRing.Offset + Needed > RingTy::ChunkSize) {
+      // Leave the current chunk: invalidate the L2 cache once its readers have
+      // completed.
+      AMDGPUSignalTy *Signal = nullptr;
+      if (auto Err = SignalManager.getResource(Signal))
+        return Err;
+      Signal->reset();
+      Signal->increaseUseCount();
+      if (auto Err =
+              Queue->pushBarrier(Signal, nullptr, nullptr,
+                                 HSA_FENCE_SCOPE_SYSTEM, HSA_FENCE_SCOPE_NONE,
+                                 /*SetBarrierBit=*/true))
+        return Err;
+      KernargRing.ChunkSignals[KernargRing.Chunk] = Signal;
+
+      // Take the next chunk once its own barrier has completed.
+      KernargRing.Chunk = (KernargRing.Chunk + 1) % RingTy::NumChunks;
+      KernargRing.Offset = 0;
+      if (AMDGPUSignalTy *&Old = KernargRing.ChunkSignals[KernargRing.Chunk]) {
+        if (auto Err = Old->wait(StreamBusyWaitMicroseconds, &Device))
+          return Err;
+        if (Old->decreaseUseCount())
+          if (auto Err = SignalManager.returnResource(Old))
+            return Err;
+        Old = nullptr;
+      }
+    }
+
+    Ptr = KernargRing.Base + KernargRing.Chunk * RingTy::ChunkSize +
+          KernargRing.Offset;
+    KernargRing.Offset += Needed;
+    InRing = true;
+    return Plugin::success();
+  }
 
   hsa_queue_t *getHsaQueue() { return Queue->getHsaQueue(); }
 
@@ -2004,6 +2228,7 @@ public:
                          uint32_t NumThreads[3], uint32_t NumBlocks[3],
                          uint32_t GroupSize, uint32_t StackSize,
                          AMDGPUMemoryManagerTy &MemoryManager,
+                         bool KernelArgsInRing,
                          void *ProfilerSpecificData = nullptr,
                          GenericProfilerTy *ProfilerPtr = nullptr) {
     if (Queue == nullptr)
@@ -2031,9 +2256,40 @@ public:
                                InputSignal->load();
     Slots[Curr].IsQueueOrdered = true;
 
-    // Setup the post action to release the kernel args buffer.
-    if (auto Err = Slots[Curr].schedReleaseBuffer(KernelArgs, MemoryManager))
-      return Err;
+    // A kernel that follows a kernel on this stream may use agent-scope
+    // fences: both run on this device, whose L2 cache is coherent for them.
+    //
+    // The acquire must be system scope if anything else may have written
+    // memory this kernel reads behind the L2 cache: a copy or another stream
+    // ordered before it, the host, or another device since this stream's last
+    // system-scope acquire (DeviceEpochs). That includes this kernel's
+    // arguments, which the host writes: in GPU-cached memory, they must come
+    // from the kernel argument ring (see allocateKernelArgs).
+    //
+    // The release is agent scope only between kernels; a kernel after
+    // anything else is assumed to be the last before the host or a copy
+    // reads its results, so synchronous launches need no extra barrier. After
+    // an agent-scope release, releaseToSystem() writes the results back
+    // before they can leave the device.
+    const bool AfterKernel = Curr > 0 && Slots[Curr - 1].IsKernel;
+    Slots[Curr].IsKernel = true;
+    const uint64_t Epoch = loadDeviceEpoch(Device.getDeviceId());
+    const bool ArgsFresh = !KernargsCached || KernelArgsInRing;
+    hsa_fence_scope_t AcquireScope = HSA_FENCE_SCOPE_SYSTEM;
+    if (AgentScopeAcquire && AfterKernel && ArgsFresh && Epoch == AcquireEpoch)
+      AcquireScope = HSA_FENCE_SCOPE_AGENT;
+    else
+      AcquireEpoch = Epoch;
+    hsa_fence_scope_t ReleaseScope = HSA_FENCE_SCOPE_SYSTEM;
+    if (AgentScopeRelease && AfterKernel)
+      ReleaseScope = HSA_FENCE_SCOPE_AGENT;
+    PendingSystemRelease = ReleaseScope != HSA_FENCE_SCOPE_SYSTEM;
+
+    // Setup the post action to release the kernel args buffer. Ring memory is
+    // reused when the ring comes round to it.
+    if (!KernelArgsInRing)
+      if (auto Err = Slots[Curr].schedReleaseBuffer(KernelArgs, MemoryManager))
+        return Err;
 
     if (ProfilerSpecificData) {
 
@@ -2071,7 +2327,8 @@ public:
     // Push the kernel with the output signal and an input signal (optional).
     if (auto Err = Queue->pushKernelLaunch(
             Kernel, KernelArgs, NumThreads, NumBlocks, GroupSize, StackSize,
-            OutputSignal, UseBarrierBit ? nullptr : InputSignal, UseBarrierBit))
+            OutputSignal, UseBarrierBit ? nullptr : InputSignal, UseBarrierBit,
+            AcquireScope, ReleaseScope))
       return Err;
 
     // Register a callback to indicate when the kernel is complete.
@@ -2100,6 +2357,9 @@ public:
     OutputSignal->increaseUseCount();
 
     std::lock_guard<std::mutex> Lock(Mutex);
+
+    if (auto Err = releaseToSystem())
+      return Err;
 
     // Consume stream slot and compute dependencies.
     auto [Curr, InputSignal] = consume(OutputSignal);
@@ -2146,6 +2406,9 @@ public:
     }
 
     std::lock_guard<std::mutex> Lock(Mutex);
+
+    if (auto Err = releaseToSystem())
+      return Err;
 
     // Consume stream slot and compute dependencies.
     auto [Curr, InputSignal] = consume(OutputSignals[0]);
@@ -2235,6 +2498,9 @@ public:
 
     std::lock_guard<std::mutex> Lock(Mutex);
 
+    if (auto Err = releaseToSystem())
+      return Err;
+
     // Consume stream slot and compute dependencies.
     auto [Curr, InputSignal] = consume(OutputSignal);
 
@@ -2315,6 +2581,9 @@ public:
 
     std::lock_guard<std::mutex> Lock(Mutex);
 
+    if (auto Err = releaseToSystem())
+      return Err;
+
     // Consume stream slot and compute dependencies.
     auto [Curr, InputSignal] = consume(OutputSignal);
 
@@ -2383,6 +2652,9 @@ public:
     {
       std::lock_guard<std::mutex> Lock(Mutex);
 
+      if (auto Err = releaseToSystem())
+        return Err;
+
       // Consume stream slot and compute dependencies.
       InputSignal = consume(OutputSignal).second;
     }
@@ -2415,6 +2687,9 @@ public:
     if (size() == 0)
       return Plugin::success();
 
+    if (auto Err = releaseToSystem())
+      return Err;
+
     // Wait until all previous operations on the stream have completed.
     if (auto Err =
             Slots[last()].Signal->wait(StreamBusyWaitMicroseconds, &Device))
@@ -2441,6 +2716,9 @@ public:
     // No need to query anything.
     if (size() == 0)
       return true;
+
+    if (auto Err = releaseToSystem())
+      return std::move(Err);
 
     // The last operation did not complete yet. Return directly.
     if (Slots[last()].Signal->load())
@@ -2597,6 +2875,9 @@ Error AMDGPUStreamTy::recordEventSyncOnly(AMDGPUEventTy &Event,
                                           AMDGPUSignalTy *ReusedSignal) {
   std::lock_guard<std::mutex> StreamLock(Mutex);
 
+  if (auto Err = releaseToSystem())
+    return Err;
+
   if (size() > 0) {
     // Record the synchronize identifier (to detect stale recordings) and
     // the last valid stream's operation.
@@ -2633,6 +2914,9 @@ Error AMDGPUStreamTy::recordEventWithProfiling(AMDGPUEventTy &Event,
   OutputSignal->increaseUseCount(OutputSignalUses);
 
   std::lock_guard<std::mutex> StreamLock(Mutex);
+
+  if (auto Err = releaseToSystem())
+    return Err;
 
   // Consume stream slot and compute dependencies.
   auto [Curr, InputSignal] = consume(OutputSignal);
@@ -2713,7 +2997,12 @@ Expected<bool> AMDGPUStreamTy::isEventComplete(const AMDGPUEventTy &Event) {
   }
   assert(Event.RecordedSyncCycle == SyncCycle && "event is from the future?");
 
-  return !Slots[Event.RecordedSlot].Signal->load();
+  if (Slots[Event.RecordedSlot].Signal->load())
+    return false;
+
+  // The host has observed the completion of some of the stream's work.
+  bumpOtherDeviceEpochs(Device.getDeviceId());
+  return true;
 }
 
 struct AMDGPUStreamManagerTy final
@@ -3231,6 +3520,15 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     ODBG(ODT_Tool) << "Using a maximum of " << OMPX_NumQueues.get()
                    << " HSA queues\n";
 
+    // Detect if XNACK is enabled
+    SmallVector<SmallString<32>> Targets;
+    if (auto Err = hsa_utils::getTargetTripleAndFeatures(Agent, Targets))
+      return Err;
+    if (!Targets.empty() && Targets[0].str().contains("xnack+"))
+      IsXnackEnabled = true;
+
+    initFenceScopes();
+
     // Initialize stream pool.
     if (auto Err = AMDGPUStreamManager.init(OMPX_InitialNumStreams,
                                             OMPX_NumQueues, OMPX_QueueSize))
@@ -3259,13 +3557,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
             getDeviceAttr(HSA_AMD_AGENT_INFO_NUM_SDMA_XGMI_ENG, NumXGmiEngines))
       return Err;
     ODBG(ODT_Tool) << "The number of XGMI Engines: " << NumXGmiEngines;
-
-    // Detect if XNACK is enabled
-    SmallVector<SmallString<32>> Targets;
-    if (auto Err = hsa_utils::getTargetTripleAndFeatures(Agent, Targets))
-      return Err;
-    if (!Targets.empty() && Targets[0].str().contains("xnack+"))
-      IsXnackEnabled = true;
 
     // detect if device is GFX90a.
     if (auto Err = checkIfGFX90a())
@@ -3752,6 +4043,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     AMDGPUStreamTy *Stream = nullptr;
     void *PinnedPtr = nullptr;
 
+    // The host writes device memory, possibly behind the L2 cache.
+    bumpDeviceEpoch(getDeviceId());
+
     // Obtain the OMPT-related callback data
     auto ProfilerSpecificData = getOrNullProfilerSpecificData(AsyncInfoWrapper);
 
@@ -4050,6 +4344,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
                          GenericProfilerTy *ProfilerPtr) override {
     AMDGPUDeviceTy &DstDevice = static_cast<AMDGPUDeviceTy &>(DstGenericDevice);
 
+    // The copy writes device memory, possibly behind the L2 cache.
+    bumpDeviceEpoch(DstDevice.getDeviceId());
+
     auto ProfilerSpecificData = getOrNullProfilerSpecificData(AsyncInfoWrapper);
 
     // For large transfers use synchronous behavior.
@@ -4097,6 +4394,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
   Error dataFillImpl(void *TgtPtr, const void *PatternPtr, int64_t PatternSize,
                      int64_t Size,
                      AsyncInfoWrapperTy &AsyncInfoWrapper) override {
+    // The fill writes device memory, possibly behind the L2 cache.
+    bumpDeviceEpoch(getDeviceId());
+
     // Fast case, where we can use the 4 byte hsa_amd_memory_fill
     if (Size % 4 == 0 &&
         (PatternSize == 4 || PatternSize == 2 || PatternSize == 1)) {
@@ -4816,6 +5116,16 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
   /// uses the dispatch packet's BARRIER bit instead of a barrier-AND packet.
   bool useKernelBarrierBit() const { return OMPX_KernelBarrierBit; }
 
+  /// Whether kernels that follow a kernel on their stream may use agent-scope
+  /// acquire and release fences. See AMDGPUStreamTy::pushKernelLaunch.
+  bool useAgentScopeAcquire() const { return AgentScopeAcquire; }
+  bool useAgentScopeRelease() const { return AgentScopeRelease; }
+
+  /// Whether kernel arguments live in memory the GPU caches.
+  bool kernargsCached() const {
+    return ArgsMemoryManager != &HostDevice.getArgsMemoryManager();
+  }
+
 private:
   using AMDGPUEventRef = AMDGPUResourceRef<AMDGPUEventTy>;
   using AMDGPUEventManagerTy = GenericDeviceResourceManagerTy<AMDGPUEventRef>;
@@ -5142,6 +5452,35 @@ private:
   /// Whether kernel arguments live in this device's memory.
   bool KernargsInDeviceMemory = false;
 
+  /// Decide whether kernels may use agent-scope fences, see
+  /// AMDGPUDeviceOptionsTy::AgentScopeFences.
+  void initFenceScopes() {
+    if (!DeviceOptions.AgentScopeFences)
+      return;
+
+    // With XNACK, on an APU, or with one of the zero-copy map modes, kernels
+    // may read host memory the GPU caches and the host writes at any time,
+    // without the plugin being involved. Only a system-scope acquire would
+    // make such writes visible.
+    bool HostMemoryCached = IsXnackEnabled || IsAPU || OMPX_ApuMaps ||
+                            OMPX_DGPUMaps ||
+                            OMPX_EnableGFX90ACoarseGrainUsmMaps ||
+                            OMPX_EnableGFX90ACoarseGrainSharedAlloc;
+
+    // ROCclr keeps system-scope acquires on gfx12.0.
+    bool IsGfx120 = StringRef(ComputeUnitKind).starts_with("gfx120");
+
+    AgentScopeAcquire = !HostMemoryCached && !IsGfx120;
+    AgentScopeRelease = true;
+    ODBG(OLDT_Init) << "Device " << getDeviceId()
+                    << ": agent-scope fences between kernels, acquire "
+                    << (AgentScopeAcquire ? "on" : "off") << ", release on";
+  }
+
+  /// See useAgentScopeAcquire() and useAgentScopeRelease().
+  bool AgentScopeAcquire = false;
+  bool AgentScopeRelease = false;
+
   /// The current size of the stack that will be used in cases where it could
   /// not be statically determined.
   /// Default: 1024, in conformity to hipLimitStackSize.
@@ -5382,7 +5721,11 @@ AMDGPUStreamTy::AMDGPUStreamTy(AMDGPUDeviceTy &Device)
       UseSyncCopyBack(Device.syncCopyBack()),
       OMPX_MinHostToHostAsyncCopySize(
           "LIBOMPTARGET_AMDGPU_MIN_HOST_TO_HOST_ASYNC_COPY_SIZE", 2048),
-      UseKernelBarrierBit(Device.useKernelBarrierBit()) {}
+      UseKernelBarrierBit(Device.useKernelBarrierBit()),
+      AgentScopeAcquire(Device.useAgentScopeAcquire()),
+      AgentScopeRelease(Device.useAgentScopeRelease()),
+      KernargsCached(Device.kernargsCached()),
+      UseKernargRing(AgentScopeAcquire && KernargsCached) {}
 
 Error AMDGPUEventTy::releaseTimingSignal(AMDGPUSignalTy **ReusableSignalPtr) {
   AMDGPUSignalTy *Signal = TimingSignal;
@@ -5661,6 +6004,9 @@ struct AMDGPUPluginTy final : public GenericPluginTy {
                            "no AMDGPU host agents with kernel args and "
                            "fine-grained memory pools");
 
+    DeviceEpochs = new std::atomic<uint64_t>[NumDevices]();
+    NumDeviceEpochs = NumDevices;
+
     return NumDevices;
   }
 
@@ -5674,6 +6020,10 @@ struct AMDGPUPluginTy final : public GenericPluginTy {
     for (AMDHostDeviceTy *HostDevice : HostDevices)
       if (auto Err = HostDevice->deinit())
         return Err;
+
+    delete[] DeviceEpochs;
+    DeviceEpochs = nullptr;
+    NumDeviceEpochs = 0;
 
     // Finalize the HSA runtime.
     hsa_status_t Status = hsa_shut_down();
@@ -5961,8 +6311,14 @@ Error AMDGPUKernelTy::launchImpl(GenericDeviceTy &GenericDevice,
   AMDGPUMemoryManagerTy &ArgsMemoryManager =
       AMDGPUDevice.getArgsMemoryManager();
 
+  AMDGPUStreamTy *Stream = nullptr;
+  if (auto Err = AMDGPUDevice.getStream(AsyncInfoWrapper, Stream))
+    return Err;
+
   void *AllArgs = nullptr;
-  if (auto Err = ArgsMemoryManager.allocate(ArgsSize, &AllArgs))
+  bool ArgsInRing = false;
+  if (auto Err = Stream->allocateKernelArgs(ArgsSize, ArgsMemoryManager,
+                                            AllArgs, ArgsInRing))
     return Err;
 
   uint64_t StackSize;
@@ -5990,10 +6346,6 @@ Error AMDGPUKernelTy::launchImpl(GenericDeviceTy &GenericDevice,
     auto [Offset, Size] = ArgMDs[NumArgs - 1];
     ExplicitEnd = Offset + Size;
   }
-
-  AMDGPUStreamTy *Stream = nullptr;
-  if (auto Err = AMDGPUDevice.getStream(AsyncInfoWrapper, Stream))
-    return Err;
 
   uint64_t ImplArgsOffset =
       llvm::alignTo(ExplicitEnd, alignof(hsa_utils::AMDGPUImplicitArgsTy));
@@ -6041,7 +6393,7 @@ Error AMDGPUKernelTy::launchImpl(GenericDeviceTy &GenericDevice,
   // Push the kernel launch into the stream.
   return Stream->pushKernelLaunch(
       *this, AllArgs, NumThreads, NumBlocks, TotalBlockMemSize, StackSize,
-      ArgsMemoryManager, ProfilerSpecificData, ProfilerPtr);
+      ArgsMemoryManager, ArgsInRing, ProfilerSpecificData, ProfilerPtr);
   // Push the kernel launch into the stream.
 }
 

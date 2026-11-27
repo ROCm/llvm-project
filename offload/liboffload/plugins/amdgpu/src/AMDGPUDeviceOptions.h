@@ -29,6 +29,11 @@ struct AMDGPUDeviceOptionsTy {
   DeviceOptionTy<std::string> KernargMemory{
       "LIBOMPTARGET_AMDGPU_KERNARG_MEMORY", "fine"};
 
+  /// Use agent-scope fences between dependent kernels on a stream, with
+  /// system-scope releases where the stream's results leave the device.
+  DeviceOptionTy<bool> AgentScopeFences{
+      "LIBOMPTARGET_AMDGPU_AGENT_SCOPE_FENCES", false};
+
   AMDGPUDeviceOptionsTy() = default;
 
   /// Initialize the options with the defaults for the architecture. Values set
@@ -42,6 +47,7 @@ struct AMDGPUDeviceOptionsTy {
     // that values set by the user take precedence.
     UseMultipleSdmaEngines.readFromEnv();
     KernargMemory.readFromEnv();
+    AgentScopeFences.readFromEnv();
   }
 };
 

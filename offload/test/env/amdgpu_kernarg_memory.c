@@ -6,6 +6,15 @@
 // RUN:   %libomptarget-run-generic 2>&1 | %fcheck-generic --check-prefix=COARSE
 // RUN: env LIBOMPTARGET_DEBUG=1 LIBOMPTARGET_AMDGPU_KERNARG_MEMORY=device \
 // RUN:   %libomptarget-run-generic 2>&1 | %fcheck-generic --check-prefix=DEVICE
+//
+// Kernel argument buffers are reused across synchronizations, so an
+// agent-scope acquire fence in the wrong place would read stale arguments.
+// RUN: env LIBOMPTARGET_DEBUG=1 LIBOMPTARGET_AMDGPU_KERNARG_MEMORY=coarse \
+// RUN:   LIBOMPTARGET_AMDGPU_AGENT_SCOPE_FENCES=1 \
+// RUN:   %libomptarget-run-generic 2>&1 | %fcheck-generic --check-prefix=COARSE
+// RUN: env LIBOMPTARGET_DEBUG=1 LIBOMPTARGET_AMDGPU_KERNARG_MEMORY=device \
+// RUN:   LIBOMPTARGET_AMDGPU_AGENT_SCOPE_FENCES=1 \
+// RUN:   %libomptarget-run-generic 2>&1 | %fcheck-generic --check-prefix=DEVICE
 // REQUIRES: amdgpu
 // REQUIRES: libomptarget-debug
 // clang-format on

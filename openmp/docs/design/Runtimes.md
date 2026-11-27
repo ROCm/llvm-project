@@ -1354,6 +1354,7 @@ There are several environment variables to change the behavior of the plugins:
 - `LIBOMPTARGET_AMDGPU_STREAM_BUSYWAIT`
 - `LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT`
 - `LIBOMPTARGET_AMDGPU_KERNARG_MEMORY`
+- `LIBOMPTARGET_AMDGPU_AGENT_SCOPE_FENCES`
 
 The environment variables `LIBOMPTARGET_STACK_SIZE` and
 `LIBOMPTARGET_HEAP_SIZE` are described in
@@ -1486,6 +1487,42 @@ arguments, including the implicit arguments that every wave of a kernel reads:
 
 When no suitable memory pool exists, the plugin falls back to `fine`. The
 default value is `fine`.
+
+#### LIBOMPTARGET_AMDGPU_AGENT_SCOPE_FENCES
+
+This environment variable lets a kernel that directly follows another kernel
+on the same stream use agent-scope memory fences instead of system-scope
+ones. A system-scope acquire fence invalidates the GPU's L2 cache when the
+kernel starts, and a system-scope release fence writes the L2 cache back when
+it ends. Between two kernels on the same device, whose L2 cache is coherent
+for both, neither is needed.
+
+The plugin keeps system scope wherever something other than a kernel on the
+same device is involved:
+
+- A kernel uses a system-scope acquire fence unless it follows a kernel on
+  its stream and, since that stream last used one, the host has neither issued
+  a data transfer or fill to the device nor observed the completion of work on
+  another device. When kernel arguments live in memory the GPU caches
+  (`LIBOMPTARGET_AMDGPU_KERNARG_MEMORY=coarse` or `device`), each stream takes
+  them from a ring split into chunks. On leaving a chunk, the stream pushes a
+  barrier packet that invalidates the GPU's caches once the chunk's kernels have
+  completed, and it only reuses the chunk after that barrier, so a kernel never
+  sees stale arguments. Arguments too large for the ring use a system-scope
+  acquire fence.
+- A kernel that does not follow a kernel on its stream uses a system-scope
+  release fence, so a synchronous launch is unchanged. After a kernel with an
+  agent-scope release fence, the plugin pushes a barrier packet with a
+  system-scope release fence before anything that can read the results from
+  outside the device: a copy, a host callback, an event, a synchronization or
+  a query.
+
+Agent-scope acquire fences are not used with XNACK, on APUs or with
+`OMPX_APU_MAPS`, where kernels may read host memory that the GPU caches and
+that the host may write at any time. Host memory that kernels read directly
+must otherwise be fine-grained, as returned by `omp_target_alloc_host` or
+`omp_target_alloc_shared`, if the host writes it while kernels run on a
+stream. This is the same contract HIP provides. The default value is `false`.
 
 (remote_offloading_plugin)=
 
