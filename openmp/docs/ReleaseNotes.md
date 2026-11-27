@@ -25,6 +25,10 @@ from the [LLVM releases web site](https://llvm.org/releases/).
   stream with the dispatch packet's BARRIER bit instead of a barrier-AND packet
   (`LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT`, default off).
 
+- The AMDGPU plugin can place kernel arguments in coarse-grained host memory or
+  in device memory instead of the fine-grained kernarg pool
+  (`LIBOMPTARGET_AMDGPU_KERNARG_MEMORY=fine|coarse|device`, default `fine`).
+
 ### Device Runtime
 
 - Changed the OpenMP DeviceRTL to use 'generic' IR. The

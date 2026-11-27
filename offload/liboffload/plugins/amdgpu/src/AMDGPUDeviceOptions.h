@@ -13,6 +13,8 @@
 
 #include "llvm/ADT/StringRef.h"
 
+#include <string>
+
 namespace llvm::offload::plugin {
 
 /// Runtime options of an AMDGPU device.
@@ -20,6 +22,12 @@ struct AMDGPUDeviceOptionsTy {
   /// Use ROCm 5.7 interface for multiple SDMA engines.
   DeviceOptionTy<bool> UseMultipleSdmaEngines{
       "LIBOMPTARGET_AMDGPU_USE_MULTIPLE_SDMA_ENGINES", false};
+
+  /// Where kernel arguments live: "fine" (fine-grained host memory, the HSA
+  /// kernarg pool), "coarse" (coarse-grained host memory) or "device"
+  /// (coarse-grained device memory the host writes through the PCIe BAR).
+  DeviceOptionTy<std::string> KernargMemory{
+      "LIBOMPTARGET_AMDGPU_KERNARG_MEMORY", "fine"};
 
   AMDGPUDeviceOptionsTy() = default;
 
@@ -33,6 +41,7 @@ struct AMDGPUDeviceOptionsTy {
     // Read the environment variables after the architecture defaults are set so
     // that values set by the user take precedence.
     UseMultipleSdmaEngines.readFromEnv();
+    KernargMemory.readFromEnv();
   }
 };
 

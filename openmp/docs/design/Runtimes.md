@@ -1353,6 +1353,7 @@ There are several environment variables to change the behavior of the plugins:
 - `LIBOMPTARGET_AMDGPU_NUM_INITIAL_HSA_SIGNALS`
 - `LIBOMPTARGET_AMDGPU_STREAM_BUSYWAIT`
 - `LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT`
+- `LIBOMPTARGET_AMDGPU_KERNARG_MEMORY`
 
 The environment variables `LIBOMPTARGET_STACK_SIZE` and
 `LIBOMPTARGET_HEAP_SIZE` are described in
@@ -1467,6 +1468,24 @@ the previous operation's completion signal. The BARRIER bit saves a packet and
 a signal wait for each dependent kernel. It also orders the kernel after any
 other stream's earlier packets on the same queue. Dependences on copies and on
 other queues always use a barrier-AND packet. The default value is `false`.
+
+#### LIBOMPTARGET_AMDGPU_KERNARG_MEMORY
+
+This environment variable selects where the AMDGPU plugin places kernel
+arguments, including the implicit arguments that every wave of a kernel reads:
+
+- `fine`: fine-grained host memory from the HSA kernarg pool. The GPU does not
+  cache it, so every read crosses the host link.
+- `coarse`: coarse-grained host memory, which the GPU caches. Each dispatch
+  invalidates the GPU caches at system scope, so it sees the arguments the
+  host wrote.
+- `device`: coarse-grained memory of the device. The host writes the arguments
+  through the PCIe BAR, then flushes the writes and reads the last byte back
+  before the dispatch. This needs a large BAR. Without one, the plugin uses
+  `coarse` instead.
+
+When no suitable memory pool exists, the plugin falls back to `fine`. The
+default value is `fine`.
 
 (remote_offloading_plugin)=
 

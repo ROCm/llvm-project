@@ -769,13 +769,16 @@ private:
 struct AMDGPUMemoryManagerTy : public DeviceAllocatorTy {
 
   /// Create an empty memory manager.
-  AMDGPUMemoryManagerTy(AMDGPUPluginTy &Plugin)
+  AMDGPUMemoryManagerTy(GenericPluginTy &Plugin)
       : Plugin(Plugin), MemoryPool(nullptr), MemoryManager(nullptr),
         OMPX_AMDMemoryMgrThreshold("OMPX_AMD_MEMORY_MANAGER_THRESHOLD_EXP_2",
                                    30) {}
 
-  /// Initialize the memory manager from a memory pool.
-  Error init(AMDGPUMemoryPoolTy &MemoryPool) {
+  /// Initialize the memory manager from a memory pool. Allocations are made
+  /// accessible to \p Agents if given, otherwise to every kernel agent that
+  /// can access the pool.
+  Error init(AMDGPUMemoryPoolTy &MemoryPool,
+             ArrayRef<hsa_agent_t> Agents = {}) {
     // Sanity check to ensure user input will not overflow the variable.
     if (OMPX_AMDMemoryMgrThreshold > sizeof(size_t) * CHAR_BIT - 1) {
       // if user input is too large, trim it down to the upper limit of size_t.
@@ -789,12 +792,17 @@ struct AMDGPUMemoryManagerTy : public DeviceAllocatorTy {
                    << " B";
     this->MemoryManager = new MemoryManagerTy(*this, Threshold);
     this->MemoryPool = &MemoryPool;
+    this->Agents.assign(Agents.begin(), Agents.end());
     return Plugin::success();
   }
 
+  /// Whether the memory manager has been initialized.
+  bool isInitialized() const { return MemoryManager != nullptr; }
+
   /// Deinitialize the memory manager and free its allocations.
   Error deinit() {
-    assert(MemoryManager && "Invalid memory manager");
+    if (!MemoryManager)
+      return Plugin::success();
 
     // Delete and invalidate the memory manager. At this point, the memory
     // manager will deallocate all its allocations.
@@ -842,7 +850,7 @@ private:
   }
 
   /// The underlying plugin that owns this memory manager.
-  AMDGPUPluginTy &Plugin;
+  GenericPluginTy &Plugin;
 
   /// The memory pool used to allocate memory.
   AMDGPUMemoryPoolTy *MemoryPool;
@@ -855,6 +863,9 @@ private:
   /// value should be the exponent in the expression (2^n).
   /// e.g input 10 => 2 ^ 10 = 1KB
   UInt32Envar OMPX_AMDMemoryMgrThreshold;
+
+  /// The agents to grant access to allocations, if not the default.
+  llvm::SmallVector<hsa_agent_t, 2> Agents;
 };
 
 /// Class implementing the AMDGPU device images' properties.
@@ -2906,14 +2917,15 @@ protected:
 /// device uses the host device nearest to it.
 struct AMDHostDeviceTy : public AMDGenericDeviceTy {
   /// Create a host device from a host agent.
-  AMDHostDeviceTy(AMDGPUPluginTy &Plugin, hsa_agent_t Agent)
+  AMDHostDeviceTy(GenericPluginTy &Plugin, hsa_agent_t Agent)
       : AMDGenericDeviceTy(), Agent(Agent), ArgsMemoryManager(Plugin),
-        PinnedMemoryManager(Plugin) {}
+        CoarseArgsMemoryManager(Plugin), PinnedMemoryManager(Plugin) {}
 
   /// Initialize the host device memory pools and the memory managers for
   /// kernel args and host pinned memory allocations. Return false if the host
-  /// agent does not have the required memory pools.
-  Expected<bool> init() {
+  /// agent does not have the required memory pools. \p KernelAgents are the
+  /// GPU agents, which a pool for coarse-grained kernel arguments must serve.
+  Expected<bool> init(ArrayRef<hsa_agent_t> KernelAgents) {
     if (auto Err = initMemoryPools())
       return std::move(Err);
 
@@ -2928,6 +2940,22 @@ struct AMDHostDeviceTy : public AMDGenericDeviceTy {
     if (auto Err = ArgsMemoryManager.init(getArgsMemoryPool()))
       return std::move(Err);
 
+    // Kernel arguments in coarse-grained host memory need a pool the runtime
+    // can allocate from and every GPU can access.
+    for (AMDGPUMemoryPoolTy *Pool : CoarseGrainedMemoryPools) {
+      bool RuntimeAllocAllowed = false;
+      if (Pool->getAttrRaw(HSA_AMD_MEMORY_POOL_INFO_RUNTIME_ALLOC_ALLOWED,
+                           RuntimeAllocAllowed) != HSA_STATUS_SUCCESS ||
+          !RuntimeAllocAllowed)
+        continue;
+      if (!llvm::all_of(KernelAgents,
+                        [&](hsa_agent_t A) { return Pool->canAccess(A); }))
+        continue;
+      if (auto Err = CoarseArgsMemoryManager.init(*Pool))
+        return std::move(Err);
+      break;
+    }
+
     if (auto Err = PinnedMemoryManager.init(getFineGrainedMemoryPool()))
       return std::move(Err);
 
@@ -2940,6 +2968,9 @@ struct AMDHostDeviceTy : public AMDGenericDeviceTy {
       return Err;
 
     if (auto Err = ArgsMemoryManager.deinit())
+      return Err;
+
+    if (auto Err = CoarseArgsMemoryManager.deinit())
       return Err;
 
     if (auto Err = PinnedMemoryManager.deinit())
@@ -2984,6 +3015,10 @@ struct AMDHostDeviceTy : public AMDGenericDeviceTy {
 
   /// Getters for kernel args and host pinned memory managers.
   AMDGPUMemoryManagerTy &getArgsMemoryManager() { return ArgsMemoryManager; }
+  AMDGPUMemoryManagerTy *getCoarseArgsMemoryManager() {
+    return CoarseArgsMemoryManager.isInitialized() ? &CoarseArgsMemoryManager
+                                                   : nullptr;
+  }
   AMDGPUMemoryManagerTy &getPinnedMemoryManager() {
     return PinnedMemoryManager;
   }
@@ -2994,6 +3029,10 @@ private:
 
   // Memory manager for kernel arguments.
   AMDGPUMemoryManagerTy ArgsMemoryManager;
+
+  // Memory manager for kernel arguments in coarse-grained memory. Not
+  // initialized if there is no suitable pool.
+  AMDGPUMemoryManagerTy CoarseArgsMemoryManager;
 
   // Memory manager for pinned memory.
   AMDGPUMemoryManagerTy PinnedMemoryManager;
@@ -3028,7 +3067,8 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
                                     1 * 1024 * 1024), // 1MB
         OMPX_DGPUMaps("OMPX_DGPU_MAPS", false),
         AMDGPUStreamManager(*this, Agent), AMDGPUEventManager(*this),
-        AMDGPUSignalManager(*this), Agent(Agent), HostDevice(HostDevice) {}
+        AMDGPUSignalManager(*this), Agent(Agent), HostDevice(HostDevice),
+        DeviceArgsMemoryManager(Plugin) {}
 
   ~AMDGPUDeviceTy() {}
 
@@ -3172,6 +3212,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       return Err;
 
     DeviceOptions = AMDGPUDeviceOptionsTy(ComputeUnitKind, IsAPU);
+
+    if (auto Err = initKernelArgsMemory())
+      return Err;
 
     // Get maximum size of any device queues and maximum number of queues.
     uint32_t MaxQueueSize;
@@ -3358,6 +3401,10 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     if (auto Err = AMDGPUSignalManager.deinit())
       return Err;
 
+    // The streams have returned their kernel argument buffers by now.
+    if (auto Err = DeviceArgsMemoryManager.deinit())
+      return Err;
+
     // Invalidate agent reference.
     Agent = {0};
 
@@ -3377,6 +3424,19 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
   }
 
   uint64_t getStreamBusyWaitMicroseconds() const { return OMPX_StreamBusyWait; }
+
+  /// The memory manager for this device's kernel arguments.
+  AMDGPUMemoryManagerTy &getArgsMemoryManager() { return *ArgsMemoryManager; }
+
+  /// Make kernel arguments the host has written to \p Args visible to the
+  /// device before the dispatch that uses them is published.
+  void publishKernelArgs(void *Args, size_t Size) const {
+    // Writes to device memory through the PCIe BAR are write-combined and
+    // posted. Flush them and read the last byte back, as ROCclr does. The
+    // HSA runtime does not need this over XGMI.
+    if (KernargsInDeviceMemory && !HostLinkIsXGMI && Size)
+      hsa_utils::flushPcieWc(Args, Size);
+  }
 
   Expected<std::unique_ptr<MemoryBuffer>>
   doJITPostProcessing(std::unique_ptr<MemoryBuffer> MB) const override {
@@ -5021,6 +5081,67 @@ private:
   /// Whether the host reaches this device's memory over XGMI rather than PCIe.
   bool HostLinkIsXGMI = false;
 
+  /// Choose where kernel arguments live, see
+  /// AMDGPUDeviceOptionsTy::KernargMemory.
+  Error initKernelArgsMemory() {
+    StringRef Kind = DeviceOptions.KernargMemory.Value;
+    ArgsMemoryManager = &HostDevice.getArgsMemoryManager();
+    if (Kind != "fine" && Kind != "coarse" && Kind != "device")
+      return Plugin::error(ErrorCode::INVALID_ARGUMENT,
+                           "invalid value '%s' for %s, expected 'fine', "
+                           "'coarse' or 'device'",
+                           Kind.data(), DeviceOptions.KernargMemory.EnvName);
+
+    if (Kind == "device") {
+      bool RuntimeAllocAllowed = false;
+      if (HostWritesDeviceMemory &&
+          CoarseGrainedMemoryPools[0]->getAttrRaw(
+              HSA_AMD_MEMORY_POOL_INFO_RUNTIME_ALLOC_ALLOWED,
+              RuntimeAllocAllowed) == HSA_STATUS_SUCCESS &&
+          RuntimeAllocAllowed) {
+        // Only this device and the host access the arguments.
+        hsa_agent_t Agents[] = {Agent, HostDevice.getAgent()};
+        if (auto Err = DeviceArgsMemoryManager.init(
+                *CoarseGrainedMemoryPools[0], Agents))
+          return Err;
+        ArgsMemoryManager = &DeviceArgsMemoryManager;
+        KernargsInDeviceMemory = true;
+        ODBG(OLDT_Init) << "Device " << getDeviceId()
+                        << ": kernel arguments in device memory";
+        return Plugin::success();
+      }
+      ODBG(OLDT_Init) << "Device " << getDeviceId()
+                      << ": the host cannot write device memory, so kernel "
+                         "arguments go to coarse-grained host memory";
+      Kind = "coarse";
+    }
+
+    if (Kind == "coarse") {
+      if (AMDGPUMemoryManagerTy *Coarse =
+              HostDevice.getCoarseArgsMemoryManager()) {
+        ArgsMemoryManager = Coarse;
+        ODBG(OLDT_Init) << "Device " << getDeviceId()
+                        << ": kernel arguments in coarse-grained host memory";
+        return Plugin::success();
+      }
+      ODBG(OLDT_Init) << "Device " << getDeviceId()
+                      << ": no suitable coarse-grained host memory pool, so "
+                         "kernel arguments go to the kernarg pool";
+    }
+    return Plugin::success();
+  }
+
+  /// The memory manager for kernel arguments: the host device's (fine-grained
+  /// or coarse-grained) or DeviceArgsMemoryManager.
+  AMDGPUMemoryManagerTy *ArgsMemoryManager = nullptr;
+
+  /// Memory manager for kernel arguments in this device's memory. Only
+  /// initialized when they are placed there.
+  AMDGPUMemoryManagerTy DeviceArgsMemoryManager;
+
+  /// Whether kernel arguments live in this device's memory.
+  bool KernargsInDeviceMemory = false;
+
   /// The current size of the stack that will be used in cases where it could
   /// not be statically determined.
   /// Default: 1024, in conformity to hipLimitStackSize.
@@ -5528,7 +5649,7 @@ struct AMDGPUPluginTy final : public GenericPluginTy {
       AMDHostDeviceTy *HostDevice = allocate<AMDHostDeviceTy>();
       new (HostDevice) AMDHostDeviceTy(*this, Agent);
 
-      auto UsableOrErr = HostDevice->init();
+      auto UsableOrErr = HostDevice->init(KernelAgents);
       if (!UsableOrErr)
         return UsableOrErr.takeError();
       if (*UsableOrErr)
@@ -5838,7 +5959,7 @@ Error AMDGPUKernelTy::launchImpl(GenericDeviceTy &GenericDevice,
 
   AMDGPUDeviceTy &AMDGPUDevice = static_cast<AMDGPUDeviceTy &>(GenericDevice);
   AMDGPUMemoryManagerTy &ArgsMemoryManager =
-      AMDGPUDevice.getHostDevice().getArgsMemoryManager();
+      AMDGPUDevice.getArgsMemoryManager();
 
   void *AllArgs = nullptr;
   if (auto Err = ArgsMemoryManager.allocate(ArgsSize, &AllArgs))
@@ -5909,6 +6030,8 @@ Error AMDGPUKernelTy::launchImpl(GenericDeviceTy &GenericDevice,
     hsa_utils::initImplArg(ImplArgs, &ImplArgsTy::DynamicLdsSize, ImplArgsSize,
                            DynBlockMemSize);
   }
+
+  AMDGPUDevice.publishKernelArgs(AllArgs, ArgsSize);
 
   // Get required OMPT-related data
   auto ProfilerSpecificData = getOrNullProfilerSpecificData(AsyncInfoWrapper);
@@ -6072,14 +6195,16 @@ Expected<void *> AMDGPUMemoryManagerTy::allocate(size_t Size,
 
   assert(Ptr && "Invalid pointer");
 
-  // Get a list of agents that can access this memory pool.
-  llvm::SmallVector<hsa_agent_t> Agents;
-  llvm::copy_if(
-      Plugin.getKernelAgents(), std::back_inserter(Agents),
-      [&](hsa_agent_t Agent) { return MemoryPool->canAccess(Agent); });
+  // Allow the requested agents, or else all kernel agents that can access the
+  // memory pool, to access the allocation.
+  llvm::SmallVector<hsa_agent_t> AccessAgents(Agents.begin(), Agents.end());
+  if (AccessAgents.empty())
+    llvm::copy_if(static_cast<AMDGPUPluginTy &>(Plugin).getKernelAgents(),
+                  std::back_inserter(AccessAgents), [&](hsa_agent_t Agent) {
+                    return MemoryPool->canAccess(Agent);
+                  });
 
-  // Allow all valid kernel agents to access the allocation.
-  if (auto Err = MemoryPool->enableAccess(Ptr, Size, Agents))
+  if (auto Err = MemoryPool->enableAccess(Ptr, Size, AccessAgents))
     return std::move(Err);
   return Ptr;
 }
