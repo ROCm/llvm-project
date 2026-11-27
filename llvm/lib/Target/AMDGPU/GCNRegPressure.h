@@ -447,6 +447,11 @@ public:
   /// folds them into MaxPressure, which is not computed here.
   GCNRegPressure bumpUpwardPressure(const MachineInstr &MI) const;
 
+  /// Move to the state of RP just before \p Begin, from the state just before
+  /// \p End.
+  void recede(MachineBasicBlock::const_iterator Begin,
+              MachineBasicBlock::const_iterator End);
+
   /// \p returns whether the tracker's state after receding MI corresponds
   /// to reported by LIS.
   bool isValid() const;

@@ -157,23 +157,26 @@ void GCNRematStrategy::RematCandidate::init(const RematRegions &Regions,
   Live |= LiveIn;
   Live |= LiveOut;
 
-  // In a region whose RP peak is known, the rematerialization can only save
-  // the register at the peak if the register is no longer live there. In the
-  // defining region, the original register stays when it has users there. In
-  // a using region, the rematerialized register lives from the first to the
-  // last use in the region. The peaks are those of the initial schedule and
-  // are not updated after rematerializations.
+  // In a region whose RP peak is known, the rematerialization saves the
+  // register at the peak only if the register is live there before the
+  // rematerialization and dead there after it. In the defining region, the
+  // original register stays when it has users there. In a using region, the
+  // rematerialized register lives from the first to the last use in the
+  // region, and the original register is live at the peak before the
+  // rematerialization unless all uses are before the peak and the register is
+  // not live-out. The peaks are those of the initial schedule and are not
+  // updated after rematerializations.
   const bool IsSGPR = SIRegisterInfo::isSGPRClass(MRI.getRegClass(DefReg));
   for (unsigned I : Live.set_bits()) {
     const SlotIndex Peak = Regions.getPeak(I, IsSGPR);
     if (!Peak.isValid())
       continue;
-    bool LiveAtPeak = false;
+    bool NoSaveAtPeak = false;
     auto RegionUsers = Reg.Uses.find(I);
     if (I == Reg.DefRegion) {
-      LiveAtPeak = !(LIS.getInstructionIndex(*Reg.getLastDef()) < Peak);
+      NoSaveAtPeak = !(LIS.getInstructionIndex(*Reg.getLastDef()) < Peak);
       if (RegionUsers != Reg.Uses.end()) {
-        LiveAtPeak |= any_of(RegionUsers->second, [&](MachineInstr *MI) {
+        NoSaveAtPeak |= any_of(RegionUsers->second, [&](MachineInstr *MI) {
           return !(LIS.getInstructionIndex(*MI) < Peak);
         });
       }
@@ -184,25 +187,26 @@ void GCNRematStrategy::RematCandidate::init(const RematRegions &Regions,
         UseAtOrBefore |= !(Peak < UseIdx);
         UseAtOrAfter |= !(UseIdx < Peak);
       }
-      LiveAtPeak = UseAtOrBefore && (UseAtOrAfter || !LiveOut[I]);
+      NoSaveAtPeak = UseAtOrBefore && (UseAtOrAfter || !LiveOut[I]);
     }
-    if (LiveAtPeak)
+    if (NoSaveAtPeak)
       NoPeakSave.set(I);
   }
-  Live.reset(NoPeakSave);
 
   for (unsigned I : Live.set_bits()) {
-    // Derive an estimate for the register pressure saved in the region by
-    // rematerializing the register. This must never exceed the maximum pressure
-    // in the region.
-    LaneBitmask Mask;
-    if (LiveIn[I])
-      Mask |= Regions.getLiveIns(I).at(DefReg);
-    if (LiveOut[I])
-      Mask |= Regions.getLiveOuts(I).at(DefReg);
-    GCNRegPressure RP;
-    RP.inc(DefReg, LaneBitmask::getNone(), Mask, MRI);
-    RPSaves.push_back({I, RP});
+    if (!NoPeakSave[I]) {
+      // Derive an estimate for the register pressure saved in the region by
+      // rematerializing the register. This must never exceed the maximum
+      // pressure in the region.
+      LaneBitmask Mask;
+      if (LiveIn[I])
+        Mask |= Regions.getLiveIns(I).at(DefReg);
+      if (LiveOut[I])
+        Mask |= Regions.getLiveOuts(I).at(DefReg);
+      GCNRegPressure RP;
+      RP.inc(DefReg, LaneBitmask::getNone(), Mask, MRI);
+      RPSaves.push_back({I, RP});
+    }
 
     // If the register is both unused and live-through in the region, the
     // latter's RP is guaranteed to decrease.
@@ -417,7 +421,6 @@ void GCNRematStrategy::rematerializeFor(
       // where the register is live.
       Targets.updateRPTargets(Cand);
       AffectedRegions |= Cand.Live;
-      AffectedRegions |= Cand.NoPeakSave;
       if (Targets.allAchieved()) {
         LLVM_DEBUG(dbgs() << "All targets cleared, verifying...\n");
         break;
