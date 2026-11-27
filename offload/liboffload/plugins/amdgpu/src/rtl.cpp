@@ -3343,7 +3343,7 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
                                64),
         OMPX_ForceSyncRegions("OMPX_FORCE_SYNC_REGIONS", 0),
         OMPX_StreamBusyWait("LIBOMPTARGET_AMDGPU_STREAM_BUSYWAIT", 2000000),
-        OMPX_KernelBarrierBit("LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT", false),
+        OMPX_KernelBarrierBit("LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT", true),
         OMPX_ApuMaps("OMPX_APU_MAPS", false),
         OMPX_EnableGFX90ACoarseGrainUsmMaps(
             "OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS", false),

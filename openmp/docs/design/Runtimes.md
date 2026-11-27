@@ -1479,7 +1479,7 @@ completed. Otherwise, it pushes a separate barrier-AND packet that waits for
 the previous operation's completion signal. The BARRIER bit saves a packet and
 a signal wait for each dependent kernel. It also orders the kernel after any
 other stream's earlier packets on the same queue. Dependences on copies and on
-other queues always use a barrier-AND packet. The default value is `false`.
+other queues always use a barrier-AND packet. The default value is `true`.
 
 #### LIBOMPTARGET_AMDGPU_KERNARG_MEMORY
 

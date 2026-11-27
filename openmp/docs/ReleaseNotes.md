@@ -21,9 +21,10 @@ from the [LLVM releases web site](https://llvm.org/releases/).
 - `LIBOMPTARGET_INFO` and offloading error messages now report the full path to
   the source file instead of only the base filename
 
-- The AMDGPU plugin can order a kernel after the previous operation of its
-  stream with the dispatch packet's BARRIER bit instead of a barrier-AND packet
-  (`LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT`, default off).
+- The AMDGPU plugin orders a kernel after the previous operation of its stream
+  with the dispatch packet's BARRIER bit instead of a barrier-AND packet when
+  both are on the same queue (`LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT=false`
+  restores the barrier-AND packet).
 
 - The AMDGPU plugin can place kernel arguments in coarse-grained host memory or
   in device memory instead of the fine-grained kernarg pool
