@@ -26,9 +26,10 @@ from the [LLVM releases web site](https://llvm.org/releases/).
   both are on the same queue (`LIBOMPTARGET_AMDGPU_KERNEL_BARRIER_BIT=false`
   restores the barrier-AND packet).
 
-- The AMDGPU plugin can place kernel arguments in coarse-grained host memory or
-  in device memory instead of the fine-grained kernarg pool
-  (`LIBOMPTARGET_AMDGPU_KERNARG_MEMORY=fine|coarse|device`, default `fine`).
+- The AMDGPU plugin places kernel arguments in device memory on discrete gfx94x
+  and gfx950 devices, and in coarse-grained host memory elsewhere, instead of
+  the fine-grained kernarg pool, which the GPU does not cache
+  (`LIBOMPTARGET_AMDGPU_KERNARG_MEMORY=fine|coarse|device`).
 
 - The AMDGPU plugin can use agent-scope memory fences between dependent kernels
   on a stream, with system-scope releases where results leave the device

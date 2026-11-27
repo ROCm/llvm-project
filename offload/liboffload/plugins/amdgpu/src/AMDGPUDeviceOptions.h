@@ -27,7 +27,7 @@ struct AMDGPUDeviceOptionsTy {
   /// kernarg pool), "coarse" (coarse-grained host memory) or "device"
   /// (coarse-grained device memory the host writes through the PCIe BAR).
   DeviceOptionTy<std::string> KernargMemory{
-      "LIBOMPTARGET_AMDGPU_KERNARG_MEMORY", "fine"};
+      "LIBOMPTARGET_AMDGPU_KERNARG_MEMORY", "coarse"};
 
   /// Use agent-scope fences between dependent kernels on a stream, with
   /// system-scope releases where the stream's results leave the device.
@@ -42,6 +42,11 @@ struct AMDGPUDeviceOptionsTy {
     // Adjust the defaults here for specific architectures.
     if (Arch == "gfx90a" || Arch == "gfx950" || (Arch == "gfx942" && !IsAPU))
       UseMultipleSdmaEngines = true;
+
+    // As ROCclr does: kernel arguments in device memory on discrete gfx94x and
+    // gfx950, and in coarse-grained host memory elsewhere.
+    if (!IsAPU && (Arch.starts_with("gfx94") || Arch == "gfx950"))
+      KernargMemory = std::string("device");
 
     // Read the environment variables after the architecture defaults are set so
     // that values set by the user take precedence.

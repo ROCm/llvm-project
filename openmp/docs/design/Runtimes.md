@@ -1497,7 +1497,8 @@ arguments, including the implicit arguments that every wave of a kernel reads:
   `coarse` instead.
 
 When no suitable memory pool exists, the plugin falls back to `fine`. The
-default value is `fine`.
+default value is `device` on discrete gfx94x and gfx950 devices and `coarse`
+elsewhere, as in ROCclr.
 
 #### LIBOMPTARGET_AMDGPU_AGENT_SCOPE_FENCES
 
