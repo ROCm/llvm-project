@@ -21,11 +21,21 @@ namespace __asan {
 
 __sanitizer::u32 HandleOffloadReport(void* Port, __sanitizer::u32 Lanes);
 
+// Reports live allocations in the registered heaps of Device, or of every
+// device when Device is negative.
+void ReportDeviceLeaks(int Device);
+
 }  // namespace __asan
 
 extern "C" {
 SANITIZER_INTERFACE_ATTRIBUTE void __asan_offload_init();
 SANITIZER_INTERFACE_ATTRIBUTE void __asan_offload_hsa_init();
+SANITIZER_INTERFACE_ATTRIBUTE void __asan_offload_register_device_heap(
+    int Device, void* Beg, __sanitizer::uptr Size);
+SANITIZER_INTERFACE_ATTRIBUTE void __asan_offload_unregister_device_heap(
+    void* Beg);
+SANITIZER_INTERFACE_ATTRIBUTE void __asan_offload_report_device_leaks(
+    int Device);
 }
 
 #endif  // ASAN_OFFLOAD_H

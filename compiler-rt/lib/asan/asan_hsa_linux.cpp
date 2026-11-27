@@ -94,10 +94,10 @@ class ScopedHsaInterceptor {
 
 // The runtime exports these interceptors to every program, so act as if HSA
 // is absent when no loaded ROCr provides `real`.
-#  define ASAN_HSA_ENTER(real)     \
-    AsanInitFromRtl();             \
-    ENSURE_HSA_INITED();           \
-    if (UNLIKELY(!REAL(real)))     \
+#  define ASAN_HSA_ENTER(real)                 \
+    AsanInitFromRtl();                         \
+    ENSURE_HSA_INITED();                       \
+    if (UNLIKELY(!REAL(real)))                 \
       return HSA_STATUS_ERROR_NOT_INITIALIZED; \
     ScopedHsaInterceptor hsa_interceptor_scope
 

@@ -126,6 +126,8 @@ void ReportNonselfError(uptr *nonself_callstack, u32 n_nonself_callstack,
 // Symbolizes device PCs for nonself reports that have no code object fd.
 using OffloadSymbolizeFn = SymbolizedStack* (*)(uptr pc);
 void SetOffloadSymbolizer(OffloadSymbolizeFn fn);
+// Prints the frames for pc through the offload symbolizer, false if unset.
+bool PrintOffloadStack(uptr pc);
 
 // Report a device memory leak or print summary when device_id == -1.
 void ReportNonselfLeak(u64 alloc_pc, u64 alloc_size, int device_id,

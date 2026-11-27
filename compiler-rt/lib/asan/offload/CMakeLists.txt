@@ -10,6 +10,7 @@ list_intersect(ASAN_OFFLOAD_SUPPORTED_ARCH
 
 set(ASAN_OFFLOAD_SOURCES
   asan_offload_hsa_interceptors.cpp
+  asan_offload_leak.cpp
   asan_offload_report.cpp
   )
 

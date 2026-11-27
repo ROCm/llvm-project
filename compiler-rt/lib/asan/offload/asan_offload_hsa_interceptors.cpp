@@ -46,7 +46,12 @@ void Initialize() {
     return;
   Offload::Get().RegisterHandler(HandleOffloadReport);
   SetOffloadSymbolizer([](uptr PC) { return Offload::Get().Symbolize(PC); });
-  Atexit([] { Offload::Get().UntrackImages(); });
+  // The offload runtime reports device leaks when it unloads a device's last
+  // image; heaps of devices that were never torn down are reported here.
+  Atexit([] {
+    ReportDeviceLeaks(/*Device=*/-1);
+    Offload::Get().UntrackImages();
+  });
   AddDieCallback([] { Offload::Get().UntrackImages(); });
   atomic_store(&Initialized, 1, memory_order_release);
 }

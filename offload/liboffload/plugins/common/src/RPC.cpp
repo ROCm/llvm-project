@@ -31,7 +31,14 @@ static constexpr uint64_t LibcSlabAlignment = 2ull * 1024 * 1024;
 static std::mutex LibcAllocsMutex;
 static DenseMap<void *, void *> LibcAllocs;
 
-static void *libcAllocate(plugin::GenericDeviceTy &Device, uint64_t Size) {
+// Provided by the AddressSanitizer runtime, which reports device allocations
+// still live in these regions once no loaded image could free them.
+extern "C" [[gnu::weak]] void
+__asan_offload_register_device_heap(int Device, void *Beg, size_t Size);
+extern "C" [[gnu::weak]] void __asan_offload_unregister_device_heap(void *Beg);
+extern "C" [[gnu::weak]] void __asan_offload_report_device_leaks(int Device);
+
+static void *libcAllocateImpl(plugin::GenericDeviceTy &Device, uint64_t Size) {
   auto Allocate = [&](uint64_t Size) -> void * {
     auto PtrOrErr = Device.allocate(Size, OL_ALLOC_TYPE_DEVICE);
     if (!PtrOrErr) {
@@ -60,7 +67,16 @@ static void *libcAllocate(plugin::GenericDeviceTy &Device, uint64_t Size) {
   return Aligned;
 }
 
+static void *libcAllocate(plugin::GenericDeviceTy &Device, uint64_t Size) {
+  void *Ptr = libcAllocateImpl(Device, Size);
+  if (Ptr && __asan_offload_register_device_heap)
+    __asan_offload_register_device_heap(Device.getDeviceId(), Ptr, Size);
+  return Ptr;
+}
+
 static void libcFree(plugin::GenericDeviceTy &Device, void *Ptr) {
+  if (__asan_offload_unregister_device_heap)
+    __asan_offload_unregister_device_heap(Ptr);
   {
     std::lock_guard<std::mutex> Lock(LibcAllocsMutex);
     auto It = LibcAllocs.find(Ptr);
@@ -303,6 +319,8 @@ Error RPCServerTy::deinitDevice(plugin::GenericDeviceTy &Device) {
   // Flush any requests the device may have pushed before being deinitialized.
   if (void *Buffer = Buffers[Device.getDeviceId()])
     flushServer(Device, Buffer, Callbacks);
+  if (__asan_offload_report_device_leaks)
+    __asan_offload_report_device_leaks(Device.getDeviceId());
   if (auto Err = Device.free(Buffers[Device.getDeviceId()], OL_ALLOC_TYPE_HOST))
     return Err;
   Buffers[Device.getDeviceId()] = nullptr;
@@ -314,6 +332,14 @@ void RPCServerTy::flushDevice(plugin::GenericDeviceTy &Device) {
   std::lock_guard<decltype(BufferMutex)> Lock(BufferMutex);
   if (void *Buffer = Buffers[Device.getDeviceId()])
     flushServer(Device, Buffer, Callbacks);
+}
+
+void RPCServerTy::reportDeviceLeaks(plugin::GenericDeviceTy &Device) {
+  std::lock_guard<decltype(BufferMutex)> Lock(BufferMutex);
+  if (void *Buffer = Buffers[Device.getDeviceId()])
+    flushServer(Device, Buffer, Callbacks);
+  if (__asan_offload_report_device_leaks)
+    __asan_offload_report_device_leaks(Device.getDeviceId());
 }
 
 void RPCServerTy::registerCallback(RPCServerCallbackTy FnPtr) {

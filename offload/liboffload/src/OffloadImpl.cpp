@@ -1549,6 +1549,9 @@ Error olDestroyProgram_impl(ol_program_handle_t Program) {
     LoadedImages.erase(It);
 
   Error Result = Device.callGlobalDestructors(Device.Plugin, *Image);
+  if (LoadedImages.empty())
+    if (RPCServerTy *RPCServer = Device.getRPCServer())
+      RPCServer->reportDeviceLeaks(Device);
   Result = joinErrors(std::move(Result), Device.unloadBinary(Image));
   return joinErrors(std::move(Result), olDestroy(Program));
 }

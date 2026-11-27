@@ -796,7 +796,7 @@ void SetOffloadSymbolizer(OffloadSymbolizeFn fn) { offload_symbolize = fn; }
 
 // Reports delivered over offload RPC carry no code object file descriptor;
 // the offload layer maps the device PC to its loaded image instead.
-static bool PrintOffloadStack(uptr pc) {
+bool PrintOffloadStack(uptr pc) {
   if (!offload_symbolize)
     return false;
   SymbolizedStack* frames = offload_symbolize(pc);
