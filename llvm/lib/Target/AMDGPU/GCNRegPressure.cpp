@@ -688,8 +688,11 @@ GCNUpwardRPTracker::bumpUpwardPressure(const MachineInstr &MI) const {
 
 void GCNUpwardRPTracker::recede(MachineBasicBlock::const_iterator Begin,
                                 MachineBasicBlock::const_iterator End) {
-  while (End != Begin)
-    recede(*--End);
+  while (End != Begin) {
+    const MachineInstr &MI = *--End;
+    if (!MI.isDebugOrPseudoInstr())
+      recede(MI);
+  }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
