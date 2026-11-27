@@ -4529,12 +4529,12 @@ defm openmp_optimistic_collapse : BoolFOption<"openmp-optimistic-collapse",
   NegFlag<SetFalse>, BothFlags<[NoArgumentUnused, HelpHidden], []>>;
 defm openmp_pseudo_streams : BoolFOption<"openmp-pseudo-streams",
   LangOpts<"OpenMPPseudoStreams">, DefaultFalse,
-  PosFlag<SetTrue, [], [ClangOption, CC1Option],
+  PosFlag<SetTrue, [], [ClangOption, CC1Option, FlangOption, FC1Option],
           "Issue a 'nowait' target construct whose only dependence is on a "
           "local variable that no other construct depends on directly on an "
           "in-order device queue, without a target task">,
-  NegFlag<SetFalse, [], [ClangOption], "Do not issue target constructs on "
-          "in-order device queues">,
+  NegFlag<SetFalse, [], [ClangOption, FlangOption], "Do not issue target "
+          "constructs on in-order device queues">,
   BothFlags<[NoArgumentUnused], []>>;
 def static_openmp: Flag<["-"], "static-openmp">,
   HelpText<"Use the static host OpenMP runtime while linking.">;

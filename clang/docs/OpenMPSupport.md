@@ -121,7 +121,8 @@ child task: `taskwait` (with or without `depend`), the end of a `taskgroup`,
 barriers, and the end of the task. A construct that runs on the host, for
 example with an `if` clause that evaluates to false, first waits for the queue.
 OMPT tools see the target region and data callbacks of such a construct, but no
-target task.
+target task. Flang supports the same flag, where `x` can also be a `SAVE`
+variable.
 
 ### Features not supported or with limited support for Cuda devices
 

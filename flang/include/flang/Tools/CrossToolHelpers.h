@@ -209,12 +209,14 @@ struct MLIRToLLVMPassPipelineConfig : public FlangEPCallBacks {
 /// Create OffloadModuleOpts from Flang LangOptions.
 [[maybe_unused]] static mlir::omp::OffloadModuleOpts makeOffloadModuleOpts(
     Fortran::common::LangOptions &Opts) {
-  return mlir::omp::OffloadModuleOpts(Opts.OpenMPTargetDebug,
+  mlir::omp::OffloadModuleOpts ModuleOpts(Opts.OpenMPTargetDebug,
       Opts.OpenMPTeamSubscription, Opts.OpenMPThreadSubscription,
       Opts.OpenMPNoThreadState, Opts.OpenMPNoNestedParallelism,
       Opts.OpenMPIsTargetDevice, Opts.OpenMPIsGPU, Opts.OpenMPForceUSM,
       Opts.OpenMPVersion, Opts.OMPHostIRFile, Opts.OMPTargetTriples,
       Opts.NoGPULib);
+  ModuleOpts.pseudoStreams = Opts.OpenMPPseudoStreams;
+  return ModuleOpts;
 }
 
 #endif // FORTRAN_TOOLS_CROSS_TOOL_HELPERS_H

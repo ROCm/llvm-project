@@ -1463,6 +1463,8 @@ static bool parseOpenMPArgs(CompilerInvocation &res, llvm::opt::ArgList &args,
   if (args.hasArg(clang::options::OPT_fopenmp_force_usm)) {
     res.getLangOpts().OpenMPForceUSM = 1;
   }
+  if (args.hasArg(clang::options::OPT_fopenmp_pseudo_streams))
+    res.getLangOpts().OpenMPPseudoStreams = 1;
   if (args.hasArg(clang::options::OPT_fopenmp_is_target_device)) {
     res.getLangOpts().OpenMPIsTargetDevice = 1;
 

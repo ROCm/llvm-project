@@ -152,6 +152,11 @@ page](https://llvm.org/releases/).
   default.
 
 ## New Compiler Flags
+
+- Added `-fopenmp-pseudo-streams`, which issues a `nowait` target construct,
+  or a `nowait` `target enter data`, `target exit data` or `target update`,
+  whose only dependence is on a local or `SAVE` variable used for nothing else on
+  an in-order device queue, without a target task.
 - Added `-fno-out-of-bounds-subscripts`, which restores the previous behavior of
   rejecting an out-of-range constant subscript with an error. See the entry above
   for the change in default behavior.

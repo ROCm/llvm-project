@@ -63,6 +63,9 @@ LANGOPT(OpenMPTeamSubscription, 1, 0)
 LANGOPT(OpenMPNoThreadState, 1, 0)
 /// Assume that no thread in a parallel region will encounter a parallel region
 LANGOPT(OpenMPNoNestedParallelism, 1, 0)
+/// Issue eligible 'nowait' target constructs on in-order device queues
+/// (pseudo-streams) instead of in target tasks.
+LANGOPT(OpenMPPseudoStreams, 1, 0)
 /// Use SIMD only OpenMP support.
 LANGOPT(OpenMPSimd, 1, false)
 /// -fno-realloc-lhs: disable reallocation of allocatable LHS on assignment.

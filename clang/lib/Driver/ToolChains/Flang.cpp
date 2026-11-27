@@ -929,6 +929,10 @@ void Flang::addOffloadOptions(Compilation &C, const InputInfoList &Inputs,
                    /*Default=*/false))
     CmdArgs.push_back("-fopenmp-assume-threads-oversubscription");
 
+  if (Args.hasFlag(options::OPT_fopenmp_pseudo_streams,
+                   options::OPT_fno_openmp_pseudo_streams, /*Default=*/false))
+    CmdArgs.push_back("-fopenmp-pseudo-streams");
+
   // This forwards the option to switch off/on mapper generation for scenarios
   // where the compiler considers it neccessary to generate a mapper to cover
   // implicit allocatable member mapping inside of derived types to adhere to
