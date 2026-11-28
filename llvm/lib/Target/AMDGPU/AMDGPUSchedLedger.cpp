@@ -939,18 +939,29 @@ void SchedLedger::applyRegion(ScheduleDAGMI &DAG, RegionEntry &R,
       if (A == Ids.end() || B == Ids.end())
         continue;
       if (SplitsPair(A->second, B->second)) {
-        if (R.PairGuarded++ == 0 && std::getenv("PSCHED_VERBOSE"))
+        // PSCHED_VERBOSE=1 lists the first one, PSCHED_VERBOSE=2 every one (so that
+        // a tool can tell an edge skipped on purpose from one a later pass broke).
+        if (const char *V = std::getenv("PSCHED_VERBOSE");
+            V && (R.PairGuarded == 0 || StringRef(V) == "2"))
           errs() << "psched: " << DAG.MF.getName() << ": order " << Chain[I] << " -> " << Chain[I + 1]
-                 << " (" << R.Origin << ") would split a dual-issue pair; skipped (further ones counted silently)\n";
+                 << " (" << R.Origin << ") would split a dual-issue pair; skipped"
+                 << (StringRef(V) == "2" ? "" : " (further ones counted silently; PSCHED_VERBOSE=2 lists all)") << "\n";
+        ++R.PairGuarded;
         continue;
       }
       if (DAG.canAddEdge(B->second, A->second)) {
         DAG.addEdge(B->second, SDep(A->second, SDep::Artificial));
-      } else if (!R.CycleWarned) {
+      } else {
+        // One warning per region by default; PSCHED_VERBOSE=2 lists every
+        // contradicted edge, so that an entry can be cleaned in one build.
+        const char *V = std::getenv("PSCHED_VERBOSE");
+        bool All = V && StringRef(V) == "2";
+        if (!R.CycleWarned || All)
+          errs() << "psched: warning: order " << Chain[I] << " -> " << Chain[I + 1]
+                 << " (" << R.Origin << ") contradicts a dependency in "
+                 << DAG.MF.getName() << "; edge skipped"
+                 << (All ? "" : " (further ones in this region are not listed; PSCHED_VERBOSE=2 lists all)") << "\n";
         R.CycleWarned = true;
-        errs() << "psched: warning: order " << Chain[I] << " -> " << Chain[I + 1]
-               << " (" << R.Origin << ") contradicts a dependency in "
-               << DAG.MF.getName() << "; edge skipped\n";
       }
     }
 }
