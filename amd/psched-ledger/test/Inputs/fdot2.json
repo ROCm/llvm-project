@@ -1,0 +1,6 @@
+{
+  "version": 2,
+  "functions": [
+    { "match": "dot2_kernel", "choose": ["fdot2"] }
+  ]
+}

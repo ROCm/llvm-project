@@ -23,7 +23,7 @@
 //           iglp_opt) in the blocks that call a named intrinsic
 //   choose  instruction choices, each applied only at sites where the
 //           equivalence is proven from the IR: mul24, wmma_bias, byte_negate,
-//           bit_spread
+//           bit_spread, fdot2
 //
 // The per-region part of a ledger (instruction order and latency) is applied
 // by the backend, llvm/lib/Target/AMDGPU/AMDGPUSchedLedger.cpp. Nothing here
@@ -48,6 +48,7 @@
 #include "llvm/IR/ConstantRange.h"
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/InstIterator.h"
+#include "llvm/IR/InlineAsm.h"
 #include "llvm/IR/Instructions.h"
 #include "llvm/IR/IntrinsicInst.h"
 #include "llvm/IR/Module.h"
@@ -493,6 +494,64 @@ unsigned applyHint(Function &F, const json::Object &H) {
   return Blocks;
 }
 
+/// Choice "fdot2": replace provably equivalent pure inline asm
+///   "v_dot2_f32_f16 $0, $1, $2, $0" with constraints "=v,v,v,0"
+/// by the target intrinsic @llvm.amdgcn.fdot2(<2 x half>, <2 x half>, float, i1 false).
+/// Bit-identical hardware instruction; removes inline-asm scheduling barriers and
+/// enables RDNA3/4 dual-issue pairing (v_dual_dot2acc_f32_f16).
+static std::pair<unsigned, unsigned> chooseFdot2(Function &F) {
+  LLVMContext &Ctx = F.getContext();
+  Type *Half2Ty = FixedVectorType::get(Type::getHalfTy(Ctx), 2);
+  auto is32BitDotOperand = [Half2Ty](Type *T) {
+    return T == Half2Ty || T->isIntegerTy(32);
+  };
+  auto isExactVDot2F32F16 = [](StringRef Asm) {
+    if (Asm.contains('\n') || Asm.contains(';'))
+      return false;
+    SmallVector<StringRef, 6> Toks;
+    SplitString(Asm, Toks, " ,\t");
+    return Toks.size() == 5 && Toks[0] == "v_dot2_f32_f16" && Toks[1] == "$0" &&
+           Toks[2] == "$1" && Toks[3] == "$2" && Toks[4] == "$0";
+  };
+
+  SmallVector<CallInst *, 64> Work;
+  unsigned NotProvable = 0;
+  for (Instruction &I : instructions(F)) {
+    auto *CI = dyn_cast<CallInst>(&I);
+    if (!CI)
+      continue;
+    auto *IA = dyn_cast<InlineAsm>(CI->getCalledOperand());
+    if (!IA || !StringRef(IA->getAsmString()).contains("v_dot2_f32_f16"))
+      continue;
+    if (CI->arg_size() != 3 || !CI->getType()->isFloatTy() ||
+        !CI->getArgOperand(2)->getType()->isFloatTy() ||
+        !is32BitDotOperand(CI->getArgOperand(0)->getType()) ||
+        !is32BitDotOperand(CI->getArgOperand(1)->getType()) ||
+        IA->getConstraintString() != "=v,v,v,0" || IA->isAlignStack() ||
+        !isExactVDot2F32F16(IA->getAsmString())) {
+      ++NotProvable;
+      continue;
+    }
+    Work.push_back(CI);
+  }
+  for (CallInst *CI : Work) {
+    IRBuilder<> B(CI);
+    B.SetCurrentDebugLocation(CI->getDebugLoc());
+    Value *A = CI->getArgOperand(0);
+    Value *BVal = CI->getArgOperand(1);
+    if (A->getType() != Half2Ty)
+      A = B.CreateBitCast(A, Half2Ty);
+    if (BVal->getType() != Half2Ty)
+      BVal = B.CreateBitCast(BVal, Half2Ty);
+    auto *NewCI = cast<CallInst>(B.CreateIntrinsic(
+        Intrinsic::amdgcn_fdot2, {}, {A, BVal, CI->getArgOperand(2), B.getFalse()}));
+    NewCI->copyFastMathFlags(CI);
+    CI->replaceAllUsesWith(NewCI);
+    CI->eraseFromParent();
+  }
+  return {static_cast<unsigned>(Work.size()), NotProvable};
+}
+
 struct LedgerPass : RequiredPassInfoMixin<LedgerPass> {
   PreservedAnalyses run(Module &M, ModuleAnalysisManager &) {
     if (!Triple(M.getTargetTriple()).isAMDGPU())
@@ -622,6 +681,8 @@ struct LedgerPass : RequiredPassInfoMixin<LedgerPass> {
               R = chooseByteNegate(F);
             else if (What == "bit_spread")
               R = chooseBitSpread(F);
+            else if (What == "fdot2")
+              R = chooseFdot2(F);
             else {
               if (Hits == 1)
                 errs() << "psched: warning: unknown choice '" << What.value_or("?") << "'; ignored\n";
