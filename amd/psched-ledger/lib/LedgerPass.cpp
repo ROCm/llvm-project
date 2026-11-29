@@ -45,6 +45,9 @@
 #include "llvm/IR/IntrinsicsAMDGPU.h"
 #include "llvm/Analysis/SimplifyQuery.h"
 #include "llvm/Analysis/ValueTracking.h"
+#include "llvm/Analysis/LoopAnalysisManager.h"
+#include "llvm/Analysis/LoopInfo.h"
+#include "llvm/Analysis/ScalarEvolution.h"
 #include "llvm/IR/ConstantRange.h"
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/InstIterator.h"
@@ -60,6 +63,8 @@
 #include "llvm/Support/raw_os_ostream.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/TargetParser/Triple.h"
+#include "llvm/Transforms/Scalar/LoopPassManager.h"
+#include "llvm/Transforms/Utils/LoopUtils.h"
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -552,6 +557,262 @@ static std::pair<unsigned, unsigned> chooseFdot2(Function &F) {
   return {static_cast<unsigned>(Work.size()), NotProvable};
 }
 
+// ---------------------------------------------------------------------------
+// Loop unroll overrides ("unroll"). Runs at LateLoopOptimizations (after
+// inlining, rotation, and IndVarSimplify, immediately before LoopFullUnrollPass
+// and LoopUnrollPass). Rewrites !llvm.loop.unroll.* metadata on matching loops:
+// count=1 -> llvm.loop.unroll.disable, count>=2 -> llvm.loop.unroll.count N,
+// count=0 -> llvm.loop.unroll.full. No gate on the contraction mode: with
+// -ffp-contract=off or on, a different unroll factor does not change results;
+// with -ffp-contract=fast (the HIP default) it can change which multiply-add
+// pairs are fused, which the user has allowed the compiler to choose. An entry
+// is checked for other effects by comparing output hashes of builds made with
+// -ffp-contract=off.
+
+struct UnrollRule {
+  std::string Match;
+  std::string Source;
+  int64_t Count = 1;
+  bool OnlyFull = false;
+  std::optional<bool> HasBarrier;
+  std::optional<bool> Innermost;
+  std::optional<bool> NoAlloca;
+  std::optional<int64_t> MinTrip;
+  std::optional<int64_t> MaxTrip;
+  std::optional<int64_t> Depth;
+  std::optional<int64_t> MinDepth;
+  std::optional<int64_t> MaxDepth;
+};
+
+static std::vector<std::string> collectLedgerFiles(const char *Spec) {
+  std::vector<std::string> Files;
+  SmallVector<StringRef, 4> Parts;
+  StringRef(Spec).split(Parts, ':', -1, false);
+  for (StringRef P : Parts) {
+    std::error_code EC;
+    std::filesystem::path Dir(P.str());
+    if (!std::filesystem::is_directory(Dir, EC)) {
+      Files.push_back(P.str());
+      continue;
+    }
+    std::vector<std::string> InDir;
+    for (const auto &Entry : std::filesystem::directory_iterator(Dir, EC))
+      if (Entry.path().extension() == ".json")
+        InDir.push_back(Entry.path().string());
+    llvm::sort(InDir);
+    Files.insert(Files.end(), InDir.begin(), InDir.end());
+  }
+  return Files;
+}
+
+static const std::vector<UnrollRule> &getUnrollRules(const char *Spec) {
+  static std::string CachedSpec;
+  static std::vector<UnrollRule> Rules;
+  if (CachedSpec == Spec)
+    return Rules;
+  CachedSpec = Spec;
+  Rules.clear();
+  for (const std::string &Path : collectLedgerFiles(Spec)) {
+    std::ifstream In(Path, std::ios::binary);
+    if (!In)
+      continue;
+    std::string Text((std::istreambuf_iterator<char>(In)), std::istreambuf_iterator<char>());
+    auto Root = json::parse(Text);
+    if (!Root)
+      continue;
+    const json::Object *Obj = Root->getAsObject();
+    const json::Array *Fns = Obj ? Obj->getArray("functions") : nullptr;
+    if (!Fns)
+      continue;
+    for (const json::Value &V : *Fns) {
+      const json::Object *E = V.getAsObject();
+      if (!E)
+        continue;
+      StringRef Match = E->getString("match").value_or("");
+      const json::Array *Unroll = E->getArray("unroll");
+      if (Match.empty() || !Unroll)
+        continue;
+      std::string Src = E->getString("source").value_or("").str();
+      for (const json::Value &UV : *Unroll) {
+        const json::Object *UO = UV.getAsObject();
+        if (!UO)
+          continue;
+        auto Cnt = UO->getInteger("count");
+        if (!Cnt || *Cnt < 0)
+          continue;
+        UnrollRule R;
+        R.Match = Match.str();
+        R.Source = Src;
+        R.Count = *Cnt;
+        R.OnlyFull = UO->getBoolean("only_full").value_or(false);
+        R.HasBarrier = UO->getBoolean("has_barrier");
+        R.Innermost = UO->getBoolean("innermost");
+        R.NoAlloca = UO->getBoolean("no_alloca");
+        R.MinTrip = UO->getInteger("min_trip");
+        R.MaxTrip = UO->getInteger("max_trip");
+        R.Depth = UO->getInteger("depth");
+        R.MinDepth = UO->getInteger("min_depth");
+        R.MaxDepth = UO->getInteger("max_depth");
+        Rules.push_back(std::move(R));
+      }
+    }
+  }
+  return Rules;
+}
+
+static bool loopHasUnrollFull(const Loop &L) {
+  MDNode *ID = L.getLoopID();
+  if (!ID)
+    return false;
+  for (unsigned I = 1, E = ID->getNumOperands(); I < E; ++I) {
+    auto *Op = dyn_cast<MDNode>(ID->getOperand(I));
+    if (!Op || Op->getNumOperands() < 1)
+      continue;
+    if (auto *S = dyn_cast<MDString>(Op->getOperand(0)))
+      if (S->getString() == "llvm.loop.unroll.full" || S->getString() == "llvm.loop.unroll.enable")
+        return true;
+  }
+  return false;
+}
+
+static bool loopHasBarrier(const Loop &L) {
+  for (const BasicBlock *BB : L.blocks())
+    for (const Instruction &I : *BB)
+      if (const auto *II = dyn_cast<IntrinsicInst>(&I)) {
+        Intrinsic::ID IID = II->getIntrinsicID();
+        if (IID == Intrinsic::amdgcn_s_barrier || IID == Intrinsic::amdgcn_s_barrier_signal ||
+            IID == Intrinsic::amdgcn_s_barrier_wait || IID == Intrinsic::amdgcn_wave_barrier)
+          return true;
+      }
+  return false;
+}
+
+/// True if L contains a non-constant GEP into a stack alloca (a private array
+/// that SROA can only promote to registers when L is fully unrolled).
+static bool loopIndexesAlloca(const Loop &L) {
+  for (const BasicBlock *BB : L.blocks())
+    for (const Instruction &I : *BB)
+      if (const auto *GEP = dyn_cast<GetElementPtrInst>(&I))
+        if (!GEP->hasAllConstantIndices() && isa<AllocaInst>(getUnderlyingObject(GEP->getPointerOperand())))
+          return true;
+  return false;
+}
+
+static bool setLoopUnrollCount(Loop &L, int64_t Count) {
+  LLVMContext &Ctx = L.getHeader()->getContext();
+  MDNode *OldID = L.getLoopID();
+  SmallVector<Metadata *, 8> Args;
+  Args.push_back(nullptr); // self-reference placeholder
+  bool AlreadyExact = false;
+  unsigned UnrollOps = 0;
+  if (OldID) {
+    for (unsigned I = 1, E = OldID->getNumOperands(); I < E; ++I) {
+      Metadata *M = OldID->getOperand(I);
+      auto *Op = dyn_cast<MDNode>(M);
+      if (Op && Op->getNumOperands() >= 1)
+        if (auto *S = dyn_cast<MDString>(Op->getOperand(0)))
+          if (S->getString().starts_with("llvm.loop.unroll.")) {
+            ++UnrollOps;
+            if (Count == 1 && S->getString() == "llvm.loop.unroll.disable")
+              AlreadyExact = true;
+            else if (Count == 0 && S->getString() == "llvm.loop.unroll.full")
+              AlreadyExact = true;
+            else if (Count >= 2 && S->getString() == "llvm.loop.unroll.count" && Op->getNumOperands() == 2)
+              if (auto *CM = dyn_cast<ConstantAsMetadata>(Op->getOperand(1)))
+                if (auto *CI = dyn_cast<ConstantInt>(CM->getValue()))
+                  if (CI->getSExtValue() == Count)
+                    AlreadyExact = true;
+            continue;
+          }
+      Args.push_back(M);
+    }
+  }
+  if (AlreadyExact && UnrollOps == 1)
+    return false;
+  if (Count == 1) {
+    Args.push_back(MDNode::get(Ctx, {MDString::get(Ctx, "llvm.loop.unroll.disable")}));
+  } else if (Count == 0) {
+    Args.push_back(MDNode::get(Ctx, {MDString::get(Ctx, "llvm.loop.unroll.full")}));
+  } else {
+    Args.push_back(MDNode::get(
+        Ctx, {MDString::get(Ctx, "llvm.loop.unroll.count"),
+              ConstantAsMetadata::get(ConstantInt::get(Type::getInt32Ty(Ctx), static_cast<uint32_t>(Count)))}));
+  }
+  MDNode *NewID = MDNode::getDistinct(Ctx, Args);
+  NewID->replaceOperandWith(0, NewID);
+  L.setLoopID(NewID);
+  return true;
+}
+
+struct LedgerUnrollPass : RequiredPassInfoMixin<LedgerUnrollPass> {
+  PreservedAnalyses run(Loop &L, LoopAnalysisManager &, LoopStandardAnalysisResults &AR, LPMUpdater &) {
+    Function &F = *L.getHeader()->getParent();
+    Module &M = *F.getParent();
+    if (!Triple(M.getTargetTriple()).isAMDGPU())
+      return PreservedAnalyses::all();
+    const char *Spec = std::getenv("PSCHED_LEDGER");
+    if (!Spec || !*Spec)
+      return PreservedAnalyses::all();
+    const auto &Rules = getUnrollRules(Spec);
+    if (Rules.empty())
+      return PreservedAnalyses::all();
+    bool Verbose = std::getenv("PSCHED_VERBOSE") != nullptr;
+    bool Verbose2 = Verbose && StringRef(std::getenv("PSCHED_VERBOSE")) == "2";
+    StringRef FName = F.getName();
+    StringRef SrcName = M.getSourceFileName();
+    bool Changed = false;
+    if (Verbose2) {
+      for (const UnrollRule &R : Rules) {
+        if (R.Match == "*" || FName.contains(R.Match)) {
+          unsigned Trip = AR.SE.getSmallConstantTripCount(&L);
+          errs() << "psched: unroll-visit " << FName << " depth=" << L.getLoopDepth()
+                 << " trip=" << Trip << " inner=" << (L.isInnermost() ? 1 : 0)
+                 << " full=" << (loopHasUnrollFull(L) ? 1 : 0)
+                 << " barr=" << (loopHasBarrier(L) ? 1 : 0)
+                 << " alloca=" << (loopIndexesAlloca(L) ? 1 : 0) << "\n";
+          break;
+        }
+      }
+    }
+    for (const UnrollRule &R : Rules) {
+      if (R.Match != "*" && !FName.contains(R.Match))
+        continue;
+      if (!R.Source.empty() && !SrcName.contains(R.Source))
+        continue;
+      if (R.OnlyFull && !loopHasUnrollFull(L))
+        continue;
+      unsigned Depth = L.getLoopDepth();
+      if (R.Depth && Depth != static_cast<unsigned>(*R.Depth))
+        continue;
+      if (R.MinDepth && Depth < static_cast<unsigned>(*R.MinDepth))
+        continue;
+      if (R.MaxDepth && Depth > static_cast<unsigned>(*R.MaxDepth))
+        continue;
+      if (R.Innermost && L.isInnermost() != *R.Innermost)
+        continue;
+      unsigned Trip = AR.SE.getSmallConstantTripCount(&L);
+      if (R.MinTrip && (Trip == 0 || Trip < static_cast<unsigned>(*R.MinTrip)))
+        continue;
+      if (R.MaxTrip && (Trip == 0 || Trip > static_cast<unsigned>(*R.MaxTrip)))
+        continue;
+      bool Barrier = R.HasBarrier ? loopHasBarrier(L) : false;
+      if (R.HasBarrier && Barrier != *R.HasBarrier)
+        continue;
+      if (R.NoAlloca && loopIndexesAlloca(L) == *R.NoAlloca)
+        continue;
+      if (setLoopUnrollCount(L, R.Count)) {
+        markChanged(F, "unroll");
+        Changed = true;
+        if (Verbose)
+          errs() << "psched: " << FName << " <- unroll loop (depth=" << Depth << ", trip=" << Trip
+                 << ", innermost=" << (L.isInnermost() ? 1 : 0) << "): count=" << R.Count << "\n";
+      }
+      break; // first matching rule wins for this loop
+    }
+    return Changed ? getLoopPassPreservedAnalyses() : PreservedAnalyses::all();
+  }
+};
+
 struct LedgerPass : RequiredPassInfoMixin<LedgerPass> {
   PreservedAnalyses run(Module &M, ModuleAnalysisManager &) {
     if (!Triple(M.getTargetTriple()).isAMDGPU())
@@ -570,23 +831,7 @@ struct LedgerPass : RequiredPassInfoMixin<LedgerPass> {
     // PSCHED_LEDGER is a colon-separated list of files or directories of .json files.
     // Plain C++ file access is used on purpose: assertion builds of LLVM forbid its own file
     // API inside the pass pipeline (IO sandbox).
-    std::vector<std::string> Files;
-    SmallVector<StringRef, 4> Parts;
-    StringRef(Spec).split(Parts, ':', -1, false);
-    for (StringRef P : Parts) {
-      std::error_code EC;
-      std::filesystem::path Dir(P.str());
-      if (!std::filesystem::is_directory(Dir, EC)) {
-        Files.push_back(P.str());
-        continue;
-      }
-      std::vector<std::string> InDir;
-      for (const auto &Entry : std::filesystem::directory_iterator(Dir, EC))
-        if (Entry.path().extension() == ".json")
-          InDir.push_back(Entry.path().string());
-      llvm::sort(InDir);
-      Files.insert(Files.end(), InDir.begin(), InDir.end());
-    }
+    std::vector<std::string> Files = collectLedgerFiles(Spec);
     // PSCHED_DUMP_IR=<substring>: write the IR of every matching function, as this pass sees it
     // (before any choice is applied), to /tmp/psched-ir/<function>.ll. For writing new choices.
     if (const char *Sub = std::getenv("PSCHED_DUMP_IR")) {
@@ -642,7 +887,7 @@ struct LedgerPass : RequiredPassInfoMixin<LedgerPass> {
       const json::Array *Hints = E->getArray("hints");
       const json::Array *Choose = E->getArray("choose");
       if (!Attrs && !Hints && !Choose)
-        continue; // region-level entries are applied by the backend
+        continue; // region-level or unroll-only entries are applied in their own passes
       unsigned Hits = 0;
       SmallVector<unsigned, 8> HintBlocks(Hints ? Hints->size() : 0, 0);
       for (Function &F : M) {
@@ -725,6 +970,8 @@ struct LedgerPass : RequiredPassInfoMixin<LedgerPass> {
 
 extern "C" LLVM_ATTRIBUTE_WEAK PassPluginLibraryInfo llvmGetPassPluginInfo() {
   return {LLVM_PLUGIN_API_VERSION, "psched-ledger", "0.1", [](PassBuilder &PB) {
+            PB.registerLateLoopOptimizationsEPCallback(
+                [](LoopPassManager &LPM, OptimizationLevel) { LPM.addPass(LedgerUnrollPass()); });
             PB.registerOptimizerLastEPCallback(
                 [](ModulePassManager &MPM, OptimizationLevel, ThinOrFullLTOPhase) { MPM.addPass(LedgerPass()); });
           }};

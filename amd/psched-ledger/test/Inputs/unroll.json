@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "functions": [
+    {
+      "match": "unroll_kernel",
+      "unroll": [
+        { "has_barrier": true, "only_full": true, "count": 1 },
+        { "min_trip": 16, "only_full": true, "count": 4 }
+      ]
+    }
+  ]
+}
