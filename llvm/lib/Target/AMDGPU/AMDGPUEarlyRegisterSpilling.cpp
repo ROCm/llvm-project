@@ -90,6 +90,7 @@ protected:
   // are all in the same group.
   std::vector<DomGroup> GroupsOfUses;
   int64_t SpillRestoreCost = 0;
+  int64_t RestoreCost = 0;
   int64_t Dist;
   int64_t NormalizedSpillRestoreCost = 0;
   int64_t NormalizedCost = 0;
@@ -155,7 +156,9 @@ public:
   }
   void setNormalizedCost(int64_t NC) { NormalizedCost = NC; }
   int64_t getNormalizedCost() const { return NormalizedCost; }
-  void calculateSpillRestoreCost();
+  int64_t calculateRestoreCost();
+  int64_t getRestoreCost() const { return RestoreCost; }
+  void setRestoreCost(int64_t RC) { RestoreCost = RC; }
   virtual void generateSpillRestoreInstrs(
       MachineInstr *CurMI,
       DenseMap<Register, DomGroup> &RestoreRegToDomGroup) = 0;
@@ -201,18 +204,22 @@ public:
       DenseMap<Register, DomGroup> &RestoreRegToDomGroup) override;
 };
 
-void SpillOrRestoreCandidate::calculateSpillRestoreCost() {
-  SpillRestoreCost = 0;
+int64_t SpillOrRestoreCandidate::calculateRestoreCost() {
+  RestoreCost = 0;
   for (auto &G : GroupsOfUses) {
     MachineBasicBlock *RestoreBlock = G.getRestoreBlock();
     MachineLoop *RestoreLoop = MLI->getLoopFor(RestoreBlock);
 
     if (RestoreLoop) {
-      SpillRestoreCost += loopWeight(RestoreLoop->getLoopDepth());
+      RestoreCost += loopWeight(RestoreLoop->getLoopDepth());
+    } else if (G.getWhereToRestore() ==
+               DomGroup::RestorePlacement::LoopPreheader) {
+      RestoreCost += 500;
     } else {
-      SpillRestoreCost += 1;
+      RestoreCost += 1;
     }
   }
+  return RestoreCost;
 }
 
 void SpillOrRestoreCandidate::emitRestoresForHead(
@@ -1623,7 +1630,8 @@ void AMDGPUEarlyRegisterSpilling::spill(MachineInstr *CurMI,
 
           Candidate->addGroup(DG);
           // Calculate the restore cost.
-          Candidate->calculateSpillRestoreCost();
+          int64_t RC = Candidate->calculateRestoreCost();
+          Candidate->setSpillRestoreCost(RC);
           int64_t newDist = NextUseDist.getRawValue() * NumOfCoveredRegs;
           Candidate->setNextUseDistance(newDist);
           LLVM_DEBUG(dbgs() << "Restore cost for register = "
@@ -1645,8 +1653,9 @@ void AMDGPUEarlyRegisterSpilling::spill(MachineInstr *CurMI,
               TRI, MRI, TII, FrameInfo, LIS, Indexes, DT, MLI, NUA);
 
           Candidate->addGroup(DG);
-          // Calculate the restore cost.
-          Candidate->calculateSpillRestoreCost();
+          // Calculate restore cost.
+          int64_t RC = Candidate->calculateRestoreCost();
+          Candidate->setSpillRestoreCost(RC);
           int64_t newDist = NextUseDist.getRawValue() * NumOfCoveredRegs;
           Candidate->setNextUseDistance(newDist);
           LLVM_DEBUG(dbgs() << "Restore cost for register = "
@@ -1693,8 +1702,9 @@ void AMDGPUEarlyRegisterSpilling::spill(MachineInstr *CurMI,
         for (DomGroup &G : GroupOfUses)
           Candidate->addGroup(G);
 
-        // Calculate the restore cost.
-        Candidate->calculateSpillRestoreCost();
+        // Calculate restore cost.
+        int64_t RC = Candidate->calculateRestoreCost();
+        Candidate->setSpillRestoreCost(RC);
         int64_t newDist = NextUseDist.getRawValue() * NumOfCoveredRegs;
         Candidate->setNextUseDistance(newDist);
         LLVM_DEBUG(dbgs() << "Restore cost for register = "
@@ -1809,12 +1819,11 @@ void AMDGPUEarlyRegisterSpilling::spill(MachineInstr *CurMI,
       for (DomGroup &G : GroupOfUses)
         Candidate->addGroup(G);
 
-      // Calculate the restore cost.
-      Candidate->calculateSpillRestoreCost();
+      // Calculate restore cost.
+      int64_t RestoreCost = Candidate->calculateRestoreCost();
       // Add spill cost
-      int64_t newCost = 0;
-      newCost = Candidate->getSpillRestoreCost() + 1;
-      Candidate->setSpillRestoreCost(newCost);
+      int64_t SpillRestoreCost = RestoreCost + 1;
+      Candidate->setSpillRestoreCost(SpillRestoreCost);
       int64_t newDist = NextUseDist.getRawValue() * NumOfCoveredRegs;
       Candidate->setNextUseDistance(newDist);
       LLVM_DEBUG(dbgs() << "Restore cost for register = "
