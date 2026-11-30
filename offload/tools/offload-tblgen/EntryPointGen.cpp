@@ -85,6 +85,19 @@ static void EmitEntryPointFunc(const FunctionRec &F, raw_ostream &OS) {
   if (F.getName() != "olInit" && F.getName() != "olShutDown")
     OS << "if (!llvm::offload::isOffloadInitialized()) return &UninitError;";
 
+  // Downstream: compact API trace (LIBOMPTARGET_KERNEL_TRACE=2/3). Time the
+  // call and print a single line afterwards. olInit cannot query the setting
+  // before liboffload is initialized, so it is always timed.
+  if (F.getName() == "olInit") {
+    OS << TAB_1 "auto CompactTraceStart = std::chrono::steady_clock::now();\n";
+  } else {
+    OS << TAB_1 "const bool CompactTrace = "
+                "llvm::offload::isCompactTracingEnabled();\n";
+    OS << TAB_1 "std::chrono::steady_clock::time_point CompactTraceStart;\n";
+    OS << TAB_1 "if (CompactTrace)\n";
+    OS << TAB_2 "CompactTraceStart = std::chrono::steady_clock::now();\n";
+  }
+
   if (F.getName() != "olInit") {
     // Emit pre-call prints
     // Postpone pre-calls for olInit as tracing requires liboffload to be initialized
@@ -123,6 +136,33 @@ static void EmitEntryPointFunc(const FunctionRec &F, raw_ostream &OS) {
   OS << TAB_3 "llvm::errs() << \"     *Error Details* \" << Result->Details "
               "<< \" \\n\";\n";
   OS << TAB_2 "}\n";
+  OS << TAB_1 "}\n";
+
+  // Downstream: compact API trace (LIBOMPTARGET_KERNEL_TRACE=2/3).
+  if (F.getName() == "olInit")
+    OS << TAB_1 "if (llvm::offload::isCompactTracingEnabled()) {\n";
+  else
+    OS << TAB_1 "if (CompactTrace) {\n";
+  OS << TAB_2 "auto CompactTraceMicros = "
+              "std::chrono::duration_cast<std::chrono::microseconds>(\n";
+  OS << TAB_3 "std::chrono::steady_clock::now() - CompactTraceStart).count();\n";
+  OS << TAB_2 "std::string CompactTraceArgs;\n";
+  if (F.getParams().size() > 0) {
+    OS << TAB_2 "{\n";
+    OS << formatv(TAB_3 "{0} Params = {{", F.getParamStructName());
+    for (const auto &Param : F.getParams()) {
+      OS << "&" << Param.getName();
+      if (Param != F.getParams().back())
+        OS << ", ";
+    }
+    OS << "};\n";
+    OS << TAB_3 "llvm::raw_string_ostream ArgsOS(CompactTraceArgs);\n";
+    OS << TAB_3 "printCompactParams(ArgsOS, &Params);\n";
+    OS << TAB_2 "}\n";
+  }
+  OS << formatv(TAB_2 "llvm::offload::printCompactTrace(\"{0}\", "
+                      "CompactTraceMicros, Result, CompactTraceArgs);\n",
+                F.getName());
   OS << TAB_1 "}\n";
 
   OS << TAB_1 "return Result;\n";
