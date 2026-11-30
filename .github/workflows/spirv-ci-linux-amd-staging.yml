@@ -801,7 +801,10 @@ jobs:
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/${{ env.STAGING }}/lib
         run: |
-          ctest --test-dir examples-build-Libraries --output-on-failure -j $(nproc)
+          # Re-enable after CI includes ROCm/libhipcxx#43:
+          # https://github.com/ROCm/SPIRV-LLVM-Translator/issues/425
+          ctest --test-dir examples-build-Libraries --output-on-failure -j $(nproc) \
+            -E '^libhipcxx_(atomic_counter|managed_counter|thread_scopes)$'
 
   # =====================================================================
   # Test - HeCBench (curated subset, amdgcnspirv-be backend)
