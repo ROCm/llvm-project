@@ -145,7 +145,8 @@ static void EmitEntryPointFunc(const FunctionRec &F, raw_ostream &OS) {
     OS << TAB_1 "if (CompactTrace) {\n";
   OS << TAB_2 "auto CompactTraceMicros = "
               "std::chrono::duration_cast<std::chrono::microseconds>(\n";
-  OS << TAB_3 "std::chrono::steady_clock::now() - CompactTraceStart).count();\n";
+  OS << TAB_3
+      "std::chrono::steady_clock::now() - CompactTraceStart).count();\n";
   OS << TAB_2 "std::string CompactTraceArgs;\n";
   if (F.getParams().size() > 0) {
     OS << TAB_2 "{\n";
