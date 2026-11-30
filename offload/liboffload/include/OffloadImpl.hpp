@@ -27,6 +27,14 @@ namespace offload {
 bool isTracingEnabled();
 bool isValidationEnabled();
 bool isOffloadInitialized();
+
+// Downstream: compact API trace, enabled by LIBOMPTARGET_KERNEL_TRACE=2/3 (the
+// OMP_INFOTYPE_AMD_API_TRACE info bit). Prints one line per entry point call
+// in the format of the former plugin API trace:
+//   Call <name>: <time>us <result> (<arguments>)
+bool isCompactTracingEnabled();
+void printCompactTrace(llvm::StringRef Func, int64_t Micros, ol_result_t Result,
+                       llvm::StringRef Args);
 } // namespace offload
 } // namespace llvm
 
