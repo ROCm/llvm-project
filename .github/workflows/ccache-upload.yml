@@ -62,7 +62,7 @@ on:
       build_runs_on:
         description: "Build runner label"
         type: string
-        default: "aws-linux-scale-rocm-large"
+        default: "az-linux-scale-rocm-asan-prod-2"
       repository:
         description: "Repository to checkout. Defaults to github.repository."
         type: string
@@ -105,8 +105,6 @@ jobs:
           repository: ${{ inputs.repository || 'ROCm/TheRock' }}
           ref: ${{ inputs.ref }}
 
-      - name: Submodule PR update (covers parameterised and PR creation)
-        uses: ROCm/llvm-project/.github/actions/rock-ci-deps/submodule-pr-update@amd-staging # zizmor: ignore[unpinned-uses] amd-staging is the reviewed moving ref; a commit pin would need an update on every change
  
       - name: Install python deps
         run: pip install -r requirements.txt
@@ -156,9 +154,25 @@ jobs:
         timeout-minutes: 30
         run: |
           # Set to amd-staging latest  
-          LATEST=$(git ls-remote https://github.com/ROCm/llvm-project.git refs/heads/amd-staging | awk '{print $1}')
+          # SPIRV translator and HIPIFY must track amd-staging together with amd-llvm,
+          # otherwise the translator (pinned by TheRock) fails to build against the newer LLVM API.
+          read_tip() {
+            git ls-remote "$1" refs/heads/amd-staging | awk '{print $1}' | tr -d '[:space:]'
+          }
+          LATEST=$(read_tip https://github.com/ROCm/llvm-project.git)
+          SPIRV_SHA=$(read_tip https://github.com/ROCm/SPIRV-LLVM-Translator.git)
+          HIPIFY_SHA=$(read_tip https://github.com/ROCm/HIPIFY.git)
+          echo "llvm-project: $LATEST"
+          echo "SPIRV:        $SPIRV_SHA"
+          echo "HIPIFY:       $HIPIFY_SHA"
+          if [[ ${#LATEST} -ne 40 || ${#SPIRV_SHA} -ne 40 || ${#HIPIFY_SHA} -ne 40 ]]; then
+            echo "::error::Failed to resolve amd-staging tips" >&2
+            exit 1
+          fi
           git update-index --cacheinfo 160000,"$LATEST",compiler/amd-llvm
-          git submodule status compiler/amd-llvm
+          git update-index --cacheinfo 160000,"$SPIRV_SHA",compiler/spirv-llvm-translator
+          git update-index --cacheinfo 160000,"$HIPIFY_SHA",compiler/hipify
+          git submodule status compiler/amd-llvm compiler/spirv-llvm-translator compiler/hipify
           
           commit_log=$(./build_tools/fetch_sources.py --stage "${STAGE_NAME}" --jobs 12 --depth 1)
           echo "$commit_log" | awk -F"'" '/Submodule path/ {
