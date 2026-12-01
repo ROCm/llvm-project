@@ -1511,9 +1511,12 @@ uptr AsanHsaGetActuallyAllocatedSize(void* ptr) {
   return get_allocator().GetActuallyAllocatedSize(ptr);
 }
 
-bool AsanHsaTranslateIpcCreate(void* ptr, size_t len, void** out_ptr,
-                               size_t* out_len) {
-  static const uptr kHsaPageSize = 4096;
+bool AsanHsaIsDeviceChunk(const void* ptr) {
+  return get_allocator().DevicePointerIsMine(ptr);
+}
+
+bool AsanHsaTranslateIpcCreate(void* ptr, size_t len, uptr page_size,
+                               void** out_ptr, size_t* out_len) {
   void* ptr_ = get_allocator().GetBlockBegin(ptr);
   AsanChunk* m = ptr_
                      ? instance.GetAsanChunkByAddr(reinterpret_cast<uptr>(ptr_))
@@ -1522,7 +1525,7 @@ bool AsanHsaTranslateIpcCreate(void* ptr, size_t len, void** out_ptr,
     return false;
   uptr p = reinterpret_cast<uptr>(ptr);
   uptr p_ = reinterpret_cast<uptr>(ptr_);
-  if (p != p_ + kHsaPageSize || len != m->UsedSize())
+  if (p != p_ + page_size || len != m->UsedSize())
     return false;
   *out_ptr = ptr_;
   *out_len = get_allocator().GetActuallyAllocatedSize(ptr_);
@@ -1561,6 +1564,26 @@ bool AsanHsaIsFreedChunk(const void* ptr) {
   AsanChunk* m = instance.GetAsanChunkByAddr(reinterpret_cast<uptr>(ptr));
   return m &&
          atomic_load(&m->chunk_state, memory_order_acquire) != CHUNK_ALLOCATED;
+}
+
+bool AsanHsaGetDeviceChunkInfo(const void* ptr, uptr* block, uptr* user_beg,
+                               uptr* user_size, bool* live) {
+  if (!AsanHsaIsDeviceChunk(ptr))
+    return false;
+  void* b = get_allocator().GetBlockBegin(ptr);
+  if (!b)
+    return false;
+  *block = reinterpret_cast<uptr>(b);
+  *user_beg = *user_size = 0;
+  *live = false;
+  AsanChunk* m = instance.GetAsanChunkByAddr(reinterpret_cast<uptr>(ptr));
+  if (m &&
+      atomic_load(&m->chunk_state, memory_order_acquire) == CHUNK_ALLOCATED) {
+    *user_beg = m->Beg();
+    *user_size = m->UsedSize();
+    *live = true;
+  }
+  return true;
 }
 
 }  // namespace __asan

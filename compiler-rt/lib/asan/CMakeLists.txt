@@ -12,6 +12,7 @@ set(ASAN_SOURCES
   asan_fuchsia.cpp
   asan_globals.cpp
   asan_globals_win.cpp
+  asan_gpu_runtime.cpp
   asan_hsa_allocator.cpp
   asan_hsa_linux.cpp
   asan_interceptors.cpp
@@ -102,6 +103,7 @@ SET(ASAN_HEADERS
   )
 
 include_directories(..)
+include_directories(../../include)
 if(MSVC)
   # asan on windows only supports the release dll version of the runtimes, in the interest of
   # only having one asan dll to support/test. Having asan statically linked

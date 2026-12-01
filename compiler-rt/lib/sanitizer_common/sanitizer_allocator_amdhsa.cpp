@@ -17,6 +17,7 @@
 
 #  include "sanitizer_allocator.h"
 #  include "sanitizer_atomic.h"
+#  include "sanitizer_gpu_runtime.h"
 #  include "sanitizer_libc.h"
 
 namespace __sanitizer {
@@ -66,8 +67,46 @@ static atomic_uint8_t amdhsa_runtime_shutdown{0};
 static atomic_uint8_t amdhsa_event_registered{0};
 static atomic_uint8_t hsa_amd_symbols_loaded{0};
 
+// The GPU runtime attached through <sanitizer/gpu_runtime.h>, if any.
+static GpuRuntime gpu_runtime;
+
 static bool HsaSymbolsLoaded() {
   return atomic_load(&hsa_amd_symbols_loaded, memory_order_acquire) != 0;
+}
+
+GpuRuntime& AmdHsaDeviceAllocator::Gpu() { return gpu_runtime; }
+
+bool AmdHsaDeviceAllocator::UsesGpuRuntime() {
+  return gpu_runtime.EverAttached();
+}
+
+int AmdHsaDeviceAllocator::AttachGpuRuntime(::__gpu_attach* A,
+                                            int (*Tool)(void*, u32, void*),
+                                            void* ToolCtx) {
+  SpinMutexLock l(&hsa_runtime_init_mu);
+  if (HsaSymbolsLoaded()) {
+    VReport(1, "AmdHsa: ROCr is in use, GPU runtime attach declined\n");
+    return __GPU_ERROR;
+  }
+  // DeviceAllocatorT keeps the page size of the first backend it saw.
+  if (A && gpu_runtime.EverAttached() &&
+      A->page_size != gpu_runtime.PageSize()) {
+    VReport(1, "AmdHsa: GPU runtime page size changed, attach declined\n");
+    return __GPU_ERROR;
+  }
+  const int status = gpu_runtime.Attach(A, Tool, ToolCtx);
+  if (status != __GPU_OK) {
+    VReport(1, "AmdHsa: GPU runtime attach declined\n");
+    return status;
+  }
+  atomic_store(&amdhsa_runtime_shutdown, 0, memory_order_release);
+  VReport(1, "AmdHsa: GPU runtime attached, page size %zu\n", A->page_size);
+  return __GPU_OK;
+}
+
+void AmdHsaDeviceAllocator::DetachGpuRuntime() {
+  NotifyRuntimeShutdown();
+  gpu_runtime.Detach();
 }
 
 // Check AMDGPU runtime shutdown state
@@ -96,6 +135,13 @@ void AmdHsaDeviceAllocator::ClearRuntimeShutdownState() {
 
 void AmdHsaDeviceAllocator::NoteDeviceAllocatorFailure(
     DeviceAllocationInfo* da_info, DeviceAllocFailure failure) {
+  if (da_info && da_info->type_ == DAT_GPU_RUNTIME) {
+    GpuRuntimeAllocationInfo* info =
+        static_cast<GpuRuntimeAllocationInfo*>(da_info);
+    if (info->status == __GPU_OK)
+      info->status = __GPU_ERROR;
+    return;
+  }
   if (!da_info || da_info->type_ != DAT_AMDHSA)
     return;
   AmdHsaAllocationInfo* aa_info =
@@ -123,7 +169,7 @@ static int FindLoadedHsaRuntime(struct dl_phdr_info* info, size_t, void* arg) {
 // found via another object's RUNPATH, which neither RTLD_NEXT nor a name-based
 // dlopen from this runtime can see. dlsym() on this handle returns ROCr's own
 // definitions, never the sanitizer interceptors.
-void* GetHsaRuntimeHandle() {
+void* GetHsaRuntimeHandle(bool allow_dlopen) {
   SpinMutexLock l(&hsa_runtime_handle_mu);
   if (hsa_runtime_handle)
     return hsa_runtime_handle;
@@ -144,7 +190,7 @@ void* GetHsaRuntimeHandle() {
     }
   }
 
-  if (!hsa_runtime_handle) {
+  if (!hsa_runtime_handle && allow_dlopen) {
     if (!path || !path[0])
       path = kDefaultHsaRuntimePath;
     hsa_runtime_handle = dlopen(path, RTLD_NOW);
@@ -163,9 +209,15 @@ void* GetHsaRuntimeHandle() {
 // Bind hsa_amd_* via dlsym(handle) — not REAL() here and not
 // RTLD_NEXT/DEFAULT (those resolve ASan interceptors and recurse).
 bool AmdHsaDeviceAllocator::Init(bool allow_dlopen) {
+  // With the GPU runtime backend there is nothing to load, and ROCr stays
+  // unbound for the rest of the process.
+  if (UsesGpuRuntime())
+    return gpu_runtime.Attached();
   SpinMutexLock l(&hsa_runtime_init_mu);
   if (HsaSymbolsLoaded())
     return true;
+  if (UsesGpuRuntime())
+    return false;
 
   // Never dlopen during __asan_init.
   if (!allow_dlopen)
@@ -209,8 +261,39 @@ bool AmdHsaDeviceAllocator::Init(bool allow_dlopen) {
   return true;
 }
 
+// ALLOC or RESERVE op of the attached GPU runtime.
+static void* AllocateFromGpuRuntime(uptr size, uptr alignment,
+                                    GpuRuntimeAllocationInfo* info) {
+  if (UNLIKELY(AmdHsaDeviceAllocator::IsRuntimeShutdown()) ||
+      !gpu_runtime.Attached()) {
+    info->status = __GPU_ERROR;
+    return nullptr;
+  }
+  __gpu_alloc_args args = GpuArgs<__gpu_alloc_args>();
+  args.bytes = size;
+  args.align = alignment;
+  args.alloc_ctx = info->alloc_ctx;
+  info->status = gpu_runtime.Call(
+      info->reserve ? __GPU_OP_RESERVE : __GPU_OP_ALLOC, &args);
+  if (info->status != __GPU_OK || !args.p) {
+    if (info->status == __GPU_OK)
+      info->status = __GPU_ERROR;
+    return nullptr;
+  }
+  if (!IsAligned(reinterpret_cast<uptr>(args.p),
+                 Max<uptr>(alignment, gpu_runtime.PageSize()))) {
+    Report("ERROR: %s: GPU runtime returned misaligned block %p\n",
+           SanitizerToolName, args.p);
+    Die();
+  }
+  return args.p;
+}
+
 void* AmdHsaDeviceAllocator::Allocate(uptr size, uptr alignment,
                                       DeviceAllocationInfo* da_info) {
+  if (da_info->type_ == DAT_GPU_RUNTIME)
+    return AllocateFromGpuRuntime(
+        size, alignment, static_cast<GpuRuntimeAllocationInfo*>(da_info));
   AmdHsaAllocationInfo* aa_info =
       reinterpret_cast<AmdHsaAllocationInfo*>(da_info);
 
@@ -250,6 +333,14 @@ void AmdHsaDeviceAllocator::Deallocate(void* p) {
         1,
         "AmdHsa Deallocate: Runtime shutdown, skipping deallocation for %p\n",
         reinterpret_cast<void*>(p));
+    return;
+  }
+
+  if (UsesGpuRuntime()) {
+    // The runtime only queues the block: this runs inside free().
+    __gpu_ptr_args args = GpuArgs<__gpu_ptr_args>();
+    args.p = p;
+    UNUSED int status = gpu_runtime.Call(__GPU_OP_FREE, &args);
     return;
   }
 
@@ -307,6 +398,20 @@ bool AmdHsaDeviceAllocator::GetPointerInfo(uptr ptr,
     return false;
   }
 
+  if (UsesGpuRuntime()) {
+    // Under the device allocator's lock, and during leak checks with the
+    // other threads stopped.
+    __gpu_ptr_args args = GpuArgs<__gpu_ptr_args>();
+    args.p = reinterpret_cast<void*>(ptr);
+    if (gpu_runtime.Call(__GPU_OP_PTR_INFO, &args) != __GPU_OK || !args.base ||
+        !args.bytes)
+      return false;
+    ptr_info->map_beg = reinterpret_cast<uptr>(args.base);
+    ptr_info->map_size = args.bytes;
+    ptr_info->type = 0;
+    return true;
+  }
+
   hsa_amd_pointer_info_t info;
   info.size = sizeof(hsa_amd_pointer_info_t);
   hsa_status_t status =
@@ -361,7 +466,9 @@ void AmdHsaDeviceAllocator::RegisterSystemEventHandlers() {
   }
 }
 
-uptr AmdHsaDeviceAllocator::GetPageSize() { return kPageSize_; }
+uptr AmdHsaDeviceAllocator::GetPageSize() {
+  return UsesGpuRuntime() ? gpu_runtime.PageSize() : kPageSize_;
+}
 
 // File-scope singleton: function-local static would emit __cxa_guard_* calls
 // that are unavailable when this TU is linked into standalone runtimes.

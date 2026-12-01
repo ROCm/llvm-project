@@ -22,6 +22,25 @@
 
 namespace __asan {
 
+// Runtime-neutral parts of the wrappers below, shared with the events of a GPU
+// runtime attached through <sanitizer/gpu_runtime.h>.
+enum AsanGpuRelease {
+  kAsanGpuNotOwned,     // not an ASan allocation
+  kAsanGpuReleased,     // checked and quarantined
+  kAsanGpuInvalidSize,  // size != 0 does not match the allocation
+};
+// Frees ptr if it is in an ASan allocation (device-heap only if device_only).
+// size != 0 is the size of an address-space release.
+AsanGpuRelease AsanGpuReleaseChunk(void* ptr, uptr size,
+                                   BufferedStackTrace* stack, bool device_only);
+// Raises alignment to page_size; false if the result is not a power of two.
+bool AsanGpuAlignment(uptr page_size, uptr* alignment);
+// An IPC import of len bytes mapped at mapped_base with a header page in
+// front: poisons the header page and the tail, returns the user pointer.
+uptr AsanGpuPoisonIpcImport(uptr mapped_base, uptr len, uptr page_size);
+// Clears the shadow of an IPC import being unmapped.
+void AsanGpuClearIpcImport(uptr mapped_base, uptr mapped_size);
+
 hsa_status_t asan_hsa_amd_memory_pool_allocate(
     hsa_amd_memory_pool_t memory_pool, size_t size, uint32_t flags, void** ptr,
     BufferedStackTrace* stack);

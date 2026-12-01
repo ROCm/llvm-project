@@ -18,15 +18,36 @@
 
 static const DeviceAllocationType DAT_AMDHSA =
     static_cast<DeviceAllocationType>(1);
+// Allocation through a runtime attached with <sanitizer/gpu_runtime.h>.
+static const DeviceAllocationType DAT_GPU_RUNTIME =
+    static_cast<DeviceAllocationType>(2);
 
-// dlopen handle for the loaded ROCr (libhsa-runtime64), or null.
-void* GetHsaRuntimeHandle();
+// dlopen handle for the loaded ROCr (libhsa-runtime64), or null. Unless
+// allow_dlopen, only a ROCr that is already loaded is found.
+void* GetHsaRuntimeHandle(bool allow_dlopen = true);
 
+class GpuRuntime;
+
+// Device memory comes either from ROCr, found by name (the HSA backend), or
+// from a GPU runtime attached through <sanitizer/gpu_runtime.h> (the GPU
+// runtime backend). The first backend to come up is used for the rest of the
+// process.
 class AmdHsaDeviceAllocator {
  public:
   static constexpr bool kEnableDeviceBackend = true;
 
   static bool Init(bool allow_dlopen = false);
+  // Attaches a GPU runtime (A as passed to the tool's attach function).
+  // Declines with a non-zero return when the HSA backend is in use, a runtime
+  // is attached, or A is invalid or has another page size than a runtime
+  // attached before.
+  static int AttachGpuRuntime(::__gpu_attach* A, int (*Tool)(void*, u32, void*),
+                              void* ToolCtx);
+  // __GPU_EVENT_SHUTDOWN: stops calling the runtime until it attaches again.
+  static void DetachGpuRuntime();
+  // True once a GPU runtime attached, also after its shutdown.
+  static bool UsesGpuRuntime();
+  static GpuRuntime& Gpu();
   static void* Allocate(uptr size, uptr alignment,
                         DeviceAllocationInfo* da_info);
   static void Deallocate(void* p);
@@ -120,6 +141,14 @@ struct AmdHsaAllocationInfo : public DeviceAllocationInfo {
   usize size;
   u32 flags;
   void* ptr;
+};
+
+// DeviceAllocationInfo for the GPU runtime backend: the ALLOC or RESERVE op.
+struct GpuRuntimeAllocationInfo : public DeviceAllocationInfo {
+  GpuRuntimeAllocationInfo() : DeviceAllocationInfo(DAT_GPU_RUNTIME) {}
+  void* alloc_ctx = nullptr;
+  bool reserve = false;
+  int status = 0;  // __GPU_OK
 };
 
 // AMDGPU device heap for CombinedAllocator's third template parameter:

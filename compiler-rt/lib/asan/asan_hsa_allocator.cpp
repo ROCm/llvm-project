@@ -79,13 +79,56 @@ hsa_status_t asan_hsa_amd_memory_pool_allocate(
   return aa_info.status;
 }
 
+AsanGpuRelease AsanGpuReleaseChunk(void* ptr, uptr size,
+                                   BufferedStackTrace* stack,
+                                   bool device_only) {
+  if (device_only ? !AsanHsaIsDeviceChunk(ptr) : !AsanHsaGetBlockBegin(ptr))
+    return kAsanGpuNotOwned;
+  if (size && !AsanHsaIsVmemFreeValid(ptr, size))
+    return kAsanGpuInvalidSize;
+  AsanHsaDeallocate(ptr, stack);
+  return kAsanGpuReleased;
+}
+
+bool AsanGpuAlignment(uptr page_size, uptr* alignment) {
+  if (*alignment < page_size)
+    *alignment = page_size;
+  return IsPowerOfTwo(*alignment);
+}
+
+uptr AsanGpuPoisonIpcImport(uptr mapped_base, uptr len, uptr page_size) {
+  uptr user_beg = mapped_base + page_size;
+  uptr tail_beg = RoundUpTo(user_beg + len, ASAN_SHADOW_GRANULARITY);
+  uptr mapped_end = mapped_base + page_size + RoundUpTo(len, page_size);
+
+  PoisonShadow(mapped_base, page_size, kAsanHeapLeftRedzoneMagic);
+
+  if (mapped_end > tail_beg)
+    PoisonShadow(tail_beg, mapped_end - tail_beg, kAsanHeapLeftRedzoneMagic);
+
+  uptr size_rounded_down = RoundDownTo(len, ASAN_SHADOW_GRANULARITY);
+  if (size_rounded_down)
+    PoisonShadow(user_beg, size_rounded_down, 0);
+
+  if (len != size_rounded_down && CanPoisonMemory()) {
+    u8* shadow = (u8*)MemToShadow(user_beg + size_rounded_down);
+    *shadow = flags()->poison_partial
+                  ? static_cast<u8>(len & (ASAN_SHADOW_GRANULARITY - 1))
+                  : 0;
+  }
+  return user_beg;
+}
+
+void AsanGpuClearIpcImport(uptr mapped_base, uptr mapped_size) {
+  PoisonShadow(mapped_base, mapped_size, 0);
+  FlushUnneededASanShadowMemory(mapped_base, mapped_size);
+}
+
 hsa_status_t asan_hsa_amd_memory_pool_free(void* ptr,
                                            BufferedStackTrace* stack) {
-  void* p = AsanHsaGetBlockBegin(ptr);
-  if (p) {
-    AsanHsaDeallocate(ptr, stack);
+  if (AsanGpuReleaseChunk(ptr, 0, stack, /*device_only=*/false) ==
+      kAsanGpuReleased)
     return HSA_STATUS_SUCCESS;
-  }
   return REAL(hsa_amd_memory_pool_free)(ptr);
 }
 
@@ -104,7 +147,7 @@ hsa_status_t asan_hsa_amd_ipc_memory_create(void* ptr, size_t len,
                                             hsa_amd_ipc_memory_t* handle) {
   void* ptr_;
   size_t len_;
-  if (AsanHsaTranslateIpcCreate(ptr, len, &ptr_, &len_))
+  if (AsanHsaTranslateIpcCreate(ptr, len, kPageSize_, &ptr_, &len_))
     return REAL(hsa_amd_ipc_memory_create)(ptr_, len_, handle);
   return REAL(hsa_amd_ipc_memory_create)(ptr, len, handle);
 }
@@ -116,30 +159,9 @@ hsa_status_t asan_hsa_amd_ipc_memory_attach(const hsa_amd_ipc_memory_t* handle,
   size_t len_ = len + kPageSize_;
   hsa_status_t status = REAL(hsa_amd_ipc_memory_attach)(
       handle, len_, num_agents, mapping_agents, mapped_ptr);
-  if (status == HSA_STATUS_SUCCESS && mapped_ptr) {
-    uptr mapped_base = reinterpret_cast<uptr>(*mapped_ptr);
-    uptr user_beg = mapped_base + kPageSize_;
-    uptr tail_beg = RoundUpTo(user_beg + len, ASAN_SHADOW_GRANULARITY);
-    uptr mapped_end = mapped_base + kPageSize_ + RoundUpTo(len, kPageSize_);
-
-    PoisonShadow(mapped_base, kPageSize_, kAsanHeapLeftRedzoneMagic);
-
-    if (mapped_end > tail_beg)
-      PoisonShadow(tail_beg, mapped_end - tail_beg, kAsanHeapLeftRedzoneMagic);
-
-    uptr size_rounded_down = RoundDownTo(len, ASAN_SHADOW_GRANULARITY);
-    if (size_rounded_down)
-      PoisonShadow(user_beg, size_rounded_down, 0);
-
-    if (len != size_rounded_down && CanPoisonMemory()) {
-      u8* shadow = (u8*)MemToShadow(user_beg + size_rounded_down);
-      *shadow = flags()->poison_partial
-                    ? static_cast<u8>(len & (ASAN_SHADOW_GRANULARITY - 1))
-                    : 0;
-    }
-
-    *mapped_ptr = reinterpret_cast<void*>(user_beg);
-  }
+  if (status == HSA_STATUS_SUCCESS && mapped_ptr)
+    *mapped_ptr = reinterpret_cast<void*>(AsanGpuPoisonIpcImport(
+        reinterpret_cast<uptr>(*mapped_ptr), len, kPageSize_));
   return status;
 }
 
@@ -160,10 +182,8 @@ hsa_status_t asan_hsa_amd_ipc_memory_detach(void* mapped_ptr) {
 
   const hsa_status_t status =
       REAL(hsa_amd_ipc_memory_detach)(reinterpret_cast<void*>(mapped_base));
-  if (status == HSA_STATUS_SUCCESS && mapped_sz) {
-    PoisonShadow(mapped_base, mapped_sz, 0);
-    FlushUnneededASanShadowMemory(mapped_base, mapped_sz);
-  }
+  if (status == HSA_STATUS_SUCCESS && mapped_sz)
+    AsanGpuClearIpcImport(mapped_base, mapped_sz);
   return status;
 }
 
@@ -179,10 +199,7 @@ hsa_status_t asan_hsa_amd_vmem_address_reserve_align(
     return REAL(hsa_amd_vmem_address_reserve_align)(ptr, size, address,
                                                     alignment, flags);
 
-  if (alignment < kPageSize_)
-    alignment = kPageSize_;
-
-  if (UNLIKELY(!IsPowerOfTwo(alignment))) {
+  if (UNLIKELY(!AsanGpuAlignment(kPageSize_, &alignment))) {
     errno = errno_EINVAL;
     return HSA_STATUS_ERROR_INVALID_ARGUMENT;
   }
@@ -222,13 +239,14 @@ hsa_status_t asan_hsa_amd_vmem_address_free(void* ptr, size_t size,
     return HSA_STATUS_ERROR_INVALID_ARGUMENT;
   }
 
-  if (AsanHsaGetBlockBegin(ptr)) {
-    if (!AsanHsaIsVmemFreeValid(ptr, size)) {
+  switch (AsanGpuReleaseChunk(ptr, size, stack, /*device_only=*/false)) {
+    case kAsanGpuReleased:
+      return HSA_STATUS_SUCCESS;
+    case kAsanGpuInvalidSize:
       errno = errno_EINVAL;
       return HSA_STATUS_ERROR_INVALID_ARGUMENT;
-    }
-    AsanHsaDeallocate(ptr, stack);
-    return HSA_STATUS_SUCCESS;
+    case kAsanGpuNotOwned:
+      break;
   }
 
   // GPU-only free: only supported when host-accessible VA (NO_REGISTER) is

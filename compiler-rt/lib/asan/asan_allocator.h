@@ -344,12 +344,20 @@ void* AsanHsaAllocate(uptr size, uptr alignment, BufferedStackTrace* stack,
 void AsanHsaDeallocate(void* ptr, BufferedStackTrace* stack);
 void* AsanHsaGetBlockBegin(const void* ptr);
 uptr AsanHsaGetActuallyAllocatedSize(void* ptr);
-bool AsanHsaTranslateIpcCreate(void* ptr, size_t len, void** out_ptr,
-                               size_t* out_len);
+// True if ptr is in a device-heap chunk (live or quarantined).
+bool AsanHsaIsDeviceChunk(const void* ptr);
+// page_size: the device allocator's page size, the offset of the user
+// pointer in a block from the default-aligned device allocation.
+bool AsanHsaTranslateIpcCreate(void* ptr, size_t len, uptr page_size,
+                               void** out_ptr, size_t* out_len);
 bool AsanHsaIsVmemFreeValid(void* ptr, uptr size);
 bool AsanHsaGetLiveMappingInfo(const void* ptr, void** map_base,
                                uptr* used_size, uptr* offset);
 bool AsanHsaIsFreedChunk(const void* ptr);
+// For ptr anywhere in a device-heap block: the block start, and if the chunk
+// is live its user range. False if ptr is in no device-heap block.
+bool AsanHsaGetDeviceChunkInfo(const void* ptr, uptr* block, uptr* user_beg,
+                               uptr* user_size, bool* live);
 #endif  // SANITIZER_AMDHSA
 
 }  // namespace __asan

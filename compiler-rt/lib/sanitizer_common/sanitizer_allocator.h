@@ -26,6 +26,8 @@
 
 #if SANITIZER_AMDHSA
 #  include "sanitizer_offload_hsa.h"
+// <sanitizer/gpu_runtime.h>
+struct __gpu_attach;
 #endif
 
 namespace __sanitizer {
