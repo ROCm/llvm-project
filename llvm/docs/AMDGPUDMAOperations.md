@@ -221,3 +221,259 @@ Despite the absence of `.async` in their names, these intrinsics are
 asynchronous.
 
 All arguments must be wave-uniform.
+
+(amdgpu-lds-dma-scope)=
+
+## The "lds-dma" Scope
+
+Each DMA operation is performed by an {ref}`anonymous thread<amdgpu-threads>`.
+Its {ref}`execution scope instance<amdgpu-execution-scope>` is an anonymous
+scope instance contained inside a target-dependent scope instance. The symbolic
+string "lds-dma" refers to this enclosing scope.
+
+```{list-table}
+:header-rows: 1
+:align: left
+
+   * - Target
+     - "lds-dma" Scope
+   * - GFX9+ (before GFX1250)
+     - "workgroup"
+   * - GFX1250+
+     - "cluster"
+```
+
+This affects how DMA operations are related to other operations when determining
+availability and visibility. Additional {ref}`explicit availability and
+visibility<amdgpu-dma-visibility>` operations are often required at the
+corresponding "lds-dma" scope to establish
+{ref}`location-order<amdgpu-location-order>`.
+
+```{note}
+DMA operations take different paths to access global memory on these architectures:
+- On GFX9+ (before GFX1250), DMA operations use the same path as ordinary
+  global (VMEM) operations.
+- On GFX1250+, DMA operations may perform a direct copy
+  between global memory and LDS without staging the data in the WGP cache.
+```
+
+### Memory Accesses
+
+A DMA operation performs a {ref}`load-visible<amdgpu-load-visible>` operation
+on each source location and a
+{ref}`store-available<amdgpu-store-available>` operation on each destination
+location, including locations specified through tensor descriptors:
+- The DMA operation may specify an optional scope `S`, which defaults to
+  "lds-dma". The {ref}`A/V scope<amdgpu-av-scope>` of the global memory access
+  is `M = max("lds-dma", S)`.
+- The A/V scope of the LDS access is "lds-dma".
+
+### Effect on Inclusive A/V Scopes
+
+[This section is informational.]
+
+The execution scope instance of an access performed by a DMA operation is an
+anonymous scope instance contained in its "lds-dma" scope instance `L`, and not
+in any named subscope instance of `L`. As a result, whether that access and
+another operation have *inclusive A/V scopes* depends on the target-specific
+mapping of "lds-dma" scope.
+
+Let `X` be an operation performed by a thread and `Y` be a global access
+initiated by a DMA operation from a different thread in the same workgroup.
+Whether `X` and `Y` have inclusive A/V scopes depends on the target.
+
+When `X` specifies "workgroup" scope:
+
+```llvm
+; thread 1, workgroup 1
+call @llvm.amdgcn.av.store.b32(%global, %val, !{!"workgroup"}) ; X
+
+; thread 2, workgroup 1
+call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)      ; Y
+```
+
+```{list-table}
+:align: left
+
+   * - GFX9+ (before GFX1250)
+     - The execution scope instance of `Y` is an anonymous scope instance
+       contained in the "workgroup" scope instance of its initiating thread. The
+       A/V scope instances of `X` ("workgroup") and `Y` ("lds-dma") are both
+       this same "workgroup" scope instance, which contains both `X` and `Y`.
+       Hence they have inclusive A/V scopes.
+   * - GFX1250+
+     - The execution scope instance of `Y` is an anonymous scope instance
+       contained in the "cluster" scope instance of its initiating thread, and
+       not in any "workgroup" scope instance. The A/V scope instance of `Y`
+       ("cluster") contains `X`, but the A/V scope instance of `X` ("workgroup")
+       does not contain `Y`. Hence they do not have inclusive A/V scopes.
+```
+
+When `X` specifies "lds-dma" scope:
+
+```llvm
+; thread 1, workgroup 1
+call @llvm.amdgcn.av.store.b32(%global, %val, !{!"lds-dma"})   ; X
+
+; thread 2, workgroup 1
+call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)      ; Y
+```
+
+```{list-table}
+:align: left
+
+   * - GFX9+ (before GFX1250)
+     - The A/V scope instances of `X` and `Y` are the same "workgroup" scope
+       instance since they both originate from the same workgroup. Hence they
+       have inclusive A/V scopes.
+   * - GFX1250+
+     - The A/V scope instances of `X` and `Y` are the same "cluster" scope
+       instance since they both originate from the same cluster. Hence they
+       have inclusive A/V scopes.
+```
+
+(amdgpu-dma-visibility)=
+
+## Explicit Visibility Required
+
+[This section is informational.]
+
+Synchronization across threads does not always ensure the availability or
+visibility of global memory accesses performed by DMA operations. This may
+require additional operations to be performed by both sides.
+
+### DMA and Its Initiating Thread
+
+DMA operations are not coherent with their initiating thread. When a thread
+writes to global memory and then attempts to read the same data back to LDS
+using a DMA operation, it may receive stale data. The thread can use a
+store-available at "lds-dma" scope to guarantee availability of its own global
+store to a subsequent DMA operation that it initiates. The DMA's load-visible
+can then observe that write.
+
+```llvm
+call @llvm.amdgcn.av.store.b32(%global, %val, !{!"lds-dma"})
+call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)
+call @llvm.amdgcn.asyncmark(0)
+call @llvm.amdgcn.wait.asyncmark(0, 0)
+%val_lds = load ptr addrspace(3) %lds
+```
+
+Alternatively, the thread can use an ordinary store followed by a release
+fence at "lds-dma" scope.
+
+```llvm
+store %val, ptr addrspace(1) %global
+fence syncscope("lds-dma") release
+call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)
+call @llvm.amdgcn.asyncmark(0)
+call @llvm.amdgcn.wait.asyncmark(0, 0)
+%val_lds = load ptr addrspace(3) %lds
+```
+
+If a DMA operation writes to global memory, the initiating thread can observe
+the write using a load-visible at "lds-dma" scope after the completion wait:
+
+```llvm
+call @llvm.amdgcn.global.store.async.from.lds(%global, %lds)
+call @llvm.amdgcn.asyncmark(0)
+call @llvm.amdgcn.wait.asyncmark(0, 0)
+%val = call @llvm.amdgcn.av.load.b32(%global, !{!"lds-dma"})
+```
+
+### Handoffs Between Threads
+
+In these examples, thread B's acquire reads the flag value written by thread A's
+release. Both are marked `amdgcn-av none`, so neither makes `%global` available
+or visible.
+
+```{list-table}
+:header-rows: 1
+
+   * - Flag synchronization scope
+     - Store to DMA load
+     - DMA store to load
+   * - "workgroup"
+     - `av.store("lds-dma")` → DMA load (default scope)
+     - DMA store (default scope) → `av.load("lds-dma")`
+   * - "agent"
+     - `av.store("agent")` → DMA load with scope "agent"
+     - DMA store with scope "agent" → `av.load("agent")`
+```
+
+#### Workgroup Synchronization
+
+The threads are in different waves from the same workgroup. A's `av.store`
+makes the data available at "lds-dma" scope, and B's DMA load makes it visible
+using its default "lds-dma" scope.
+
+```llvm
+; thread A
+call @llvm.amdgcn.av.store.b32(%global, %val, !{!"lds-dma"})
+store atomic syncscope("workgroup") release %flag, !mmra !{!"amdgcn-av", !"none"}
+
+; thread B
+load atomic syncscope("workgroup") acquire %flag, !mmra !{!"amdgcn-av", !"none"}
+call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)
+call @llvm.amdgcn.asyncmark(0)
+call @llvm.amdgcn.wait.asyncmark(0, 0)
+%val_lds = load ptr addrspace(3) %lds
+```
+
+Where DMA stores are supported, the scopes work the same way in reverse. A uses
+the default "lds-dma" scope on its DMA write and waits for completion before
+setting the flag. After acquiring the flag, B uses `av.load` at "lds-dma" scope
+to observe the write.
+
+```llvm
+; thread A
+call @llvm.amdgcn.global.store.async.from.lds(%global, %lds)
+call @llvm.amdgcn.asyncmark(0)
+call @llvm.amdgcn.wait.asyncmark(0, 0)
+store atomic syncscope("workgroup") release %flag, !mmra !{!"amdgcn-av", !"none"}
+
+; thread B
+load atomic syncscope("workgroup") acquire %flag, !mmra !{!"amdgcn-av", !"none"}
+%val = call @llvm.amdgcn.av.load.b32(%global, !{!"lds-dma"})
+```
+
+#### Agent Synchronization
+
+The threads are in different workgroups on the same agent. A's `av.store` makes
+its write available at "agent" scope, and B's DMA load makes it visible at
+"agent" scope.
+
+```llvm
+; thread A
+call @llvm.amdgcn.av.store.b32(%global, %val, !{!"agent"})
+store atomic syncscope("agent") release %flag, !mmra !{!"amdgcn-av", !"none"}
+
+; thread B
+load atomic syncscope("agent") acquire %flag, !mmra !{!"amdgcn-av", !"none"}
+call @llvm.amdgcn.global.load.async.to.lds(%global, %lds, scope "agent")
+call @llvm.amdgcn.asyncmark(0)
+call @llvm.amdgcn.wait.asyncmark(0, 0)
+%val_lds = load ptr addrspace(3) %lds
+```
+
+In the reverse direction, A requests "agent" on its DMA write and waits for
+completion before setting the flag. B observes the write with an `av.load` at
+"agent" scope.
+
+```llvm
+; thread A
+call @llvm.amdgcn.global.store.async.from.lds(%global, %lds, scope "agent")
+call @llvm.amdgcn.asyncmark(0)
+call @llvm.amdgcn.wait.asyncmark(0, 0)
+store atomic syncscope("agent") release %flag, !mmra !{!"amdgcn-av", !"none"}
+
+; thread B
+load atomic syncscope("agent") acquire %flag, !mmra !{!"amdgcn-av", !"none"}
+%val = call @llvm.amdgcn.av.load.b32(%global, !{!"agent"})
+```
+
+For the DMA load, a possible future alternative would be a byte-selective
+*make-visible* operation that retrieves the bytes from B's "agent" scope
+instance and makes them visible in B's "lds-dma" scope instance, allowing B to
+use the default DMA scope. A visibility operation scoped only to B's "lds-dma"
+scope instance cannot retrieve a write that is available only at a wider scope.
