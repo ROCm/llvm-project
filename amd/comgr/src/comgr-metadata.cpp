@@ -328,9 +328,9 @@ static ArrayRef<IsaInfo> getIsaInfos() {
         reportFatalInternalError("ISA name exceeds MaxIsaNameSize");
       }
 
-      // Rows start zeroed, so the copied name stays NUL-terminated.
       IsaInfo &Info = Result.Infos[Result.Size++];
       llvm::copy(Name, Info.IsaName);
+      Info.IsaName[Name.size()] = '\0';
       Info.Kind = Kind;
     }
     return Result;
