@@ -956,6 +956,11 @@ void Linux::addOffloadRTLibs(unsigned ActiveKinds, const ArgList &Args,
     // constructor self-skips when the program does not use hipModuleLoad.
     CmdArgs.push_back("-u");
     CmdArgs.push_back("__llvm_profile_offload_register_dynamic_module");
+    // A GPU runtime finds the attach function of <sanitizer/gpu_runtime.h>
+    // with dlsym(RTLD_DEFAULT): keep it and export it from the executable.
+    CmdArgs.push_back("-u");
+    CmdArgs.push_back("__llvm_profile_gpu_attach");
+    CmdArgs.push_back("--export-dynamic-symbol=__llvm_profile_gpu_attach");
   }
 }
 
