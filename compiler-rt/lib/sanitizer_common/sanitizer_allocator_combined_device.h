@@ -86,6 +86,8 @@ class DeviceCombinedAllocator {
       base_.Deallocate(cache, p);
   }
 
+  void ReleaseDeferredDeviceFrees() { device_.ReleaseDeferredFrees(); }
+
   void* Reallocate(AllocatorCache* cache, void* p, uptr new_size,
                    uptr alignment) {
     if (!p)

@@ -972,6 +972,9 @@ struct Allocator {
           &fallback_quarantine_cache,
           QuarantineCallback(&fallback_allocator_cache, stack));
     }
+#if SANITIZER_AMDHSA
+    allocator.ReleaseDeferredDeviceFrees();
+#endif
 
     allocator.ForceReleaseToOS();
   }
@@ -1501,6 +1504,10 @@ void* AsanHsaAllocate(uptr size, uptr alignment, BufferedStackTrace* stack,
 
 void AsanHsaDeallocate(void* ptr, BufferedStackTrace* stack) {
   instance.Deallocate(ptr, 0, 0, stack, FROM_MALLOC);
+}
+
+void AsanHsaReleaseDeferredFrees() {
+  get_allocator().ReleaseDeferredDeviceFrees();
 }
 
 void* AsanHsaGetBlockBegin(const void* ptr) {

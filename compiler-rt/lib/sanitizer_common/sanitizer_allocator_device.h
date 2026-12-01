@@ -57,7 +57,10 @@ struct NoOpDeviceAllocator {
     return nullptr;
   }
 
-  static void Deallocate(void* p) { (void)p; }
+  static void Deallocate(void* p, const DevicePointerInfo& info) {
+    (void)p;
+    (void)info;
+  }
 
   static bool GetPointerInfo(uptr ptr, DevicePointerInfo* ptr_info) {
     (void)ptr;
@@ -77,6 +80,7 @@ struct NoOpDeviceAllocator {
 };
 
 // mutex_ is a leaf lock: never call into DeviceBackend while holding it.
+// Deallocate() defers the backend free to ReleaseDeferredFrees().
 template <class PrimaryAllocator, class DeviceBackend = NoOpDeviceAllocator>
 class DeviceAllocatorT {
  public:
@@ -92,6 +96,7 @@ class DeviceAllocatorT {
     enabled_ = true;
     kMetadataSize_ = PrimaryAllocator::kMetadataSize;
     chunks_.Initialize(0);
+    deferred_frees_.Initialize(0);
     InitMemFuncs();
   }
 
@@ -164,22 +169,32 @@ class DeviceAllocatorT {
   }
 
   void Deallocate(AllocatorStats* stat, void* p) {
-    Header h;
+    ChunkRecord record;
     {
       SpinMutexLock l(&mutex_);
       uptr p_ = reinterpret_cast<uptr>(p);
       uptr idx = LowerBound(p_);
       CHECK_LT(idx, chunks_.size());
       CHECK_EQ(chunks_[idx].chunk, p_);
-      h = chunks_[idx].info;
+      record = chunks_[idx];
       EraseChunk(idx);
       stats.n_frees++;
-      stats.currently_allocated -= h.map_size;
-      stat->Sub(AllocatorStatAllocated, h.map_size);
-      stat->Sub(AllocatorStatMapped, h.map_size);
+      stats.currently_allocated -= record.info.map_size;
+      stat->Sub(AllocatorStatAllocated, record.info.map_size);
+      stat->Sub(AllocatorStatMapped, record.info.map_size);
     }
-    MapUnmapCallback().OnUnmap(h.map_beg, h.map_size);
-    DeviceBackend::Deallocate(p);
+    MapUnmapCallback().OnUnmap(record.info.map_beg, record.info.map_size);
+    SpinMutexLock l(&deferred_mutex_);
+    deferred_frees_.push_back(record);
+    atomic_store_relaxed(&num_deferred_frees_, deferred_frees_.size());
+  }
+
+  // Call without holding any device runtime or allocator locks.
+  void ReleaseDeferredFrees() {
+    ChunkRecord record;
+    while (PopDeferredFree(&record))
+      DeviceBackend::Deallocate(reinterpret_cast<void*>(record.chunk),
+                                record.info);
   }
 
   uptr TotalMemoryUsed() {
@@ -354,6 +369,18 @@ class DeviceAllocatorT {
     chunks_.pop_back();
   }
 
+  bool PopDeferredFree(ChunkRecord* record) {
+    if (!atomic_load_relaxed(&num_deferred_frees_))
+      return false;
+    SpinMutexLock l(&deferred_mutex_);
+    if (deferred_frees_.empty())
+      return false;
+    *record = deferred_frees_.back();
+    deferred_frees_.pop_back();
+    atomic_store_relaxed(&num_deferred_frees_, deferred_frees_.size());
+    return true;
+  }
+
   // Requires mutex_.
   const ChunkRecord* FindChunk(uptr p) const {
     uptr idx = LowerBound(p + 1);
@@ -395,6 +422,10 @@ class DeviceAllocatorT {
   } stats;
   mutable StaticSpinMutex mutex_;
   atomic_uint64_t force_lock_owner_;
+  // Leaf lock, never held across DeviceBackend calls.
+  StaticSpinMutex deferred_mutex_;
+  InternalMmapVectorNoCtor<ChunkRecord> deferred_frees_;
+  atomic_uintptr_t num_deferred_frees_;
 };
 
 // Inert device tier: DeviceAllocatorT<PrimaryAllocator, NoOpDeviceAllocator>
