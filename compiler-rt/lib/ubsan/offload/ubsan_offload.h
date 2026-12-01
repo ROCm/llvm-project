@@ -23,8 +23,12 @@ u32 HandleOffloadReport(void *Port, u32 Lanes);
 
 } // namespace __ubsan
 
+struct __gpu_attach;
+
 extern "C" {
 SANITIZER_INTERFACE_ATTRIBUTE void __ubsan_offload_init();
+// <sanitizer/gpu_runtime.h>
+SANITIZER_INTERFACE_ATTRIBUTE int __ubsan_gpu_attach(__gpu_attach *A);
 }
 
 #endif // UBSAN_OFFLOAD_H

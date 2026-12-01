@@ -21,8 +21,11 @@ namespace __sanitizer {
 namespace {
 
 struct DeviceImage {
+  u64 Key;
   uptr LoadBase;
   uptr LoadSize;
+  uptr SegmentBase;
+  const void* HostSegment;
   void* Bytes;
   uptr BytesSize;
   char Path[256];
@@ -96,14 +99,18 @@ bool SnapshotImage(uptr Addr, char** Path, uptr* Offset) {
 
 }  // namespace
 
-void Offload::TrackImage(uptr LoadBase, uptr LoadSize, const void* Storage,
-                         uptr StorageSize) {
+void Offload::TrackImage(u64 Key, uptr LoadBase, uptr LoadSize,
+                         const void* Storage, uptr StorageSize,
+                         uptr SegmentBase, const void* HostSegment) {
   Lock L(&ImageMutex);
   if (ImageFor(LoadBase))
     return;
   DeviceImage Img = {};
+  Img.Key = Key;
   Img.LoadBase = LoadBase;
   Img.LoadSize = LoadSize;
+  Img.SegmentBase = SegmentBase;
+  Img.HostSegment = HostSegment;
   if (Storage && StorageSize) {
     Img.Bytes = MmapOrDie(StorageSize, "offload device image");
     internal_memcpy(Img.Bytes, Storage, StorageSize);
@@ -112,14 +119,29 @@ void Offload::TrackImage(uptr LoadBase, uptr LoadSize, const void* Storage,
   Images.push_back(Img);
 }
 
-void Offload::UntrackImage(uptr LoadBase) {
+void Offload::UntrackImage(u64 Key) {
   Lock L(&ImageMutex);
   for (uptr I = 0; I < Images.size(); ++I) {
-    if (Images[I].LoadBase != LoadBase)
+    if (Images[I].Key != Key)
       continue;
     Drop(I);
     return;
   }
+}
+
+// The segment spans [SegmentBase, LoadBase + LoadSize): one loaded segment
+// per code object.
+const void* Offload::ImageHostPointer(uptr DeviceAddr) {
+  Lock L(&ImageMutex);
+  for (uptr I = 0; I < Images.size(); ++I) {
+    const DeviceImage& Img = Images[I];
+    if (!Img.HostSegment || DeviceAddr < Img.SegmentBase ||
+        DeviceAddr >= Img.LoadBase + Img.LoadSize)
+      continue;
+    return static_cast<const char*>(Img.HostSegment) +
+           (DeviceAddr - Img.SegmentBase);
+  }
+  return nullptr;
 }
 
 void Offload::UntrackImages() {

@@ -275,6 +275,8 @@ void Offload::VisitCodeObjects(hsa_executable_t Exec,
 bool Offload::Init() {
   Lock Life(&LifetimeMtx);
   Lock L(&OffloadMtx);
+  if (UsesGpuRuntime())
+    return false;
   if (++Refs > 1)
     return Ready();
   if (!Resolve()) {
@@ -323,6 +325,8 @@ void Offload::Shutdown() {
   bool Last;
   {
     Lock L(&OffloadMtx);
+    if (UsesGpuRuntime())
+      return;
     Last = Release();
   }
   if (!Last)
@@ -348,8 +352,9 @@ void Offload::TrackExecutable(hsa_executable_t Exec) {
                        [&](hsa_loaded_code_object_t Obj, hsa_agent_t Agent) {
                          CodeObject Desc;
                          if (DescribeCodeObject(Obj, Agent, &Desc))
-                           TrackImage(Desc.LoadBase, Desc.LoadSize,
-                                      Desc.Storage, Desc.StorageSize);
+                           TrackImage(Desc.LoadBase, Desc.LoadBase,
+                                      Desc.LoadSize, Desc.Storage,
+                                      Desc.StorageSize);
                        });
   }
   OffloadRpc::Start(*this, Exec);
@@ -499,6 +504,9 @@ bool Offload::Copy(void* Dst, const void* Src, uptr N) const {
 // The runtime knows the original host address of a device pointer that is
 // located inside one of the loaded segments, accesses read-only data we need.
 const void* Offload::HostPointer(uptr DeviceAddr) {
+  // With a GPU runtime the tracked images carry their host segments.
+  if (UsesGpuRuntime())
+    return DeviceAddr ? ImageHostPointer(DeviceAddr) : nullptr;
   Lock L(&OffloadMtx);
   if (!Ready())
     return nullptr;
@@ -537,6 +545,201 @@ void Offload::WaitSignal(hsa_signal_t Sig) {
 
 void Offload::StoreSignal(hsa_signal_t Sig) {
   Api.hsa_signal_store_screlease(Sig, 1);
+}
+
+// How long the server thread sleeps in a GPU runtime's DOORBELL_WAIT: the
+// latency of a report without an interrupt, and of Stop.
+constexpr u64 kDoorbellTimeoutUs = 100 * 1000;
+
+bool Offload::CreateDoorbell(Doorbell* Out) {
+  *Out = {};
+  if (UsesGpuRuntime()) {
+    __gpu_doorbell_args A = GpuArgs<__gpu_doorbell_args>();
+    if (Gpu.Call(__GPU_OP_DOORBELL_CREATE, &A) != __GPU_OK || !A.handle ||
+        !A.value)
+      return false;
+    Out->Handle = reinterpret_cast<u64>(A.handle);
+    Out->Value = reinterpret_cast<u64*>(A.value);
+    Out->Mailbox = reinterpret_cast<u64*>(A.mailbox);
+    Out->Event = A.event_id;
+    return true;
+  }
+  hsa_signal_t Signal;
+  if (!CreateSignal(&Signal))
+    return false;
+  // Mirror of ROCr amd_signal_t: KFD interrupt slot used to wake the RPC
+  // server thread.
+  struct AMDSignal {
+    int64_t Kind;
+    int64_t Value;
+    uint64_t EventMailboxPtr;
+    uint32_t EventId;
+  };
+  auto* S = reinterpret_cast<AMDSignal*>(Signal.handle);
+  Out->Handle = Signal.handle;
+  Out->Value = reinterpret_cast<u64*>(&S->Value);
+  Out->Mailbox = reinterpret_cast<u64*>(S->EventMailboxPtr);
+  Out->Event = S->EventId;
+  return true;
+}
+
+void Offload::WaitDoorbell(const Doorbell& D) {
+  if (!UsesGpuRuntime())
+    return WaitSignal(hsa_signal_t{D.Handle});
+  // Pending work counts in Value; the interrupt only cuts the sleep short.
+  if (__atomic_load_n(D.Value, __ATOMIC_ACQUIRE))
+    return;
+  __gpu_doorbell_args A = GpuArgs<__gpu_doorbell_args>();
+  A.handle = reinterpret_cast<void*>(D.Handle);
+  A.timeout_us = kDoorbellTimeoutUs;
+  if (Gpu.Call(__GPU_OP_DOORBELL_WAIT, &A) != __GPU_OK)
+    internal_sched_yield();
+}
+
+void Offload::RingDoorbell(const Doorbell& D) {
+  // A GPU runtime's waiter leaves at its next timeout.
+  if (!UsesGpuRuntime())
+    StoreSignal(hsa_signal_t{D.Handle});
+}
+
+void Offload::DestroyDoorbell(const Doorbell& D) {
+  if (!UsesGpuRuntime())
+    return DestroySignal(hsa_signal_t{D.Handle});
+  __gpu_ptr_args A = GpuArgs<__gpu_ptr_args>();
+  A.p = reinterpret_cast<void*>(D.Handle);
+  Gpu.Call(__GPU_OP_DOORBELL_DESTROY, &A);
+}
+
+// hipDeviceAttribute_t values (HIP 6 and 7 ABI) and hipHostMallocCoherent.
+enum : int {
+  kHipDeviceAttributeMaxThreadsPerMultiProcessor = 57,
+  kHipDeviceAttributeMultiprocessorCount = 63,
+  kHipDeviceAttributeWarpSize = 87,
+};
+constexpr unsigned kHipHostMallocCoherent = 0x40000000;
+
+int Offload::AttachGpuRuntime(__gpu_attach* A, GpuRuntime::ToolFn Tool) {
+  Lock Life(&LifetimeMtx);
+  Lock L(&OffloadMtx);
+  if (Ready() || Refs) {
+    VReport(1, "%s: HSA is in use, GPU runtime attach declined\n",
+            SanitizerToolName);
+    return __GPU_ERROR;
+  }
+  if (!A || !A->runtime)
+    return __GPU_ERROR;
+  // Public HIP of the runtime's own library, which may sit in an RTLD_LOCAL
+  // group; else whatever the global scope offers. dlsym is not a HIP call.
+  void* Lib = nullptr;
+  Dl_info Info = {};
+  if (dladdr(reinterpret_cast<void*>(A->runtime), &Info) && Info.dli_fname)
+    Lib = dlopen(Info.dli_fname, RTLD_LAZY | RTLD_NOLOAD);
+  auto Sym = [&](const char* Name) {
+    void* S = Lib ? dlsym(Lib, Name) : nullptr;
+    return S ? S : dlsym(RTLD_DEFAULT, Name);
+  };
+  HipApi H;
+  H.DeviceGetAttribute = reinterpret_cast<decltype(H.DeviceGetAttribute)>(
+      Sym("hipDeviceGetAttribute"));
+  H.HostMalloc = reinterpret_cast<decltype(H.HostMalloc)>(Sym("hipHostMalloc"));
+  if (Lib)
+    dlclose(Lib);
+  if (!H.DeviceGetAttribute || !H.HostMalloc) {
+    VReport(1, "%s: HIP not found, GPU runtime attach declined\n",
+            SanitizerToolName);
+    return __GPU_ERROR;
+  }
+  if (int Status = Gpu.Attach(A, Tool, nullptr))
+    return Status;
+  Hip = H;
+  DeviceList.clear();
+  CpuList.clear();
+  PoolList.clear();
+  atomic_store(&Active, 1, memory_order_release);
+  VReport(1, "%s: device reporting through an attached GPU runtime\n",
+          SanitizerToolName);
+  return __GPU_OK;
+}
+
+void Offload::DetachGpuRuntime() {
+  Lock Life(&LifetimeMtx);
+  if (!UsesGpuRuntime())
+    return;
+  {
+    Lock L(&OffloadMtx);
+    atomic_store(&Active, 0, memory_order_release);
+  }
+  // Joins the server thread, whose last DOORBELL_WAIT returns at its timeout.
+  OffloadRpc::Stop(*this);
+  Lock L(&OffloadMtx);
+  UntrackImages();
+  DeviceList.clear();
+  Gpu.Detach();
+}
+
+// Called from the first CODE_OBJECT_LOAD event of device D.
+bool Offload::GpuDevice(int D, u32* Lanes, u32* MaxWaves) {
+  if (D < 0)
+    return false;
+  Lock L(&OffloadMtx);
+  while (DeviceList.size() <= (uptr)D) {
+    Device Empty = {};
+    DeviceList.push_back(Empty);
+  }
+  Device& Dev = DeviceList[D];
+  if (!Dev.Lanes) {
+    int Warp = 0, CUs = 0, ThreadsPerCU = 0;
+    if (Hip.DeviceGetAttribute(&Warp, kHipDeviceAttributeWarpSize, D) ||
+        Hip.DeviceGetAttribute(&CUs, kHipDeviceAttributeMultiprocessorCount,
+                               D) ||
+        Hip.DeviceGetAttribute(
+            &ThreadsPerCU, kHipDeviceAttributeMaxThreadsPerMultiProcessor, D) ||
+        Warp <= 0 || CUs <= 0 || ThreadsPerCU < Warp)
+      return false;
+    // The RPC interface is sized to the hardware parallel limits of the
+    // device to make deadlock impossible.
+    Dev.Lanes = Warp;
+    Dev.MaxWaves = CUs * (ThreadsPerCU / Warp);
+  }
+  *Lanes = Dev.Lanes;
+  *MaxWaves = Dev.MaxWaves;
+  return true;
+}
+
+bool Offload::AllocHost(uptr Bytes, void** Out) {
+  *Out = nullptr;
+  return Hip.HostMalloc(Out, Bytes, kHipHostMallocCoherent) == 0 && *Out;
+}
+
+bool Offload::FindSymbol(u64 CodeObject, const char* Name, u64* Addr,
+                         u64* Bytes) {
+  __gpu_symbol_args A = GpuArgs<__gpu_symbol_args>();
+  A.code_object = CodeObject;
+  A.name = Name;
+  if (Gpu.Call(__GPU_OP_FIND_SYMBOL, &A) != __GPU_OK || !A.addr)
+    return false;
+  *Addr = A.addr;
+  *Bytes = A.bytes;
+  return true;
+}
+
+void Offload::CodeObjectLoaded(const __gpu_code_object& Co) {
+  {
+    Lock L(&OffloadMtx);
+    if (!Ready() || !UsesGpuRuntime())
+      return;
+    TrackImage(Co.handle, Co.load_base, Co.load_size, Co.storage,
+               Co.storage_size, Co.segment_base, Co.host_segment);
+  }
+  OffloadRpc::StartCodeObject(*this, Co);
+}
+
+void Offload::CodeObjectUnloaded(const __gpu_code_object& Co) {
+  if (!UsesGpuRuntime())
+    return;
+  OffloadRpc::Flush();
+  Lock L(&OffloadMtx);
+  UntrackImage(Co.handle);
 }
 
 bool Offload::IsGpu(hsa_agent_t Agent) const {
