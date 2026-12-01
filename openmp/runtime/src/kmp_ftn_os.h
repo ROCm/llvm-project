@@ -299,7 +299,6 @@
 #define FTN_GET_PLACE_PROC_IDS omp_get_place_proc_ids_
 #define FTN_GET_PLACE_PROC_IDS_8 kmp_get_place_proc_ids_8_
 #define FTN_GET_PLACE_NUM omp_get_place_num_
-#define FTN_GET_DEVICE_NUM omp_get_device_num_
 #define FTN_GET_PARTITION_NUM_PLACES omp_get_partition_num_places_
 #define FTN_GET_PARTITION_PLACE_NUMS omp_get_partition_place_nums_
 #define FTN_GET_PARTITION_PLACE_NUMS_8 kmp_get_partition_place_nums_8_
