@@ -139,12 +139,6 @@
 #define FTN_TARGET_DISASSOCIATE_PTR omp_target_disassociate_ptr
 #endif
 
-#define FTN_GET_WARP_ID omp_ext_get_warp_id
-#define FTN_GET_LANE_ID omp_ext_get_lane_id
-#define FTN_GET_SMID omp_ext_get_smid
-#define FTN_IS_SPMD_MODE omp_ext_is_spmd_mode
-#define FTN_GET_MASTER_THREAD_ID omp_ext_get_master_thread_id
-#define FTN_GET_ACTIVE_THREAD_MASK omp_ext_get_active_threads_mask
 #define FTN_CONTROL_TOOL omp_control_tool
 #define FTN_INIT_ALLOCATOR omp_init_allocator
 #define FTN_DESTROY_ALLOCATOR omp_destroy_allocator
@@ -320,12 +314,6 @@
 #define FTN_TARGET_DISASSOCIATE_PTR omp_target_disassociate_ptr_
 #endif
 
-#define FTN_GET_WARP_ID omp_ext_get_warp_id_
-#define FTN_GET_LANE_ID omp_ext_get_lane_id_
-#define FTN_GET_SMID omp_getSMID_
-#define FTN_IS_SPMD_MODE omp_ext_is_spmd_mode_
-#define FTN_GET_MASTER_THREAD_ID omp_ext_get_master_thread_id_
-#define FTN_GET_ACTIVE_THREAD_MASK omp_ext_get_active_threads_mask_
 #define FTN_CONTROL_TOOL omp_control_tool_
 #define FTN_INIT_ALLOCATOR omp_init_allocator_
 #define FTN_DESTROY_ALLOCATOR omp_destroy_allocator_
@@ -502,12 +490,6 @@
 #define FTN_TARGET_DISASSOCIATE_PTR OMP_TARGET_DISASSOCIATE_PTR
 #endif
 
-#define FTN_GET_WARP_ID OMP_EXT_GET_WARP_ID
-#define FTN_GET_LANE_ID OMP_EXT_GET_LANE_ID
-#define FTN_GET_SMID OMP_EXT_GET_SMID
-#define FTN_IS_SPMD_MODE OMP_EXT_IS_SPMD_MODE
-#define FTN_GET_MASTER_THREAD_ID OMP_EXT_GET_MASTER_THREAD_ID
-#define FTN_GET_ACTIVE_THREAD_MASK OMP_GETACTIVETHREADMASK
 #define FTN_CONTROL_TOOL OMP_CONTROL_TOOL
 #define FTN_INIT_ALLOCATOR OMP_INIT_ALLOCATOR
 #define FTN_DESTROY_ALLOCATOR OMP_DESTROY_ALLOCATOR
