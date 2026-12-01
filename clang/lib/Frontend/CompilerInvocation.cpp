@@ -4489,12 +4489,10 @@ bool CompilerInvocation::ParseLangArgs(LangOptions &Opts, ArgList &Args,
       Opts.OpenMPTargetDebug = 1;
   }
 
-  if (Opts.OpenMPIsTargetDevice) {
-    if (Args.hasArg(OPT_fopenmp_assume_teams_oversubscription))
-      Opts.OpenMPTeamSubscription = true;
-    if (Args.hasArg(OPT_fopenmp_assume_threads_oversubscription))
-      Opts.OpenMPThreadSubscription = true;
-  }
+  if (Args.hasArg(OPT_fopenmp_assume_teams_oversubscription))
+    Opts.OpenMPTeamSubscription = true;
+  if (Args.hasArg(OPT_fopenmp_assume_threads_oversubscription))
+    Opts.OpenMPThreadSubscription = true;
 
   // Turn ON at -Ofast
   Opts.OpenMPNoThreadState = Args.hasFlag(
