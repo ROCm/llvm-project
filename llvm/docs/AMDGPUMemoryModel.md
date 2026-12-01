@@ -88,15 +88,17 @@ These are arranged from largest scope (*system scope*) to smallest scope
 
 ### Subscopes
 
-Every instance `X` of some scope `S1` other than "singlethread" scope is
-partitioned by the scope `S2` one level below it. Each subset defined by this
-partition is an instance of `S2` and is called a *subscope instance* of `X`.
-`S2` itself is called a *subscope* of `S1`.
+Every scope `S1` other than the *system scope* is a *subscope* of the scope `S2`
+one level above it. Every instance `I1` of `S1` is a subset of some instance
+`I2` of `S2`. `I1` is said to be a *subscope instance* of `I2`.
 
 The two relations *subscope* and *subscope instance* are transitive.
 
 A scope instance `X` *contains* a scope instance `Y` if `Y` is a subset of
 `X`. In particular, every scope instance contains itself.
+
+A thread `T`'s scope instance for a scope `S` is the instance of `S` that
+contains the "singlethread" scope instance that corresponds to `T`.
 
 (amdgpu-execution-scope)=
 
@@ -106,7 +108,8 @@ If an operation `X` is performed by a thread, then the *execution scope
 instance* of `X` is the corresponding "singlethread" instance. Otherwise, the
 execution scope instance of `X` is specified elsewhere. For example, an
 {ref}`async operation<amdgpu-async-operations>` executes outside the thread
-that initiated it.
+that initiated it. The execution scope instances of DMA operations are
+specified in {ref}`amdgpu-lds-dma-scope`.
 
 `X` is not contained in any subscope instance of its execution scope instance.
 
@@ -123,7 +126,13 @@ regardless of its `syncscope`, and non-atomic operations such as `av.store`
 have an A/V scope but no `syncscope`.
 
 The *A/V scope instance* of `X` is the instance of its A/V scope that contains
-`X`.
+`X`. If the A/V scope of `X` is smaller than its execution scope, then the A/V
+scope instance of `X` is its execution scope instance instead.
+
+The symbolic string {ref}`"lds-dma"<amdgpu-lds-dma-scope>` maps to
+"singlethread" or "cluster" scope, depending on the target. Any scope parameter
+may also combine a scope with "lds-dma" using the {ref}`";lds-dma"
+syntax<amdgpu-multiple-scopes>`, which resolves to the larger of the two scopes.
 
 (amdgpu-inclusive-scopes)=
 
