@@ -264,24 +264,24 @@ location, including locations specified through tensor descriptors:
 - The {ref}`execution scope instance<amdgpu-execution-scope>` of the global
   memory access is the initiating thread's "lds-dma" scope instance. The DMA
   operation may specify an optional scope `S`, which defaults to "lds-dma". The
-  global memory access {ref}`indicates<amdgpu-indicated-scope>` scope
+  {ref}`A/V scope<amdgpu-av-scope>` of the global memory access is
   `M = max("lds-dma", S)`.
 - The execution scope instance of the LDS access is the initiating thread's
-  "workgroup" scope instance. It indicates "workgroup" scope.
+  "workgroup" scope instance. Its A/V scope is "workgroup".
 
-### Effect on Inclusive Scopes
+### Effect on Inclusive A/V Scopes
 
 [This section is informational.]
 
 The execution scope instance of the global memory access performed by a DMA
 operation is its "lds-dma" scope instance `L`, and hence that access is not
 contained in the subscope instances of `L`. As a result, whether that global
-memory access and another operation have *inclusive scopes* depends on the
+memory access and another operation have *inclusive A/V scopes* depends on the
 target-specific mapping of "lds-dma" scope.
 
 Let `X` be an operation performed by a thread and `Y` be a global access
 initiated by a DMA operation from a different thread in the same workgroup.
-Whether `X` and `Y` have inclusive scopes depends on the target.
+Whether `X` and `Y` have inclusive A/V scopes depends on the target.
 
 When `X` specifies "workgroup" scope:
 
@@ -298,15 +298,15 @@ call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)      ; Y
 
    * - GFX9+ (before GFX1250)
      - The execution scope instance of `Y` is the "singlethread" scope instance
-       of its initiating thread. The "workgroup" scope instance indicated by `X`
-       contains `Y` through transitivity. But the "lds-dma" scope instance
-       indicated by `Y` does not contain `X`. Hence they do not have inclusive
+       of its initiating thread. The A/V scope instance of `X` ("workgroup")
+       contains `Y` through transitivity. But the A/V scope instance of `Y`
+       ("lds-dma") does not contain `X`. Hence they do not have inclusive A/V
        scopes.
    * - GFX1250+
      - The execution scope instance of `Y` is the "cluster" scope instance of
-       its initiating thread. This also contains `X`, but the "workgroup" scope
-       instance indicated by `X` does not contain `Y`. Hence they do not have
-       inclusive scopes.
+       its initiating thread. This also contains `X`, but the A/V scope instance
+       of `X` ("workgroup") does not contain `Y`. Hence they do not have
+       inclusive A/V scopes.
 ```
 
 When `X` specifies "lds-dma" scope:
@@ -323,12 +323,13 @@ call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)      ; Y
 :align: left
 
    * - GFX9+ (before GFX1250)
-     - The "lds-dma" scope instances indicated by `X` and `Y` are their
-       respective "singlethread" scope instances, and hence they do not have
-       inclusive scopes.
+     - The A/V scope instances of `X` and `Y` are their respective
+       "singlethread" scope instances, and hence they do not have inclusive A/V
+       scopes.
    * - GFX1250+
-     - `X` and `Y` both indicate the same "cluster" scope instance since they
-       both originate from the same cluster. Hence they have inclusive scopes.
+     - The A/V scope instances of `X` and `Y` are the same "cluster" scope
+       instance since they both originate from the same cluster. Hence they
+       have inclusive A/V scopes.
 ```
 
 (amdgpu-multiple-scopes)=
@@ -343,12 +344,11 @@ the smallest sufficient scope on each target.
 
 Any scope parameter (whether a `syncscope` string on an LLVM instruction or a
 scope metadata argument on an intrinsic) may specify `"<scope>;lds-dma"`,
-combining a scope with `"lds-dma"`. The operation then
-{ref}`indicates<amdgpu-indicated-scope>` the larger of `<scope>` and the
-target-specific scope mapped to `"lds-dma"`. This is orthogonal to whether the
-specified scope is `-one-as`; adding the `";lds-dma"` component merely clamps
-the minimum scope. E.g., `"workgroup-one-as;lds-dma"` indicates the `-one-as`
-version of the larger of "workgroup" and "lds-dma".
+combining a scope with `"lds-dma"`. This resolves to the larger of `<scope>`
+and the target-specific scope mapped to `"lds-dma"`. This is orthogonal to
+whether the specified scope is `-one-as`; adding the `";lds-dma"` component
+merely clamps the minimum scope. E.g., `"workgroup-one-as;lds-dma"` resolves to
+the `-one-as` version of the larger of "workgroup" and "lds-dma".
 
 ```llvm
 call @llvm.amdgcn.av.store.b32(%global, %val, !{!"workgroup;lds-dma"})
