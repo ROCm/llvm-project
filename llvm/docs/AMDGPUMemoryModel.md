@@ -48,12 +48,9 @@ A *scope* is an abstract description of sets of memory accesses and
 synchronizing operations in a multi-threaded execution environment. Each such
 set is called an *instance* of that scope, or a *scope instance* for short.
 
-- When an operation `X` specifies a scope `S`, it indicates the instance of
-  `S` that contains `X`. This scope instance is also termed as *X's instance
-  of scope S*, or just *X's scope instance* when `S` is implied by the
-  context.
-- When an operation does not specify a scope, it indicates the *system*
-  scope defined below.
+The instance of a scope `S` that contains an operation `X` is also called *`X`'s
+scope instance of `S`*, or just *`X`'s scope instance* when `S` is clear from
+the context.
 
 Scopes have the following properties:
 
@@ -62,6 +59,8 @@ Scopes have the following properties:
 - Two distinct instances of the same scope do not intersect.
 - If two scope instances `I1` and `I2` intersect, then their intersection is
   the smaller of `I1` and `I2`.
+
+An operation `X` *belongs to* the smallest scope instance that contains it.
 
 The *common scope instance* `S'` of two operations `X` and `Y` is the
 intersection of their scope instances. The scope corresponding to `S'` is also
@@ -96,11 +95,14 @@ These are arranged from largest scope (*system scope*) to smallest scope
 ("singlethread").
 
 Every operation performed by a thread is contained in the corresponding
-"singlethread" scope instance.
+"singlethread" scope instance. The operations performed by a DMA transfer
+are distinct from the thread operation that initiates the transfer.
 
-In addition, there exists a symbolic string
-{ref}`"lds-dma"<amdgpu-lds-dma-scope>` which can refer to either "workgroup"
-scope or "cluster" scope.
+The symbolic string {ref}`"lds-dma"<amdgpu-lds-dma-scope>` maps to
+"singlethread" or "cluster" scope, depending on the target. Any scope parameter
+may also combine a scope with "lds-dma" using the
+{ref}`"<scope>;lds-dma"<amdgpu-multiple-scopes>` syntax, which resolves to the
+larger of the two scopes.
 
 (amdgpu-subscopes)=
 
@@ -225,18 +227,18 @@ operation with scope `syncscope`.
 ### addrspace(3) Accesses
 
 Any access to `addrspace(3)` (aka LDS or local) is always a *store-available* or
-*load-visible* operation with scope "lds-dma".
+*load-visible* operation with scope "workgroup".
 
 Any access to `addrspace(0)` (aka flat or generic) is always a
-*store-available* or *load-visible* operation with scope "lds-dma" if the
-flat address resolves to `addrspace(3)`.
+*store-available* or *load-visible* operation with scope "workgroup" if
+the flat address resolves to `addrspace(3)`.
 
 :::{note}
 This is independent of the `syncscope` of an atomic access. For example, even if
 a `store atomic` to `addrspace(3)` specifies a smaller `syncscope` such as
-"wavefront", the effect of this write is made available at "lds-dma" scope. In
-other words, the scope for atomicity is not always the same as the scope for
-availability/visibility.
+"wavefront", the effect of this write is made available at "workgroup"
+scope. In other words, the scope for atomicity is not always the same as the
+scope for availability/visibility.
 :::
 
 ### volatile Accesses
@@ -250,9 +252,8 @@ A non-atomic `volatile` access is a *store-available* or *load-visible*
 operation with the widest scope supported by its address space:
 
 - "system" scope for `addrspace(1)` (global) and `addrspace(0)` (generic), and
-- "lds-dma" scope for `addrspace(3)` (local), since local memory is not
-  observable beyond its workgroup and the DMA operations associated with that
-  workgroup.
+- "workgroup" scope for `addrspace(3)` (local), since local memory is not
+  observable beyond its workgroup.
 
 An `atomic volatile` access is not widened in this way. Its availability and
 visibility remain limited to its `syncscope`, as described for atomic accesses
