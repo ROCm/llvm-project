@@ -644,7 +644,7 @@ kmp_set_disp_num_buffers                    890
 
 %ifndef stub
     # Ordinals between 900 and 999 are reserved
-    # well, we seem to have crossed the 900 limit, so ... how about 950 to 999
+
     # Ordinals between 1000 and 1999 are reserved
     # for user-callable uppercase Fortran entries.
 
