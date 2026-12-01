@@ -121,7 +121,7 @@ class DeviceCombinedAllocator {
   // re-acquiring a mutex already held by the caller.
   void* GetMetaDataFastLocked(const void* p) {
     if (device_.GetBlockBeginFastLocked(p))
-      return device_.GetMetaData(p);
+      return device_.GetMetaDataFastLocked(p);
     return base_.GetMetaDataFastLocked(p);
   }
 

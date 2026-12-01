@@ -44,7 +44,7 @@ struct DevicePointerInfo {
 
 struct NoOpDeviceAllocator {
   // When kEnableDeviceBackend is false, DeviceAllocatorT::Init skips device
-  // book-keeping (no ptr_array setup or InitMemFuncs at allocator init).
+  // book-keeping (no chunk table setup or InitMemFuncs at allocator init).
   static constexpr bool kEnableDeviceBackend = false;
 
   static bool Init() { return false; }
@@ -76,10 +76,10 @@ struct NoOpDeviceAllocator {
   }
 };
 
+// mutex_ is a leaf lock: never call into DeviceBackend while holding it.
 template <class PrimaryAllocator, class DeviceBackend = NoOpDeviceAllocator>
 class DeviceAllocatorT {
  public:
-  using PtrArrayT = DefaultLargeMmapAllocatorPtrArray;
   using MapUnmapCallback = typename PrimaryAllocator::MapUnmapCallback;
 
   // Metadata layout mirrors the primary allocator so device-tier chunks carry
@@ -91,7 +91,7 @@ class DeviceAllocatorT {
       return;
     enabled_ = true;
     kMetadataSize_ = PrimaryAllocator::kMetadataSize;
-    chunks_ = reinterpret_cast<uptr*>(ptr_array_.Init());
+    chunks_.Initialize(0);
     InitMemFuncs();
   }
 
@@ -141,11 +141,18 @@ class DeviceAllocatorT {
     CHECK_LE(res + size, map_end);
     uptr size_log = MostSignificantSetBitIndex(map_size);
     CHECK_LT(size_log, ARRAY_SIZE(stats.by_size_log));
+    ChunkRecord record;
+    record.chunk = map_beg;
+    if (!DeviceBackend::GetPointerInfo(map_beg, &record.info)) {
+      record.info.type = DAT_UNKNOWN;
+      record.info.map_beg = map_beg;
+      record.info.map_size = map_size;
+    }
+    CHECK_GE(map_beg, record.info.map_beg);
+    CHECK_LT(map_beg, record.info.map_beg + record.info.map_size);
     {
       SpinMutexLock l(&mutex_);
-      ptr_array_.EnsureSpace(n_chunks_);
-      uptr idx = n_chunks_++;
-      chunks_[idx] = map_beg;
+      chunks_.push_back(record);
       chunks_sorted_ = false;
       stats.n_allocs++;
       stats.currently_allocated += map_size;
@@ -158,38 +165,37 @@ class DeviceAllocatorT {
   }
 
   void Deallocate(AllocatorStats* stat, void* p) {
-    Header header, *h;
+    Header h;
     {
       SpinMutexLock l(&mutex_);
       uptr idx;
       uptr p_ = reinterpret_cast<uptr>(p);
       EnsureSortedChunks();  // Avoid doing the sort while iterating.
-      for (idx = 0; idx < n_chunks_; idx++) {
-        if (chunks_[idx] >= p_)
+      uptr n = chunks_.size();
+      for (idx = 0; idx < n; idx++) {
+        if (chunks_[idx].chunk >= p_)
           break;
       }
-      CHECK_EQ(chunks_[idx], p_);
-      CHECK_LT(idx, n_chunks_);
-      h = GetHeader(chunks_[idx], &header);
-      chunks_[idx] = chunks_[--n_chunks_];
+      CHECK_LT(idx, n);
+      CHECK_EQ(chunks_[idx].chunk, p_);
+      h = chunks_[idx].info;
+      chunks_[idx] = chunks_[n - 1];
+      chunks_.pop_back();
       chunks_sorted_ = false;
       stats.n_frees++;
-      stats.currently_allocated -= h->map_size;
-      stat->Sub(AllocatorStatAllocated, h->map_size);
-      stat->Sub(AllocatorStatMapped, h->map_size);
+      stats.currently_allocated -= h.map_size;
+      stat->Sub(AllocatorStatAllocated, h.map_size);
+      stat->Sub(AllocatorStatMapped, h.map_size);
     }
-    MapUnmapCallback().OnUnmap(h->map_beg, h->map_size);
+    MapUnmapCallback().OnUnmap(h.map_beg, h.map_size);
     DeviceBackend::Deallocate(p);
   }
 
   uptr TotalMemoryUsed() {
-    Header header;
-    SpinMutexLock l(&mutex_);
+    LookupLock l(this);
     uptr res = 0;
-    for (uptr i = 0; i < n_chunks_; i++) {
-      Header* h = GetHeader(chunks_[i], &header);
-      res += RoundUpMapSize(h->map_size);
-    }
+    for (uptr i = 0; i < chunks_.size(); i++)
+      res += RoundUpMapSize(chunks_[i].info.map_size);
     return res;
   }
 
@@ -198,54 +204,36 @@ class DeviceAllocatorT {
   }
 
   uptr GetActuallyAllocatedSize(void* p) {
-    Header header;
-    uptr p_ = reinterpret_cast<uptr>(p);
-    Header* h = GetHeaderAnyPointer(p_, &header);
-    return h ? h->map_size : 0;
+    CHECK(IsAligned(reinterpret_cast<uptr>(p), page_size_));
+    LookupLock l(this);
+    const ChunkRecord* r = FindChunk(reinterpret_cast<uptr>(p));
+    return r ? r->info.map_size : 0;
   }
 
   void* GetMetaData(const void* p) {
-    Header header;
-    uptr p_ = reinterpret_cast<uptr>(p);
-    Header* h = GetHeaderAnyPointer(p_, &header);
-    return h ? reinterpret_cast<void*>(h->map_beg + h->map_size -
-                                       kMetadataSize_)
-             : nullptr;
+    CHECK(IsAligned(reinterpret_cast<uptr>(p), page_size_));
+    LookupLock l(this);
+    return GetMetaDataLocked(p);
+  }
+
+  // Requires the allocator to be locked, possibly by another thread.
+  void* GetMetaDataFastLocked(const void* p) {
+    mutex_.CheckLocked();
+    return GetMetaDataLocked(p);
   }
 
   void* GetBlockBegin(const void* ptr) const {
-    Header header;
     if (!mem_funcs_inited_)
       return nullptr;
-    uptr p = reinterpret_cast<uptr>(ptr);
-    SpinMutexLock l(&mutex_);
-    uptr nearest_chunk = 0;
-    // Cache-friendly linear search.
-    for (uptr i = 0; i < n_chunks_; i++) {
-      uptr ch = chunks_[i];
-      if (p < ch)
-        continue;  // p is at left to this chunk, skip it.
-      if (p - ch < p - nearest_chunk)
-        nearest_chunk = ch;
-    }
-    if (!nearest_chunk)
-      return nullptr;
-    if (p != nearest_chunk) {
-      Header* h = GetHeader(nearest_chunk, &header);
-      CHECK_GE(nearest_chunk, h->map_beg);
-      CHECK_LT(nearest_chunk, h->map_beg + h->map_size);
-      CHECK_LE(nearest_chunk, p);
-      if (h->map_beg + h->map_size <= p) {
-        return nullptr;
-      }
-    }
-    return GetUser(nearest_chunk);
+    LookupLock l(this);
+    const ChunkRecord* r = FindChunk(reinterpret_cast<uptr>(ptr));
+    return r ? GetUser(r->chunk) : nullptr;
   }
 
   void EnsureSortedChunks() {
     if (chunks_sorted_)
       return;
-    Sort(reinterpret_cast<uptr*>(chunks_), n_chunks_);
+    Sort(chunks_.data(), chunks_.size(), ChunkLess());
     chunks_sorted_ = true;
   }
 
@@ -256,29 +244,21 @@ class DeviceAllocatorT {
       return nullptr;
     mutex_.CheckLocked();
     uptr p = reinterpret_cast<uptr>(ptr);
-    uptr n = n_chunks_;
+    uptr n = chunks_.size();
     if (!n)
       return nullptr;
     EnsureSortedChunks();
-    Header header, *h;
-    h = GetHeader(chunks_[n - 1], &header);
-    uptr min_mmap_ = chunks_[0];
-    uptr max_mmap_ = chunks_[n - 1] + h->map_size;
-    if (p < min_mmap_)
+    const ChunkRecord& last = chunks_[n - 1];
+    uptr min_mmap_ = chunks_[0].chunk;
+    uptr max_mmap_ = last.info.map_beg + last.info.map_size;
+    if (p < min_mmap_ || p >= max_mmap_)
       return nullptr;
-    if (p >= max_mmap_) {
-      // TODO (bingma): When the device runtime is unloaded, map_size is limited
-      // to one page and we might miss a valid 'ptr'. If we hit cases where
-      // this kind of miss is unacceptable, we will need to implement a full
-      // solution with higher cost
-      return nullptr;
-    }
     uptr beg = 0, end = n - 1;
     // This loop is a log(n) lower_bound. It does not check for the exact match
     // to avoid expensive cache-thrashing loads.
     while (end - beg >= 2) {
       uptr mid = (beg + end) / 2;  // Invariant: mid >= beg + 1
-      if (p < chunks_[mid])
+      if (p < chunks_[mid].chunk)
         end = mid - 1;  // We are not interested in chunks[mid].
       else
         beg = mid;  // chunks[mid] may still be what we want.
@@ -287,21 +267,15 @@ class DeviceAllocatorT {
     if (beg < end) {
       CHECK_EQ(beg + 1, end);
       // There are 2 chunks left, choose one.
-      if (p >= chunks_[end])
+      if (p >= chunks_[end].chunk)
         beg = end;
     }
 
-    if (p != chunks_[beg]) {
-      h = GetHeader(chunks_[beg], &header);
-      CHECK_NE(h, nullptr);
-      if (p < h->map_beg)
-        return nullptr;
-      if (h->map_beg + h->map_size <= p) {
-        // TODO (bingma): See above TODO in this function
-        return nullptr;
-      }
-    }
-    return GetUser(chunks_[beg]);
+    const ChunkRecord& r = chunks_[beg];
+    if (p != r.chunk &&
+        (p < r.info.map_beg || r.info.map_beg + r.info.map_size <= p))
+      return nullptr;
+    return GetUser(r.chunk);
   }
 
   void PrintStats() {
@@ -321,23 +295,62 @@ class DeviceAllocatorT {
 
   // ForceLock() and ForceUnlock() are needed to implement Darwin malloc zone
   // introspection API.
-  void ForceLock() SANITIZER_ACQUIRE(mutex_) { mutex_.Lock(); }
+  void ForceLock() SANITIZER_ACQUIRE(mutex_) {
+    mutex_.Lock();
+    atomic_store_relaxed(&force_lock_owner_, GetTid());
+  }
 
-  void ForceUnlock() SANITIZER_RELEASE(mutex_) { mutex_.Unlock(); }
+  void ForceUnlock() SANITIZER_RELEASE(mutex_) {
+    atomic_store_relaxed(&force_lock_owner_, 0);
+    mutex_.Unlock();
+  }
 
   // Iterate over all existing chunks.
   // The allocator must be locked when calling this function.
   void ForEachChunk(ForEachChunkCallback callback, void* arg) {
     EnsureSortedChunks();  // Avoid doing the sort while iterating.
-    for (uptr i = 0; i < n_chunks_; i++) {
-      const uptr t = chunks_[i];
+    for (uptr i = 0; i < chunks_.size(); i++) {
+      const uptr t = chunks_[i].chunk;
       callback(t, arg);
       // Consistency check: verify that the array did not change.
-      CHECK_EQ(chunks_[i], t);
+      CHECK_EQ(chunks_[i].chunk, t);
     }
   }
 
  private:
+  typedef DevicePointerInfo Header;
+
+  struct ChunkRecord {
+    uptr chunk;
+    Header info;
+  };
+
+  struct ChunkLess {
+    bool operator()(const ChunkRecord& a, const ChunkRecord& b) const {
+      return a.chunk < b.chunk;
+    }
+  };
+
+  // Skips locking on the thread that holds ForceLock().
+  class LookupLock {
+   public:
+    explicit LookupLock(const DeviceAllocatorT* a)
+        SANITIZER_NO_THREAD_SAFETY_ANALYSIS
+        : mu_(atomic_load_relaxed(&a->force_lock_owner_) == GetTid()
+                  ? nullptr
+                  : &a->mutex_) {
+      if (mu_)
+        mu_->Lock();
+    }
+    ~LookupLock() SANITIZER_NO_THREAD_SAFETY_ANALYSIS {
+      if (mu_)
+        mu_->Unlock();
+    }
+
+   private:
+    StaticSpinMutex* mu_;
+  };
+
   bool InitMemFuncs() {
     if (!enabled_ || mem_funcs_inited_ || mem_funcs_init_count_ >= 2) {
       return mem_funcs_inited_;
@@ -349,32 +362,29 @@ class DeviceAllocatorT {
     return mem_funcs_inited_;
   }
 
-  typedef DevicePointerInfo Header;
-
-  Header* GetHeaderAnyPointer(uptr p, Header* h) const {
-    CHECK(IsAligned(p, page_size_));
-    return DeviceBackend::GetPointerInfo(p, h) ? h : nullptr;
+  // Requires mutex_.
+  const ChunkRecord* FindChunk(uptr p) const {
+    const ChunkRecord* nearest = nullptr;
+    for (uptr i = 0; i < chunks_.size(); i++) {
+      const ChunkRecord& r = chunks_[i];
+      if (p < r.chunk)
+        continue;  // p is at left to this chunk, skip it.
+      if (!nearest || r.chunk > nearest->chunk)
+        nearest = &r;
+    }
+    if (!nearest)
+      return nullptr;
+    if (p != nearest->chunk &&
+        nearest->info.map_beg + nearest->info.map_size <= p)
+      return nullptr;
+    return nearest;
   }
 
-  Header* GetHeader(uptr chunk, Header* h) const {
-    // Device allocator has dependency on device runtime. If device runtime
-    // is unloaded, GetPointerInfo() will fail. For such case, we can still
-    // return a valid value for map_beg, map_size will be limited to one page
-    //
-    // Query the authoritative shutdown state directly (a cheap atomic). It is
-    // reset by ClearRuntimeShutdownState() on hsa re-init, so header lookup
-    // self-heals after a shutdown/re-init cycle without a sticky flag.
-    if (LIKELY(!DeviceBackend::IsRuntimeShutdown())) {
-      if (DeviceBackend::GetPointerInfo(chunk, h))
-        return h;
-      // If GetPointerInfo() fails, we don't assume the runtime is unloaded yet.
-      // We just return a conservative single-page header.
-    }
-    // If we reach here, device runtime is unloaded.
-    // Fallback: conservative single-page header
-    h->map_beg = chunk;
-    h->map_size = page_size_;
-    return h;
+  void* GetMetaDataLocked(const void* p) const {
+    const ChunkRecord* r = FindChunk(reinterpret_cast<uptr>(p));
+    return r ? reinterpret_cast<void*>(r->info.map_beg + r->info.map_size -
+                                       kMetadataSize_)
+             : nullptr;
   }
 
   void* GetUser(const uptr ptr) const { return reinterpret_cast<void*>(ptr); }
@@ -392,14 +402,13 @@ class DeviceAllocatorT {
   u32 mem_funcs_init_count_;
   uptr kMetadataSize_;
   uptr page_size_;
-  uptr* chunks_;
-  PtrArrayT ptr_array_;
-  uptr n_chunks_;
+  InternalMmapVectorNoCtor<ChunkRecord> chunks_;
   bool chunks_sorted_;
   struct Stats {
     uptr n_allocs, n_frees, currently_allocated, max_allocated, by_size_log[64];
   } stats;
   mutable StaticSpinMutex mutex_;
+  atomic_uint64_t force_lock_owner_;
 };
 
 // Inert device tier: DeviceAllocatorT<PrimaryAllocator, NoOpDeviceAllocator>
