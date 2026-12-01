@@ -532,19 +532,45 @@ jobs:
       contents: read
     env:
       QA_FORGE_REPO: AMD-ROCm-Internal/qa-forge
-      QA_FORGE_TOKEN: ${{ secrets.QA_FORGE_PERF_DISPATCH_TOKEN }}
       INSTALL_WORKFLOW: rocm-func-core-therock-install-dev.yml
       PERF_WORKFLOW: performance-test-run.yml
     steps:
+      # continue-on-error so that a failure to mint reaches the check step
+      # rather than ending the job with the action's own message. An App that
+      # is not installed on qa-forge fails exactly here, and that is the most
+      # likely thing to be wrong, so it is worth diagnosing properly.
+      - name: Mint a qa-forge token from the App
+        id: token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.QA_FORGE_APP_ID }}
+          private-key: ${{ secrets.QA_FORGE_APP_PRIVATE_KEY }}
+          owner: AMD-ROCm-Internal
+          repositories: qa-forge
+
       - name: Check the dispatch token reaches both qa-forge workflows
         id: check
+        env:
+          QA_FORGE_TOKEN: ${{ steps.token.outputs.token }}
+          # The secrets context cannot be read in a step `if:`, and neither
+          # value may be compared in one. Mirror only whether each is set.
+          APP_ID_PRESENT: ${{ secrets.QA_FORGE_APP_ID != '' && 'true' || 'false' }}
+          APP_KEY_PRESENT: ${{ secrets.QA_FORGE_APP_PRIVATE_KEY != '' && 'true' || 'false' }}
         run: |
           set -uo pipefail
 
           REQUIRED="Actions: Read and write"
 
+          if [[ "${APP_ID_PRESENT}" != "true" || "${APP_KEY_PRESENT}" != "true" ]]; then
+            echo "::error::QA_FORGE_APP_ID and QA_FORGE_APP_PRIVATE_KEY must both be set as repository secrets for a qa-forge token to be minted; one or both is missing. Add them, or turn run_performance_tests off."
+            exit 1
+          fi
+
+          # Distinct from the checks below: this is a failure to obtain a
+          # credential at all, which no amount of probing can explain.
           if [[ -z "${QA_FORGE_TOKEN}" ]]; then
-            echo "::error::The QA_FORGE_PERF_DISPATCH_TOKEN secret is not set on this repository, so neither qa-forge dispatch can be made. Add it as a repository secret holding a token with '${REQUIRED}' on ${QA_FORGE_REPO}, or turn run_performance_tests off."
+            echo "::error::The App credentials are set but no token could be minted for ${QA_FORGE_REPO}. The App is most likely not installed on that repository, or is installed without '${REQUIRED}'. A private key that does not belong to QA_FORGE_APP_ID fails the same way. The preceding step carries GitHub's own message."
             exit 1
           fi
 
@@ -560,22 +586,22 @@ jobs:
           # that a token cannot be used to discover which private repositories
           # exist. It therefore reads as "no such workflow" while meaning "no
           # such permission", which is the part that is never guessed.
-          WHY_404="A 404 is what GitHub returns for a token that lacks access, not for a missing repository, so the cause is usually one of three things: the token's resource owner is not AMD-ROCm-Internal (a fine-grained token has exactly one resource owner, and it cannot be ROCm or a personal account); the organisation does not permit fine-grained tokens, or an owner has not yet approved this one; or the organisation enforces SAML SSO and the token has not been authorised for it."
+          WHY_404="A 404 is what GitHub returns for a credential that lacks access, not for a missing repository, so the cause is usually that the App's installation on AMD-ROCm-Internal does not include qa-forge, or that it was installed with a narrower permission set than '${REQUIRED}'. A token minted for an installation that does not cover the repository is valid, and still sees nothing."
 
           case "$(probe "repos/${QA_FORGE_REPO}")" in
             200)
               echo "Reached ${QA_FORGE_REPO}."
               ;;
             401)
-              echo "::error::QA_FORGE_PERF_DISPATCH_TOKEN was rejected by GitHub (401). The token is malformed, revoked, or past its expiry date -- fine-grained tokens always carry one and stop working on it. It needs '${REQUIRED}' on ${QA_FORGE_REPO}."
+              echo "::error::The minted token was rejected by GitHub (401). An installation token lasts one hour, so this is either a token that has already expired -- which should not happen this early in the job -- or one that was revoked. Re-running the workflow mints a fresh one."
               exit 1
               ;;
             403)
-              echo "::error::QA_FORGE_PERF_DISPATCH_TOKEN was refused access to ${QA_FORGE_REPO} (403), which is an organisation policy blocking the token or a rate limit rather than a missing permission. The permission it needs is '${REQUIRED}' on ${QA_FORGE_REPO}."
+              echo "::error::The minted token was refused access to ${QA_FORGE_REPO} (403), which is an organisation policy blocking the App or a rate limit rather than a missing permission. The permission it needs is '${REQUIRED}' on ${QA_FORGE_REPO}."
               exit 1
               ;;
             404)
-              echo "::error::QA_FORGE_PERF_DISPATCH_TOKEN cannot see ${QA_FORGE_REPO} (404). ${WHY_404} The permission it needs, once it can see the repository, is '${REQUIRED}' on ${QA_FORGE_REPO}."
+              echo "::error::The minted token cannot see ${QA_FORGE_REPO} (404). ${WHY_404} The permission it needs, once it can see the repository, is '${REQUIRED}' on ${QA_FORGE_REPO}."
               exit 1
               ;;
             000)
@@ -597,7 +623,7 @@ jobs:
           # dispatch to discover it means the install has already taken the
           # machine and is holding it.
           if [[ "${INSTALL_STATUS}" == "200" && "${PERF_STATUS}" != "200" ]]; then
-            echo "::error::The token can read ${INSTALL_WORKFLOW} but not ${PERF_WORKFLOW} (${PERF_STATUS}). Dispatching anyway would install onto the perf machine, hold it, and then be refused the measurement, so the run stops here instead. ${WHY_404} Grant '${REQUIRED}' on ${QA_FORGE_REPO}; because that permission covers every workflow in the repository, one readable and one not more often means the token is scoped to a subset of repositories, or that ${PERF_WORKFLOW} has been renamed."
+            echo "::error::The token can read ${INSTALL_WORKFLOW} but not ${PERF_WORKFLOW} (${PERF_STATUS}). Dispatching anyway would install onto the perf machine, hold it, and then be refused the measurement, so the run stops here instead. ${WHY_404} Grant '${REQUIRED}' on ${QA_FORGE_REPO}; because that permission covers every workflow in the repository, one readable and one not more often means ${PERF_WORKFLOW} has been renamed on the qa-forge side."
             exit 1
           fi
 
@@ -616,13 +642,13 @@ jobs:
           {
             echo "### Performance preflight"
             echo
-            echo "\`QA_FORGE_PERF_DISPATCH_TOKEN\` reaches \`${QA_FORGE_REPO}\` and can read both workflows."
+            echo "A token minted from the GitHub App reaches \`${QA_FORGE_REPO}\` and can read both workflows."
             echo
             echo "> [!NOTE]"
             echo "> This is the read half only. Creating a dispatch needs"
             echo "> \`${REQUIRED}\`, and the write half cannot be proven without"
-            echo "> dispatching, so a token granted read alone would still be"
-            echo "> refused at the install."
+            echo "> dispatching, so an installation granted read alone would"
+            echo "> still be refused at the install."
           } >> "${GITHUB_STEP_SUMMARY}"
 
   # Performance qualification lives in qa-forge: the suites are ROCmTest suites,
@@ -632,9 +658,13 @@ jobs:
   # machine, then measure it — because the ordering is the one part neither
   # workflow owns.
   #
-  # Split in two so each wait gets its own six-hour job budget. Both halves
-  # queue for a machine held exclusively, so one job waiting on install time
-  # plus perf time plus two queues is the shape most likely to hit the cap.
+  # Split in two because only the first half waits. The measurement has to
+  # start after the install has finished, and that ordering is the reason this
+  # workflow is involved at all, so the install is waited out. Nothing depends
+  # on the measurement's outcome, so it is dispatched and left to run.
+  #
+  # Both halves hold the perf machine exclusively, but only the install holds a
+  # runner here while it does so.
   #
   # Finding the dispatched run is not a search. The dispatch API is called with
   # return_run_details, so the created run's id comes back from the call that
@@ -675,7 +705,7 @@ jobs:
     env:
       # The secrets context is not available in a step `if:`, and the token
       # itself must never be compared in one. Mirror only whether it is set.
-      PERF_TOKEN_PRESENT: ${{ secrets.QA_FORGE_PERF_DISPATCH_TOKEN != '' && 'true' || 'false' }}
+      PERF_TOKEN_PRESENT: ${{ (secrets.QA_FORGE_APP_ID != '' && secrets.QA_FORGE_APP_PRIVATE_KEY != '') && 'true' || 'false' }}
     outputs:
       server: ${{ steps.plan.outputs.server }}
       rocm_version: ${{ steps.plan.outputs.rocm_version }}
@@ -762,7 +792,7 @@ jobs:
           )
 
           if [[ "${PERF_TOKEN_PRESENT}" != "true" ]]; then
-            echo "::error::The QA_FORGE_PERF_DISPATCH_TOKEN secret is not configured, so no dispatch can be made. Turn run_performance_tests off, or have the secret added."
+            echo "::error::The QA_FORGE_APP_ID and QA_FORGE_APP_PRIVATE_KEY secrets are not both configured, so no qa-forge token can be minted and no dispatch can be made. Turn run_performance_tests off, or have the secrets added."
             exit 1
           fi
 
@@ -1127,6 +1157,16 @@ jobs:
             echo "> See the Performance Preflight job for which check failed."
           } >> "${GITHUB_STEP_SUMMARY}"
 
+      - name: Mint a qa-forge token from the App
+        id: app_token
+        if: ${{ needs.performance_preflight.outputs.ok == 'true' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.QA_FORGE_APP_ID }}
+          private-key: ${{ secrets.QA_FORGE_APP_PRIVATE_KEY }}
+          owner: AMD-ROCm-Internal
+          repositories: qa-forge
+
       - name: Dispatch the ROCm install onto the perf machine
         id: dispatch
         if: ${{ needs.performance_preflight.outputs.ok == 'true' }}
@@ -1135,15 +1175,14 @@ jobs:
           repo: ${{ steps.plan.outputs.qa_forge_repo }}
           ref: mliyakat_amdeng/custom
           workflow: rocm-func-core-therock-install-dev.yml
-          token: ${{ secrets.QA_FORGE_PERF_DISPATCH_TOKEN }}
-          wait-for-completion: true
-          wait-timeout-seconds: ${{ steps.plan.outputs.install_wait_seconds }}
-          wait-interval-seconds: 30
-          # sync-status is deliberately off. It would fail this step on a failed
-          # install, before the link step below has put the run URL in the
-          # summary. The check step at the end of the job fails the job instead,
-          # and covers the timeout case that sync-status misses.
-          sync-status: false
+          token: ${{ steps.app_token.outputs.token }}
+          # The wait is done by the step below instead of here. An installation
+          # token lasts one hour and the install is allowed two, so a wait held
+          # inside this action would start returning 401s partway through and
+          # report that as an unknown status. The step below re-mints as it
+          # goes. runId and runUrlHtml are still set either way: the action
+          # takes them from the dispatch response, not from the wait.
+          wait-for-completion: false
           inputs: ${{ steps.plan.outputs.install_dispatch_inputs }}
 
       - name: Link the install run
@@ -1167,24 +1206,105 @@ jobs:
             echo "| Fetched from | ${PACKAGES_URL} |"
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Check the install succeeded
+      - name: Wait for the install run and check it succeeded
         if: ${{ always() && steps.dispatch.outputs.runId != '' }}
         env:
-          GH_TOKEN: ${{ secrets.QA_FORGE_PERF_DISPATCH_TOKEN }}
+          APP_ID: ${{ secrets.QA_FORGE_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.QA_FORGE_APP_PRIVATE_KEY }}
           QA_FORGE_REPO: ${{ steps.plan.outputs.qa_forge_repo }}
           RUN_ID: ${{ steps.dispatch.outputs.runId }}
           INSTALL_RUN_URL: ${{ steps.dispatch.outputs.runUrlHtml }}
+          WAIT_SECONDS: ${{ steps.plan.outputs.install_wait_seconds }}
         run: |
           set -euo pipefail
 
-          # The dispatch action only warns when its wait expires, and its
-          # status sync reads a conclusion that is still null at that point, so
-          # a timeout would otherwise pass silently. Read the run directly.
-          read -r STATUS CONCLUSION < <(
-            gh api "repos/${QA_FORGE_REPO}/actions/runs/${RUN_ID}" \
-              --jq '[.status, (.conclusion // "none")] | @tsv'
-          )
-          echo "Install run ${RUN_ID}: status=${STATUS} conclusion=${CONCLUSION}"
+          b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+
+          # A GitHub App installation token lasts one hour and the lifetime is
+          # not negotiable, while this wait is allowed INSTALL_WAIT_MINUTES.
+          # Carrying one token across the whole wait would turn every poll
+          # after the first hour into a 401, which reads as "status unknown"
+          # rather than as an expired credential. So mint as we go.
+          mint() {
+            local now header payload sig jwt install_id
+            now=$(date +%s)
+            header=$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)
+            payload=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' \
+              "$((now - 60))" "$((now + 540))" "${APP_ID}" | b64url)
+            sig=$(printf '%s' "${header}.${payload}" \
+              | openssl dgst -sha256 -sign <(printf '%s' "${APP_PRIVATE_KEY}") -binary \
+              | b64url)
+            jwt="${header}.${payload}.${sig}"
+
+            install_id=$(curl -sS --max-time 30 \
+              -H "Authorization: Bearer ${jwt}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${QA_FORGE_REPO}/installation" \
+              | jq -r '.id // empty')
+            # stderr, not stdout: the caller reads this function's stdout as
+            # the token, so anything said here would be captured instead of
+            # printed and the job would fail with nothing in the log.
+            if [[ -z "${install_id}" ]]; then
+              echo "::error::Could not find the App installation on ${QA_FORGE_REPO} while refreshing the token. The install is still running; see ${INSTALL_RUN_URL}." >&2
+              return 1
+            fi
+
+            curl -sS --max-time 30 -X POST \
+              -H "Authorization: Bearer ${jwt}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/app/installations/${install_id}/access_tokens" \
+              | jq -r '.token // empty'
+          }
+
+          TOKEN=""
+          MINTED_AT=0
+
+          refresh_token() {
+            local now
+            now=$(date +%s)
+            # 45 minutes into a 60 minute life: late enough not to mint on
+            # every poll, early enough that a slow request cannot land after
+            # the token has expired.
+            if [[ -n "${TOKEN}" ]] && (( now - MINTED_AT < 2700 )); then
+              return 0
+            fi
+            # Tested rather than left to `set -e`: a failed assignment from a
+            # command substitution exits immediately and silently, which is
+            # the one outcome a wait this long must never have.
+            if ! TOKEN="$(mint)" || [[ -z "${TOKEN}" ]]; then
+              echo "::error::Could not mint a qa-forge token to poll the install. The install itself is unaffected and is still running; see ${INSTALL_RUN_URL}."
+              exit 1
+            fi
+            # Not masked automatically: it was fetched at runtime rather than
+            # taken from the secrets context.
+            echo "::add-mask::${TOKEN}"
+            MINTED_AT=$(date +%s)
+          }
+
+          DEADLINE=$(( $(date +%s) + WAIT_SECONDS ))
+          STATUS="unknown"
+          CONCLUSION="none"
+
+          while :; do
+            refresh_token
+
+            RESPONSE="$(curl -sS --max-time 30 \
+              -H "Authorization: Bearer ${TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${QA_FORGE_REPO}/actions/runs/${RUN_ID}" || true)"
+            STATUS="$(jq -r '.status // "unknown"' <<<"${RESPONSE}" 2>/dev/null || echo unknown)"
+            CONCLUSION="$(jq -r '.conclusion // "none"' <<<"${RESPONSE}" 2>/dev/null || echo none)"
+            echo "Install run ${RUN_ID}: status=${STATUS} conclusion=${CONCLUSION}"
+
+            [[ "${STATUS}" == "completed" ]] && break
+
+            if (( $(date +%s) >= DEADLINE )); then
+              echo "Stopped waiting after ${WAIT_SECONDS}s."
+              break
+            fi
+
+            sleep 30
+          done
 
           if [[ "${STATUS}" != "completed" ]]; then
             echo "::error::The install run is still ${STATUS} after the wait expired. Measuring now would measure an unknown stack, so no performance run is dispatched. See ${INSTALL_RUN_URL}."
@@ -1233,27 +1353,24 @@ jobs:
     # As with the two jobs above.
     continue-on-error: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    # This job dispatches and stops. Nothing downstream depends on the
+    # measurement, so waiting out a run that can take five hours would hold a
+    # concurrency slot for the whole time and buy only a line in this summary.
+    # The ceiling therefore has to cover minting a token and one dispatch.
+    timeout-minutes: 20
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     permissions:
       contents: read
-    env:
-      PERFORMANCE_WAIT_MINUTES: "300"
     steps:
-      - name: Bound the wait
-        id: budget
-        run: |
-          set -euo pipefail
-          # Stay under the job's own ceiling so the wait ends inside the job
-          # and the outcome is reported, instead of the job being killed
-          # mid-wait.
-          MINUTES="${PERFORMANCE_WAIT_MINUTES}"
-          if (( MINUTES > 345 )); then
-            MINUTES=345
-          fi
-          echo "wait_seconds=$(( MINUTES * 60 ))" >> "$GITHUB_OUTPUT"
-          echo "wait_minutes=${MINUTES}" >> "$GITHUB_OUTPUT"
+      - name: Mint a qa-forge token from the App
+        id: app_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.QA_FORGE_APP_ID }}
+          private-key: ${{ secrets.QA_FORGE_APP_PRIVATE_KEY }}
+          owner: AMD-ROCm-Internal
+          repositories: qa-forge
 
       # Dispatched against main, unlike the install: this workflow needs no
       # change on the qa-forge side, so there is no reason to run a branch of
@@ -1265,11 +1382,11 @@ jobs:
           repo: AMD-ROCm-Internal/qa-forge
           ref: main
           workflow: performance-test-run.yml
-          token: ${{ secrets.QA_FORGE_PERF_DISPATCH_TOKEN }}
-          wait-for-completion: true
-          wait-timeout-seconds: ${{ steps.budget.outputs.wait_seconds }}
-          wait-interval-seconds: 60
-          sync-status: false
+          token: ${{ steps.app_token.outputs.token }}
+          # Dispatch and stop. runId and runUrlHtml come from the dispatch
+          # response rather than from a wait, so the summary below can still
+          # name the run this job started.
+          wait-for-completion: false
           inputs: ${{ needs.performance_install.outputs.perf_dispatch_inputs }}
 
       - name: Link the performance run
@@ -1293,72 +1410,29 @@ jobs:
             echo "| Suites | \`${SUITES}\` |"
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      # ──────────────────────────────────────────────────────────────────
-      # STUB. Results are published as logs to Artifactory, and the path
-      # that identifies one measurement is not yet known; it will be read
-      # off a trial run. Until then this reports where the results are
-      # rather than fetching them, so the trigger can be exercised without
-      # waiting on the layout.
+      # No verdict is read back. The measurement runs for hours and nothing in
+      # this workflow depends on its outcome, so this job reports where it is
+      # happening and ends. A green mark here means the measurement was
+      # started, not that it passed -- which is why the note below says so in
+      # the summary rather than leaving a reader to assume otherwise.
       #
-      # Filling it in means fetching from that path, attaching the logs to
-      # this run with actions/upload-artifact, and lifting only the
-      # headline pass/fail counts into the step summary.
-      # ──────────────────────────────────────────────────────────────────
-      - name: Collect the results
+      # Measured values are published as logs to Artifactory by the
+      # measurement run and are read there.
+      - name: Say where the measurement is being made
         if: ${{ always() && steps.dispatch.outputs.runId != '' }}
         env:
-          GH_TOKEN: ${{ secrets.QA_FORGE_PERF_DISPATCH_TOKEN }}
-          RUN_ID: ${{ steps.dispatch.outputs.runId }}
           PERF_RUN_URL: ${{ steps.dispatch.outputs.runUrlHtml }}
-          WAIT_MINUTES: ${{ steps.budget.outputs.wait_minutes }}
         run: |
           set -euo pipefail
-          STATUS=$(gh api "repos/AMD-ROCm-Internal/qa-forge/actions/runs/${RUN_ID}" --jq '.status')
           {
             echo
-            if [[ "${STATUS}" != "completed" ]]; then
-              echo "> [!NOTE]"
-              echo "> Still ${STATUS} after waiting ${WAIT_MINUTES} minutes. The measurement"
-              echo "> continues on the machine; this run stopped waiting for it."
-              echo "> Results will be at ${PERF_RUN_URL} when it finishes."
-            else
-              echo "> [!NOTE]"
-              echo "> Measured values are published as logs to Artifactory by the"
-              echo "> measurement run. Collecting them into this run is not wired up"
-              echo "> yet, so read them from ${PERF_RUN_URL} for now."
-            fi
+            echo "> [!NOTE]"
+            echo "> The measurement was dispatched and is running on the perf"
+            echo "> machine; this run does not wait for it. A green mark on this"
+            echo "> job means the measurement started, not that it passed."
+            echo "> Follow ${PERF_RUN_URL} for the outcome, and read the measured"
+            echo "> values from the logs it publishes to Artifactory."
           } >> "${GITHUB_STEP_SUMMARY}"
-
-      - name: Conclude
-        if: ${{ always() && steps.dispatch.outputs.runId != '' }}
-        env:
-          GH_TOKEN: ${{ secrets.QA_FORGE_PERF_DISPATCH_TOKEN }}
-          RUN_ID: ${{ steps.dispatch.outputs.runId }}
-          PERF_RUN_URL: ${{ steps.dispatch.outputs.runUrlHtml }}
-        run: |
-          set -euo pipefail
-          read -r STATUS CONCLUSION < <(
-            gh api "repos/AMD-ROCm-Internal/qa-forge/actions/runs/${RUN_ID}" \
-              --jq '[.status, (.conclusion // "none")] | @tsv'
-          )
-          echo "Measurement run ${RUN_ID}: status=${STATUS} conclusion=${CONCLUSION}"
-
-          # A wait that expires is not a verdict. The measurement is still
-          # running and has said nothing about the patch, so failing here would
-          # report a regression that was never observed. Neutral, with the run
-          # URL already in the summary.
-          if [[ "${STATUS}" != "completed" ]]; then
-            echo "::warning::The measurement run is still ${STATUS}; this job stopped waiting. Follow ${PERF_RUN_URL} for the result."
-            exit 0
-          fi
-
-          # Nothing here compares against a baseline, so the measurement cannot
-          # fail for being slow. It can only fail for not having run, which is a
-          # broken run and worth a red mark.
-          if [[ "${CONCLUSION}" != "success" ]]; then
-            echo "::error::The measurement run concluded '${CONCLUSION}'. See ${PERF_RUN_URL}."
-            exit 1
-          fi
 
       - name: Record that this job got to the end
         id: done
