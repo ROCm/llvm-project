@@ -21,10 +21,10 @@
 #  include "asan_interceptors.h"
 #  include "asan_interceptors_memintrinsics.h"
 #  include "asan_internal.h"
+#  include "asan_poisoning.h"
 #  include "asan_report.h"
 #  include "asan_stack.h"
 #  include "asan_suppressions.h"
-#  include "asan_poisoning.h"
 
 using namespace __asan;
 
