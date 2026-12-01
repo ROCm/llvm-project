@@ -6,7 +6,10 @@
 //
 //===----------------------------------------------------------------------===//
 //
-// HSA resident-image drain (Linux only).
+// HSA resident-image drain (Linux only). With a GPU runtime attached through
+// <sanitizer/gpu_runtime.h> (__llvm_profile_gpu_attach) the same drain walks
+// the runtime's code objects (ITERATE_CODE_OBJECTS, FIND_SYMBOL) instead, and
+// ROCr is never loaded.
 //
 // This pass walks loaded executables on each GPU agent and drains their
 // __llvm_profile_sections tables. It covers static HIP images and device-linked
@@ -25,6 +28,7 @@ extern "C" {
 
 #include "InstrProfilingPlatformROCmInternal.h"
 #include "interception/interception.h"
+#include "sanitizer/gpu_runtime.h"
 #include "sanitizer_common/sanitizer_offload_hsa.h"
 // C (not C++) headers: clang_rt.profile is built -nostdinc++.
 #include <stddef.h>
@@ -144,7 +148,49 @@ static int bindHsaRuntime(void) {
   return setHsaRuntimeState(1);
 }
 
-int __prof_rocm::hsaRuntimeAvailable(void) { return bindHsaRuntime() == 0; }
+/* GPU runtime attached through <sanitizer/gpu_runtime.h>: 0 = never,
+ * 1 = attached, 2 = shut down. Once a runtime attached, ROCr is not bound for
+ * the rest of the process. Release publishes the runtime pointers. */
+static int GpuRuntimeState = 0;
+static int (*GpuRuntimeCall)(void *, uint32_t, void *) = nullptr;
+static void *GpuRuntimeCtx = nullptr;
+
+static int gpuRuntimeEvent(void *, uint32_t Event, void *) {
+  if (Event != __GPU_EVENT_SHUTDOWN)
+    return __GPU_NOT_SUPPORTED;
+  __atomic_store_n(&GpuRuntimeState, 2, __ATOMIC_RELEASE);
+  return __GPU_OK;
+}
+
+/* Kept and exported by the driver (-u, --export-dynamic-symbol) when it links
+ * clang_rt.profile_rocm, for the runtime's dlsym(RTLD_DEFAULT). */
+extern "C" __attribute__((visibility("default"))) int
+__llvm_profile_gpu_attach(struct __gpu_attach *A) {
+  const size_t MinSize = offsetof(struct __gpu_attach, tool_ctx) +
+                         sizeof(((struct __gpu_attach *)nullptr)->tool_ctx);
+  if (!A || A->size < MinSize || !A->runtime)
+    return __GPU_ERROR;
+  if (__atomic_load_n(&GpuRuntimeState, __ATOMIC_ACQUIRE) == 1 ||
+      __atomic_load_n(&HsaRuntimeState, __ATOMIC_ACQUIRE) > 0) {
+    if (isVerboseMode())
+      PROF_NOTE("%s", "GPU runtime attach declined\n");
+    return __GPU_ERROR;
+  }
+  GpuRuntimeCall = A->runtime;
+  GpuRuntimeCtx = A->ctx;
+  A->tool = gpuRuntimeEvent;
+  A->tool_ctx = nullptr;
+  __atomic_store_n(&GpuRuntimeState, 1, __ATOMIC_RELEASE);
+  if (isVerboseMode())
+    PROF_NOTE("%s", "GPU runtime attached for device profiling\n");
+  return __GPU_OK;
+}
+
+int __prof_rocm::hsaRuntimeAvailable(void) {
+  if (int State = __atomic_load_n(&GpuRuntimeState, __ATOMIC_ACQUIRE))
+    return State == 1 && (ensureHipLoaded(), hipMemcpyAvailable());
+  return bindHsaRuntime() == 0;
+}
 
 /* The canonical device bounds-table symbol from InstrProfilingPlatformGPU.c. */
 static const char ProfileSectionsSymbol[] = "__llvm_profile_sections";
@@ -195,6 +241,8 @@ struct SymbolState {
 };
 } // namespace
 
+static void drainSectionsAt(uint64_t Addr, SymbolState *S);
+
 /* HSA per-symbol callback: when it finds a __llvm_profile_sections variable,
  * drain it via processDeviceOffloadPrf() unless the host-shadow path (or an
  * earlier agent) already handled the same bounds. */
@@ -233,19 +281,24 @@ static hsa_status_t onSymbol(hsa_executable_t, hsa_agent_t,
   }
 
   S->found++;
+  drainSectionsAt(Addr, S);
+  return HSA_STATUS_SUCCESS;
+}
 
+/* Drains the __llvm_profile_sections table at device address Addr. */
+static void drainSectionsAt(uint64_t Addr, SymbolState *S) {
   // Read the bounds table first to dedup (and detect empty sections) before
   // the full copy/relocate done by processDeviceOffloadPrf.
   __llvm_profile_gpu_sections Sec;
   if (memcpyDeviceToHost(&Sec, (void *)(uintptr_t)Addr, sizeof(Sec)) != 0) {
     PROF_WARN("%s", "failed to copy device bounds table\n");
-    return HSA_STATUS_SUCCESS;
+    return;
   }
   if (profBoundsAlreadyDrained(Sec.DataStart, Sec.CountersStart,
                                Sec.NamesStart)) {
     if (isVerboseMode())
       PROF_NOTE("%s", "device bounds already drained, skipping\n");
-    return HSA_STATUS_SUCCESS;
+    return;
   }
 
   size_t DataBytes = (const char *)Sec.DataStop - (const char *)Sec.DataStart;
@@ -253,8 +306,10 @@ static hsa_status_t onSymbol(hsa_executable_t, hsa_agent_t,
       (const char *)Sec.CountersStop - (const char *)Sec.CountersStart;
   if (DataBytes == 0 || CntsBytes == 0) {
     // Empty code object: nothing to write. Mark seen so we don't revisit it.
+    if (isVerboseMode())
+      PROF_NOTE("%s", "empty device profile sections, skipping\n");
     profRecordDrainedBounds(Sec.DataStart, Sec.CountersStart, Sec.NamesStart);
-    return HSA_STATUS_SUCCESS;
+    return;
   }
 
   // Name HSA-drained objects in their own ".hsaN" suffix space so they never
@@ -272,8 +327,6 @@ static hsa_status_t onSymbol(hsa_executable_t, hsa_agent_t,
     DrainIndex++;
     profRecordDrainedBounds(Sec.DataStart, Sec.CountersStart, Sec.NamesStart);
   }
-
-  return HSA_STATUS_SUCCESS;
 }
 
 static hsa_status_t collectAgent(hsa_agent_t Agent, void *Data) {
@@ -306,6 +359,84 @@ static hsa_status_t collectAgent(hsa_agent_t Agent, void *Data) {
 static int HsaDrainInProgress = 0;
 static int HsaDrainCompleted = 0;
 
+namespace {
+struct GpuCodeObjects {
+  struct Entry {
+    uint64_t Handle;
+    int Device;
+  } *Items;
+  int Count;
+  int Cap;
+};
+} // namespace
+
+/* ITERATE_CODE_OBJECTS callback: only records; the copies run afterwards. */
+static int collectGpuCodeObject(void *Arg, const struct __gpu_code_object *Co) {
+  GpuCodeObjects *L = (GpuCodeObjects *)Arg;
+  if (!Co || Co->size < offsetof(struct __gpu_code_object, load_base))
+    return 0;
+  if (growArray((void **)&L->Items, &L->Cap, L->Count + 1, 16,
+                sizeof(*L->Items)) == 0) {
+    L->Items[L->Count].Handle = Co->handle;
+    L->Items[L->Count].Device = Co->device;
+    L->Count++;
+  }
+  return 0;
+}
+
+/* The resident-image drain through the attached GPU runtime. */
+static int drainDevicesViaGpuRuntime(void) {
+  ensureHipLoaded();
+  if (!hipMemcpyAvailable()) {
+    PROF_WARN("%s", "hipMemcpy unavailable - device profiling disabled\n");
+    return 0;
+  }
+  GpuCodeObjects L;
+  __builtin_memset(&L, 0, sizeof(L));
+  struct __gpu_iterate_args It;
+  __builtin_memset(&It, 0, sizeof(It));
+  It.size = sizeof(It);
+  It.callback = collectGpuCodeObject;
+  It.arg = &L;
+  int St = GpuRuntimeCall(GpuRuntimeCtx, __GPU_OP_ITERATE_CODE_OBJECTS, &It);
+  UniqueFree ItemsOwner(L.Items);
+  if (St != __GPU_OK) {
+    PROF_WARN("GPU runtime ITERATE_CODE_OBJECTS failed (%d)\n", St);
+    return -1;
+  }
+
+  int Found = 0, Drained = 0;
+  for (int I = 0; I < L.Count; ++I) {
+    struct __gpu_symbol_args Sym;
+    __builtin_memset(&Sym, 0, sizeof(Sym));
+    Sym.size = sizeof(Sym);
+    Sym.code_object = L.Items[I].Handle;
+    Sym.name = ProfileSectionsSymbol;
+    if (GpuRuntimeCall(GpuRuntimeCtx, __GPU_OP_FIND_SYMBOL, &Sym) != __GPU_OK ||
+        !Sym.addr)
+      continue;
+    SymbolState S;
+    __builtin_memset(&S, 0, sizeof(S));
+    S.arch = deviceArchName(L.Items[I].Device);
+    S.found = 1;
+    if (isVerboseMode())
+      PROF_NOTE("draining code object 0x%llx on %s\n",
+                (unsigned long long)Sym.code_object, S.arch);
+    drainSectionsAt(Sym.addr, &S);
+    Found += S.found;
+    Drained += S.drained;
+  }
+
+  if (isVerboseMode())
+    PROF_NOTE("GPU runtime walk complete: code objects=%d found=%d "
+              "drained=%d\n",
+              L.Count, Found, Drained);
+  /* Latch only when data was drained, as the HSA walk does. */
+  if (Drained > 0)
+    __atomic_store_n(&HsaDrainCompleted, 1, __ATOMIC_RELEASE);
+  return 0;
+}
+
 int __prof_rocm::drainDevicesViaHsa(void) {
   if (__atomic_load_n(&HsaDrainCompleted, __ATOMIC_ACQUIRE))
     return 0;
@@ -321,6 +452,15 @@ int __prof_rocm::drainDevicesViaHsa(void) {
       __atomic_store_n(&HsaDrainInProgress, 0, __ATOMIC_RELEASE);
     }
   } _Guard;
+
+  /* An attached GPU runtime replaces the HSA walk; after its shutdown there is
+   * nothing to walk, and ROCr stays unloaded. */
+  switch (__atomic_load_n(&GpuRuntimeState, __ATOMIC_ACQUIRE)) {
+  case 1:
+    return drainDevicesViaGpuRuntime();
+  case 2:
+    return 0;
+  }
 
   if (bindHsaRuntime() != 0)
     return 0; /* Runtime unavailable: stay retryable. */
