@@ -152,8 +152,7 @@ class DeviceAllocatorT {
     CHECK_LT(map_beg, record.info.map_beg + record.info.map_size);
     {
       SpinMutexLock l(&mutex_);
-      chunks_.push_back(record);
-      chunks_sorted_ = false;
+      InsertChunk(record);
       stats.n_allocs++;
       stats.currently_allocated += map_size;
       stats.max_allocated = Max(stats.max_allocated, stats.currently_allocated);
@@ -168,20 +167,12 @@ class DeviceAllocatorT {
     Header h;
     {
       SpinMutexLock l(&mutex_);
-      uptr idx;
       uptr p_ = reinterpret_cast<uptr>(p);
-      EnsureSortedChunks();  // Avoid doing the sort while iterating.
-      uptr n = chunks_.size();
-      for (idx = 0; idx < n; idx++) {
-        if (chunks_[idx].chunk >= p_)
-          break;
-      }
-      CHECK_LT(idx, n);
+      uptr idx = LowerBound(p_);
+      CHECK_LT(idx, chunks_.size());
       CHECK_EQ(chunks_[idx].chunk, p_);
       h = chunks_[idx].info;
-      chunks_[idx] = chunks_[n - 1];
-      chunks_.pop_back();
-      chunks_sorted_ = false;
+      EraseChunk(idx);
       stats.n_frees++;
       stats.currently_allocated -= h.map_size;
       stat->Sub(AllocatorStatAllocated, h.map_size);
@@ -225,57 +216,23 @@ class DeviceAllocatorT {
   void* GetBlockBegin(const void* ptr) const {
     if (!mem_funcs_inited_)
       return nullptr;
+    uptr p = reinterpret_cast<uptr>(ptr);
+    // Host pointers are rejected here, so host frees never wait for mutex_.
+    if (!InDeviceRange(p))
+      return nullptr;
     LookupLock l(this);
-    const ChunkRecord* r = FindChunk(reinterpret_cast<uptr>(ptr));
+    const ChunkRecord* r = FindChunk(p);
     return r ? GetUser(r->chunk) : nullptr;
   }
 
-  void EnsureSortedChunks() {
-    if (chunks_sorted_)
-      return;
-    Sort(chunks_.data(), chunks_.size(), ChunkLess());
-    chunks_sorted_ = true;
-  }
-
-  // This function does the same as GetBlockBegin, but is much faster.
-  // Must be called with the allocator locked.
+  // This function does the same as GetBlockBegin, but must be called with the
+  // allocator locked.
   void* GetBlockBeginFastLocked(const void* ptr) {
     if (!mem_funcs_inited_)
       return nullptr;
     mutex_.CheckLocked();
-    uptr p = reinterpret_cast<uptr>(ptr);
-    uptr n = chunks_.size();
-    if (!n)
-      return nullptr;
-    EnsureSortedChunks();
-    const ChunkRecord& last = chunks_[n - 1];
-    uptr min_mmap_ = chunks_[0].chunk;
-    uptr max_mmap_ = last.info.map_beg + last.info.map_size;
-    if (p < min_mmap_ || p >= max_mmap_)
-      return nullptr;
-    uptr beg = 0, end = n - 1;
-    // This loop is a log(n) lower_bound. It does not check for the exact match
-    // to avoid expensive cache-thrashing loads.
-    while (end - beg >= 2) {
-      uptr mid = (beg + end) / 2;  // Invariant: mid >= beg + 1
-      if (p < chunks_[mid].chunk)
-        end = mid - 1;  // We are not interested in chunks[mid].
-      else
-        beg = mid;  // chunks[mid] may still be what we want.
-    }
-
-    if (beg < end) {
-      CHECK_EQ(beg + 1, end);
-      // There are 2 chunks left, choose one.
-      if (p >= chunks_[end].chunk)
-        beg = end;
-    }
-
-    const ChunkRecord& r = chunks_[beg];
-    if (p != r.chunk &&
-        (p < r.info.map_beg || r.info.map_beg + r.info.map_size <= p))
-      return nullptr;
-    return GetUser(r.chunk);
+    const ChunkRecord* r = FindChunk(reinterpret_cast<uptr>(ptr));
+    return r ? GetUser(r->chunk) : nullptr;
   }
 
   void PrintStats() {
@@ -308,7 +265,6 @@ class DeviceAllocatorT {
   // Iterate over all existing chunks.
   // The allocator must be locked when calling this function.
   void ForEachChunk(ForEachChunkCallback callback, void* arg) {
-    EnsureSortedChunks();  // Avoid doing the sort while iterating.
     for (uptr i = 0; i < chunks_.size(); i++) {
       const uptr t = chunks_[i].chunk;
       callback(t, arg);
@@ -323,12 +279,6 @@ class DeviceAllocatorT {
   struct ChunkRecord {
     uptr chunk;
     Header info;
-  };
-
-  struct ChunkLess {
-    bool operator()(const ChunkRecord& a, const ChunkRecord& b) const {
-      return a.chunk < b.chunk;
-    }
   };
 
   // Skips locking on the thread that holds ForceLock().
@@ -362,22 +312,57 @@ class DeviceAllocatorT {
     return mem_funcs_inited_;
   }
 
+  // Grow-only range covering all device mappings.
+  bool InDeviceRange(uptr p) const {
+    return p >= atomic_load_relaxed(&heap_beg_) &&
+           p < atomic_load_relaxed(&heap_end_);
+  }
+
+  // chunks_ is sorted by address. Requires mutex_.
+  uptr LowerBound(uptr chunk) const {
+    uptr first = 0, last = chunks_.size();
+    while (first < last) {
+      uptr mid = (first + last) / 2;
+      if (chunks_[mid].chunk < chunk)
+        first = mid + 1;
+      else
+        last = mid;
+    }
+    return first;
+  }
+
+  void InsertChunk(const ChunkRecord& record) {
+    uptr idx = LowerBound(record.chunk);
+    chunks_.push_back(record);
+    ChunkRecord* data = chunks_.data();
+    internal_memmove(&data[idx + 1], &data[idx],
+                     (chunks_.size() - 1 - idx) * sizeof(ChunkRecord));
+    data[idx] = record;
+    uptr beg = record.info.map_beg;
+    uptr end = beg + record.info.map_size;
+    uptr heap_beg = atomic_load_relaxed(&heap_beg_);
+    if (!atomic_load_relaxed(&heap_end_) || beg < heap_beg)
+      atomic_store_relaxed(&heap_beg_, beg);
+    if (end > atomic_load_relaxed(&heap_end_))
+      atomic_store_relaxed(&heap_end_, end);
+  }
+
+  void EraseChunk(uptr idx) {
+    ChunkRecord* data = chunks_.data();
+    internal_memmove(&data[idx], &data[idx + 1],
+                     (chunks_.size() - 1 - idx) * sizeof(ChunkRecord));
+    chunks_.pop_back();
+  }
+
   // Requires mutex_.
   const ChunkRecord* FindChunk(uptr p) const {
-    const ChunkRecord* nearest = nullptr;
-    for (uptr i = 0; i < chunks_.size(); i++) {
-      const ChunkRecord& r = chunks_[i];
-      if (p < r.chunk)
-        continue;  // p is at left to this chunk, skip it.
-      if (!nearest || r.chunk > nearest->chunk)
-        nearest = &r;
-    }
-    if (!nearest)
+    uptr idx = LowerBound(p + 1);
+    if (!idx)
       return nullptr;
-    if (p != nearest->chunk &&
-        nearest->info.map_beg + nearest->info.map_size <= p)
+    const ChunkRecord& r = chunks_[idx - 1];
+    if (p != r.chunk && r.info.map_beg + r.info.map_size <= p)
       return nullptr;
-    return nearest;
+    return &r;
   }
 
   void* GetMetaDataLocked(const void* p) const {
@@ -403,7 +388,8 @@ class DeviceAllocatorT {
   uptr kMetadataSize_;
   uptr page_size_;
   InternalMmapVectorNoCtor<ChunkRecord> chunks_;
-  bool chunks_sorted_;
+  atomic_uintptr_t heap_beg_;
+  atomic_uintptr_t heap_end_;
   struct Stats {
     uptr n_allocs, n_frees, currently_allocated, max_allocated, by_size_log[64];
   } stats;

@@ -80,7 +80,7 @@ class DeviceCombinedAllocator {
   void Deallocate(AllocatorCache* cache, void* p) {
     if (!p)
       return;
-    if (device_.PointerIsMine(p))
+    if (IsDevicePointer(p))
       device_.Deallocate(&device_stats_, p);
     else
       base_.Deallocate(cache, p);
@@ -111,7 +111,7 @@ class DeviceCombinedAllocator {
   bool FromPrimary(const void* p) const { return base_.FromPrimary(p); }
 
   void* GetMetaData(const void* p) {
-    if (device_.PointerIsMine(p))
+    if (IsDevicePointer(p))
       return device_.GetMetaData(p);
     return base_.GetMetaData(p);
   }
@@ -140,7 +140,7 @@ class DeviceCombinedAllocator {
   }
 
   uptr GetActuallyAllocatedSize(void* p) {
-    if (device_.PointerIsMine(p))
+    if (IsDevicePointer(p))
       return device_.GetActuallyAllocatedSize(p);
     return base_.GetActuallyAllocatedSize(p);
   }
@@ -189,6 +189,11 @@ class DeviceCombinedAllocator {
   }
 
  private:
+  // FromPrimary() is lock-free, so host chunks skip the device tier.
+  bool IsDevicePointer(const void* p) const {
+    return !base_.FromPrimary(p) && device_.PointerIsMine(p);
+  }
+
   HostAllocator base_;
   DeviceAllocatorT device_;
   AllocatorGlobalStats device_stats_;
