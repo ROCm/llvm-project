@@ -15,7 +15,7 @@
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop -fno-openmp-target-big-jump-loop \
 // RUN:   -fopenmp-assume-teams-oversubscription \
 // RUN:   -fopenmp-assume-threads-oversubscription \
 // RUN:   -emit-llvm %s -o - | FileCheck %s \
@@ -23,20 +23,20 @@
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop -fno-openmp-target-big-jump-loop \
 // RUN:   -emit-llvm %s -o - | FileCheck %s \
 // RUN:   --check-prefix=SPMD --implicit-check-not=__kmpc_distribute_for_static_loop_4u
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop -fno-openmp-target-big-jump-loop \
 // RUN:   -fopenmp-assume-teams-oversubscription \
 // RUN:   -emit-llvm %s -o - | FileCheck %s \
 // RUN:   --check-prefix=SPMD --implicit-check-not=__kmpc_distribute_for_static_loop_4u
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop -fno-openmp-target-big-jump-loop \
 // RUN:   -fopenmp-assume-threads-oversubscription \
 // RUN:   -emit-llvm %s -o - | FileCheck %s \
 // RUN:   --check-prefix=SPMD --implicit-check-not=__kmpc_distribute_for_static_loop_4u
