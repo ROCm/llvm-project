@@ -48,10 +48,6 @@ A *scope* is an abstract description of sets of memory accesses and
 synchronizing operations in a multi-threaded execution environment. Each such
 set is called an *instance* of that scope, or a *scope instance* for short.
 
-The instance of a scope `S` that contains an operation `X` is also called *`X`'s
-scope instance of `S`*, or just *`X`'s scope instance* when `S` is clear from
-the context.
-
 Scopes have the following properties:
 
 - Every operation performed by the program is contained in at least one scope
@@ -59,12 +55,6 @@ Scopes have the following properties:
 - Two distinct instances of the same scope do not intersect.
 - If two scope instances `I1` and `I2` intersect, then their intersection is
   the smaller of `I1` and `I2`.
-
-An operation `X` *belongs to* the smallest scope instance that contains it.
-
-The *common scope instance* `S'` of two operations `X` and `Y` is the
-intersection of their scope instances. The scope corresponding to `S'` is also
-termed as the *common scope* of `X` and `Y`.
 
 ### LLVM scopes
 
@@ -94,16 +84,6 @@ The AMDGPU target defines the following scopes:
 These are arranged from largest scope (*system scope*) to smallest scope
 ("singlethread").
 
-Every operation performed by a thread is contained in the corresponding
-"singlethread" scope instance. The operations performed by a DMA transfer
-are distinct from the thread operation that initiates the transfer.
-
-The symbolic string {ref}`"lds-dma"<amdgpu-lds-dma-scope>` maps to
-"singlethread" or "cluster" scope, depending on the target. Any scope parameter
-may also combine a scope with "lds-dma" using the
-{ref}`"<scope>;lds-dma"<amdgpu-multiple-scopes>` syntax, which resolves to the
-larger of the two scopes.
-
 (amdgpu-subscopes)=
 
 ### Subscopes
@@ -117,14 +97,44 @@ The two relations *subscope* and *subscope instance* are transitive.
 A scope instance `X` *contains* a scope instance `Y` if `Y` is a subset of
 `X`. In particular, every scope instance contains itself.
 
+A thread `T`'s scope instance for a scope `S` is the instance of `S` that
+contains the "singlethread" scope instance that corresponds to `T`.
+
+(amdgpu-execution-scope)=
+
+### Execution Scope
+
+If an operation `X` is performed by a thread, then the *execution scope
+instance* of `X` is the corresponding "singlethread" instance. Otherwise, the
+execution scope instance of `X` is specified elsewhere. For example, the
+operations performed by a DMA transfer are distinct from the thread operation
+that initiates the transfer, and their execution scope instances are specified
+in {ref}`amdgpu-lds-dma-scope`.
+
+`X` is not contained in any subscope instance of its execution scope instance.
+
+(amdgpu-indicated-scope)=
+
+### Indicated Scope
+
+When an operation `X` specifies a scope `S`, it *indicates* the instance of `S`
+that contains `X`. If `S` is smaller than the execution scope of `X`, then `X`
+indicates its execution scope instance instead.
+
+An atomic operation or fence that does not specify a `syncscope` indicates the
+*system scope* instance.
+
+The symbolic string {ref}`"lds-dma"<amdgpu-lds-dma-scope>` maps to
+"singlethread" or "cluster" scope, depending on the target. Any scope parameter
+may also combine a scope with "lds-dma" using the {ref}`";lds-dma"
+syntax<amdgpu-multiple-scopes>`, which resolves to the larger of the two scopes.
+
 (amdgpu-inclusive-scopes)=
 
 ### Inclusive Scopes
 
-Two operations `X` and `Y` are said to have *inclusive scopes* if their common
-scope instance contains both `X` and `Y`. [Informational note --- In other
-words, `X` and `Y` have inclusive scopes if the scope instance of each contains
-the other.]
+Two operations `X` and `Y` are said to have *inclusive scopes* if the scope
+instance indicated by each contains the other.
 
 ## Availability and Visibility
 
@@ -178,8 +188,8 @@ cache will fail to observe this store.
 ### store-available
 
 A *store-available* operation `X` writes data to the specified location, and
-then propagates this effect up to its scope instance `S` and also all
-the subscope instances of `S` that contain `X`.
+then propagates this effect up to the scope instance `S` indicated by `X` and
+also all the subscope instances of `S` that contain `X`.
 
 ```llvm
 @llvm.amdgcn.av.store.b<N>(%addr, %value, metadata !scope)
@@ -203,9 +213,9 @@ operation with scope `syncscope`.
 ### load-visible
 
 A *load-visible* operation `Y` retrieves the state of the specified location
-from its scope instance `S`, and then loads the value at that location. In
-addition, it makes the retrieved state visible to all subscope instances of `S`
-that contain `Y`.
+from the scope instance `S` indicated by `Y`, and then loads the value at that
+location. In addition, it makes the retrieved state visible to all subscope
+instances of `S` that contain `Y`.
 
 ```llvm
 %value = @llvm.amdgcn.av.load.b<N>(%addr, metadata !scope)
@@ -338,13 +348,13 @@ following holds:
 - `X` is a *make-available* operation that follows `W` in program order,
   or,
 
-- `X` is a *make-available* operation whose scope instance contains `W`,
-  and there is an availability operation `Z` on `W` such that:
+- `X` is a *make-available* operation, the scope instance indicated by `X`
+  contains `W`, and there is an availability operation `Z` on `W` such that:
 
   - `Z` happens-before `X`, and,
-  - `Z`'s scope instance contains `X`.
+  - The scope instance indicated by `Z` contains `X`.
 
-Then `X` makes `W` available in its own scope instance `S` and every
+Then `X` makes `W` available in the scope instance `S` indicated by `X` and every
 subscope instance of `S` that also contains `W`.
 
 ### Visibility Operation
@@ -356,7 +366,7 @@ and there exists an operation `X` such that:
 - `X` happens-before `Y`, and,
 - `X` makes `W` available or visible in a scope instance `S` that contains `Y`,
   and,
-- `Y`'s scope instance contains `S`.
+- The scope instance indicated by `Y` contains `S`.
 
 Then `Y` makes `W` visible in `S` and every subscope instance of `S` that
 contains `Y`.
@@ -429,8 +439,8 @@ The following properties follow from the definitions above:
    which always require a happens-before link with the preceding operation in
    the chain.
 2. **A write cannot be made available in a scope that does not contain it.** The
-   definition of an availability operation `X` requires that `X`'s scope
-   instance contains `W`. The operation makes `W` available in that scope
+   definition of an availability operation `X` requires that the scope
+   instance indicated by `X` contains `W`. The operation makes `W` available in that scope
    instance and only those subscope instances that also contain `W`.
    Availability therefore cannot reach a scope instance that excludes `W`.
 3. **Visibility is bounded by availability.** When a write is available in a
@@ -440,7 +450,8 @@ The following properties follow from the definitions above:
 4. **A write can be made visible in a scope instance that does not contain it.**
    The definition of a *visibility operation* anchors scope instances to the
    observer (`Y`), not to the original write. The only precondition is that the
-   write must already be visible or available in the scope instance `S` of `Y`
+   write must already be visible or available in the scope instance `S`
+   indicated by `Y`
    or a subscope instance of `S` that contains `Y`.
 5. **Availability and visibility chains.** For a write `W` to be visible to a
    read `R` anywhere in the system, the sufficient condition is a chain of
@@ -449,8 +460,8 @@ The following properties follow from the definitions above:
    inclusive scopes. Intermediate operations can bridge scope gaps that the
    endpoints cannot satisfy directly. Such a chain passes
    through at least one availability operation and at least one visibility
-   operation with inclusive scopes, such that their common scope contains both
-   `W` and `R`.
+   operation with inclusive scopes, such that the scope instances indicated by
+   both contain `W` and `R`.
 
 (amdgpu-memmodel-temporal-hints)=
 
