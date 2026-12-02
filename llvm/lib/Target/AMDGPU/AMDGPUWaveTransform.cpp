@@ -1342,13 +1342,19 @@ public:
   void addDomBB(MachineBasicBlock *BB) { DomBB = BB; }
 
   // BB sets the accumulator to zero at its start.
-  void addResetInMid(MachineBasicBlock *BB) { addDef(BB, Mid); }
+  void addResetInMid(MachineBasicBlock *BB) {
+    recordLatestDef(BB, DefKind::Mid);
+  }
 
   // BB writes a possibly non-zero value to the accumulator.
-  void addNonZeroWrite(MachineBasicBlock *BB) { addDef(BB, NonZero); }
+  void addNonZeroWrite(MachineBasicBlock *BB) {
+    recordLatestDef(BB, DefKind::NonZero);
+  }
 
   // BB sets the accumulator to zero at its end.
-  void addResetAtEnd(MachineBasicBlock *BB) { addDef(BB, End); }
+  void addResetAtEnd(MachineBasicBlock *BB) {
+    recordLatestDef(BB, DefKind::End);
+  }
 
   // Register BB for a later isReachingDefZeroAtStartOf query.
   void addQuery(MachineBasicBlock *BB) { QueryBlocks.insert(BB); }
@@ -1367,13 +1373,19 @@ public:
   }
 
   // All mid-reset blocks that reach a failed query, in def order.
-  SmallVector<MachineBasicBlock *> getLiveResetInMidBlocks() const;
+  SmallVector<MachineBasicBlock *> getLiveResetInMidBlocks() const {
+    return getLiveBlocks(LiveMid);
+  }
 
   // All end-reset blocks that reach a failed query, in def order.
-  SmallVector<MachineBasicBlock *> getLiveResetAtEndBlocks() const;
+  SmallVector<MachineBasicBlock *> getLiveResetAtEndBlocks() const {
+    return getLiveBlocks(LiveEnd);
+  }
 
 private:
-  enum DefKind : unsigned { Mid = 1, NonZero = 2, End = 3 }; // higher = later
+  // Accumulator write kind of a block. A block keeps its latest kind
+  // (see getLaterDefKind).
+  enum class DefKind : uint8_t { Mid, NonZero, End };
 
   MachineDominatorTree &DomTree;
   ResetUpdaterContext &Ctx;
@@ -1386,33 +1398,76 @@ private:
   // Derived by compute().
   bool Computed = false;
   bool HasBackEdge = false;
-  unsigned K = 0;                                   // number of defs
-  SmallBitVector EndMask, NonZMask, MidMask;        // K bits, pairwise disjoint
+  unsigned NumDefs = 0;
+  // One bit per def, indexed by def index. Pairwise disjoint.
+  SmallBitVector EndDefMask, NonZeroDefMask, MidDefMask;
   SmallVector<MachineBasicBlock *, 16> RegionOrder; // sorted by RPO
-  SmallVector<SmallBitVector> Out;                  // by local index
-  SmallDenseMap<MachineBasicBlock *, SmallBitVector> QueryIn;
+  // Reaching defs at the end of each region block, indexed by region index.
+  SmallVector<SmallBitVector> ReachingDefsOut;
+  // Reaching defs at the start of each query block.
+  SmallDenseMap<MachineBasicBlock *, SmallBitVector> ReachingDefsIn;
 
   // Outputs, by def index.
   SmallBitVector LiveMid, LiveEnd;
 
+  // True if B registered at least one def.
   bool isDef(MachineBasicBlock *B) const { return Defs.contains(B); }
+
+  // Position of B's def in Defs; also its bit position in all def bit vectors.
   unsigned defIndex(MachineBasicBlock *B) const {
     return Defs.find(B) - Defs.begin();
   }
+
+  // True if B is part of the region currently built by buildRegion().
   bool inRegion(MachineBasicBlock *B) const {
     return Ctx.RegionIdx[B->getNumber()] != ResetUpdaterContext::NotInRegion;
   }
-  unsigned rpo(MachineBasicBlock *B) const {
+
+  // Position of B in the function's reverse post-order.
+  unsigned getRPONumber(MachineBasicBlock *B) const {
     return Ctx.RPONumber[B->getNumber()];
   }
-  unsigned localIdx(MachineBasicBlock *B) const {
+
+  // Index of B in RegionOrder. Valid only while B is in the region.
+  unsigned getRegionIndex(MachineBasicBlock *B) const {
     return Ctx.RegionIdx[B->getNumber()];
   }
-  void mark(MachineBasicBlock *B) { Ctx.RegionIdx[B->getNumber()] = 0; }
 
-  void addDef(MachineBasicBlock *B, DefKind Kind) {
-    DefKind &D = Defs[B];
-    D = std::max(D, Kind);
+  // Add B to the region. The index is a placeholder until buildRegion() sorts
+  // the region and assigns final indices.
+  void markInRegion(MachineBasicBlock *B) { Ctx.RegionIdx[B->getNumber()] = 0; }
+
+  // Precedence among def kinds within a single block: End > NonZero > Mid.
+  // Returns the kind that determines the block's final accumulator state.
+  static DefKind getLaterDefKind(DefKind A, DefKind B) {
+    auto Rank = [](DefKind Kind) {
+      switch (Kind) {
+      case DefKind::Mid:
+        return 0;
+      case DefKind::NonZero:
+        return 1;
+      case DefKind::End:
+        return 2;
+      }
+      llvm_unreachable("unknown DefKind");
+    };
+    return Rank(A) >= Rank(B) ? A : B;
+  }
+
+  // Record Kind as a def of B, keeping the latest kind if B already has one.
+  void recordLatestDef(MachineBasicBlock *B, DefKind Kind) {
+    auto [It, Inserted] = Defs.insert({B, Kind});
+    if (!Inserted)
+      It->second = getLaterDefKind(It->second, Kind);
+  }
+
+  // Blocks of the defs set in Live, in def order.
+  SmallVector<MachineBasicBlock *>
+  getLiveBlocks(const SmallBitVector &Live) const {
+    SmallVector<MachineBasicBlock *> Blocks;
+    for (unsigned I : Live.set_bits())
+      Blocks.push_back((Defs.begin() + I)->first);
+    return Blocks;
   }
 
   void initDefs();
@@ -1420,21 +1475,32 @@ private:
   void compute();
 };
 
+// Size the def bit vectors and classify each def into the Mid/NonZero/End
+// masks.
 void ResetUpdater::initDefs() {
-  K = Defs.size();
-  EndMask = NonZMask = MidMask = LiveMid = LiveEnd = SmallBitVector(K);
+  NumDefs = Defs.size();
+  EndDefMask = NonZeroDefMask = MidDefMask = LiveMid = LiveEnd =
+      SmallBitVector(NumDefs);
   unsigned I = 0;
   for (const auto &[B, Kind] : Defs) {
-    if (Kind == Mid)
-      MidMask.set(I);
-    else if (Kind == NonZero)
-      NonZMask.set(I);
-    else
-      EndMask.set(I);
+    switch (Kind) {
+    case DefKind::Mid:
+      MidDefMask.set(I);
+      break;
+    case DefKind::NonZero:
+      NonZeroDefMask.set(I);
+      break;
+    case DefKind::End:
+      EndDefMask.set(I);
+      break;
+    }
     ++I;
   }
 }
 
+// Collect the blocks that can reach a query block without crossing a def, in
+// RPO, and assign them region indices. Also detects retreating edges, which
+// decide whether compute() needs to iterate to a fixpoint.
 void ResetUpdater::buildRegion() {
   SmallVector<MachineBasicBlock *> WL;
   RegionOrder.clear();
@@ -1443,18 +1509,18 @@ void ResetUpdater::buildRegion() {
   for (MachineBasicBlock *Q : QueryBlocks) {
     if (inRegion(Q))
       continue;
-    mark(Q);
+    markInRegion(Q);
     RegionOrder.push_back(Q);
     WL.push_back(Q);
   }
   while (!WL.empty()) {
     MachineBasicBlock *B = WL.pop_back_val();
     if (isDef(B) && !QueryBlocks.contains(B))
-      continue; // Out[B] = {B}; preds not walked
+      continue; // ReachingDefsOut[B] = {B}; preds not walked
     for (MachineBasicBlock *P : B->predecessors()) {
       if (!DomTree.dominates(DomBB, P) || inRegion(P))
         continue;
-      mark(P);
+      markInRegion(P);
       RegionOrder.push_back(P);
       WL.push_back(P);
     }
@@ -1462,7 +1528,7 @@ void ResetUpdater::buildRegion() {
 
   // Order by global RPO, then assign local indices.
   llvm::sort(RegionOrder, [&](MachineBasicBlock *A, MachineBasicBlock *B) {
-    return rpo(A) < rpo(B);
+    return getRPONumber(A) < getRPONumber(B);
   });
   for (auto [I, B] : llvm::enumerate(RegionOrder))
     Ctx.RegionIdx[B->getNumber()] = I;
@@ -1475,19 +1541,23 @@ void ResetUpdater::buildRegion() {
     if (isDef(B))
       continue;
     for (MachineBasicBlock *P : B->predecessors())
-      if (inRegion(P) && !isDef(P) && localIdx(P) >= localIdx(B))
+      if (inRegion(P) && !isDef(P) && getRegionIndex(P) >= getRegionIndex(B))
         HasBackEdge = true;
   }
 }
 
+// Forward dataflow over the region: a def kills all other defs, a non-def block
+// merges its predecessors' reaching defs. Iterates to a fixpoint only when the
+// region has a retreating edge. Then derives the reaching defs at each query
+// block's start and releases the shared region markers.
 void ResetUpdater::compute() {
   initDefs();
   buildRegion();
 
-  Out.assign(RegionOrder.size(), SmallBitVector(K));
+  ReachingDefsOut.assign(RegionOrder.size(), SmallBitVector(NumDefs));
   for (auto [I, B] : llvm::enumerate(RegionOrder))
     if (isDef(B))
-      Out[I].set(defIndex(B)); // a def kills everything else
+      ReachingDefsOut[I].set(defIndex(B)); // a def kills everything else
 
   bool Changed;
   do { // fixpoint over non-def blocks
@@ -1495,21 +1565,22 @@ void ResetUpdater::compute() {
     for (auto [I, B] : llvm::enumerate(RegionOrder)) {
       if (isDef(B))
         continue;
-      unsigned Before = Out[I].count();
+      unsigned Before = ReachingDefsOut[I].count();
       for (MachineBasicBlock *P : B->predecessors())
         if (inRegion(P))
-          Out[I] |= Out[localIdx(P)];
-      if (Out[I].count() != Before)
+          ReachingDefsOut[I] |= ReachingDefsOut[getRegionIndex(P)];
+      if (ReachingDefsOut[I].count() != Before)
         Changed = true;
     }
   } while (Changed && HasBackEdge); // DAG region: one pass
 
-  for (MachineBasicBlock *Q : QueryBlocks) { // In[Q] = union of preds' Out
-    SmallBitVector In(K);
+  // ReachingDefsIn[Q] = union of the predecessors' ReachingDefsOut.
+  for (MachineBasicBlock *Q : QueryBlocks) {
+    SmallBitVector In(NumDefs);
     for (MachineBasicBlock *P : Q->predecessors())
       if (inRegion(P))
-        In |= Out[localIdx(P)];
-    QueryIn[Q] = In;
+        In |= ReachingDefsOut[getRegionIndex(P)];
+    ReachingDefsIn[Q] = In;
   }
 
   for (MachineBasicBlock *B : RegionOrder) // release shared marker array
@@ -1521,31 +1592,17 @@ bool ResetUpdater::isReachingDefZeroAtStartOf(MachineBasicBlock *BB) {
   assert(QueryBlocks.contains(BB) && "block was not registered with addQuery");
   if (!Computed)
     compute();
-  const SmallBitVector &D = QueryIn.find(BB)->second;
-  bool Zero = !D.anyCommon(NonZMask);
-  if (!Zero) {
-    SmallBitVector T = D;
-    T &= MidMask;
-    LiveMid |= T;
-    T = D;
-    T &= EndMask;
-    LiveEnd |= T;
+  const SmallBitVector &Reaching = ReachingDefsIn.find(BB)->second;
+  bool IsZero = !Reaching.anyCommon(NonZeroDefMask);
+  if (!IsZero) {
+    SmallBitVector Masked = Reaching;
+    Masked &= MidDefMask;
+    LiveMid |= Masked;
+    Masked = Reaching;
+    Masked &= EndDefMask;
+    LiveEnd |= Masked;
   }
-  return Zero;
-}
-
-SmallVector<MachineBasicBlock *> ResetUpdater::getLiveResetInMidBlocks() const {
-  SmallVector<MachineBasicBlock *> Blocks;
-  for (unsigned I : LiveMid.set_bits())
-    Blocks.push_back((Defs.begin() + I)->first);
-  return Blocks;
-}
-
-SmallVector<MachineBasicBlock *> ResetUpdater::getLiveResetAtEndBlocks() const {
-  SmallVector<MachineBasicBlock *> Blocks;
-  for (unsigned I : LiveEnd.set_bits())
-    Blocks.push_back((Defs.begin() + I)->first);
-  return Blocks;
+  return IsZero;
 }
 
 /// Helper class for rewriting control-flow instruction after translation into
