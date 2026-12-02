@@ -13,7 +13,7 @@ define i32 @sanitize_hwaddress_callee(i32 %i) sanitize_hwaddress {
   ret i32 %i
 }
 
-define i32 @sanitize_device_address_callee(i32 %i) sanitize_device_address {
+define i32 @sanitize_region_encoded_address_callee(i32 %i) sanitize_region_encoded_address {
   ret i32 %i
 }
 
@@ -53,7 +53,7 @@ define i32 @alwaysinline_sanitize_hwaddress_callee(i32 %i) alwaysinline sanitize
   ret i32 %i
 }
 
-define i32 @alwaysinline_sanitize_device_address_callee(i32 %i) alwaysinline sanitize_device_address {
+define i32 @alwaysinline_sanitize_region_encoded_address_callee(i32 %i) alwaysinline sanitize_region_encoded_address {
   ret i32 %i
 }
 
@@ -105,14 +105,14 @@ define i32 @test_no_sanitize_hwaddress(i32 %arg) {
 ; CHECK-NEXT: ret i32
 }
 
-define i32 @test_no_sanitize_device_address(i32 %arg) {
+define i32 @test_no_sanitize_region_encoded_address(i32 %arg) {
   %x1 = call i32 @noattr_callee(i32 %arg)
-  %x2 = call i32 @sanitize_device_address_callee(i32 %x1)
+  %x2 = call i32 @sanitize_region_encoded_address_callee(i32 %x1)
   %x3 = call i32 @alwaysinline_callee(i32 %x2)
-  %x4 = call i32 @alwaysinline_sanitize_device_address_callee(i32 %x3)
+  %x4 = call i32 @alwaysinline_sanitize_region_encoded_address_callee(i32 %x3)
   ret i32 %x4
-; CHECK-LABEL: @test_no_sanitize_device_address(
-; CHECK-NEXT: @sanitize_device_address_callee
+; CHECK-LABEL: @test_no_sanitize_region_encoded_address(
+; CHECK-NEXT: @sanitize_region_encoded_address_callee
 ; CHECK-NEXT: ret i32
 }
 
@@ -177,13 +177,13 @@ define i32 @test_sanitize_hwaddress(i32 %arg) sanitize_hwaddress {
 ; CHECK-NEXT: ret i32
 }
 
-define i32 @test_sanitize_device_address(i32 %arg) sanitize_device_address {
+define i32 @test_sanitize_region_encoded_address(i32 %arg) sanitize_region_encoded_address {
   %x1 = call i32 @noattr_callee(i32 %arg)
-  %x2 = call i32 @sanitize_device_address_callee(i32 %x1)
+  %x2 = call i32 @sanitize_region_encoded_address_callee(i32 %x1)
   %x3 = call i32 @alwaysinline_callee(i32 %x2)
-  %x4 = call i32 @alwaysinline_sanitize_device_address_callee(i32 %x3)
+  %x4 = call i32 @alwaysinline_sanitize_region_encoded_address_callee(i32 %x3)
   ret i32 %x4
-; CHECK-LABEL: @test_sanitize_device_address(
+; CHECK-LABEL: @test_sanitize_region_encoded_address(
 ; CHECK-NEXT: @noattr_callee
 ; CHECK-NEXT: ret i32
 }
