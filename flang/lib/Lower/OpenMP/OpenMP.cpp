@@ -4426,7 +4426,24 @@ genTargetOp(lower::AbstractConverter &converter, lower::SymMap &symTable,
     if (const semantics::Symbol *sym = object.sym())
       captureImplicitMap(*sym, /*forceAddressPreserving=*/true);
 
-  lower::pft::visitAllSymbols(eval, captureImplicitMap);
+  // A variable that appears only in the target directive's own depend clauses
+  // is not referenced in the region: the dependences are resolved on the host
+  // when the target task is created. Mapping it would allocate and copy it for
+  // nothing, and copy it back over the host's value. Depend clauses of
+  // constructs nested in the region are evaluated on the device, so they are
+  // still visited.
+  const parser::OmpClauseList *ownClauses = nullptr;
+  if (const auto *ompConstruct = eval.getIf<parser::OpenMPConstruct>())
+    ownClauses =
+        &parser::omp::GetOmpDirectiveSpecification(*ompConstruct).Clauses();
+  auto isOwnDependClause = [&](const parser::OmpClause &clause) {
+    return ownClauses &&
+           std::holds_alternative<parser::OmpClause::Depend>(clause.u) &&
+           llvm::any_of(ownClauses->v, [&](const parser::OmpClause &own) {
+             return &own == &clause;
+           });
+  };
+  lower::pft::visitAllSymbols(eval, captureImplicitMap, isOwnDependClause);
 
   auto targetOp = mlir::omp::TargetOp::create(firOpBuilder, loc, clauseOps);
 
