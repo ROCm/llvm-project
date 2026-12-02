@@ -243,7 +243,7 @@ void* AmdHsaDeviceAllocator::Allocate(uptr size, uptr alignment,
   return aa_info->ptr;
 }
 
-void AmdHsaDeviceAllocator::Deallocate(void* p) {
+void AmdHsaDeviceAllocator::Deallocate(void* p, const DevicePointerInfo& info) {
   // Deallocate does nothing after AMDGPU runtime shutdown
   if (UNLIKELY(IsRuntimeShutdown())) {
     VReport(
@@ -253,16 +253,18 @@ void AmdHsaDeviceAllocator::Deallocate(void* p) {
     return;
   }
 
-  DevicePointerInfo DevPtrInfo;
-  if (AmdHsaDeviceAllocator::GetPointerInfo(reinterpret_cast<uptr>(p),
-                                            &DevPtrInfo)) {
-    if (DevPtrInfo.type == HSA_EXT_POINTER_TYPE_HSA) {
-      UNUSED hsa_status_t status = hsa_amd.memory_pool_free(p);
-    } else if (DevPtrInfo.type == HSA_EXT_POINTER_TYPE_RESERVED_ADDR ||
-               DevPtrInfo.type == kHsaExtPointerTypeSvm) {
-      UNUSED hsa_status_t status =
-          hsa_amd.vmem_address_free(p, DevPtrInfo.map_size);
-    }
+  // info was recorded at allocation time. Re-query only if that failed.
+  DevicePointerInfo DevPtrInfo = info;
+  if (DevPtrInfo.type == HSA_EXT_POINTER_TYPE_UNKNOWN &&
+      !AmdHsaDeviceAllocator::GetPointerInfo(reinterpret_cast<uptr>(p),
+                                             &DevPtrInfo))
+    return;
+  if (DevPtrInfo.type == HSA_EXT_POINTER_TYPE_HSA) {
+    UNUSED hsa_status_t status = hsa_amd.memory_pool_free(p);
+  } else if (DevPtrInfo.type == HSA_EXT_POINTER_TYPE_RESERVED_ADDR ||
+             DevPtrInfo.type == kHsaExtPointerTypeSvm) {
+    UNUSED hsa_status_t status =
+        hsa_amd.vmem_address_free(p, DevPtrInfo.map_size);
   }
 }
 

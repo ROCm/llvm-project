@@ -29,7 +29,7 @@ class AmdHsaDeviceAllocator {
   static bool Init(bool allow_dlopen = false);
   static void* Allocate(uptr size, uptr alignment,
                         DeviceAllocationInfo* da_info);
-  static void Deallocate(void* p);
+  static void Deallocate(void* p, const DevicePointerInfo& info);
   static bool GetPointerInfo(uptr ptr, DevicePointerInfo* ptr_info);
   static uptr GetPageSize();
   static void RegisterSystemEventHandlers();
