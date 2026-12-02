@@ -16,6 +16,7 @@
 
 #  include <dlfcn.h>
 
+#  include "asan_allocator.h"
 #  include "asan_hsa_linux.h"
 #  include "asan_interceptors.h"
 #  include "asan_interceptors_memintrinsics.h"
@@ -65,11 +66,26 @@ namespace __asan {
 // once that INTERCEPTOR has been seen.
 static void ENSURE_HSA_INITED();
 
+// Once a GPU runtime attached through <sanitizer/gpu_runtime.h> (see
+// asan_gpu_runtime.cpp), ASan tracks its memory and not ROCr's: the
+// interceptors only pass a ROCr's calls through, and no ROCr is loaded for
+// them.
+#  define HSA_FORWARD_IF_GPU_RUNTIME(func, ...)                             \
+    do {                                                                    \
+      if (UNLIKELY(__sanitizer::AmdHsaDeviceAllocator::UsesGpuRuntime())) { \
+        if (!REAL(func))                                                    \
+          return HSA_STATUS_ERROR_NOT_INITIALIZED;                          \
+        return REAL(func)(__VA_ARGS__);                                     \
+      }                                                                     \
+    } while (0)
+
 INTERCEPTOR(hsa_status_t, hsa_amd_memory_pool_allocate,
             hsa_amd_memory_pool_t memory_pool, size_t size, uint32_t flags,
             void** ptr) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_memory_pool_allocate, memory_pool, size,
+                             flags, ptr);
   GET_STACK_TRACE_MALLOC;
   return asan_hsa_amd_memory_pool_allocate(memory_pool, size, flags, ptr,
                                            &stack);
@@ -78,6 +94,7 @@ INTERCEPTOR(hsa_status_t, hsa_amd_memory_pool_allocate,
 INTERCEPTOR(hsa_status_t, hsa_amd_memory_pool_free, void* ptr) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_memory_pool_free, ptr);
   GET_STACK_TRACE_FREE;
   return asan_hsa_amd_memory_pool_free(ptr, &stack);
 }
@@ -85,6 +102,7 @@ INTERCEPTOR(hsa_status_t, hsa_amd_memory_pool_free, void* ptr) {
 INTERCEPTOR(hsa_status_t, hsa_memory_free, void* ptr) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_memory_free, ptr);
   GET_STACK_TRACE_FREE;
   return asan_hsa_amd_memory_pool_free(ptr, &stack);
 }
@@ -93,6 +111,8 @@ INTERCEPTOR(hsa_status_t, hsa_amd_agents_allow_access, uint32_t num_agents,
             const hsa_agent_t* agents, const uint32_t* flags, const void* ptr) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_agents_allow_access, num_agents, agents,
+                             flags, ptr);
   GET_STACK_TRACE_FREE;
   return asan_hsa_amd_agents_allow_access(num_agents, agents, flags, ptr,
                                           &stack);
@@ -102,6 +122,7 @@ INTERCEPTOR(hsa_status_t, hsa_memory_copy, void* dst, const void* src,
             size_t size) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_memory_copy, dst, src, size);
   if (flags()->replace_intrin) {
     if (dst != src) {
       CHECK_RANGES_OVERLAP("hsa_memory_copy", dst, size, src, size);
@@ -118,6 +139,9 @@ INTERCEPTOR(hsa_status_t, hsa_amd_memory_async_copy, void* dst,
             const hsa_signal_t* dep_signals, hsa_signal_t completion_signal) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_memory_async_copy, dst, dst_agent, src,
+                             src_agent, size, num_dep_signals, dep_signals,
+                             completion_signal);
   if (flags()->replace_intrin) {
     if (dst != src) {
       CHECK_RANGES_OVERLAP("hsa_amd_memory_async_copy", dst, size, src, size);
@@ -137,6 +161,10 @@ INTERCEPTOR(hsa_status_t, hsa_amd_memory_async_copy_on_engine, void* dst,
             hsa_amd_sdma_engine_id_t engine_id, bool force_copy_on_sdma) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_memory_async_copy_on_engine, dst,
+                             dst_agent, src, src_agent, size, num_dep_signals,
+                             dep_signals, completion_signal, engine_id,
+                             force_copy_on_sdma);
   if (flags()->replace_intrin) {
     if (dst != src) {
       CHECK_RANGES_OVERLAP("hsa_amd_memory_async_copy_on_engine", dst, size,
@@ -154,6 +182,7 @@ INTERCEPTOR(hsa_status_t, hsa_amd_ipc_memory_create, void* ptr, size_t len,
             hsa_amd_ipc_memory_t* handle) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_ipc_memory_create, ptr, len, handle);
   return asan_hsa_amd_ipc_memory_create(ptr, len, handle);
 }
 
@@ -162,6 +191,8 @@ INTERCEPTOR(hsa_status_t, hsa_amd_ipc_memory_attach,
             const hsa_agent_t* mapping_agents, void** mapped_ptr) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_ipc_memory_attach, handle, len, num_agents,
+                             mapping_agents, mapped_ptr);
   return asan_hsa_amd_ipc_memory_attach(handle, len, num_agents, mapping_agents,
                                         mapped_ptr);
 }
@@ -169,6 +200,7 @@ INTERCEPTOR(hsa_status_t, hsa_amd_ipc_memory_attach,
 INTERCEPTOR(hsa_status_t, hsa_amd_ipc_memory_detach, void* mapped_ptr) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_ipc_memory_detach, mapped_ptr);
   return asan_hsa_amd_ipc_memory_detach(mapped_ptr);
 }
 
@@ -176,6 +208,8 @@ INTERCEPTOR(hsa_status_t, hsa_amd_vmem_address_reserve_align, void** ptr,
             size_t size, uint64_t address, uint64_t alignment, uint64_t flags) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_vmem_address_reserve_align, ptr, size,
+                             address, alignment, flags);
   GET_STACK_TRACE_MALLOC;
   return asan_hsa_amd_vmem_address_reserve_align(ptr, size, address, alignment,
                                                  flags, &stack);
@@ -184,6 +218,7 @@ INTERCEPTOR(hsa_status_t, hsa_amd_vmem_address_reserve_align, void** ptr,
 INTERCEPTOR(hsa_status_t, hsa_amd_vmem_address_free, void* ptr, size_t size) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_vmem_address_free, ptr, size);
   GET_STACK_TRACE_FREE;
   return asan_hsa_amd_vmem_address_free(ptr, size, &stack);
 }
@@ -193,6 +228,8 @@ INTERCEPTOR(hsa_status_t, hsa_amd_pointer_info, const void* ptr,
             uint32_t* num_agents_accessible, hsa_agent_t** accessible) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_amd_pointer_info, ptr, info, alloc,
+                             num_agents_accessible, accessible);
   return asan_hsa_amd_pointer_info(ptr, info, alloc, num_agents_accessible,
                                    accessible);
 }
@@ -200,6 +237,7 @@ INTERCEPTOR(hsa_status_t, hsa_amd_pointer_info, const void* ptr,
 INTERCEPTOR(hsa_status_t, hsa_init) {
   AsanInitFromRtl();
   ENSURE_HSA_INITED();
+  HSA_FORWARD_IF_GPU_RUNTIME(hsa_init, );
   return asan_hsa_init();
 }
 
@@ -210,7 +248,9 @@ static StaticSpinMutex hsa_reals_mu;
 // the ASan runtime is in the global scope. Bind such REAL() slots from the
 // loaded ROCr handle instead.
 static void BindHSARealsFromRuntime() {
-  void* handle = __sanitizer::GetHsaRuntimeHandle();
+  // With a GPU runtime attached only a ROCr that is already loaded is bound.
+  void* handle = __sanitizer::GetHsaRuntimeHandle(
+      !__sanitizer::AmdHsaDeviceAllocator::UsesGpuRuntime());
   if (!handle)
     return;
 #  define BIND_HSA_REAL(name) \

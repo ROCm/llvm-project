@@ -112,6 +112,8 @@ int hipMemcpyAvailable();
 int memcpyDeviceToHost(void *Dst, const void *Src, size_t Size);
 int processDeviceOffloadPrf(void *DeviceOffloadPrf, const char *Target,
                             const ::OffloadSectionShadowGroup *Sections);
+// gcnArchName of HIP device DeviceId, "amdgpu" if unknown.
+const char *deviceArchName(int DeviceId);
 
 #if defined(__linux__)
 // Implemented in InstrProfilingPlatformROCmHSA.cpp.
@@ -121,11 +123,13 @@ int processDeviceOffloadPrf(void *DeviceOffloadPrf, const char *Target,
 void profRecordDrainedBounds(const void *Data, const void *Counters,
                              const void *Names);
 
-// True when the HSA loader can enumerate resident device images.
+// True when the HSA loader, or a GPU runtime attached through
+// <sanitizer/gpu_runtime.h>, can enumerate resident device images.
 int hsaRuntimeAvailable(void);
 
-// Walk every GPU agent's loaded executables via HSA and drain each
-// __llvm_profile_sections table the host-shadow pass did not already handle.
+// Walk every GPU agent's loaded executables via HSA (or the attached GPU
+// runtime's code objects) and drain each __llvm_profile_sections table the
+// host-shadow pass did not already handle.
 int drainDevicesViaHsa(void);
 #endif
 

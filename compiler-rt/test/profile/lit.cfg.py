@@ -204,3 +204,16 @@ if config.target_os in ("AIX", "Darwin", "Linux"):
     config.available_features.add("continuous-mode")
 
 config.suffixes.append(".hip")
+
+# clang_rt.profile_rocm, linked explicitly by host-only tests of its
+# <sanitizer/gpu_runtime.h> interface.
+if config.target_os == "Linux":
+    for name in (
+        "libclang_rt.profile_rocm.a",
+        "libclang_rt.profile_rocm%s.a" % config.target_suffix,
+    ):
+        path = os.path.join(config.compiler_rt_libdir, name)
+        if os.path.exists(path):
+            config.available_features.add("profile-rocm")
+            config.substitutions.append(("%profile_rocm_lib", path))
+            break

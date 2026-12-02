@@ -96,9 +96,14 @@ if ubsan_lit_test_mode in ["AddressSanitizer", "MemorySanitizer", "ThreadSanitiz
     if config.target_os == "NetBSD":
         config.substitutions.insert(0, ("%run", config.netbsd_noaslr_prefix))
 
-# The host offloading runtime is optional, see lib/ubsan/offload.
-if os.path.exists(
-    os.path.join(config.compiler_rt_libdir, "libclang_rt.ubsan_offload.a")
+# The host offloading runtime is optional, see lib/ubsan/offload. Without a
+# per-target runtime directory its name carries the architecture.
+if any(
+    os.path.exists(os.path.join(config.compiler_rt_libdir, name))
+    for name in (
+        "libclang_rt.ubsan_offload.a",
+        "libclang_rt.ubsan_offload%s.a" % config.target_suffix,
+    )
 ):
     config.available_features.add("ubsan-offload")
 

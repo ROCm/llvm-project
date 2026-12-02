@@ -366,6 +366,10 @@ static const char *getDeviceArchName(int DeviceId) {
   return DeviceArchNames[DeviceId];
 }
 
+const char *__prof_rocm::deviceArchName(int DeviceId) {
+  return getDeviceArchName(DeviceId);
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Dynamic module tracking                                                   */
 /* -------------------------------------------------------------------------- */

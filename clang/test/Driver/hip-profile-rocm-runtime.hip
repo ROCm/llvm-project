@@ -17,6 +17,9 @@
 // HIP-PGO: "{{.*}}libclang_rt.profile_rocm.a"
 // The constructor-only hipModuleLoad* interceptor object is force-linked.
 // HIP-PGO: "-u" "__llvm_profile_offload_register_dynamic_module"
+// The GPU runtime attach function is kept and exported for dlsym.
+// HIP-PGO-SAME: "-u" "__llvm_profile_gpu_attach"
+// HIP-PGO-SAME: "--export-dynamic-symbol=__llvm_profile_gpu_attach"
 // HIP-PGO: "{{.*}}libclang_rt.profile.a"
 
 // Without profiling, the ROCm device-profile runtime is not linked.

@@ -16,6 +16,7 @@
 
 #include "sanitizer_atomic.h"
 #include "sanitizer_common.h"
+#include "sanitizer_gpu_runtime.h"
 #include "sanitizer_mutex.h"
 #include "sanitizer_offload_hsa.h"
 #include "sanitizer_symbolizer.h"
@@ -24,6 +25,10 @@ namespace __sanitizer {
 
 struct OffloadRpc;
 
+// The GPU is reached either through HSA, resolved from ROCr (Init/Shutdown,
+// driven by the HSA interceptors), or through a GPU runtime attached with
+// <sanitizer/gpu_runtime.h> (AttachGpuRuntime and the code-object events). A
+// process uses one of them at a time.
 class Offload {
  public:
   static Offload& Get();
@@ -31,6 +36,27 @@ class Offload {
   bool Init();
   void Shutdown();
   bool Ready() const;
+
+  // A GPU runtime attaches; Tool is the caller's event callback. Returns
+  // __GPU_OK, or non-zero to decline (HSA path active, already attached, bad
+  // struct, or the HIP functions are missing).
+  int AttachGpuRuntime(__gpu_attach* A, GpuRuntime::ToolFn Tool);
+  // __GPU_EVENT_SHUTDOWN: stop the report server and forget the runtime.
+  void DetachGpuRuntime();
+  // True while a GPU runtime is attached; the HSA interceptors then forward.
+  bool UsesGpuRuntime() const { return Gpu.Attached(); }
+  // __GPU_EVENT_CODE_OBJECT_LOAD and __GPU_EVENT_CODE_OBJECT_UNLOAD.
+  void CodeObjectLoaded(const __gpu_code_object& Co);
+  void CodeObjectUnloaded(const __gpu_code_object& Co);
+
+  // The server thread's wake-up: an HSA interrupt signal, or a doorbell of
+  // the attached GPU runtime. Value, Mailbox and Event fill rpc::Doorbell.
+  struct Doorbell {
+    u64 Handle;
+    u64* Value;
+    u64* Mailbox;
+    u32 Event;
+  };
 
   const void* HostPointer(uptr DeviceAddr);
 
@@ -165,12 +191,31 @@ class Offload {
   void WaitSignal(hsa_signal_t Sig);
   void StoreSignal(hsa_signal_t Sig);
 
+  bool CreateDoorbell(Doorbell* Out);
+  // Returns when the device rang (or may have), or at a timeout.
+  void WaitDoorbell(const Doorbell& D);
+  // Wakes a thread in WaitDoorbell, if the backend can.
+  void RingDoorbell(const Doorbell& D);
+  void DestroyDoorbell(const Doorbell& D);
+
+  // GPU runtime backend: device D (HIP ordinal) parameters, host memory
+  // visible to every GPU, and symbol lookup in a code object.
+  bool GpuDevice(int D, u32* Lanes, u32* MaxWaves);
+  bool AllocHost(uptr Bytes, void** Out);
+  bool FindSymbol(u64 CodeObject, const char* Name, u64* Addr, u64* Bytes);
+
   void FlushDevice(Device& D, hsa_signal_t Done);
   void Await(hsa_signal_t Done);
 
-  void TrackImage(uptr LoadBase, uptr LoadSize, const void* Storage,
-                  uptr StorageSize);
-  void UntrackImage(uptr LoadBase);
+  // Key identifies the image for UntrackImage: the load base with HSA, the
+  // code-object handle with a GPU runtime. HostSegment is the host copy of
+  // the segment loaded at SegmentBase, when the runtime provides it.
+  void TrackImage(u64 Key, uptr LoadBase, uptr LoadSize, const void* Storage,
+                  uptr StorageSize, uptr SegmentBase = 0,
+                  const void* HostSegment = nullptr);
+  void UntrackImage(u64 Key);
+  // Host address of DeviceAddr through the tracked images' host segments.
+  const void* ImageHostPointer(uptr DeviceAddr);
   bool ExecutableInfo(hsa_loaded_code_object_t Obj,
                       hsa_ven_amd_loader_loaded_code_object_info_t Attr,
                       u64* Out);
@@ -195,6 +240,14 @@ class Offload {
   uptr Refs{};
   atomic_uint8_t Active{};
   LoaderApi Loader{};
+
+  // GPU runtime backend: the runtime and the public HIP calls it does not
+  // cover, resolved with dlsym (no link-time HIP dependency).
+  GpuRuntime Gpu{};
+  struct HipApi {
+    int (*DeviceGetAttribute)(int* Value, int Attr, int Device);
+    int (*HostMalloc)(void** Ptr, uptr Size, unsigned Flags);
+  } Hip{};
 };
 
 void WarnIfHsaNotInterposed();

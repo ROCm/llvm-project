@@ -162,6 +162,7 @@ set(SANITIZER_IMPL_HEADERS
   sanitizer_flat_map.h
   sanitizer_fuchsia.h
   sanitizer_getauxval.h
+  sanitizer_gpu_runtime.h
   sanitizer_hash.h
   sanitizer_interceptors_ioctl_netbsd.inc
   sanitizer_interface_internal.h
@@ -239,6 +240,7 @@ if(MSVC)
 endif()
 
 include_directories(..)
+include_directories(../../include)
 
 set(SANITIZER_COMMON_DEFINITIONS
   HAVE_RPC_XDR_H=${HAVE_RPC_XDR_H})

@@ -108,6 +108,10 @@ class DeviceCombinedAllocator {
     return base_.PointerIsMine(p) || device_.PointerIsMine(p);
   }
 
+  bool DevicePointerIsMine(const void* p) const {
+    return device_.PointerIsMine(p);
+  }
+
   bool FromPrimary(const void* p) const { return base_.FromPrimary(p); }
 
   void* GetMetaData(const void* p) {

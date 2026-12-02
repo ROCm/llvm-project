@@ -195,6 +195,9 @@ INTERFACE_FUNCTION(__sanitizer_unaligned_store64)
 INTERFACE_FUNCTION(__asan_update_allocation_context)
 INTERFACE_FUNCTION(__asan_report_nonself_error)
 INTERFACE_FUNCTION(__asan_report_nonself_leak)
+#if SANITIZER_AMDHSA
+INTERFACE_FUNCTION(__asan_gpu_attach)
+#endif
 INTERFACE_WEAK_FUNCTION(__asan_default_options)
 INTERFACE_WEAK_FUNCTION(__asan_default_suppressions)
 INTERFACE_WEAK_FUNCTION(__asan_on_error)

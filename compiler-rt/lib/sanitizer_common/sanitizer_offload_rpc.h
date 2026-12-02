@@ -15,6 +15,9 @@ namespace __sanitizer {
 
 struct OffloadRpc {
   static void Start(Offload& O, hsa_executable_t Exec);
+  // GPU runtime: plants the client through the code object's host segment
+  // during its CODE_OBJECT_LOAD event.
+  static void StartCodeObject(Offload& O, const __gpu_code_object& Co);
   static void Stop(Offload& O);
 
  private:
