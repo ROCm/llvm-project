@@ -133,8 +133,8 @@ public:
     return Sanitizers.has(SanitizerKind::NumericalStability);
   }
   bool needsRtsanRt() const { return Sanitizers.has(SanitizerKind::Realtime); }
-  bool needsDasanRt() const {
-    return Sanitizers.has(SanitizerKind::DeviceAddress);
+  bool needsReasanRt() const {
+    return Sanitizers.has(SanitizerKind::RegionEncodedAddress);
   }
 
   bool hasMemTag() const {

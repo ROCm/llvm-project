@@ -2758,8 +2758,8 @@ fn -> other_fn -> other_fn ; fn is norecurse
     (dynamic address safety analysis based on tagged pointers) are enabled for
     this function.
 
-`sanitize_device_address`
-:   This attribute indicates that DeviceAddressSanitizer checks
+`sanitize_region_encoded_address`
+:   This attribute indicates that RegionEncodedAddressSanitizer checks
     (dynamic address safety analysis for memory accessed by offloading
     devices) are enabled for this function.
 
