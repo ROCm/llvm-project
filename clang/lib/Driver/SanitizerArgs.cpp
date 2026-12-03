@@ -787,7 +787,7 @@ SanitizerArgs::SanitizerArgs(const ToolChain &TC,
                          SanitizerKind::Type),
       // TODO: Need to split the runtime to support this.
       std::make_pair(
-          SanitizerKind::DeviceAddress,
+          SanitizerKind::RegionEncodedAddress,
           SanitizerKind::Address | SanitizerKind::Thread |
               SanitizerKind::Memory | SanitizerKind::Type |
               SanitizerKind::Realtime | SanitizerKind::Undefined |

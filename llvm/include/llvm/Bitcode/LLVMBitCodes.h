@@ -855,7 +855,8 @@ enum AttributeKindCodes {
   ATTR_KIND_NOFREEOBJ = 110,
   ATTR_KIND_SANITIZE_CONCURRENCY = 111,
   ATTR_KIND_LIKELY_MODULE_LOCAL = 112,
-  ATTR_KIND_SANITIZE_DEVICE_ADDRESS = 113,
+  ATTR_KIND_ALWAYS_UNIFORM = 113,
+  ATTR_KIND_SANITIZE_REGION_ENCODED_ADDRESS = 114,
 
   // TODO: Get rid of this.
   // There really shouldn't be incompatible bitcode changes specific to AMD

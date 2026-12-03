@@ -1431,7 +1431,7 @@ SanitizerMask AMDGPUToolChain::getSupportedSanitizers(
 
   // The device sanitizer is supported on all HSA devices.
   if (getTriple().isAMDGCN())
-    SupportedMask |= SanitizerKind::DeviceAddress;
+    SupportedMask |= SanitizerKind::RegionEncodedAddress;
 
   return SupportedMask;
 }

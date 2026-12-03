@@ -2570,8 +2570,8 @@ define void @denormal_fpenv__preservesign_preservesign_float_dynamic_dynamic() d
 declare void @f.sanitize_concurrency() sanitize_concurrency
 ; CHECK: declare void @f.sanitize_concurrency() #87
 
-declare void @f.sanitize_device_address() sanitize_device_address
-; CHECK: declare void @f.sanitize_device_address() #88
+declare void @f.sanitize_region_encoded_address() sanitize_region_encoded_address
+; CHECK: declare void @f.sanitize_region_encoded_address() #88
 
 ; CHECK: attributes #0 = { alignstack=4 }
 ; CHECK: attributes #1 = { alignstack=8 }
@@ -2661,7 +2661,7 @@ declare void @f.sanitize_device_address() sanitize_device_address
 ; CHECK: attributes #85 = { denormal_fpenv(float: dynamic) }
 ; CHECK: attributes #86 = { denormal_fpenv(preservesign, float: dynamic) }
 ; CHECK: attributes #87 = { sanitize_concurrency }
-; CHECK: attributes #88 = { sanitize_device_address }
+; CHECK: attributes #88 = { sanitize_region_encoded_address }
 ; CHECK: attributes #89 = { builtin }
 
 ;; Metadata

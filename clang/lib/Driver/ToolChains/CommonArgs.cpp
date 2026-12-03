@@ -1829,9 +1829,9 @@ static bool hostNeedsCsanOffloadRt(Compilation &C, const ToolChain &HostTC) {
       C, HostTC, [](const SanitizerArgs &S) { return S.needsCsanRt(); });
 }
 
-static bool hostNeedsDasanRt(Compilation &C, const ToolChain &HostTC) {
+static bool hostNeedsReasanRt(Compilation &C, const ToolChain &HostTC) {
   return hostNeedsOffloadRt(
-      C, HostTC, [](const SanitizerArgs &S) { return S.needsDasanRt(); });
+      C, HostTC, [](const SanitizerArgs &S) { return S.needsReasanRt(); });
 }
 
 static void
@@ -1848,7 +1848,8 @@ collectSanitizerRuntimes(Compilation &C, const ToolChain &TC,
   const bool NeedsCsanOffloadRt = hostNeedsCsanOffloadRt(C, TC);
   const bool NeedsUbsanRt = SanArgs.needsUbsanRt() || NeedsUbsanOffloadRt;
   const bool NeedsCsanRt = SanArgs.needsCsanRt() || NeedsCsanOffloadRt;
-  const bool NeedsDasanRt = SanArgs.needsDasanRt() || hostNeedsDasanRt(C, TC);
+  const bool NeedsReasanRt =
+      SanArgs.needsReasanRt() || hostNeedsReasanRt(C, TC);
   // Collect shared runtimes.
   if (SanArgs.needsSharedRt()) {
     if (SanArgs.needsAsanRt()) {
@@ -1869,8 +1870,8 @@ collectSanitizerRuntimes(Compilation &C, const ToolChain &TC,
       else
         SharedRuntimes.push_back("ubsan_standalone");
     }
-    if (NeedsDasanRt && !TC.getTriple().isGPU())
-      SharedRuntimes.push_back("dasan");
+    if (NeedsReasanRt && !TC.getTriple().isGPU())
+      SharedRuntimes.push_back("reasan");
     if (SanArgs.needsScudoRt()) {
       SharedRuntimes.push_back("scudo_standalone");
     }
@@ -1914,9 +1915,9 @@ collectSanitizerRuntimes(Compilation &C, const ToolChain &TC,
   }
   if (NeedsCsanOffloadRt && !Args.hasArg(options::OPT_shared))
     HelperStaticRuntimes.push_back("csan_offload-preinit");
-  if (NeedsDasanRt && !TC.getTriple().isGPU() &&
+  if (NeedsReasanRt && !TC.getTriple().isGPU() &&
       !Args.hasArg(options::OPT_shared))
-    HelperStaticRuntimes.push_back("dasan-preinit");
+    HelperStaticRuntimes.push_back("reasan-preinit");
 
   // Collect static runtimes.
   if (Args.hasArg(options::OPT_shared)) {
@@ -1983,8 +1984,8 @@ collectSanitizerRuntimes(Compilation &C, const ToolChain &TC,
   }
   if (!SanArgs.needsSharedRt() && SanArgs.needsTysanRt())
     StaticRuntimes.push_back("tysan");
-  if (NeedsDasanRt && (!SanArgs.needsSharedRt() || TC.getTriple().isGPU()))
-    StaticRuntimes.push_back("dasan");
+  if (NeedsReasanRt && (!SanArgs.needsSharedRt() || TC.getTriple().isGPU()))
+    StaticRuntimes.push_back("reasan");
   if (!SanArgs.needsSharedRt() && NeedsUbsanRt) {
     if (SanArgs.requiresMinimalRuntime()) {
       StaticRuntimes.push_back("ubsan_minimal");

@@ -447,7 +447,7 @@ static bool suppressSpeculativeLoadForSanitizers(const Instruction &CtxI) {
          // Speculative load may load data from dirty regions.
          F.hasFnAttribute(Attribute::SanitizeAddress) ||
          F.hasFnAttribute(Attribute::SanitizeHWAddress) ||
-         F.hasFnAttribute(Attribute::SanitizeDeviceAddress);
+         F.hasFnAttribute(Attribute::SanitizeRegionEncodedAddress);
 }
 
 bool llvm::mustSuppressSpeculation(const LoadInst &LI) {
