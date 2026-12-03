@@ -163,7 +163,9 @@ void GCNRematStrategy::RematCandidate::init(const RematRegions &RF,
   // In a region whose RP peak is known, the rematerialization saves the
   // register at the peak only if the register is live there before the
   // rematerialization and dead there after it. In the defining region, the
-  // original register stays when it has users there. In a using region, the
+  // original register stays when it has users there. Otherwise its definition
+  // is deleted, which also saves the register at a peak at the definition. In
+  // a using region, the
   // rematerialized register lives from the first to the last use in the
   // region, and the original register is live at the peak before the
   // rematerialization unless all uses are before the peak and the register is
@@ -175,21 +177,19 @@ void GCNRematStrategy::RematCandidate::init(const RematRegions &RF,
     if (!Peak.isValid())
       continue;
     bool NoSaveAtPeak = false;
-    auto RegionUsers = Reg.Uses.find(I);
     if (I == Reg.DefRegion) {
-      NoSaveAtPeak = !(LIS.getInstructionIndex(*Reg.getLastDef()) < Peak);
-      if (RegionUsers != Reg.Uses.end()) {
-        NoSaveAtPeak |= any_of(RegionUsers->second, [&](MachineInstr *MI) {
-          return !(LIS.getInstructionIndex(*MI) < Peak);
-        });
+      const SlotIndex LastDef = LIS.getInstructionIndex(*Reg.getLastDef());
+      if (!Reg.Uses.contains(I)) {
+        NoSaveAtPeak = LastDef > Peak;
+      } else {
+        NoSaveAtPeak = LastDef >= Peak ||
+                       LIS.getInstructionIndex(
+                           *Reg.getRegionUseBounds(I, LIS).second) >= Peak;
       }
-    } else if (RegionUsers != Reg.Uses.end()) {
-      bool UseAtOrBefore = false, UseAtOrAfter = false;
-      for (MachineInstr *MI : RegionUsers->second) {
-        SlotIndex UseIdx = LIS.getInstructionIndex(*MI);
-        UseAtOrBefore |= !(Peak < UseIdx);
-        UseAtOrAfter |= !(UseIdx < Peak);
-      }
+    } else if (auto [FirstUse, LastUse] = Reg.getRegionUseBounds(I, LIS);
+               FirstUse) {
+      const bool UseAtOrBefore = LIS.getInstructionIndex(*FirstUse) <= Peak;
+      const bool UseAtOrAfter = LIS.getInstructionIndex(*LastUse) >= Peak;
       NoSaveAtPeak = UseAtOrBefore && (UseAtOrAfter || !LiveOut[I]);
     }
     if (NoSaveAtPeak)
