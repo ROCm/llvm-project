@@ -7,7 +7,17 @@ define float @test_canonicalize_amdgcn_tanh_f32(float %a) {
 ; GCN:       ; %bb.0:
 ; GCN-NEXT:    s_wait_loadcnt_dscnt 0x0
 ; GCN-NEXT:    s_wait_kmcnt 0x0
-; GCN-NEXT:    v_tanh_f32_e32 v0, v0
+; GCN-NEXT:    v_tanh_f32_e32 v1, v0
+; GCN-NEXT:    v_tanh_f32_e32 v1, v0
+; GCN-NEXT:    v_tanh_f32_e32 v1, v0
+; GCN-NEXT:    v_tanh_f32_e32 v1, v0
+; GCN-NEXT:    v_nop
+; GCN-NEXT:    v_nop
+; GCN-NEXT:    v_nop
+; GCN-NEXT:    v_nop
+; GCN-NEXT:    v_nop
+; GCN-NEXT:    s_delay_alu instid0(TRANS32_DEP_1)
+; GCN-NEXT:    v_mov_b32_e32 v0, v1
 ; GCN-NEXT:    s_set_pc_i64 s[30:31]
   %tanh = call float @llvm.amdgcn.tanh.f32(float %a)
   %canonicalized = call float @llvm.canonicalize.f32(float %tanh)
@@ -19,20 +29,37 @@ define bfloat @test_canonicalize_amdgcn_tanh_bf16(bfloat %a) {
 ; FAKE16:       ; %bb.0:
 ; FAKE16-NEXT:    s_wait_loadcnt_dscnt 0x0
 ; FAKE16-NEXT:    s_wait_kmcnt 0x0
-; FAKE16-NEXT:    v_tanh_bf16_e32 v0, v0
-; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    v_tanh_bf16_e32 v1, v0
 ; FAKE16-NEXT:    s_wait_alu depctr_va_vdst(0)
-; FAKE16-NEXT:    v_pk_mul_bf16 v0, 1.0, v0 op_sel_hi:[0,1]
+; FAKE16-NEXT:    v_tanh_bf16_e32 v1, v0
+; FAKE16-NEXT:    s_wait_alu depctr_va_vdst(0)
+; FAKE16-NEXT:    v_tanh_bf16_e32 v1, v0
+; FAKE16-NEXT:    s_wait_alu depctr_va_vdst(0)
+; FAKE16-NEXT:    v_tanh_bf16_e32 v1, v0
+; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    s_delay_alu instid0(TRANS32_DEP_1)
+; FAKE16-NEXT:    v_pk_mul_bf16 v0, 1.0, v1 op_sel_hi:[0,1]
 ; FAKE16-NEXT:    s_set_pc_i64 s[30:31]
 ;
 ; REAL16-LABEL: test_canonicalize_amdgcn_tanh_bf16:
 ; REAL16:       ; %bb.0:
 ; REAL16-NEXT:    s_wait_loadcnt_dscnt 0x0
 ; REAL16-NEXT:    s_wait_kmcnt 0x0
-; REAL16-NEXT:    v_tanh_bf16_e32 v0.l, v0.l
+; REAL16-NEXT:    v_tanh_bf16_e32 v1.l, v0.l
+; REAL16-NEXT:    v_tanh_bf16_e32 v1.l, v0.l
+; REAL16-NEXT:    v_tanh_bf16_e32 v1.l, v0.l
+; REAL16-NEXT:    v_tanh_bf16_e32 v1.l, v0.l
+; REAL16-NEXT:    v_nop
+; REAL16-NEXT:    v_nop
+; REAL16-NEXT:    v_nop
+; REAL16-NEXT:    v_nop
 ; REAL16-NEXT:    v_nop
 ; REAL16-NEXT:    s_delay_alu instid0(TRANS32_DEP_1)
-; REAL16-NEXT:    v_pk_mul_bf16 v0, 1.0, v0 op_sel_hi:[0,1]
+; REAL16-NEXT:    v_pk_mul_bf16 v0, 1.0, v1 op_sel_hi:[0,1]
 ; REAL16-NEXT:    s_set_pc_i64 s[30:31]
   %tanh = call bfloat @llvm.amdgcn.tanh.bf16(bfloat %a)
   %canonicalized = call bfloat @llvm.canonicalize.bf16(bfloat %tanh)
@@ -44,14 +71,37 @@ define half @test_canonicalize_amdgcn_tanh_f16(half %a) {
 ; FAKE16:       ; %bb.0:
 ; FAKE16-NEXT:    s_wait_loadcnt_dscnt 0x0
 ; FAKE16-NEXT:    s_wait_kmcnt 0x0
-; FAKE16-NEXT:    v_tanh_f16_e32 v0, v0
+; FAKE16-NEXT:    v_tanh_f16_e32 v1, v0
+; FAKE16-NEXT:    s_wait_alu depctr_va_vdst(0)
+; FAKE16-NEXT:    v_tanh_f16_e32 v1, v0
+; FAKE16-NEXT:    s_wait_alu depctr_va_vdst(0)
+; FAKE16-NEXT:    v_tanh_f16_e32 v1, v0
+; FAKE16-NEXT:    s_wait_alu depctr_va_vdst(0)
+; FAKE16-NEXT:    v_tanh_f16_e32 v1, v0
+; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    v_nop
+; FAKE16-NEXT:    s_delay_alu instid0(TRANS32_DEP_1)
+; FAKE16-NEXT:    v_mov_b32_e32 v0, v1
 ; FAKE16-NEXT:    s_set_pc_i64 s[30:31]
 ;
 ; REAL16-LABEL: test_canonicalize_amdgcn_tanh_f16:
 ; REAL16:       ; %bb.0:
 ; REAL16-NEXT:    s_wait_loadcnt_dscnt 0x0
 ; REAL16-NEXT:    s_wait_kmcnt 0x0
-; REAL16-NEXT:    v_tanh_f16_e32 v0.l, v0.l
+; REAL16-NEXT:    v_mov_b16_e32 v0.h, v0.l
+; REAL16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
+; REAL16-NEXT:    v_tanh_f16_e32 v0.l, v0.h
+; REAL16-NEXT:    v_tanh_f16_e32 v0.l, v0.h
+; REAL16-NEXT:    v_tanh_f16_e32 v0.l, v0.h
+; REAL16-NEXT:    v_tanh_f16_e32 v0.l, v0.h
+; REAL16-NEXT:    v_nop
+; REAL16-NEXT:    v_nop
+; REAL16-NEXT:    v_nop
+; REAL16-NEXT:    v_nop
+; REAL16-NEXT:    v_nop
 ; REAL16-NEXT:    s_set_pc_i64 s[30:31]
   %tanh = call half @llvm.amdgcn.tanh.f16(half %a)
   %canonicalized = call half @llvm.canonicalize.f16(half %tanh)
