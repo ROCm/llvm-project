@@ -1290,7 +1290,7 @@ void CGOpenMPRuntimeGPU::emitGenericVarsProlog(CodeGenFunction &CGF,
 
     // Cast the void pointer and get the address of the globalized variable.
     llvm::Value *CastedVoidPtr = Bld.CreatePointerBitCastOrAddrSpaceCast(
-        VoidPtr, Bld.getPtrTy(0), VD->getName() + "_on_stack");
+        VoidPtr, CGF.DefaultPtrTy, VD->getName() + "_on_stack");
     LValue VarAddr =
         CGF.MakeNaturalAlignPointeeRawAddrLValue(CastedVoidPtr, VarTy);
     Rec.second.PrivateAddr = VarAddr.getAddress();
@@ -2631,13 +2631,13 @@ static OffloadArch getOffloadArch(const CodeGenModule &CGM) {
 }
 
 bool CGOpenMPRuntimeGPU::needsHintsForFastFPAtomics() {
-  return strncmp(OffloadArchToString(getOffloadArch(CGM)), "gfx90a", strlen("gfx90a")) == 0;
+  return OffloadArchToString(getOffloadArch(CGM)).starts_with("gfx90a");
 }
 
 bool CGOpenMPRuntimeGPU::supportFastFPAtomics() {
   OffloadArch Arch = getOffloadArch(CGM);
-  return strncmp(OffloadArchToString(Arch), "gfx90a", strlen("gfx90a")) == 0 ||
-         strncmp(OffloadArchToString(Arch), "gfx942", strlen("gfx942")) == 0;
+  return OffloadArchToString(Arch).starts_with("gfx90a") ||
+         OffloadArchToString(Arch).starts_with("gfx942");
 }
 
 std::pair<bool, RValue>
