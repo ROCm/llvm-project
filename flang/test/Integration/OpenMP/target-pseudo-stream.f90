@@ -8,10 +8,12 @@
 
 ! Target constructs issued on pseudo-streams (-fopenmp-pseudo-streams): a
 ! 'nowait' target or standalone target data construct whose only dependence is
-! depend(inout|out: x), for a local or SAVE variable x (or an element of a
-! local array x) that every use names that way (or in 'taskwait depend'), is issued with __tgt_target_kernel_stream
-! or __tgt_target_data_*_stream_mapper and no target task. Anything else keeps
-! the task.
+! depend(inout|out: x) is issued with __tgt_target_kernel_stream or
+! __tgt_target_data_*_stream_mapper and no target task, if x is a local or
+! SAVE variable (or an element of a local array) that every use names that way
+! (or in 'taskwait depend'), or if its work is complete before the subprogram
+! returns or could create another task depending on x. Anything else keeps the
+! task.
 
 ! RUN: %flang_fc1 -emit-llvm -fopenmp -fopenmp-version=52 \
 ! RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-pseudo-streams %s -o - \
@@ -65,6 +67,8 @@ subroutine host_task(a, n)
   !$omp taskwait
 end subroutine
 
+! A dummy argument can be named by the caller, and the work is still pending
+! when this returns.
 ! CHECK-LABEL: define void @dummy_arg_(
 ! CHECK-NOT: __tgt_target_kernel_stream
 ! CHECK: call ptr @__kmpc_omp_target_task_alloc(
@@ -112,6 +116,45 @@ subroutine element_used(a, n)
   do i = 1, n
     a(i) = a(i) + 1
   end do
+end subroutine
+
+! A variable that other code can name, and that the regions use: the work is
+! complete before the subroutine returns, and nothing before that can create a
+! task depending on it. Tasks the caller created are waited for first.
+! CHECK-LABEL: define void @shared_key_(
+! ON-NOT: __kmpc_omp_target_task_alloc
+! ON: %[[E:.*]] = getelementptr {{.*}}double, ptr %0, i64 %{{.*}}
+! ON: call void @__kmpc_omp_taskwait_deps_51(
+! ON: call i32 @__tgt_target_kernel_stream({{.*}}, ptr %[[E]])
+! ON: call i32 @__kmpc_omp_taskwait(
+! OFF-NOT: __tgt_target_kernel_stream
+! OFF: call ptr @__kmpc_omp_target_task_alloc(
+subroutine shared_key(a, n, nb)
+  integer :: n, nb, i, jb
+  real(8) :: a(n, nb)
+  do jb = 1, nb
+    !$omp target teams loop nowait depend(inout: a(1, jb))
+    do i = 1, n
+      a(i, jb) = a(i, jb) + 1
+    end do
+  end do
+  !$omp taskwait
+  call ext(a)
+end subroutine
+
+! Not with a call before the work is complete: it could create such a task.
+! CHECK-LABEL: define void @shared_key_call_(
+! CHECK-NOT: __tgt_target_kernel_stream
+! CHECK: call ptr @__kmpc_omp_target_task_alloc(
+subroutine shared_key_call(a, n)
+  integer :: n, i
+  real(8) :: a(n)
+  !$omp target teams loop nowait depend(inout: a(1))
+  do i = 1, n
+    a(i) = a(i) + 1
+  end do
+  call ext(a)
+  !$omp taskwait
 end subroutine
 
 ! CHECK-LABEL: define void @body_uses_(

@@ -5128,6 +5128,194 @@ static bool isPseudoStreamVar(Value var) {
   return true;
 }
 
+/// Whether \p op is executed by the task that executes the enclosing function:
+/// it is nested in nothing but omp.target_data regions.
+static bool isInFunctionTaskContext(Operation *op) {
+  for (Operation *parent = op->getParentOp(); parent;
+       parent = parent->getParentOp()) {
+    if (isa<LLVM::LLVMFuncOp>(parent))
+      return true;
+    if (!isa<omp::TargetDataOp>(parent))
+      return false;
+  }
+  return false;
+}
+
+/// Whether \p op, executed while the current task has work pending on a
+/// pseudo-stream whose key other code can name, could create a sibling task
+/// depending on that key. Such a task would not wait for the stream. \p nested
+/// is set for operations in regions other than those of omp.target_data, where
+/// no construct is issued on a stream.
+static bool mayAddPseudoStreamKeyDependence(Operation *op, bool nested) {
+  if (isa<LLVM::InvokeOp>(op))
+    return true;
+  if (auto callOp = dyn_cast<LLVM::CallOp>(op)) {
+    // The Fortran runtime and the OpenMP query routines create no tasks.
+    std::optional<StringRef> callee = callOp.getCallee();
+    return !callee || !(callee->starts_with("_Fortran") ||
+                        callee->starts_with("omp_get_"));
+  }
+
+  auto mayNameKey = [](OperandRange dependVars, bool hasIterated) {
+    // A variable that only pseudo-streams name is not the key.
+    return hasIterated || !llvm::all_of(dependVars, isPseudoStreamVar);
+  };
+  if (auto taskwaitOp = dyn_cast<omp::TaskwaitOp>(op))
+    // Without 'nowait', it creates no task and first waits for the stream.
+    return taskwaitOp.getNowait() &&
+           mayNameKey(taskwaitOp.getDependVars(),
+                      !taskwaitOp.getDependIterated().empty());
+  if (auto taskOp = dyn_cast<omp::TaskOp>(op))
+    return mayNameKey(taskOp.getDependVars(),
+                      !taskOp.getDependIterated().empty());
+  if (isa<omp::TargetOp, omp::TargetEnterDataOp, omp::TargetExitDataOp,
+          omp::TargetUpdateOp>(op)) {
+    // A construct that is itself issued on a stream creates no task. In the
+    // function's task context, one of the right form is: what can be reached
+    // from it is reached from the construct being checked as well.
+    if (Value streamVar = getPseudoStreamDependVar(op))
+      if (!nested || isPseudoStreamVar(streamVar))
+        return false;
+    return llvm::TypeSwitch<Operation *, bool>(op)
+        .Case<omp::TargetOp, omp::TargetEnterDataOp, omp::TargetExitDataOp,
+              omp::TargetUpdateOp>([&](auto depOp) {
+          return mayNameKey(depOp.getDependVars(),
+                            !depOp.getDependIterated().empty());
+        })
+        .Default([](Operation *) { return true; });
+  }
+  return false;
+}
+
+/// Whether the tasks created in the regions of \p op are children of another
+/// task than the one executing \p op, so that their dependences cannot name a
+/// dependence of its siblings.
+static bool startsTaskContext(Operation *op) {
+  return isa<omp::ParallelOp, omp::TaskOp, omp::TaskloopContextOp,
+             omp::TargetOp, omp::TeamsOp>(op);
+}
+
+/// Whether the pseudo-stream work that \p op issues is complete, on every
+/// path, before the enclosing function returns and before anything that could
+/// create a sibling task depending on the same address: a call, or a construct
+/// with a dependence that is not itself a pseudo-stream use. A bare
+/// omp.taskwait completes the work. \p op must be in the function's task
+/// context.
+///
+/// With that, and with the dependences of earlier sibling tasks waited for
+/// before the construct is issued, the address may be named by other code:
+/// every task depending on it while the work is pending is another such
+/// construct of this function.
+static bool isPseudoStreamDrained(Operation *op) {
+  SmallPtrSet<Block *, 16> visited;
+  SmallVector<Block::iterator> worklist;
+
+  std::function<bool(Operation *)> isHazardNested = [&](Operation *nestedOp) {
+    if (mayAddPseudoStreamKeyDependence(nestedOp, /*nested=*/true))
+      return true;
+    if (startsTaskContext(nestedOp))
+      return false;
+    for (Region &region : nestedOp->getRegions())
+      for (Block &block : region)
+        for (Operation &inner : block)
+          if (isHazardNested(&inner))
+            return true;
+    return false;
+  };
+
+  auto enterBlock = [&](Block *block) {
+    if (visited.insert(block).second)
+      worklist.push_back(block->begin());
+  };
+
+  worklist.push_back(std::next(op->getIterator()));
+  while (!worklist.empty()) {
+    Block::iterator it = worklist.pop_back_val();
+    Block *block = it->getBlock();
+    bool drained = false;
+    for (Block::iterator end = block->end(); it != end; ++it) {
+      Operation *cur = &*it;
+      if (auto taskwaitOp = dyn_cast<omp::TaskwaitOp>(cur))
+        if (!taskwaitOp.getNowait() && taskwaitOp.getDependVars().empty() &&
+            taskwaitOp.getDependIterated().empty()) {
+          drained = true;
+          break;
+        }
+      if (auto targetDataOp = dyn_cast<omp::TargetDataOp>(cur)) {
+        // Executed inline. Its terminator continues after it.
+        enterBlock(&targetDataOp.getRegion().front());
+        drained = true;
+        break;
+      }
+      if (mayAddPseudoStreamKeyDependence(cur, /*nested=*/false))
+        return false;
+      if (!startsTaskContext(cur))
+        for (Region &region : cur->getRegions())
+          for (Block &nestedBlock : region)
+            for (Operation &inner : nestedBlock)
+              if (isHazardNested(&inner))
+                return false;
+    }
+    if (drained)
+      continue;
+
+    Operation *terminator = &block->back();
+    if (terminator->getNumSuccessors()) {
+      for (Block *successor : terminator->getSuccessors())
+        enterBlock(successor);
+      continue;
+    }
+    if (isa<LLVM::UnreachableOp>(terminator))
+      continue;
+    // The end of an omp.target_data region: go on after it. Anything else
+    // leaves the function with the work pending.
+    Operation *parent = block->getParentOp();
+    if (!isa<omp::TargetDataOp>(parent))
+      return false;
+    worklist.push_back(std::next(parent->getIterator()));
+  }
+  return true;
+}
+
+/// How a construct is issued on a pseudo-stream.
+enum class PseudoStreamKind {
+  /// Not at all.
+  None,
+  /// The key names nothing but pseudo-streams (see isPseudoStreamVar).
+  Private,
+  /// Other code can name the key, but none does while the construct's work is
+  /// pending (see isPseudoStreamDrained). Sibling tasks created earlier may
+  /// depend on it, so the construct first waits for those.
+  Shared
+};
+
+static PseudoStreamKind getPseudoStreamKind(Operation *op) {
+  Value streamVar = getPseudoStreamDependVar(op);
+  if (!streamVar)
+    return PseudoStreamKind::None;
+  if (isPseudoStreamVar(streamVar))
+    return PseudoStreamKind::Private;
+  if (pseudoStreamsEnabled(op) && isInFunctionTaskContext(op) &&
+      isPseudoStreamDrained(op))
+    return PseudoStreamKind::Shared;
+  return PseudoStreamKind::None;
+}
+
+/// Set the pseudo-stream key in \p dds if \p op is issued on a pseudo-stream.
+/// For a key that other code can name, first wait for the sibling tasks
+/// already created that depend on it, as 'taskwait depend(inout: key)' does.
+static void setPseudoStreamKey(Operation *op, llvm::IRBuilderBase &builder,
+                               LLVM::ModuleTranslation &moduleTranslation,
+                               llvm::OpenMPIRBuilder::DependenciesInfo &dds) {
+  PseudoStreamKind kind = getPseudoStreamKind(op);
+  if (kind == PseudoStreamKind::None)
+    return;
+  if (kind == PseudoStreamKind::Shared)
+    getOpenMPBuilder(moduleTranslation)
+        ->createTaskwait(builder, dds, /*IsNowait=*/false);
+  dds.StreamKey = moduleTranslation.lookupValue(getPseudoStreamDependVar(op));
+}
+
 static LogicalResult
 convertOmpTaskwaitOp(omp::TaskwaitOp twOp, llvm::IRBuilderBase &builder,
                      LLVM::ModuleTranslation &moduleTranslation) {
@@ -5142,13 +5330,17 @@ convertOmpTaskwaitOp(omp::TaskwaitOp twOp, llvm::IRBuilderBase &builder,
   }
 
   // Work on a pseudo-stream is not a task, so the dependences below do not
-  // wait for it.
-  if (!twOp.getNowait())
+  // wait for it. A key that other code can name is not recognizable from
+  // here, so wait wherever a construct could have been issued on one.
+  if (!twOp.getNowait()) {
+    bool mayNameSharedKey =
+        pseudoStreamsEnabled(twOp) && isInFunctionTaskContext(twOp);
     for (Value dependVar : twOp.getDependVars())
-      if (isPseudoStreamVar(dependVar))
+      if (mayNameSharedKey || isPseudoStreamVar(dependVar))
         getOpenMPBuilder(moduleTranslation)
             ->emitPseudoStreamWait(builder,
                                    moduleTranslation.lookupValue(dependVar));
+  }
 
   getOpenMPBuilder(moduleTranslation)
       ->createTaskwait(builder, dds, twOp.getNowait());
@@ -9504,9 +9696,7 @@ convertOmpTargetData(Operation *op, llvm::IRBuilderBase &builder,
 
   if (failed(result))
     return failure();
-  if (Value streamVar = getPseudoStreamDependVar(op))
-    if (isPseudoStreamVar(streamVar))
-      dds.StreamKey = moduleTranslation.lookupValue(streamVar);
+  setPseudoStreamKey(op, builder, moduleTranslation, dds);
   // Pretend we have IF(false) if we're not doing offload.
   if (!isOffloadEntry)
     ifCond = builder.getFalse();
@@ -10860,9 +11050,8 @@ convertOmpTarget(Operation &opInst, llvm::IRBuilderBase &builder,
           builder, moduleTranslation, dependencies)))
     return failure();
   if (!ompBuilder->Config.isTargetDevice())
-    if (Value streamVar = getPseudoStreamDependVar(targetOp))
-      if (isPseudoStreamVar(streamVar))
-        dependencies.StreamKey = moduleTranslation.lookupValue(streamVar);
+    setPseudoStreamKey(targetOp.getOperation(), builder, moduleTranslation,
+                       dependencies);
 
   llvm::OpenMPIRBuilder::LocationDescription ompLoc(builder);
 

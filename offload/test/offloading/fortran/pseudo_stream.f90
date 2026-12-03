@@ -3,8 +3,9 @@
 ! only that way. The updates do not commute, so a lost or reordered kernel
 ! changes the result. Also checks that a caller's taskwait completes work a
 ! subroutine issued and left behind, data constructs on a stream, one stream
-! per block keyed by array elements, and the same with tasks executed
-! immediately and with the ordinary target-task lowering.
+! per block keyed by array elements, a stream keyed by a variable the caller
+! names in a task's dependence, and the same with tasks executed immediately
+! and with the ordinary target-task lowering.
 ! REQUIRES: flang, amdgcn-amd-amdhsa
 ! UNSUPPORTED: nvptx64-nvidia-cuda
 ! UNSUPPORTED: nvptx64-nvidia-cuda-LTO
@@ -87,6 +88,19 @@ contains
     !$omp end target data
   end subroutine
 
+  ! A key the caller can name too: an element of the dummy the kernels use.
+  subroutine shared(f)
+    real(8) :: f(n)
+    integer :: i, k
+    do k = 1, nk
+      !$omp target teams loop nowait depend(inout: f(1)) map(tofrom: f)
+      do i = 1, n
+        f(i) = f(i) * 0.5d0 + k
+      end do
+    end do
+    !$omp taskwait
+  end subroutine
+
   ! Whether a(i) is i after nreps rounds of kernels k0..k1.
   logical function check(a, nreps, k0, k1)
     real(8) :: a(n), x
@@ -110,8 +124,8 @@ end module
 program pseudo_stream
   use m
   implicit none
-  real(8) :: a(n), b(n), c(n), e(n)
-  integer :: i, k, d2
+  real(8) :: a(n), b(n), c(n), e(n), f(n)
+  integer :: i, k, r, d2
   logical :: ok
 
   do i = 1, n
@@ -145,6 +159,23 @@ program pseudo_stream
 
   call blocks(e)
   ok = ok .and. check(e, 1, 1, nk)
+
+  ! The stream's first kernel waits for a task the caller created, which
+  ! depends on the same element.
+  f = 0
+  !$omp parallel num_threads(2)
+  !$omp single
+  !$omp task depend(out: f(1)) private(i, r) shared(f)
+  do r = 1, 100
+    do i = 1, n
+      f(i) = i + 100 - r
+    end do
+  end do
+  !$omp end task
+  call shared(f)
+  !$omp end single
+  !$omp end parallel
+  ok = ok .and. check(f, 1, 1, nk)
 
   if (ok) then
     print *, "PASS"
