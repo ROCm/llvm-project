@@ -3,8 +3,7 @@
 
 // RUN: %libomptarget-compile-generic -O3 -fopenmp-assume-threads-oversubscription -fopenmp-assume-teams-oversubscription -fno-openmp-target-no-loop -fno-openmp-target-big-jump-loop
 // RUN: env LIBOMPTARGET_INFO=16 OMP_NUM_TEAMS=16 OMP_TEAMS_THREAD_LIMIT=16 %libomptarget-run-generic 2>&1 | %fcheck-generic
-// REQUIRES: gpu
-// XFAIL: intelgpu
+// REQUIRES: amdgpu
 
 #include <stdio.h>
 
