@@ -10043,7 +10043,7 @@ void LinkerWrapper::ConstructJob(Compilation &C, const JobAction &JA,
     const SanitizerArgs &SanArgs = TC.getSanitizerArgs(TCArgs, /*BA=*/{}, Kind);
     if (SanArgs.needsCsanRt())
       return ToolChainHasRT(TC, "csan");
-    if (SanArgs.needsDasanRt())
+    if (SanArgs.needsReasanRt())
       return true;
     return ToolChainHasRT(TC, "ubsan_minimal") ||
            ToolChainHasRT(TC, "ubsan_standalone");

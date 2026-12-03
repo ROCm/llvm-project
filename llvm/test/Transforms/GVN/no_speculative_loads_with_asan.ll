@@ -81,8 +81,8 @@ bb10:                                             ; preds = %bb5, %bb
   ret i32 %i11
 }
 
-define i32 @TestDAsan() sanitize_device_address {
-; CHECK-LABEL: @TestDAsan(
+define i32 @TestREASan() sanitize_region_encoded_address {
+; CHECK-LABEL: @TestREASan(
 ; CHECK-NEXT:  bb:
 ; CHECK-NEXT:    [[I:%.*]] = tail call noalias ptr @_Znam(i64 2)
 ; CHECK-NEXT:    [[I1:%.*]] = getelementptr inbounds i8, ptr [[I]], i64 1
