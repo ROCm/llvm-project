@@ -1342,7 +1342,7 @@ public:
   void addDomBB(MachineBasicBlock *BB) { DomBB = BB; }
 
   // BB sets the accumulator to zero at its start.
-  void addResetInMid(MachineBasicBlock *BB) {
+  void addResetAtStart(MachineBasicBlock *BB) {
     recordLatestDef(BB, DefKind::Mid);
   }
 
@@ -1363,7 +1363,7 @@ public:
   bool isReachingDefZeroAtStartOf(MachineBasicBlock *BB);
 
   // True if BB's mid reset reaches a failed query.
-  bool liveResetInMidContains(MachineBasicBlock *BB) const {
+  bool liveResetAtStartContains(MachineBasicBlock *BB) const {
     return isDef(BB) && LiveMid.test(defIndex(BB));
   }
 
@@ -1373,7 +1373,7 @@ public:
   }
 
   // All mid-reset blocks that reach a failed query, in def order.
-  SmallVector<MachineBasicBlock *> getLiveResetInMidBlocks() const {
+  SmallVector<MachineBasicBlock *> getLiveResetAtStartBlocks() const {
     return getLiveBlocks(LiveMid);
   }
 
@@ -1734,7 +1734,7 @@ private:
   SmallVector<ExecTerm, 4> SetExecZeroSectionList;
   SmallVector<AccReset, 4> RestoreExecSectionList;
   SmallVector<AccReset, 4> ResetRejoinAccSectionList;
-  SmallVector<AccReset, 8> ResetInMidSection;
+  SmallVector<AccReset, 8> ResetAtStartSection;
   DenseSet<std::pair<MachineBasicBlock *, Register>> LiveAccResetAtEndBlocks;
 
   DenseMap<WaveNode *, Register> PrimAccMap;
@@ -1761,7 +1761,7 @@ private:
                            Register Dst);
   void createSections();
   void createRestoreExecSection();
-  void createResetInMidSection();
+  void createResetAtStartSection();
   void createImplicitContribSection();
   void createExplicitContribSection(AMDGPULaneMaskAnalysis &LMA);
   void createRejoinContribSection();
@@ -2089,8 +2089,8 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
       assert(PrimAccInitBB);
 
       Upd.addDomBB(PrimAccInitBB);
-      Upd.addResetInMid(PrimAccInitBB);
-      Upd.addResetInMid(LaneTarget->Block);
+      Upd.addResetAtStart(PrimAccInitBB);
+      Upd.addResetAtStart(LaneTarget->Block);
       for (const LaneOriginInfo &Origin : LaneTargetInfo.origins)
         Upd.addNonZeroWrite(Origin.Node->Block);
       for (const PointerIntPair<WaveNode *, 1, bool> &OB :
@@ -2153,8 +2153,8 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
     }
 
     if (!HasSingleDomOrigin) {
-      for (MachineBasicBlock *B : Upd.getLiveResetInMidBlocks())
-        ResetInMidSection.push_back({B, PrimAcc});
+      for (MachineBasicBlock *B : Upd.getLiveResetAtStartBlocks())
+        ResetAtStartSection.push_back({B, PrimAcc});
       for (MachineBasicBlock *B : Upd.getLiveResetAtEndBlocks())
         LiveAccResetAtEndBlocks.insert({B, PrimAcc});
     }
@@ -2193,8 +2193,8 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
       assert(RejoinAccInitBB);
 
       Upd.addDomBB(RejoinAccInitBB);
-      Upd.addResetInMid(RejoinAccInitBB);
-      Upd.addResetInMid(Node->Block);
+      Upd.addResetAtStart(RejoinAccInitBB);
+      Upd.addResetAtStart(Node->Block);
       for (WaveNode *Pred : DivPreds)
         Upd.addNonZeroWrite(Pred->Block);
 
@@ -2218,9 +2218,9 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
       RestoreExecSectionList.push_back({Node->Block, RejoinAcc});
 
     if (!HasSingleDivergentPred) {
-      if (Upd.liveResetInMidContains(RejoinAccInitBB))
-        ResetInMidSection.push_back({RejoinAccInitBB, RejoinAcc});
-      if (Upd.liveResetInMidContains(Node->Block))
+      if (Upd.liveResetAtStartContains(RejoinAccInitBB))
+        ResetAtStartSection.push_back({RejoinAccInitBB, RejoinAcc});
+      if (Upd.liveResetAtStartContains(Node->Block))
         ResetRejoinAccSectionList.push_back({Node->Block, RejoinAcc});
     }
   }
@@ -2258,13 +2258,13 @@ saluInsertionAtEnd(MachineBasicBlock &Block) {
 void ControlFlowRewriter::createSections() {
   AMDGPULaneMaskAnalysis LMA(Function);
   TopInsertionPoint.clear();
-  for (const AccReset &Rec : ResetInMidSection)
+  for (const AccReset &Rec : ResetAtStartSection)
     TopInsertionPoint[Rec.Block] = Rec.Block->getFirstNonPHI();
   for (const AccReset &Rec : RestoreExecSectionList)
     TopInsertionPoint[Rec.Block] = Rec.Block->getFirstNonPHI();
   for (const AccReset &Rec : ResetRejoinAccSectionList)
     TopInsertionPoint[Rec.Block] = Rec.Block->getFirstNonPHI();
-  createResetInMidSection();
+  createResetAtStartSection();
   createRestoreExecSection();
   createResetRejoinAccSection();
   createImplicitContribSection();
@@ -2274,9 +2274,9 @@ void ControlFlowRewriter::createSections() {
   createSetExecZeroSection();
 }
 
-void ControlFlowRewriter::createResetInMidSection() {
+void ControlFlowRewriter::createResetAtStartSection() {
   const AMDGPU::LaneMaskConstants &LMC = LMU.getLaneMaskConsts();
-  for (const AccReset &Rec : ResetInMidSection)
+  for (const AccReset &Rec : ResetAtStartSection)
     emit(*Rec.Block, TopInsertionPoint.at(Rec.Block), LMC.MovOpc, Rec.Acc)
         .addImm(0);
 }
