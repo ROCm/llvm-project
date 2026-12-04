@@ -954,10 +954,6 @@ bool GenericDeviceTy::hasAPUDevice() { return hasAPUDeviceImpl(); }
 
 bool GenericDeviceTy::hasGfx90aDevice() { return hasGfx90aDeviceImpl(); }
 
-bool GenericDeviceTy::supportsUnifiedMemory() {
-  return supportsUnifiedMemoryImpl();
-}
-
 bool GenericDeviceTy::IsGfx90aCoarseGrainUsmMapEnabled() {
   return IsGfx90aCoarseGrainUsmMapEnabledImpl();
 }
@@ -1180,10 +1176,6 @@ void GenericPluginTy::check_invalid_image(__tgt_device_image *InvalidImage) {
   checkInvalidImage(InvalidImage);
 }
 
-int32_t GenericPluginTy::supports_empty_images() {
-  return supportsEmptyImages();
-}
-
 int32_t GenericPluginTy::isPluginCompatible(StringRef Image) {
   auto HandleError = [&](Error Err) -> bool {
     std::string ErrStr = toString(std::move(Err));
@@ -1270,13 +1262,6 @@ bool GenericPluginTy::is_gfx90a(int32_t DeviceId) {
   return R;
 }
 
-bool GenericPluginTy::supports_unified_memory(int32_t DeviceId) {
-  auto T = logger::log<bool>(__func__, DeviceId);
-  auto R = [&]() { return getDevice(DeviceId).supportsUnifiedMemory(); }();
-  T.res(R);
-  return R;
-}
-
 bool GenericPluginTy::is_gfx90a_coarse_grain_usm_map_enabled(int32_t DeviceId) {
   auto T = logger::log<bool>(__func__, DeviceId);
   auto R = [&]() {
@@ -1358,13 +1343,6 @@ void GenericPluginTy::set_coarse_grain_mem(int32_t DeviceId, const void *ptr,
              << toString(std::move(Err)).data();
   T.res(0);
   return;
-}
-
-int32_t GenericPluginTy::use_auto_zero_copy(int32_t DeviceId) {
-  auto T = logger::log<int32_t>(__func__, DeviceId);
-  auto R = [&]() { return getDevice(DeviceId).useAutoZeroCopy(); }();
-  T.res(R);
-  return R;
 }
 
 int32_t GenericPluginTy::zero_copy_sanity_checks_and_diag(
