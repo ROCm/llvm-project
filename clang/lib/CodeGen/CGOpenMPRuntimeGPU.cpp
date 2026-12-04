@@ -795,6 +795,42 @@ void CGOpenMPRuntimeGPU::GenerateMetaData(CodeGenModule &CGM,
   setPropertyWorkGroupSize(CGM, OutlinedFn->getName(), FlatAttr);
 }
 
+static const OMPLoopDirective *
+checkAndGetNoLoopDirective(ASTContext &Ctx, const OMPExecutableDirective &D) {
+  const LangOptions &LangOpts = Ctx.getLangOpts();
+  if (!LangOpts.OpenMPTeamSubscription || !LangOpts.OpenMPThreadSubscription)
+    return nullptr;
+
+  OpenMPDirectiveKind DKind = D.getDirectiveKind();
+  if (DKind != OMPD_target_teams_distribute_parallel_for &&
+      DKind != OMPD_target_teams_distribute_parallel_for_simd)
+    return nullptr;
+
+  const auto &LD = cast<OMPLoopDirective>(D);
+  // Do not filter out 'ordered' since Sema rejects it on these directives.
+  if (LD.getLoopsNumber() != 1 || LD.hasClausesOfKind<OMPNumTeamsClause>() ||
+      LD.hasClausesOfKind<OMPReductionClause>() ||
+      LD.getSingleClause<OMPScheduleClause>() ||
+      LD.getSingleClause<OMPDistScheduleClause>())
+    return nullptr;
+
+  for (const auto *C : LD.getClausesOfKind<OMPIfClause>()) {
+    if (C->getNameModifier() != OMPD_unknown &&
+        C->getNameModifier() != OMPD_parallel &&
+        C->getNameModifier() != OMPD_teams)
+      continue;
+    bool CondVal;
+    if (!C->getCondition()->EvaluateAsBooleanCondition(CondVal, Ctx) ||
+        !CondVal)
+      return nullptr;
+  }
+
+  if (const auto *TTD =
+          dyn_cast<OMPTargetTeamsDistributeParallelForDirective>(&LD))
+    return TTD->hasCancel() ? nullptr : &LD;
+  return &LD;
+}
+
 void CGOpenMPRuntimeGPU::emitNonSPMDKernel(const OMPExecutableDirective &D,
                                              StringRef ParentName,
                                              llvm::Function *&OutlinedFn,
@@ -856,6 +892,13 @@ void CGOpenMPRuntimeGPU::emitKernelInit(const OMPExecutableDirective &D,
   Attrs.ExecFlags =
       IsSPMD ? llvm::omp::OMPTgtExecModeFlags::OMP_TGT_EXEC_MODE_SPMD
              : llvm::omp::OMPTgtExecModeFlags::OMP_TGT_EXEC_MODE_GENERIC;
+
+  NoLoopDirective =
+      IsSPMD ? checkAndGetNoLoopDirective(CGM.getContext(), D) : nullptr;
+  if (NoLoopDirective)
+    Attrs.ExecFlags =
+        llvm::omp::OMPTgtExecModeFlags::OMP_TGT_EXEC_MODE_SPMD_NO_LOOP;
+
   computeMinAndMaxThreadsAndTeams(D, CGF, Attrs);
 
   CGBuilderTy &Bld = CGF.Builder;
@@ -952,35 +995,17 @@ void CGOpenMPRuntimeGPU::emitSPMDKernel(const OMPExecutableDirective &D,
   GenerateMetaData(CGM, D, OutlinedFn, /*SPMD*/ false);
 }
 
-// Create a unique global variable to indicate the execution mode of this target
-// region. The execution mode is either 'generic', or 'spmd' depending on the
-// target directive. This variable is picked up by the offload library to setup
-// the device appropriately before kernel launch. If the execution mode is
-// 'generic', the runtime reserves one warp for the master, otherwise, all
-// warps participate in parallel work.
-static void setPropertyExecutionMode(CodeGenModule &CGM, StringRef Name,
-                                     OMPTgtExecModeFlags Mode) {
-  auto *GVMode = new llvm::GlobalVariable(
-      CGM.getModule(), CGM.Int8Ty, /*isConstant=*/true,
-      llvm::GlobalValue::WeakAnyLinkage,
-      llvm::ConstantInt::get(CGM.Int8Ty, Mode), Twine(Name, "_exec_mode"));
-  CGM.addCompilerUsedGlobal(GVMode);
-}
-
-static OMPTgtExecModeFlags
-computeExecutionMode(bool Mode, const Stmt *DirectiveStmt, CodeGenModule &CGM) {
-  if (!Mode)
-    return OMP_TGT_EXEC_MODE_GENERIC;
-  if (DirectiveStmt) {
-    const Stmt *KernelForStmt = CGM.getSingleForStmt(DirectiveStmt);
-    if (KernelForStmt) {
-      if (CGM.isNoLoopKernel(KernelForStmt))
-        return OMP_TGT_EXEC_MODE_SPMD_NO_LOOP;
-      if (CGM.isBigJumpLoopKernel(KernelForStmt))
-        return OMP_TGT_EXEC_MODE_SPMD_BIG_JUMP_LOOP;
-    }
-  }
-  return OMP_TGT_EXEC_MODE_SPMD;
+void CGOpenMPRuntimeGPU::emitSpecializedKernelEnvironment(
+    CodeGenFunction &CGF, llvm::omp::OMPTgtExecModeFlags Mode) {
+  // Specialized kernels never call __kmpc_target_init. Zero bounds leave the
+  // launch configuration to the runtime.
+  llvm::OpenMPIRBuilder::TargetKernelDefaultAttrs Attrs;
+  Attrs.ExecFlags = Mode;
+  Attrs.MinThreads = {0};
+  Attrs.MaxThreads = {0};
+  Attrs.MinTeams = {0};
+  Attrs.MaxTeams = {0};
+  OMPBuilder.emitKernelEnvironment(CGF.Builder, Attrs);
 }
 
 void CGOpenMPRuntimeGPU::emitTargetOutlinedFunction(
@@ -1016,10 +1041,6 @@ void CGOpenMPRuntimeGPU::emitTargetOutlinedFunction(
                     CGM.emitNxResult("[No-Loop/Big-Jump-Loop/Xteam]", D,
                                      CodeGenModule::NxNonSPMD));
   }
-  setPropertyExecutionMode(
-      CGM, OutlinedFn->getName(),
-      IsBareKernel ? OMP_TGT_EXEC_MODE_BARE
-                   : computeExecutionMode(Mode, DirectiveStmt, CGM));
 
   if (Mode && DirectiveStmt)
     CGM.resetOptKernelMetadata(DirectiveStmt);
@@ -1267,7 +1288,7 @@ void CGOpenMPRuntimeGPU::emitGenericVarsProlog(CodeGenFunction &CGF,
 
     // Cast the void pointer and get the address of the globalized variable.
     llvm::Value *CastedVoidPtr = Bld.CreatePointerBitCastOrAddrSpaceCast(
-        VoidPtr, Bld.getPtrTy(0), VD->getName() + "_on_stack");
+        VoidPtr, CGF.DefaultPtrTy, VD->getName() + "_on_stack");
     LValue VarAddr =
         CGF.MakeNaturalAlignPointeeRawAddrLValue(CastedVoidPtr, VarTy);
     Rec.second.PrivateAddr = VarAddr.getAddress();
@@ -2566,7 +2587,6 @@ void CGOpenMPRuntimeGPU::processRequiresDirective(const OMPRequiresDecl *D) {
 }
 
 llvm::Value *CGOpenMPRuntimeGPU::getGPUNumThreads(CodeGenFunction &CGF) {
-  CGBuilderTy &Bld = CGF.Builder;
   llvm::Module *M = &CGF.CGM.getModule();
   const char *LocSize = "__kmpc_get_hardware_num_threads_in_block";
   llvm::Function *F = M->getFunction(LocSize);
@@ -2574,8 +2594,11 @@ llvm::Value *CGOpenMPRuntimeGPU::getGPUNumThreads(CodeGenFunction &CGF) {
     F = llvm::Function::Create(llvm::FunctionType::get(CGF.Int32Ty, {}, false),
                                llvm::GlobalVariable::ExternalLinkage, LocSize,
                                &CGF.CGM.getModule());
+    F->setCallingConv(CGM.getRuntimeCC());
   }
-  return Bld.CreateCall(F, {}, "nvptx_num_threads");
+  // Use the runtime calling convention, as the device runtime's definition
+  // does; e.g. on SPIR-V a C-convention call to the spir_func definition is UB.
+  return CGF.EmitRuntimeCall(F, {}, "nvptx_num_threads");
 }
 
 llvm::Value *CGOpenMPRuntimeGPU::getGPUThreadID(CodeGenFunction &CGF) {
@@ -2608,13 +2631,13 @@ static OffloadArch getOffloadArch(const CodeGenModule &CGM) {
 }
 
 bool CGOpenMPRuntimeGPU::needsHintsForFastFPAtomics() {
-  return strncmp(OffloadArchToString(getOffloadArch(CGM)), "gfx90a", strlen("gfx90a")) == 0;
+  return OffloadArchToString(getOffloadArch(CGM)).starts_with("gfx90a");
 }
 
 bool CGOpenMPRuntimeGPU::supportFastFPAtomics() {
   OffloadArch Arch = getOffloadArch(CGM);
-  return strncmp(OffloadArchToString(Arch), "gfx90a", strlen("gfx90a")) == 0 ||
-         strncmp(OffloadArchToString(Arch), "gfx942", strlen("gfx942")) == 0;
+  return OffloadArchToString(Arch).starts_with("gfx90a") ||
+         OffloadArchToString(Arch).starts_with("gfx942");
 }
 
 std::pair<bool, RValue>

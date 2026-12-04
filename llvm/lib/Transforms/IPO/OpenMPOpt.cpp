@@ -4389,32 +4389,13 @@ struct AAKernelInfoFunction : AAKernelInfo {
           ConstantInt::get(Type::getInt32Ty(Kernel->getContext()), 1));
     }
 
-    // The mode is recorded in two places that have to agree: the kernel
-    // environment, which the device runtime reads in __kmpc_target_init, and
-    // the per-kernel exec mode global, which the plugin reads out of the image
-    // to pick the launch configuration. Update both here so that the two can
-    // never be left disagreeing about how this kernel runs. Kernels built by
-    // clang and by OpenMPIRBuilder always carry the global, but hand-written IR
-    // need not, so only write it if it is there.
+    // Adjust the global exec mode flag that tells the runtime what mode this
+    // kernel is executed in.
     assert(ExecModeVal == OMP_TGT_EXEC_MODE_GENERIC &&
            "Initially non-SPMD kernel has SPMD exec mode!");
     setExecModeOfKernelEnvironment(
         ConstantInt::get(ExecModeC->getIntegerType(),
                          ExecModeVal | OMP_TGT_EXEC_MODE_GENERIC_SPMD));
-
-    if (GlobalVariable *ExecMode = Kernel->getParent()->getGlobalVariable(
-            (Kernel->getName() + "_exec_mode").str())) {
-      assert(ExecMode->getInitializer() &&
-             "ExecMode doesn't have initializer!");
-      assert(isa<ConstantInt>(ExecMode->getInitializer()) &&
-             "ExecMode is not an integer!");
-      assert(cast<ConstantInt>(ExecMode->getInitializer())->getSExtValue() ==
-                 OMP_TGT_EXEC_MODE_GENERIC &&
-             "Initially non-SPMD kernel has SPMD exec mode!");
-      ExecMode->setInitializer(
-          ConstantInt::get(ExecMode->getInitializer()->getType(),
-                           ExecModeVal | OMP_TGT_EXEC_MODE_GENERIC_SPMD));
-    }
 
     ++NumOpenMPTargetRegionKernelsSPMD;
 

@@ -76,6 +76,7 @@
 #include "llvm/Transforms/Utils/AssumeBundleBuilder.h"
 #include "llvm/Transforms/Utils/BasicBlockUtils.h"
 #include "llvm/Transforms/Utils/Local.h"
+#include "llvm/Transforms/Utils/MetadataUtils.h"
 #include "llvm/Transforms/Utils/SSAUpdater.h"
 #include "llvm/Transforms/Utils/VNCoercion.h"
 #include <algorithm>
@@ -2388,7 +2389,8 @@ bool GVNPassImpl::processNonLocalLoad(LoadInst *Load) {
   // Non-local speculations are not allowed under asan.
   if (Load->getFunction()->hasFnAttribute(Attribute::SanitizeAddress) ||
       Load->getFunction()->hasFnAttribute(Attribute::SanitizeHWAddress) ||
-      Load->getFunction()->hasFnAttribute(Attribute::SanitizeDeviceAddress))
+      Load->getFunction()->hasFnAttribute(
+          Attribute::SanitizeRegionEncodedAddress))
     return false;
 
   // Find the non-local dependencies of the load.
@@ -2783,12 +2785,11 @@ std::optional<GVNPassImpl::ReachingMemVal> GVNPassImpl::accessMayModifyLocation(
     if (II->getIntrinsicID() == Intrinsic::lifetime_start) {
       MemoryLocation IIObjLoc = MemoryLocation::getForArgument(II, 0, TLI);
       AliasResult AR = AA.alias(IIObjLoc, Loc);
-      if (AR == AliasResult::MustAlias)
+      if (AR == AliasResult::MustAlias || AR == AliasResult::PartialAlias)
         return ReachingMemVal::getDef(Loc.Ptr, ClobberI);
       if (AR == AliasResult::NoAlias)
         return std::nullopt;
       // Treat lifetime.start that may overlap the location as a clobber.
-      // TODO: Should be possible to treat a PartialAlias overlap as a def too.
       return ReachingMemVal::getClobber(Loc.Ptr, ClobberI);
     }
   }
@@ -2982,7 +2983,7 @@ bool GVNPassImpl::findReachingValuesForLoad(
   // Non-local speculations are not allowed under ASan.
   if (L->getFunction()->hasFnAttribute(Attribute::SanitizeAddress) ||
       L->getFunction()->hasFnAttribute(Attribute::SanitizeHWAddress) ||
-      L->getFunction()->hasFnAttribute(Attribute::SanitizeDeviceAddress))
+      L->getFunction()->hasFnAttribute(Attribute::SanitizeRegionEncodedAddress))
     return false;
 
   // Phase 2. Walk backwards through the CFG, collecting all the blocks that
@@ -3386,7 +3387,12 @@ uint32_t GVNValueTable::phiTranslateImpl(const BasicBlock *Pred,
   }
 
   if (uint32_t NewNum = ExpressionNumbering[Exp]) {
-    if (Exp.Opcode == Instruction::Call && NewNum != Num)
+    // The memory that two calls read requires to be compared only under MDA.
+    // With MSSA, the memory state of a read-only call (i.e., its clobbering
+    // memory access) is already embedded in its VN expression. So, when such a
+    // call is phi-translated into a predecessor, and matches an existing call,
+    // the two are known to read the same memory state, and thus to be equal.
+    if (!IsMSSAEnabled && Exp.Opcode == Instruction::Call && NewNum != Num)
       return areCallValsEqual(Num, NewNum, Pred, PhiBlock, LeaderTable) ? NewNum
                                                                         : Num;
     return NewNum;
