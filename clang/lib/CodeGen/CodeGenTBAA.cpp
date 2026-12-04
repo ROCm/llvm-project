@@ -25,6 +25,7 @@
 #include "clang/Basic/CodeGenOptions.h"
 #include "clang/Basic/TargetInfo.h"
 #include "clang/CodeGenUtils/RecordLayoutUtils.h"
+#include "clang/CodeGenUtils/TBAAUtils.h"
 #include "llvm/IR/LLVMContext.h"
 #include "llvm/IR/Metadata.h"
 #include "llvm/IR/Module.h"
@@ -116,46 +117,6 @@ llvm::MDNode *CodeGenTBAA::getAnyPtr(unsigned PtrDepth) {
   return AnyPtrs[PtrDepth - 1];
 }
 
-static bool TypeHasMayAlias(QualType QTy) {
-  // Tagged types have declarations, and therefore may have attributes.
-  if (auto *TD = QTy->getAsTagDecl())
-    if (TD->hasAttr<MayAliasAttr>())
-      return true;
-
-  // Also look for may_alias as a declaration attribute on a typedef.
-  // FIXME: We should follow GCC and model may_alias as a type attribute
-  // rather than as a declaration attribute.
-  while (auto *TT = QTy->getAs<TypedefType>()) {
-    if (TT->getDecl()->hasAttr<MayAliasAttr>())
-      return true;
-    QTy = TT->desugar();
-  }
-
-  // Also consider an array type as may_alias when its element type (at
-  // any level) is marked as such.
-  if (auto *ArrayTy = QTy->getAsArrayTypeUnsafe())
-    if (TypeHasMayAlias(ArrayTy->getElementType()))
-      return true;
-
-  return false;
-}
-
-/// Check if the given type is a valid base type to be used in access tags.
-static bool isValidBaseType(QualType QTy) {
-  if (const auto *RD = QTy->getAsRecordDecl()) {
-    // Incomplete types are not valid base access types.
-    if (!RD->isCompleteDefinition())
-      return false;
-    if (RD->hasFlexibleArrayMember())
-      return false;
-    // RD can be struct, union, class, interface or enum.
-    // For now, we only handle struct and class.
-    if (RD->isStruct() || RD->isClass())
-      return true;
-  }
-  return false;
-}
-
 llvm::MDNode *CodeGenTBAA::getTypeInfoHelper(const Type *Ty) {
   uint64_t Size = Context.getTypeSizeInChars(Ty).getQuantity();
 
@@ -173,52 +134,19 @@ llvm::MDNode *CodeGenTBAA::getTypeInfoHelper(const Type *Ty) {
     case BuiltinType::SChar:
       return getChar();
 
+    default:
+      break;
+    }
+
     // Unsigned types can alias their corresponding signed types.
-    case BuiltinType::UShort:
-      return getTypeInfo(Context.ShortTy);
-    case BuiltinType::UInt:
-      return getTypeInfo(Context.IntTy);
-    case BuiltinType::ULong:
-      return getTypeInfo(Context.LongTy);
-    case BuiltinType::ULongLong:
-      return getTypeInfo(Context.LongLongTy);
-    case BuiltinType::UInt128:
-      return getTypeInfo(Context.Int128Ty);
-
-    case BuiltinType::UShortFract:
-      return getTypeInfo(Context.ShortFractTy);
-    case BuiltinType::UFract:
-      return getTypeInfo(Context.FractTy);
-    case BuiltinType::ULongFract:
-      return getTypeInfo(Context.LongFractTy);
-
-    case BuiltinType::SatUShortFract:
-      return getTypeInfo(Context.SatShortFractTy);
-    case BuiltinType::SatUFract:
-      return getTypeInfo(Context.SatFractTy);
-    case BuiltinType::SatULongFract:
-      return getTypeInfo(Context.SatLongFractTy);
-
-    case BuiltinType::UShortAccum:
-      return getTypeInfo(Context.ShortAccumTy);
-    case BuiltinType::UAccum:
-      return getTypeInfo(Context.AccumTy);
-    case BuiltinType::ULongAccum:
-      return getTypeInfo(Context.LongAccumTy);
-
-    case BuiltinType::SatUShortAccum:
-      return getTypeInfo(Context.SatShortAccumTy);
-    case BuiltinType::SatUAccum:
-      return getTypeInfo(Context.SatAccumTy);
-    case BuiltinType::SatULongAccum:
-      return getTypeInfo(Context.SatLongAccumTy);
+    QualType SignedTy = CodeGenUtils::getTBAASignedCounterpart(Context, BTy);
+    if (!SignedTy.isNull())
+      return getTypeInfo(SignedTy);
 
     // Treat all other builtin types as distinct types. This includes
     // treating wchar_t, char16_t, and char32_t as distinct from their
     // "underlying types".
-    default:
-      return createScalarTypeNode(BTy->getName(Features), getChar(), Size);
-    }
+    return createScalarTypeNode(BTy->getName(Features), getChar(), Size);
   }
 
   // C++1z [basic.lval]p10: "If a program attempts to access the stored value of
@@ -386,7 +314,7 @@ llvm::MDNode *CodeGenTBAA::getTypeInfo(QualType QTy) {
 
   // If the type has the may_alias attribute (even on a typedef), it is
   // effectively in the general char alias class.
-  if (TypeHasMayAlias(QTy))
+  if (CodeGenUtils::typeHasMayAlias(QTy))
     return getChar();
 
   // We need this function to not fall back to returning the "omnipotent char"
@@ -396,7 +324,7 @@ llvm::MDNode *CodeGenTBAA::getTypeInfo(QualType QTy) {
   // be considered may-alias too.
   // TODO: Combine getTypeInfo() and getValidBaseTypeInfo() into a single
   // function.
-  if (isValidBaseType(QTy))
+  if (CodeGenUtils::isValidTBAABaseType(QTy))
     return getValidBaseTypeInfo(QTy);
 
   const Type *Ty = Context.getCanonicalType(QTy).getTypePtr();
@@ -416,7 +344,7 @@ TBAAAccessInfo CodeGenTBAA::getAccessInfo(QualType AccessType) {
   if (AccessType->isIncompleteType())
     return TBAAAccessInfo::getIncompleteInfo();
 
-  if (TypeHasMayAlias(AccessType))
+  if (CodeGenUtils::typeHasMayAlias(AccessType))
     return TBAAAccessInfo::getMayAliasInfo();
 
   uint64_t Size = Context.getTypeSizeInChars(AccessType).getQuantity();
@@ -493,7 +421,7 @@ CodeGenTBAA::CollectFields(uint64_t BaseOffset,
 
       QualType FieldQTy = i->getType();
       if (!CollectFields(Offset, FieldQTy, Fields,
-                         MayAlias || TypeHasMayAlias(FieldQTy)))
+                         MayAlias || CodeGenUtils::typeHasMayAlias(FieldQTy)))
         return false;
     }
     return true;
@@ -531,7 +459,7 @@ CodeGenTBAA::getTBAAStructInfo(QualType QTy) {
     return N;
 
   SmallVector<llvm::MDBuilder::TBAAStructField, 4> Fields;
-  if (CollectFields(0, QTy, Fields, TypeHasMayAlias(QTy)))
+  if (CollectFields(0, QTy, Fields, CodeGenUtils::typeHasMayAlias(QTy)))
     return MDHelper.createTBAAStructNode(Fields);
 
   // For now, handle any other kind of type conservatively.
@@ -557,7 +485,7 @@ llvm::MDNode *CodeGenTBAA::getBaseTypeInfoHelper(const Type *Ty) {
         const CXXRecordDecl *BaseRD = BaseQTy->getAsCXXRecordDecl();
         if (BaseRD->isEmpty())
           continue;
-        llvm::MDNode *TypeNode = isValidBaseType(BaseQTy)
+        llvm::MDNode *TypeNode = CodeGenUtils::isValidTBAABaseType(BaseQTy)
                                      ? getValidBaseTypeInfo(BaseQTy)
                                      : getTypeInfo(BaseQTy);
         if (!TypeNode)
@@ -582,7 +510,7 @@ llvm::MDNode *CodeGenTBAA::getBaseTypeInfoHelper(const Type *Ty) {
       if (Field->isZeroSize(Context) || Field->isUnnamedBitField())
         continue;
       QualType FieldQTy = Field->getType();
-      llvm::MDNode *TypeNode = isValidBaseType(FieldQTy)
+      llvm::MDNode *TypeNode = CodeGenUtils::isValidTBAABaseType(FieldQTy)
                                    ? getValidBaseTypeInfo(FieldQTy)
                                    : getTypeInfo(FieldQTy);
       if (!TypeNode)
@@ -623,7 +551,7 @@ llvm::MDNode *CodeGenTBAA::getBaseTypeInfoHelper(const Type *Ty) {
 }
 
 llvm::MDNode *CodeGenTBAA::getValidBaseTypeInfo(QualType QTy) {
-  assert(isValidBaseType(QTy) && "Must be a valid base type");
+  assert(CodeGenUtils::isValidTBAABaseType(QTy) && "Must be a valid base type");
 
   const Type *Ty = Context.getCanonicalType(QTy).getTypePtr();
 
@@ -642,7 +570,8 @@ llvm::MDNode *CodeGenTBAA::getValidBaseTypeInfo(QualType QTy) {
 }
 
 llvm::MDNode *CodeGenTBAA::getBaseTypeInfo(QualType QTy) {
-  return isValidBaseType(QTy) ? getValidBaseTypeInfo(QTy) : nullptr;
+  return CodeGenUtils::isValidTBAABaseType(QTy) ? getValidBaseTypeInfo(QTy)
+                                                : nullptr;
 }
 
 llvm::MDNode *CodeGenTBAA::getAccessTagInfo(TBAAAccessInfo Info) {
