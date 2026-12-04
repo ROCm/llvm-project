@@ -1343,7 +1343,7 @@ public:
 
   // BB sets the accumulator to zero at its start.
   void addResetAtStart(MachineBasicBlock *BB) {
-    recordLatestDef(BB, DefKind::Mid);
+    recordLatestDef(BB, DefKind::Start);
   }
 
   // BB writes a possibly non-zero value to the accumulator.
@@ -1362,9 +1362,9 @@ public:
   // True if no non-zero def reaches BB's start; records live resets when false.
   bool isReachingDefZeroAtStartOf(MachineBasicBlock *BB);
 
-  // True if BB's mid reset reaches a failed query.
+  // True if BB's start reset reaches a failed query.
   bool liveResetAtStartContains(MachineBasicBlock *BB) const {
-    return isDef(BB) && LiveMid.test(defIndex(BB));
+    return isDef(BB) && LiveStart.test(defIndex(BB));
   }
 
   // True if BB's end reset reaches a failed query.
@@ -1372,9 +1372,9 @@ public:
     return isDef(BB) && LiveEnd.test(defIndex(BB));
   }
 
-  // All mid-reset blocks that reach a failed query, in def order.
+  // All start-reset blocks that reach a failed query, in def order.
   SmallVector<MachineBasicBlock *> getLiveResetAtStartBlocks() const {
-    return getLiveBlocks(LiveMid);
+    return getLiveBlocks(LiveStart);
   }
 
   // All end-reset blocks that reach a failed query, in def order.
@@ -1385,7 +1385,7 @@ public:
 private:
   // Accumulator write kind of a block. A block keeps its latest kind
   // (see getLaterDefKind).
-  enum class DefKind : uint8_t { Mid, NonZero, End };
+  enum class DefKind : uint8_t { Start, NonZero, End };
 
   MachineDominatorTree &DomTree;
   ResetUpdaterContext &Ctx;
@@ -1400,7 +1400,7 @@ private:
   bool HasBackEdge = false;
   unsigned NumDefs = 0;
   // One bit per def, indexed by def index. Pairwise disjoint.
-  SmallBitVector EndDefMask, NonZeroDefMask, MidDefMask;
+  SmallBitVector EndDefMask, NonZeroDefMask, StartDefMask;
   SmallVector<MachineBasicBlock *, 16> RegionOrder; // sorted by RPO
   // Reaching defs at the end of each region block, indexed by region index.
   SmallVector<SmallBitVector> ReachingDefsOut;
@@ -1408,7 +1408,7 @@ private:
   SmallDenseMap<MachineBasicBlock *, SmallBitVector> ReachingDefsIn;
 
   // Outputs, by def index.
-  SmallBitVector LiveMid, LiveEnd;
+  SmallBitVector LiveStart, LiveEnd;
 
   // True if B registered at least one def.
   bool isDef(MachineBasicBlock *B) const { return Defs.contains(B); }
@@ -1437,12 +1437,12 @@ private:
   // the region and assigns final indices.
   void markInRegion(MachineBasicBlock *B) { Ctx.RegionIdx[B->getNumber()] = 0; }
 
-  // Precedence among def kinds within a single block: End > NonZero > Mid.
+  // Precedence among def kinds within a single block: End > NonZero > Start.
   // Returns the kind that determines the block's final accumulator state.
   static DefKind getLaterDefKind(DefKind A, DefKind B) {
     auto Rank = [](DefKind Kind) {
       switch (Kind) {
-      case DefKind::Mid:
+      case DefKind::Start:
         return 0;
       case DefKind::NonZero:
         return 1;
@@ -1475,17 +1475,17 @@ private:
   void compute();
 };
 
-// Size the def bit vectors and classify each def into the Mid/NonZero/End
+// Size the def bit vectors and classify each def into the Start/NonZero/End
 // masks.
 void ResetUpdater::initDefs() {
   NumDefs = Defs.size();
-  EndDefMask = NonZeroDefMask = MidDefMask = LiveMid = LiveEnd =
+  EndDefMask = NonZeroDefMask = StartDefMask = LiveStart = LiveEnd =
       SmallBitVector(NumDefs);
   unsigned I = 0;
   for (const auto &[B, Kind] : Defs) {
     switch (Kind) {
-    case DefKind::Mid:
-      MidDefMask.set(I);
+    case DefKind::Start:
+      StartDefMask.set(I);
       break;
     case DefKind::NonZero:
       NonZeroDefMask.set(I);
@@ -1596,8 +1596,8 @@ bool ResetUpdater::isReachingDefZeroAtStartOf(MachineBasicBlock *BB) {
   bool IsZero = !Reaching.anyCommon(NonZeroDefMask);
   if (!IsZero) {
     SmallBitVector Masked = Reaching;
-    Masked &= MidDefMask;
-    LiveMid |= Masked;
+    Masked &= StartDefMask;
+    LiveStart |= Masked;
     Masked = Reaching;
     Masked &= EndDefMask;
     LiveEnd |= Masked;
