@@ -23,18 +23,18 @@
 
 // RUN: %clang_cc1 -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop \
 // RUN:   -fopenmp-assume-teams-oversubscription \
 // RUN:   -fopenmp-assume-threads-oversubscription \
-// RUN:   -emit-pch %s -o %t.pch
+// RUN:   -fno-openmp-target-big-jump-loop -emit-pch %s -o %t.pch
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop \
 // RUN:   -fopenmp-assume-teams-oversubscription \
 // RUN:   -fopenmp-assume-threads-oversubscription \
-// RUN:   -include-pch %t.pch -emit-llvm %s -o - | FileCheck %s \
-// RUN:   --check-prefixes=NOLOOP
+// RUN:   -fno-openmp-target-big-jump-loop -include-pch %t.pch -emit-llvm %s \
+// RUN:   -o - | FileCheck %s --check-prefixes=NOLOOP
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
