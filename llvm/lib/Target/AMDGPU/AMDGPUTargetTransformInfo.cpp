@@ -224,6 +224,8 @@ void AMDGPUTTIImpl::getUnrollingPreferences(
     if (L->isInnermost() && BB->size() < CLOpts.unroll_max_block_to_analyze)
       UP.MaxIterationsCountToAnalyze = 32;
   }
+
+  UP.AllowExpensiveTripCount = true;
 }
 
 void AMDGPUTTIImpl::getPeelingPreferences(Loop *L, ScalarEvolution &SE,
