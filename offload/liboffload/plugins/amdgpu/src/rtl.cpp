@@ -6093,8 +6093,7 @@ getKernelStartAndEndTime(const ProfilingInfoTy *Args) {
   hsa_status_t Status = hsa_amd_profiling_get_dispatch_time(
       Args->Agent, Args->Signal->get(), &TimeRec);
   if (auto Err = Plugin::check(
-          Status,
-          "WARNING Could not retrieve kernel dispatch timestamps: %s"))
+          Status, "WARNING Could not retrieve kernel dispatch timestamps: %s"))
     MESSAGE0(toString(std::move(Err)).data());
 
   uint64_t StartTime = TimeRec.start * Args->TicksToTime;
