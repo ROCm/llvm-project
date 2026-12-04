@@ -719,7 +719,7 @@ void tools::gnutools::Assembler::ConstructJob(Compilation &C,
     CmdArgs.push_back("-32");
     std::string CPU = getCPUName(D, Args, getToolChain().getTriple());
     CmdArgs.push_back(
-        sparc::getSparcAsmModeForCPU(CPU, getToolChain().getTriple()));
+        sparc::getSparcAsmModeForCPU(CPU, Args, getToolChain().getTriple()));
     AddAssemblerKPIC(getToolChain(), Args, CmdArgs);
     break;
   }
@@ -727,7 +727,7 @@ void tools::gnutools::Assembler::ConstructJob(Compilation &C,
     CmdArgs.push_back("-64");
     std::string CPU = getCPUName(D, Args, getToolChain().getTriple());
     CmdArgs.push_back(
-        sparc::getSparcAsmModeForCPU(CPU, getToolChain().getTriple()));
+        sparc::getSparcAsmModeForCPU(CPU, Args, getToolChain().getTriple()));
     AddAssemblerKPIC(getToolChain(), Args, CmdArgs);
     break;
   }
@@ -1661,9 +1661,14 @@ selectRISCVMultilib(const Driver &D, const MultilibSet &RISCVMultilibSet,
       llvm::RISCVISAInfo::parseArchString(
           Arch, /*EnableExperimentalExtension=*/true,
           /*ExperimentalExtensionVersionCheck=*/false);
-  // Ignore any error here, we assume it will be handled in another place.
-  if (llvm::errorToBool(ParseResult.takeError()))
+  // Diagnose here too: a link-only job never parses -march elsewhere.
+  if (!ParseResult) {
+    handleAllErrors(ParseResult.takeError(), [&](llvm::StringError &ErrMsg) {
+      D.Diag(diag::err_drv_invalid_riscv_arch_name)
+          << Arch << ErrMsg.getMessage();
+    });
     return false;
+  }
 
   auto &ISAInfo = *ParseResult;
 

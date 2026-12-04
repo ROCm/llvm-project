@@ -342,6 +342,8 @@ void AsanSoftRssLimitExceededCallback(bool exceeded);
 void* AsanHsaAllocate(uptr size, uptr alignment, BufferedStackTrace* stack,
                       DeviceAllocationInfo* da_info);
 void AsanHsaDeallocate(void* ptr, BufferedStackTrace* stack);
+// Call without holding any ROCr, libhsakmt or ASan allocator locks.
+void AsanHsaReleaseDeferredFrees();
 void* AsanHsaGetBlockBegin(const void* ptr);
 uptr AsanHsaGetActuallyAllocatedSize(void* ptr);
 bool AsanHsaTranslateIpcCreate(void* ptr, size_t len, void** out_ptr,

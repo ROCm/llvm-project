@@ -574,8 +574,7 @@ int PluginManager::loadImagesOntoDevice(DeviceTy &Device) {
               std::string Name = std::string(Entry.SymbolName) + Suffix;
               if (auto Err =
                       Program.readGlobalFromImage(Name.c_str(), Dst, Size)) {
-                // Not all kernels have all of these globals, e.g., No-Loop
-                // kernels have no kernel environment.
+                // Not all kernels have all of these globals.
                 [[maybe_unused]] std::string ErrStr = toString(std::move(Err));
                 ODBG(ODT_Mapping)
                     << "Failed to read " << Name << ": " << ErrStr;
@@ -590,6 +589,12 @@ int PluginManager::loadImagesOntoDevice(DeviceTy &Device) {
               KernelEnv = KernelEnvironmentTy{};
               KernelEnv.Configuration.ExecMode =
                   llvm::omp::OMP_TGT_EXEC_MODE_BARE;
+              // Images built before the fork's no-loop and big-jump-loop
+              // kernels had a kernel environment carry their mode here.
+              uint8_t ExecModeVal = 0;
+              if (ReadImageGlobal("_exec_mode", &ExecModeVal,
+                                  sizeof(ExecModeVal)))
+                KernelEnv.Configuration.ExecMode = ExecModeVal;
               ODBG(ODT_Mapping)
                   << "No kernel environment for '" << Entry.SymbolName
                   << "', using default launch configuration";
@@ -608,17 +613,8 @@ int PluginManager::loadImagesOntoDevice(DeviceTy &Device) {
                        << ": " << Res->Details;
 
             const auto &Cfg = KernelEnv.Configuration;
-
-            // Downstream, "<name>_exec_mode" is authoritative: the AMD-only
-            // modes (No-Loop, Big-Jump-Loop) are only encoded there. Kernels
-            // without it keep the mode from the kernel environment.
             auto ExecMode =
                 static_cast<llvm::omp::OMPTgtExecModeFlags>(Cfg.ExecMode);
-            uint8_t ExecModeVal = 0;
-            if (ReadImageGlobal("_exec_mode", &ExecModeVal,
-                                sizeof(ExecModeVal)))
-              ExecMode =
-                  static_cast<llvm::omp::OMPTgtExecModeFlags>(ExecModeVal);
             ODBG(ODT_Mapping)
                 << "Kernel '" << Entry.SymbolName << "' uses "
                 << KernelLaunchInfoTy::getExecutionModeName(ExecMode)

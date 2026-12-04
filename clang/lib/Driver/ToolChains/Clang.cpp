@@ -231,25 +231,24 @@ static bool ShouldEnableAutolink(const ArgList &Args, const ToolChain &TC,
                       Default);
 }
 
-/// Add a CC1 option to specify the debug compilation directory.
-static const char *addDebugCompDirArg(const ArgList &Args,
-                                      ArgStringList &CmdArgs,
-                                      const llvm::vfs::FileSystem &VFS) {
-  std::string DebugCompDir;
-  if (Arg *A = Args.getLastArg(options::OPT_ffile_compilation_dir_EQ,
-                               options::OPT_fdebug_compilation_dir_EQ))
-    DebugCompDir = A->getValue();
+/// Add a CC1 option to specify a compilation directory.
+static const char *addCompDirArg(const ArgList &Args, ArgStringList &CmdArgs,
+                                 const llvm::vfs::FileSystem &VFS,
+                                 llvm::opt::OptSpecifier Opt,
+                                 StringRef CC1Flag) {
+  std::string CompDir;
+  if (Arg *A = Args.getLastArg(options::OPT_ffile_compilation_dir_EQ, Opt))
+    CompDir = A->getValue();
 
-  if (DebugCompDir.empty()) {
+  if (CompDir.empty()) {
     if (llvm::ErrorOr<std::string> CWD = VFS.getCurrentWorkingDirectory())
-      DebugCompDir = std::move(*CWD);
+      CompDir = std::move(*CWD);
     else
       return nullptr;
   }
-  CmdArgs.push_back(
-      Args.MakeArgString("-fdebug-compilation-dir=" + DebugCompDir));
-  StringRef Path(CmdArgs.back());
-  return Path.substr(Path.find('=') + 1).data();
+  assert(CC1Flag.ends_with("="));
+  CmdArgs.push_back(Args.MakeArgString(Twine(CC1Flag) + CompDir));
+  return CmdArgs.back() + CC1Flag.size();
 }
 
 static void addDebugObjectName(const ArgList &Args, ArgStringList &CmdArgs,
@@ -582,17 +581,9 @@ static void addPGOAndCoverageFlags(const ToolChain &TC, Compilation &C,
     CmdArgs.push_back("-fcoverage-mcdc");
   }
 
-  StringRef CoverageCompDir;
-  if (Arg *A = Args.getLastArg(options::OPT_ffile_compilation_dir_EQ,
-                               options::OPT_fcoverage_compilation_dir_EQ))
-    CoverageCompDir = A->getValue();
-  if (CoverageCompDir.empty()) {
-    if (auto CWD = D.getVFS().getCurrentWorkingDirectory())
-      CmdArgs.push_back(
-          Args.MakeArgString(Twine("-fcoverage-compilation-dir=") + *CWD));
-  } else
-    CmdArgs.push_back(Args.MakeArgString(Twine("-fcoverage-compilation-dir=") +
-                                         CoverageCompDir));
+  addCompDirArg(Args, CmdArgs, D.getVFS(),
+                options::OPT_fcoverage_compilation_dir_EQ,
+                "-fcoverage-compilation-dir=");
 
   if (Args.hasArg(options::OPT_fprofile_exclude_files_EQ)) {
     auto *Arg = Args.getLastArg(options::OPT_fprofile_exclude_files_EQ);
@@ -3019,7 +3010,8 @@ static void CollectArgsForIntegratedAssembler(Compilation &C,
 static void RenderFloatingPointOptions(const ToolChain &TC, const Driver &D,
                                        bool OFastEnabled, const ArgList &Args,
                                        ArgStringList &CmdArgs,
-                                       const JobAction &JA) {
+                                       const JobAction &JA,
+                                       types::ID InputType) {
   // List of veclibs which when used with -fveclib imply -fno-math-errno.
   constexpr std::array VecLibImpliesNoMathErrno{llvm::StringLiteral("ArmPL"),
                                                 llvm::StringLiteral("SLEEF")};
@@ -3056,16 +3048,19 @@ static void RenderFloatingPointOptions(const ToolChain &TC, const Driver &D,
   llvm::DenormalMode DenormalFP32Math =
       TC.getDefaultDenormalModeForType(Args, JA, &llvm::APFloat::IEEEsingle());
 
-  // CUDA and HIP don't rely on the frontend to pass an ffp-contract option.
-  // If one wasn't given by the user, don't pass it here.
+  // CUDA, HLSL, and HIP don't rely on the frontend to pass an ffp-contract
+  // option. If one wasn't given by the user, don't pass it here.
   StringRef FPContract;
   // Explicit contraction options and unsafe math establish a fallback.
   // Without one, disabling unsafe math leaves precise/strict models unchanged.
   std::optional<StringRef> FPContractFallback;
   StringRef LastFpContractOverrideOption;
+  const bool IsHLSL = types::isHLSL(InputType);
   const bool UseFrontendFPContractDefault =
       JA.isDeviceOffloading(Action::OFK_Cuda) ||
-      JA.isOffloading(Action::OFK_HIP);
+      JA.isOffloading(Action::OFK_HIP) || IsHLSL;
+  const bool RestoreFPContractFallback =
+      !UseFrontendFPContractDefault || IsHLSL;
   if (!UseFrontendFPContractDefault)
     FPContract = "on";
   bool StrictFPModel = false;
@@ -3081,11 +3076,29 @@ static void RenderFloatingPointOptions(const ToolChain &TC, const Driver &D,
       FPContractFallback = "on";
   };
 
+  // Lambda to set the individual flags that make up -ffast-math.
+  auto setFastMathFlags = [&](bool Enable) {
+    HonorINFs = !Enable;
+    HonorNaNs = !Enable;
+    // Turning on -ffast-math removes the need for MathErrno. However, turning
+    // *off* -ffast-math merely restores the toolchain default (which may be
+    // false).
+    MathErrno = !Enable && TC.IsMathErrnoDefault();
+    AssociativeMath = Enable;
+    ReciprocalMath = Enable;
+    ApproxFunc = Enable;
+    SignedZeros = !Enable;
+  };
+
+  // HLSL enables fast math by default in the frontend, so start from that
+  // state. Anything that moves away from it is forwarded as -fno-fast-math.
+  if (IsHLSL)
+    setFastMathFlags(true);
+
   // Lambda to set fast-math options. This is also used by -ffp-model=fast
   auto applyFastMath = [&](bool Aggressive, StringRef CallerOption) {
+    setFastMathFlags(true);
     if (Aggressive) {
-      HonorINFs = false;
-      HonorNaNs = false;
       setComplexRange(D, CallerOption, LangOptions::ComplexRangeKind::CX_Basic,
                       LastComplexRangeOption, Range);
     } else {
@@ -3095,11 +3108,6 @@ static void RenderFloatingPointOptions(const ToolChain &TC, const Driver &D,
                       LangOptions::ComplexRangeKind::CX_Promoted,
                       LastComplexRangeOption, Range);
     }
-    MathErrno = false;
-    AssociativeMath = true;
-    ReciprocalMath = true;
-    ApproxFunc = true;
-    SignedZeros = false;
     TrappingMath = false;
     RoundingFPMath = false;
     FPExceptionBehavior = "";
@@ -3108,7 +3116,7 @@ static void RenderFloatingPointOptions(const ToolChain &TC, const Driver &D,
 
   // Lambda to consolidate common handling for fp-contract
   auto restoreFPContractState = [&]() {
-    if (!UseFrontendFPContractDefault && FPContractFallback)
+    if (RestoreFPContractFallback && FPContractFallback)
       FPContract = *FPContractFallback;
     LastFpContractOverrideOption = "";
   };
@@ -3417,17 +3425,10 @@ static void RenderFloatingPointOptions(const ToolChain &TC, const Driver &D,
         LastFpContractOverrideOption = "-ffast-math";
       break;
     case options::OPT_fno_fast_math:
-      HonorINFs = true;
-      HonorNaNs = true;
-      // Turning on -ffast-math (with either flag) removes the need for
-      // MathErrno. However, turning *off* -ffast-math merely restores the
-      // toolchain default (which may be false).
-      MathErrno = TC.IsMathErrnoDefault();
-      AssociativeMath = false;
-      ReciprocalMath = false;
-      ApproxFunc = false;
-      SignedZeros = true;
+      setFastMathFlags(false);
       restoreFPContractState();
+      if (IsHLSL && FPContract.empty())
+        FPContract = "on";
       if (Range != LangOptions::ComplexRangeKind::CX_Full)
         setComplexRange(D, A->getSpelling(),
                         LangOptions::ComplexRangeKind::CX_None,
@@ -3556,6 +3557,12 @@ static void RenderFloatingPointOptions(const ToolChain &TC, const Driver &D,
   if (!HonorINFs && !HonorNaNs && !MathErrno && AssociativeMath && ApproxFunc &&
       ReciprocalMath && !SignedZeros && !TrappingMath && !RoundingFPMath)
     CmdArgs.push_back("-ffast-math");
+  // HLSL enables fast math by default in the frontend, which also implies the
+  // individual fast-math flags. If the options above moved away from full fast
+  // math (e.g. -ffp-model=strict or -fno-finite-math-only), explicitly disable
+  // it so the frontend default does not override them.
+  else if (IsHLSL)
+    CmdArgs.push_back("-fno-fast-math");
 
   // Handle __FINITE_MATH_ONLY__ similarly.
   // The -ffinite-math-only is added to CmdArgs when !HonorINFs && !HonorNaNs.
@@ -5225,8 +5232,9 @@ renderDebugOptions(const ToolChain &TC, const Driver &D, const llvm::Triple &T,
   }
 
   // Add in -fdebug-compilation-dir if necessary.
-  const char *DebugCompilationDir =
-      addDebugCompDirArg(Args, CmdArgs, D.getVFS());
+  const char *DebugCompilationDir = addCompDirArg(
+      Args, CmdArgs, D.getVFS(), options::OPT_fdebug_compilation_dir_EQ,
+      "-fdebug-compilation-dir=");
 
   addDebugPrefixMapArg(D, TC, Args, CmdArgs);
 
@@ -5870,7 +5878,7 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
                        options::OPT_fno_optimize_sibling_calls);
 
     RenderFloatingPointOptions(TC, D, isOptimizationLevelFast(Args), Args,
-                               CmdArgs, JA);
+                               CmdArgs, JA, Input.getType());
 
     // Render ABI arguments
     switch (TC.getArch()) {
@@ -6393,7 +6401,8 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
                    options::OPT_fno_protect_parens, false))
     CmdArgs.push_back("-fprotect-parens");
 
-  RenderFloatingPointOptions(TC, D, OFastEnabled, Args, CmdArgs, JA);
+  RenderFloatingPointOptions(TC, D, OFastEnabled, Args, CmdArgs, JA,
+                             Input.getType());
 
   Args.addOptInFlag(CmdArgs, options::OPT_fatomic_remote_memory,
                     options::OPT_fno_atomic_remote_memory);
@@ -8207,13 +8216,12 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
 
   // Honor -fpack-struct= and -fpack-struct, if given. Note that
   // -fno-pack-struct doesn't apply to -fpack-struct=.
-  if (Arg *A = Args.getLastArg(options::OPT_fpack_struct_EQ)) {
+  if (Arg *A = Args.getLastArg(options::OPT_fpack_struct_EQ))
     CmdArgs.push_back(
         Args.MakeArgString("-fpack-struct=" + Twine(A->getValue())));
-  } else if (Args.hasFlag(options::OPT_fpack_struct,
-                          options::OPT_fno_pack_struct, false)) {
-    CmdArgs.push_back("-fpack-struct=1");
-  }
+  if (Args.hasFlag(options::OPT_fpack_struct, options::OPT_fno_pack_struct,
+                   false))
+    CmdArgs.push_back("-fpack-struct");
 
   // Handle -fmax-type-align=N and -fno-type-align
   bool SkipMaxTypeAlign = Args.hasArg(options::OPT_fno_max_type_align);
@@ -9572,8 +9580,9 @@ void ClangAs::ConstructJob(Compilation &C, const JobAction &JA,
       llvm::codegenoptions::NoDebugInfo;
 
   // Add the -fdebug-compilation-dir flag if needed.
-  const char *DebugCompilationDir =
-      addDebugCompDirArg(Args, CmdArgs, C.getDriver().getVFS());
+  const char *DebugCompilationDir = addCompDirArg(
+      Args, CmdArgs, C.getDriver().getVFS(),
+      options::OPT_fdebug_compilation_dir_EQ, "-fdebug-compilation-dir=");
 
   if (SourceAction->getType() == types::TY_Asm ||
       SourceAction->getType() == types::TY_PP_Asm) {
@@ -9979,8 +9988,6 @@ void LinkerWrapper::ConstructJob(Compilation &C, const JobAction &JA,
   // compilation job.
   const llvm::DenseSet<unsigned> CompilerOptions{
       OPT_v,
-      OPT_cuda_path_EQ,
-      OPT_rocm_path_EQ,
       OPT_hip_path_EQ,
       OPT_O_Group,
       OPT_g_Group,
@@ -10052,7 +10059,7 @@ void LinkerWrapper::ConstructJob(Compilation &C, const JobAction &JA,
     const SanitizerArgs &SanArgs = TC.getSanitizerArgs(TCArgs, /*BA=*/{}, Kind);
     if (SanArgs.needsCsanRt())
       return ToolChainHasRT(TC, "csan");
-    if (SanArgs.needsDasanRt())
+    if (SanArgs.needsReasanRt())
       return true;
     return ToolChainHasRT(TC, "ubsan_minimal") ||
            ToolChainHasRT(TC, "ubsan_standalone");

@@ -581,6 +581,10 @@ declare cc124 void @f.cc124(i1)
 ; CHECK: declare amdgpu_gfx_whole_wave void @f.cc124(i1)
 declare amdgpu_gfx_whole_wave void @f.amdgpu_gfx_whole_wave(i1)
 ; CHECK: declare amdgpu_gfx_whole_wave void @f.amdgpu_gfx_whole_wave(i1)
+declare cc128 void @f.cc128()
+; CHECK: declare pisa_kernel void @f.cc128()
+declare pisa_kernel void @f.pisa_kernel()
+; CHECK: declare pisa_kernel void @f.pisa_kernel()
 declare cc1023 void @f.cc1023()
 ; CHECK: declare cc1023 void @f.cc1023()
 
@@ -2574,8 +2578,8 @@ define void @denormal_fpenv__preservesign_preservesign_float_dynamic_dynamic() d
 declare void @f.sanitize_concurrency() sanitize_concurrency
 ; CHECK: declare void @f.sanitize_concurrency() #87
 
-declare void @f.sanitize_device_address() sanitize_device_address
-; CHECK: declare void @f.sanitize_device_address() #88
+declare void @f.sanitize_region_encoded_address() sanitize_region_encoded_address
+; CHECK: declare void @f.sanitize_region_encoded_address() #88
 
 ; CHECK: attributes #0 = { alignstack=4 }
 ; CHECK: attributes #1 = { alignstack=8 }
@@ -2665,7 +2669,7 @@ declare void @f.sanitize_device_address() sanitize_device_address
 ; CHECK: attributes #85 = { denormal_fpenv(float: dynamic) }
 ; CHECK: attributes #86 = { denormal_fpenv(preservesign, float: dynamic) }
 ; CHECK: attributes #87 = { sanitize_concurrency }
-; CHECK: attributes #88 = { sanitize_device_address }
+; CHECK: attributes #88 = { sanitize_region_encoded_address }
 ; CHECK: attributes #89 = { builtin }
 
 ;; Metadata
