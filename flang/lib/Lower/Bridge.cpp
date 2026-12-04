@@ -77,6 +77,7 @@
 #include "mlir/Parser/Parser.h"
 #include "mlir/Support/StateStack.h"
 #include "mlir/Transforms/RegionUtils.h"
+#include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/ScopeExit.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringSet.h"
@@ -1504,7 +1505,15 @@ public:
 
   bool isVisibleCrayPointerTarget(
       const Fortran::semantics::Symbol &sym) const override final {
-    return visibleCrayPointerTargets.contains(&sym.GetUltimate());
+    const Fortran::semantics::Symbol &ultimate = sym.GetUltimate();
+    if (visibleCrayPointerTargets.contains(&ultimate))
+      return true;
+    if (visibleCrayPointerCommonBlocks.empty())
+      return false;
+    const auto *block = Fortran::semantics::FindCommonBlockContaining(ultimate);
+    return block && visibleCrayPointerCommonBlocks.contains(
+                        Fortran::semantics::GetCommonBlockObjectName(
+                            *block, getLoweringOptions().getUnderscoring()));
   }
 
   void checkCoarrayEnabled() override final {
@@ -7273,8 +7282,6 @@ private:
         std::move(visitor.symbols);
     llvm::SmallPtrSet<const Fortran::semantics::EquivalenceSet *, 4>
         visitedEquivalenceSets;
-    llvm::SmallPtrSet<const Fortran::semantics::Symbol *, 4>
-        visitedCommonBlocks;
     while (!worklist.empty()) {
       const Fortran::semantics::Symbol &symbol =
           worklist.pop_back_val()->GetUltimate();
@@ -7297,14 +7304,11 @@ private:
              equivalenceSet)
           worklist.push_back(&object.symbol);
       }
-      const Fortran::semantics::Symbol *commonBlock =
-          Fortran::semantics::FindCommonBlockContaining(symbol);
-      if (commonBlock && visitedCommonBlocks.insert(commonBlock).second) {
-        for (const Fortran::semantics::MutableSymbolRef &object :
-             commonBlock->get<Fortran::semantics::CommonBlockDetails>()
-                 .objects())
-          worklist.push_back(&*object);
-      }
+      if (const auto *block =
+              Fortran::semantics::FindCommonBlockContaining(symbol))
+        visibleCrayPointerCommonBlocks.insert(
+            Fortran::semantics::GetCommonBlockObjectName(
+                *block, getLoweringOptions().getUnderscoring()));
     }
   }
 
@@ -7321,6 +7325,7 @@ private:
         funit.parent.isA<Fortran::lower::pft::FunctionLikeUnit>();
     if (!isInternalProcedure) {
       assert(visibleCrayPointerTargets.empty() &&
+             visibleCrayPointerCommonBlocks.empty() &&
              "Cray pointer targets must not outlive a procedure nest");
       collectVisibleCrayPointerTargets(funit);
     }
@@ -7350,8 +7355,10 @@ private:
     for (Fortran::lower::pft::ContainedUnit &unit : funit.containedUnitList)
       if (auto *f = std::get_if<Fortran::lower::pft::FunctionLikeUnit>(&unit))
         lowerFunc(*f); // internal procedure
-    if (!isInternalProcedure)
+    if (!isInternalProcedure) {
       visibleCrayPointerTargets.clear();
+      visibleCrayPointerCommonBlocks.clear();
+    }
     if (hasGlobals)
       hostAssociations.releaseGlobalBindings(funit);
   }
@@ -7535,6 +7542,10 @@ private:
   /// Symbols associated with Cray pointers in the current procedure nest.
   llvm::SmallPtrSet<const Fortran::semantics::Symbol *, 4>
       visibleCrayPointerTargets;
+
+  /// Object names of COMMON blocks that a Cray pointer may reach in the
+  /// current procedure nest.
+  llvm::StringSet<> visibleCrayPointerCommonBlocks;
 
   /// Whether a scope of the program declares a Cray pointer. Computed when the
   /// first procedure nest is lowered.
