@@ -11008,7 +11008,7 @@ class InstructionsCompatibilityAnalysis {
         !isTypeLimitNeutral(V, MinMax->getIntrinsicID() == Intrinsic::smax,
                             DL)) {
       // TODO: add AC to both width queries once the analysis has one.
-      unsigned Width = ComputeMaxSignificantBits(V, DL, nullptr, nullptr, &DT);
+      unsigned Width = ComputeMaxSignificantBits(V, SimplifyQuery(DL, &DT));
       APInt Limit = MinMax->getIntrinsicID() == Intrinsic::smax
                         ? APInt::getSignedMinValue(Width)
                         : APInt::getSignedMaxValue(Width);
@@ -21636,7 +21636,7 @@ InstructionCost BoUpSLP::getTreeCost(InstructionCost TreeCost,
   // Keep track {Scalar, Index, User} tuple.
   // On AArch64, this helps in fusing a mov instruction, associated with
   // extractelement, with fmul in the backend so that extractelement is free.
-  SmallVector<std::tuple<Value *, User *, int>, 4> ScalarUserAndIdx;
+  SmallVector<std::tuple<Value *, User *, unsigned>, 4> ScalarUserAndIdx;
   // Record every external use: a missing entry is indistinguishable from
   // lane 0 and is priced as a free extract by the extract-fusion cost model.
   for (ExternalUser &EU : Shared.ExternalUses)
@@ -31104,7 +31104,7 @@ bool BoUpSLP::collectValuesToDemote(
         if (E.isCopyableElement(V))
           return CheckOp(V) &&
                  (isTypeLimitNeutral(V, ID == Intrinsic::smax, *DL) ||
-                  ComputeMaxSignificantBits(V, *DL, nullptr, nullptr, DT) <=
+                  ComputeMaxSignificantBits(V, SimplifyQuery(*DL, DT)) <=
                       BitWidth);
         auto *I = cast<Instruction>(V);
         return CheckOp(I->getOperand(0)) && CheckOp(I->getOperand(1));
@@ -31512,7 +31512,7 @@ void BoUpSLP::computeMinimumValueSizes() {
       unsigned NumBits =
           !IsSigned
               ? computeKnownBits(I, *DL, AC, nullptr, DT).countMaxActiveBits()
-              : ComputeMaxSignificantBits(I, *DL, AC, nullptr, DT);
+              : ComputeMaxSignificantBits(I, SimplifyQuery(*DL, DT, AC));
       if (NumBits <= MaxBitWidth)
         return false;
       SmallVector<Instruction *> Worklist(1, I);
