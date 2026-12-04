@@ -1122,10 +1122,6 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   bool hasGfx90aDevice();
   virtual bool hasGfx90aDeviceImpl() { return false; }
 
-  // Returns true if the system supports unified memory.
-  bool supportsUnifiedMemory();
-  virtual bool supportsUnifiedMemoryImpl() { return false; }
-
   // Returns true if coarse graining of mapped variables is
   // enabled on MI200 GPUs.
   bool IsGfx90aCoarseGrainUsmMapEnabled();
@@ -1576,9 +1572,6 @@ struct GenericPluginTy {
   /// __tgt_rtl_exists_valid_binary_for_RTL.
   virtual void checkInvalidImage(__tgt_device_image *TgtImage) {}
 
-  /// Indicate whether the plugin supports empty images.
-  virtual bool supportsEmptyImages() const { return false; }
-
   /// Indicate if an image is compatible with the plugin. This is called if
   /// the image is not recognized as compatible by the common layer. This gives
   /// the plugin a chance to inspect the image and decide if it is compatible.
@@ -1629,17 +1622,11 @@ public:
   /// Checks if the image is not supported.
   void check_invalid_image(__tgt_device_image *InvalidImage);
 
-  /// Unused in current implementation.
-  int32_t supports_empty_images();
-
   /// Returns if this device is an APU.
   bool has_apu_device(int32_t DeviceId);
 
   /// Returns if this discrete GPU is a gfx90a.
   bool is_gfx90a(int32_t DeviceId);
-
-  /// Returns if this device supports USM.
-  bool supports_unified_memory(int32_t DeviceId);
 
   /// Returns if GFX90A coarse graining of OpenMP mapped
   /// variables is enabled under unified shared memory.
@@ -1658,8 +1645,6 @@ public:
   /// Set coarse_grain memory for omp_register_coarse_grain_mem
   void set_coarse_grain_mem(int32_t DeviceId, const void *ptr, int64_t size,
                             bool set_attr);
-  /// Returns if the plugin can support automatic copy.
-  int32_t use_auto_zero_copy(int32_t DeviceId);
 
   /// Perform some checks when using automatic zero copy.
   int32_t zero_copy_sanity_checks_and_diag(int32_t DeviceId,
