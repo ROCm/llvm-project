@@ -1988,30 +1988,6 @@ void __ol_tgt_ZeroCopySanityChecksAndDiag(ol_device_handle_t Device,
       Device->DeviceNum, IsUnifiedSharedMemory, IsAutoZeroCopy, IsEagerMaps);
 }
 
-bool __ol_tgt_IsGfx90aCoarseGrainUsmMapEnabled(ol_device_handle_t Device) {
-  auto &Plugin = *Device->Platform.Plugin;
-  return Plugin.is_gfx90a(Device->DeviceNum) &&
-         Plugin.is_gfx90a_coarse_grain_usm_map_enabled(Device->DeviceNum);
-}
-
-void __ol_tgt_SetCoarseGrainMemRegion(ol_device_handle_t Device, void *Ptr,
-                                      int64_t Size) {
-  Device->Platform.Plugin->set_coarse_grain_mem_region(Device->DeviceNum, Ptr,
-                                                       Size);
-}
-
-void __ol_tgt_SetCoarseGrainMem(ol_device_handle_t Device, const void *Ptr,
-                                int64_t Size, bool SetAttr) {
-  Device->Platform.Plugin->set_coarse_grain_mem(Device->DeviceNum, Ptr, Size,
-                                                SetAttr);
-}
-
-int32_t __ol_tgt_QueryCoarseGrainMemRegion(ol_device_handle_t Device,
-                                           const void *Ptr, int64_t Size) {
-  return Device->Platform.Plugin->query_coarse_grain_mem_region(
-      Device->DeviceNum, Ptr, Size);
-}
-
 void __ol_tgt_PrepopulatePageTable(ol_device_handle_t Device, void *Ptr,
                                    int64_t Size) {
   Device->Platform.Plugin->prepopulate_page_table(Device->DeviceNum, Ptr, Size);
