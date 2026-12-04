@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "LoongArch.h"
+#include "LoongArchAsmPrinter.h"
 #include "LoongArchTargetMachine.h"
 #include "llvm/CodeGen/AtomicExpand.h"
 #include "llvm/CodeGen/BranchRelaxation.h"
@@ -50,6 +51,7 @@ protected:
   void addPreRegAlloc(PassManagerWrapper &PMW) override;
   Error addRegAssignAndRewriteFast(PassManagerWrapper &PMW) override;
   Error addRegAssignAndRewriteOptimized(PassManagerWrapper &PMW) override;
+  void addMachineLateOptimization(PassManagerWrapper &PMW) override;
   void addPreEmitPass(PassManagerWrapper &PMW) override;
   void addPreEmitPass2(PassManagerWrapper &PMW) override;
   void addAsmPrinterBegin(PassManagerWrapper &PMW) override;
@@ -122,6 +124,14 @@ Error LoongArchCodeGenPassBuilder::addRegAssignAndRewriteOptimized(
   return Base::addRegAssignAndRewriteOptimized(PMW);
 }
 
+void LoongArchCodeGenPassBuilder::addMachineLateOptimization(
+    PassManagerWrapper &PMW) {
+  if (getOptLevel() != CodeGenOptLevel::None)
+    addMachineFunctionPass(LoongArchLateBranchOptPass(), PMW);
+
+  Base::addMachineLateOptimization(PMW);
+}
+
 void LoongArchCodeGenPassBuilder::addPreEmitPass(PassManagerWrapper &PMW) {
   addMachineFunctionPass(BranchRelaxationPass(), PMW);
 }
@@ -137,15 +147,15 @@ void LoongArchCodeGenPassBuilder::addPreEmitPass2(PassManagerWrapper &PMW) {
 }
 
 void LoongArchCodeGenPassBuilder::addAsmPrinterBegin(PassManagerWrapper &PMW) {
-  // TODO(boomanaiden154): Add LoongArchAsmPrinterBeginPass
+  addModulePass(LoongArchAsmPrinterBeginPass(), PMW, /*Force=*/true);
 }
 
 void LoongArchCodeGenPassBuilder::addAsmPrinter(PassManagerWrapper &PMW) {
-  // TODO(boomanaiden154): Add LoongArchAsmPrinterPass
+  addMachineFunctionPass(LoongArchAsmPrinterPass(), PMW);
 }
 
 void LoongArchCodeGenPassBuilder::addAsmPrinterEnd(PassManagerWrapper &PMW) {
-  // TODO(boomanaiden154): Add LoongArchAsmPrinterEndPass
+  addModulePass(LoongArchAsmPrinterEndPass(), PMW, /*Force=*/true);
 }
 
 void LoongArchTargetMachine::registerPassBuilderCallbacks(PassBuilder &PB){
