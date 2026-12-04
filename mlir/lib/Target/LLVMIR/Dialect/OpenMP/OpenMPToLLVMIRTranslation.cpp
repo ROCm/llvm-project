@@ -1843,16 +1843,12 @@ initReductionVars(Operation &op, llvm::IRBuilderBase &builder,
     // map block argument to initializer region
     mapInitializationArgs(moduleTranslation, builder, var);
 
-#if 0//<<<<<<< HEAD
-    if (failed(inlineConvertOmpRegions(reductionDecls[i].getInitializerRegion(),
-#else//=======
     // TODO In some cases (specially on the GPU), the init regions may
     // contains stack alloctaions. If the region is inlined in a loop, this is
     // problematic. Instead of just inlining the region, handle allocations by
     // hoisting fixed length allocations to the function entry and using
     // stacksave and restore for variable length ones.
     if (failed(inlineConvertOmpRegions(var.decl.getInitializerRegion(),
-#endif//>>>>>>> 7bf5e2a4d36411e75cb345fd0145a4ddacc52286
                                        "omp.reduction.neutral", builder,
                                        moduleTranslation, &phis)))
       return failure();
