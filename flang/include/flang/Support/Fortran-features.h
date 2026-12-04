@@ -94,7 +94,7 @@ ENUM_CLASS(UsageWarning, Portability, PointerToUndefinable,
     ExperimentalOption, IoImpliedDoIndexConflict, BOZLiteralTruncation,
     IntentInActualForDefaultIntent, BindCArrayDescriptor,
     OpenMPDeprecated, OpenMPFuture, OpenMPMapSaveWithoutAlways, StatKind,
-    UndelimitedNamelistCharacter)
+    UndelimitedNamelistCharacter, DefaultInitNullPointer)
 
 using LanguageFeatures = EnumSet<LanguageFeature, LanguageFeature_enumSize>;
 using UsageWarnings = EnumSet<UsageWarning, UsageWarning_enumSize>;

@@ -444,8 +444,8 @@ define <4 x float> @load_v1f32_v4f32_asan(ptr dereferenceable(16) %p) sanitize_a
   ret <4 x float> %s
 }
 
-define <4 x float> @load_v1f32_v4f32_dasan(ptr dereferenceable(16) %p) sanitize_device_address {
-; CHECK-LABEL: @load_v1f32_v4f32_dasan(
+define <4 x float> @load_v1f32_v4f32_reasan(ptr dereferenceable(16) %p) sanitize_region_encoded_address {
+; CHECK-LABEL: @load_v1f32_v4f32_reasan(
 ; CHECK-NEXT:    [[L:%.*]] = load <1 x float>, ptr [[P:%.*]], align 16
 ; CHECK-NEXT:    [[S:%.*]] = shufflevector <1 x float> [[L]], <1 x float> poison, <4 x i32> <i32 0, i32 poison, i32 poison, i32 poison>
 ; CHECK-NEXT:    ret <4 x float> [[S]]

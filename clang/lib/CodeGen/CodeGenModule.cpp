@@ -292,8 +292,6 @@ createTargetCodeGenInfo(CodeGenModule &CGM) {
     return createHexagonTargetCodeGenInfo(CGM);
   case llvm::Triple::lanai:
     return createLanaiTargetCodeGenInfo(CGM);
-  case llvm::Triple::r600:
-    return createAMDGPUTargetCodeGenInfo(CGM);
   case llvm::Triple::amdgpu:
     return createAMDGPUTargetCodeGenInfo(CGM);
   case llvm::Triple::sparc:
@@ -3671,10 +3669,18 @@ void CodeGenModule::setNonAliasAttributes(GlobalDecl GD,
   const Decl *D = GD.getDecl();
   SetCommonAttributes(GD, GO);
 
+  if (D && D->hasAttr<RetainAttr>())
+    addUsedGlobal(GO);
+
+  setSectionAndTargetAttributes(GD, GO);
+}
+
+void CodeGenModule::setSectionAndTargetAttributes(GlobalDecl GD,
+                                                  llvm::GlobalObject *GO) {
+  const Decl *D = GD.getDecl();
+
   if (D) {
     if (auto *GV = dyn_cast<llvm::GlobalVariable>(GO)) {
-      if (D->hasAttr<RetainAttr>())
-        addUsedGlobal(GV);
       if (auto *SA = D->getAttr<PragmaClangBSSSectionAttr>())
         GV->addAttribute("bss-section", SA->getName());
       if (auto *SA = D->getAttr<PragmaClangDataSectionAttr>())
@@ -3686,8 +3692,6 @@ void CodeGenModule::setNonAliasAttributes(GlobalDecl GD,
     }
 
     if (auto *F = dyn_cast<llvm::Function>(GO)) {
-      if (D->hasAttr<RetainAttr>())
-        addUsedGlobal(F);
       if (auto *SA = D->getAttr<PragmaClangTextSectionAttr>())
         if (!D->getAttr<SectionAttr>())
           F->setSection(SA->getName());

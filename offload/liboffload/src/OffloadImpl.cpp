@@ -14,7 +14,9 @@
 #include "OffloadImpl.hpp"
 #include "Helpers.hpp"
 #include "OffloadPrint.hpp"
+#include "print_tracing.h"
 #include "llvm/ADT/SmallSet.h"
+#include "llvm/Support/Format.h"
 #include "llvm/Support/FormatVariadic.h"
 #include <OffloadAPI.h>
 
@@ -337,6 +339,8 @@ struct OffloadContext {
   OffloadContext &operator=(OffloadContext &&) = delete;
 
   bool TracingEnabled = false;
+  // Downstream: LIBOMPTARGET_KERNEL_TRACE=2/3 compact API trace.
+  bool CompactTracingEnabled = false;
   bool ValidationEnabled = true;
   SmallVector<std::unique_ptr<ol_platform_impl_t>, 4> Platforms{};
   size_t RefCount;
@@ -358,6 +362,28 @@ bool isTracingEnabled() {
 }
 bool isValidationEnabled() { return OffloadContext::get().ValidationEnabled; }
 bool isOffloadInitialized() { return OffloadContextVal != nullptr; }
+
+// Downstream: compact API trace (LIBOMPTARGET_KERNEL_TRACE=2/3). The line
+// format and the output stream selection match the former plugin API trace
+// (plugins/common/src/trace.h).
+bool isCompactTracingEnabled() {
+  return isOffloadInitialized() && OffloadContext::get().CompactTracingEnabled;
+}
+
+void printCompactTrace(StringRef Func, int64_t Micros, ol_result_t Result,
+                       StringRef Args) {
+  std::string ResultStr;
+  raw_string_ostream(ResultStr) << Result;
+
+  // Build the whole line first so concurrent calls do not interleave.
+  SmallString<256> Line;
+  raw_svector_ostream OS(Line);
+  OS << "Call " << right_justify(Func, 35) << ": " << format_decimal(Micros, 8)
+     << "us " << right_justify(ResultStr, 14) << " (" << Args << ")\n";
+
+  FILE *Out = (getInfoLevel() & RTL_TO_STDOUT) ? stdout : stderr;
+  fwrite(Line.data(), 1, Line.size(), Out);
+}
 
 template <typename HandleT> Error olDestroy(HandleT Handle) {
   delete Handle;
@@ -402,6 +428,7 @@ Error initPlugins(OffloadContext &Context, const ol_init_args_t *InitArgs) {
 #include "Targets.def"
 
   Context.TracingEnabled = std::getenv("OFFLOAD_TRACE");
+  Context.CompactTracingEnabled = getInfoLevel() & OMP_INFOTYPE_AMD_API_TRACE;
   Context.ValidationEnabled = !std::getenv("OFFLOAD_DISABLE_VALIDATION");
 
   return Plugin::success();
@@ -810,7 +837,8 @@ Error olIterateCompatibleDevices_impl(const void *ProgData, size_t ProgDataSize,
   return Error::success();
 }
 
-Error olCreateContext_impl(size_t DevicesCount, ol_device_handle_t *Devices,
+Error olCreateContext_impl(size_t DevicesCount,
+                           const ol_device_handle_t *Devices,
                            ol_context_handle_t *Context) {
   ol_platform_impl_t *Platform = &Devices[0]->Platform;
   llvm::SmallVector<ol_device_handle_t> DeviceList;
@@ -864,6 +892,10 @@ Error olGetContextInfoImplDetail(ol_context_handle_t Context,
   case OL_CONTEXT_INFO_PLATFORM:
     return Info.write<ol_platform_handle_t>(Context->Platform);
   case OL_CONTEXT_INFO_NATIVE_HANDLE: {
+    // Contexts on the host platform have no plugin context.
+    if (!Context->PluginCtx)
+      return createOffloadError(ErrorCode::UNSUPPORTED,
+                                "native context handle is not supported");
     auto HandleOrErr = Context->PluginCtx->getNativeHandle();
     if (!HandleOrErr)
       return HandleOrErr.takeError();

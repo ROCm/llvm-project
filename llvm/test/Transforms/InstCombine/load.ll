@@ -66,8 +66,8 @@ define i32 @test5_asan(i1 %C) sanitize_address {
   ret i32 %Z
 }
 
-define i32 @test5_dasan(i1 %C) sanitize_device_address {
-; CHECK-LABEL: @test5_dasan(
+define i32 @test5_reasan(i1 %C) sanitize_region_encoded_address {
+; CHECK-LABEL: @test5_reasan(
 ; CHECK-NEXT:    [[Z:%.*]] = select i1 [[C:%.*]], i32 42, i32 47
 ; CHECK-NEXT:    ret i32 [[Z]]
 ;

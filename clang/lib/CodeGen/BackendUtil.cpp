@@ -83,7 +83,6 @@
 #include "llvm/Transforms/Instrumentation/ConcurrencySanitizer.h"
 #include "llvm/Transforms/Instrumentation/CopyProf.h"
 #include "llvm/Transforms/Instrumentation/DataFlowSanitizer.h"
-#include "llvm/Transforms/Instrumentation/DeviceAddressSanitizer.h"
 #include "llvm/Transforms/Instrumentation/GCOVProfiler.h"
 #include "llvm/Transforms/Instrumentation/HWAddressSanitizer.h"
 #include "llvm/Transforms/Instrumentation/InstrProfiling.h"
@@ -95,6 +94,7 @@
 #include "llvm/Transforms/Instrumentation/NumericalStabilitySanitizer.h"
 #include "llvm/Transforms/Instrumentation/PGOInstrumentation.h"
 #include "llvm/Transforms/Instrumentation/RealtimeSanitizer.h"
+#include "llvm/Transforms/Instrumentation/RegionEncodedAddressSanitizer.h"
 #include "llvm/Transforms/Instrumentation/SanitizerBinaryMetadata.h"
 #include "llvm/Transforms/Instrumentation/SanitizerCoverage.h"
 #include "llvm/Transforms/Instrumentation/ThreadSanitizer.h"
@@ -700,11 +700,11 @@ static void addSanitizers(const CodeGen::CodeGenCLOptions &CLOpts,
     if (LangOpts.Sanitize.has(SanitizerKind::Realtime))
       MPM.addPass(RealtimeSanitizerPass());
 
-    if (LangOpts.Sanitize.has(SanitizerKind::DeviceAddress)) {
-      DeviceAddressSanitizerOptions Opts;
+    if (LangOpts.Sanitize.has(SanitizerKind::RegionEncodedAddress)) {
+      RegionEncodedAddressSanitizerOptions Opts;
       Opts.Recover =
-          CodeGenOpts.SanitizeRecover.has(SanitizerKind::DeviceAddress);
-      MPM.addPass(DeviceAddressSanitizerPass(Opts));
+          CodeGenOpts.SanitizeRecover.has(SanitizerKind::RegionEncodedAddress);
+      MPM.addPass(RegionEncodedAddressSanitizerPass(Opts));
     }
 
     auto ASanPass = [&](SanitizerMask Mask, bool CompileKernel) {
