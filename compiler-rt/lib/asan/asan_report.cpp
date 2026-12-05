@@ -650,6 +650,15 @@ void ReportNonselfLeak(u64 alloc_pc, u64 alloc_size, int device_id,
              e->total_bytes, e->count,
              device_name ? device_name : "unknown", e->device_id);
 
+      if (e->device_id >= 0 && e->device_id < kMaxTrackedDevices) {
+        dev_totals[e->device_id].bytes += e->total_bytes;
+        dev_totals[e->device_id].count += e->count;
+      }
+
+      if (e->fd < 0 && e->file_extent_size == 0 &&
+          PrintOffloadStack(e->alloc_pc))
+        continue;
+
       InternalScopedString source_location;
       source_location.AppendF("    #0 0x%llx", e->alloc_pc);
 #if SANITIZER_AMDHSA
@@ -663,11 +672,6 @@ void ReportNonselfLeak(u64 alloc_pc, u64 alloc_size, int device_id,
       source_location.Append(" (<unavailable>)\n");
 #endif
       Printf("%s", source_location.data());
-
-      if (e->device_id >= 0 && e->device_id < kMaxTrackedDevices) {
-        dev_totals[e->device_id].bytes += e->total_bytes;
-        dev_totals[e->device_id].count += e->count;
-      }
     }
 
     for (int i = 0; i < kMaxTrackedDevices; i++) {
