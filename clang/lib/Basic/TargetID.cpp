@@ -35,16 +35,11 @@ llvm::StringRef getProcessorFromTargetID(const llvm::Triple &T,
 
 std::optional<std::string> getCanonicalTargetID(const llvm::Triple &T,
                                                 llvm::StringRef TargetID) {
-  // Only AMDGPU has target ID features; other processor names are unchanged.
   if (!T.isAMDGCN())
     return TargetID.str();
 
-  llvm::StringRef IDStr = TargetID;
-  if (llvm::Triple::parseSubArch(TargetID) != llvm::Triple::NoSubArch)
-    IDStr = getProcessorFromTargetID(T, TargetID);
-
   std::optional<llvm::AMDGPU::TargetID> ID =
-      llvm::AMDGPU::TargetID::parse(T, IDStr);
+      llvm::AMDGPU::TargetID::parse(T, TargetID);
   if (!ID)
     return std::nullopt;
   return ID->getCanonicalTargetIDString();

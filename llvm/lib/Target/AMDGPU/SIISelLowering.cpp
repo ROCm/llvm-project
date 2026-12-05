@@ -11145,15 +11145,18 @@ SDValue SITargetLowering::lowerSBuffer(EVT VT, EVT MemVT, SDLoc DL,
   return Loads[0];
 }
 
-SDValue SITargetLowering::lowerWaveID(SelectionDAG &DAG, SDValue Op) const {
-  // With architected SGPRs, waveIDinGroup is in TTMP8[29:25].
+SDValue SITargetLowering::lowerArchitectedSGPRRead(SelectionDAG &DAG,
+                                                   SDValue Op, Register Reg,
+                                                   unsigned LowBit,
+                                                   unsigned Width) const {
   if (!Subtarget->hasArchitectedSGPRs())
     return {};
   SDLoc SL(Op);
   MVT VT = MVT::i32;
-  SDValue TTMP8 = DAG.getCopyFromReg(DAG.getEntryNode(), SL, AMDGPU::TTMP8, VT);
-  return DAG.getNode(AMDGPUISD::BFE_U32, SL, VT, TTMP8,
-                     DAG.getConstant(25, SL, VT), DAG.getConstant(5, SL, VT));
+  SDValue ArchReg = DAG.getCopyFromReg(DAG.getEntryNode(), SL, Reg, VT);
+  return DAG.getNode(AMDGPUISD::BFE_U32, SL, VT, ArchReg,
+                     DAG.getConstant(LowBit, SL, VT),
+                     DAG.getConstant(Width, SL, VT));
 }
 
 SDValue SITargetLowering::lowerConstHwRegRead(SelectionDAG &DAG, SDValue Op,
@@ -11590,7 +11593,7 @@ SDValue SITargetLowering::LowerINTRINSIC_WO_CHAIN(SDValue Op,
     return lowerClusterWorkGroupValue(
         DAG, *MFI, VT, AMDGPUFunctionArgInfo::CLUSTER_WORKGROUP_MAX_FLAT_ID);
   case Intrinsic::amdgcn_wave_id:
-    return lowerWaveID(DAG, Op);
+    return lowerArchitectedSGPRRead(DAG, Op, AMDGPU::TTMP8, 25, 5);
   case Intrinsic::amdgcn_lds_kernel_id: {
     if (MFI->isEntryFunction())
       return getLDSKernelId(DAG, DL);
@@ -16551,6 +16554,15 @@ bool SITargetLowering::isCanonicalized(SelectionDAG &DAG, SDValue Op,
       return OldVal == SrcVal ||
              isCanonicalized(DAG, OldVal, QueryVT, UserFlags, MaxDepth - 1);
     }
+    case Intrinsic::amdgcn_ds_permute:
+    case Intrinsic::amdgcn_ds_bpermute: {
+      return isCanonicalized(DAG, Op.getOperand(2), QueryVT, UserFlags,
+                             MaxDepth - 1);
+    }
+    case Intrinsic::amdgcn_ds_swizzle: {
+      return isCanonicalized(DAG, Op.getOperand(1), QueryVT, UserFlags,
+                             MaxDepth - 1);
+    }
     case Intrinsic::amdgcn_cvt_pkrtz:
     case Intrinsic::amdgcn_cubeid:
     case Intrinsic::amdgcn_frexp_mant:
@@ -16678,6 +16690,13 @@ bool SITargetLowering::isCanonicalized(Register Reg, const MachineFunction &MF,
 
       Register OldReg = MI->getOperand(Old).getReg();
       return OldReg == SrcReg || isCanonicalized(OldReg, MF, MaxDepth - 1);
+    }
+    case Intrinsic::amdgcn_ds_permute:
+    case Intrinsic::amdgcn_ds_bpermute: {
+      return isCanonicalized(MI->getOperand(3).getReg(), MF, MaxDepth - 1);
+    }
+    case Intrinsic::amdgcn_ds_swizzle: {
+      return isCanonicalized(MI->getOperand(2).getReg(), MF, MaxDepth - 1);
     }
     case Intrinsic::amdgcn_fmul_legacy:
     case Intrinsic::amdgcn_fmad_ftz:

@@ -1001,7 +1001,12 @@ public:
                              InternalMultiUserVars.end());
     }
 
-    // Externalize LDS allocations and record their function-use edges.
+    // Convert global-scope LDS to external declarations. Their uses remain
+    // intact and ISel generates R_AMDGPU_ABS32_LO relocations for them.
+    for (GlobalVariable *V : GlobalScopeVars)
+      externalizeLDSGlobalForObjectLinking(*V);
+
+    // Emit amdgpu.lds.uses metadata for struct and global-scope LDS.
     for (auto &[F, SGV] : FuncToLdsStruct)
       recordLDSUseForObjectLinking(*F, *SGV);
 
