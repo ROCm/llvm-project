@@ -1778,6 +1778,16 @@ int GCNHazardRecognizer::checkVALUHazards(MachineInstr *VALU) const {
       int WaitStates = VALUWriteSGPRVALUReadWaitstates;
       bool SpecialCase = false;
       switch (VALU->getOpcode()) {
+      case AMDGPU::V_ADDC_U32_e64:
+      case AMDGPU::V_ADDC_U32_e64_dpp:
+      case AMDGPU::V_SUBB_U32_e64:
+      case AMDGPU::V_SUBB_U32_e64_dpp:
+      case AMDGPU::V_SUBBREV_U32_e64:
+      case AMDGPU::V_SUBBREV_U32_e64_dpp:
+        // When VCC is carry-in we have 0 wait states.
+        if (TRI->regsOverlap(UseReg, AMDGPU::VCC))
+          continue;
+        break;
       case AMDGPU::V_READLANE_B32:
       case AMDGPU::V_READFIRSTLANE_B32: {
         if (&Use == TII.getNamedOperand(*VALU, AMDGPU::OpName::src0)) {
