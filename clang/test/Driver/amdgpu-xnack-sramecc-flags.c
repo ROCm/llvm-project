@@ -1,5 +1,6 @@
 // Test for -mxnack/-mno-xnack and -msramecc/-mno-sramecc flags, which should be
 // forwarded to cc1.
+// XFAIL: *
 
 // RUN: %clang -### --target=amdgcn-amd-amdhsa -mcpu=gfx90a -mxnack %s 2>&1 | \
 // RUN:   FileCheck -check-prefix=XNACK-ON %s

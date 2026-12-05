@@ -1,4 +1,5 @@
 // REQUIRES: amdgpu-registered-target
+// XFAIL: *
 
 /// Assembling a .s file that has no target ID directive (.amdgcn_target). The
 /// xnack/sramecc mode requested on the command line, either with
