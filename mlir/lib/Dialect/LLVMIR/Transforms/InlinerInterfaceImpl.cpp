@@ -177,8 +177,7 @@ deepCloneAliasScopes(iterator_range<Region::iterator> inlinedBlocks) {
   // uniquer.
   walker.addWalk([&](LLVM::AliasScopeDomainAttr domainAttr) {
     mapping[domainAttr] = LLVM::AliasScopeDomainAttr::get(
-        domainAttr.getContext(), domainAttr.getDescription(),
-        domainAttr.getDisjointScopes());
+        domainAttr.getContext(), domainAttr.getDescription());
   });
 
   walker.addWalk([&](LLVM::AliasScopeAttr scopeAttr) {
