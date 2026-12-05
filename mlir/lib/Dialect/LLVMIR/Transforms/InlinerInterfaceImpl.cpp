@@ -177,8 +177,7 @@ deepCloneAliasScopes(iterator_range<Region::iterator> inlinedBlocks) {
   // uniquer.
   walker.addWalk([&](LLVM::AliasScopeDomainAttr domainAttr) {
     mapping[domainAttr] = LLVM::AliasScopeDomainAttr::get(
-        domainAttr.getContext(), domainAttr.getDescription(),
-        domainAttr.getDisjointScopes());
+        domainAttr.getContext(), domainAttr.getDescription());
   });
 
   walker.addWalk([&](LLVM::AliasScopeAttr scopeAttr) {
@@ -319,8 +318,7 @@ static void createNewAliasScopesFromNoAliasParameter(
   // noalias parameter can't reach memory an access based on another one
   // reaches.
   auto functionDomain = LLVM::AliasScopeDomainAttr::get(
-      call->getContext(), cast<LLVM::CallOp>(call).getCalleeAttr().getAttr(),
-      /*disjointScopes=*/true);
+      call->getContext(), cast<LLVM::CallOp>(call).getCalleeAttr().getAttr());
   DenseMap<Value, LLVM::AliasScopeAttr> pointerScopes;
   for (LLVM::SSACopyOp copyOp : noAliasParams) {
     auto scope = LLVM::AliasScopeAttr::get(functionDomain);
