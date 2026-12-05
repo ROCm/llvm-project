@@ -760,6 +760,19 @@ Tool *AMDGPUToolChain::buildLinker() const {
   return new tools::amdgpu::Linker(*this);
 }
 
+static void eraseUnsupportedModeArg(const Driver &D, DerivedArgList &DAL,
+                                    StringRef GPUName, OptSpecifier On,
+                                    OptSpecifier Off) {
+  Arg *A = DAL.getLastArg(On, Off);
+  if (!A)
+    return;
+
+  D.Diag(diag::warn_drv_unsupported_option_for_target)
+      << A->getAsString(DAL) << GPUName;
+  DAL.eraseArg(On);
+  DAL.eraseArg(Off);
+}
+
 DerivedArgList *
 AMDGPUToolChain::TranslateArgs(const DerivedArgList &Args, BoundArch BA,
                                Action::OffloadKind DeviceOffloadKind) const {
@@ -807,15 +820,34 @@ AMDGPUToolChain::TranslateArgs(const DerivedArgList &Args, BoundArch BA,
   }
 
   if (!getTriple().isSPIRV()) {
-    std::optional<llvm::AMDGPU::TargetID> PTID = checkTargetID(*DAL);
+    AMDGPUToolChain::ParsedTargetIDType PTID = checkTargetID(*DAL);
 
-    // Synthesize feature flags for explicit target ID modifiers (xnack,
-    // sramecc).
-    if (PTID) {
-      using llvm::AMDGPU::TargetIDSetting;
-      if (PTID->isXnackOnOrOff())
-        DAL->AddFlagArg(nullptr, Opts.getOption(PTID->getXnackSetting() ==
-                                                        TargetIDSetting::On
+    llvm::Triple EffectiveTriple(ComputeEffectiveClangTriple(*DAL, BA));
+    llvm::AMDGPU::GPUKind Kind =
+        llvm::AMDGPU::getGPUKindFromSubArch(EffectiveTriple.getSubArch());
+    if (Kind != llvm::AMDGPU::GK_NONE) {
+      StringRef GPUName = llvm::AMDGPU::getArchNameAMDGCN(Kind);
+      const llvm::AMDGPU::AMDGPUFeatureBitset &Features =
+          llvm::AMDGPU::getFeatureBitset(Kind);
+      if (!Features.test(llvm::AMDGPU::FEAT_XNACK_ON_OFF_MODES)) {
+        eraseUnsupportedModeArg(getDriver(), *DAL, GPUName, options::OPT_mxnack,
+                                options::OPT_mno_xnack);
+      }
+
+      if (!Features.test(llvm::AMDGPU::FEAT_SRAMECC_ON_OFF_MODES)) {
+        eraseUnsupportedModeArg(getDriver(), *DAL, GPUName,
+                                options::OPT_msramecc,
+                                options::OPT_mno_sramecc);
+      }
+    }
+
+    // Synthesize feature flags for target ID modifiers (xnack, sramecc).
+    if (PTID.OptionalFeatureMap) {
+      const llvm::StringMap<bool> &FeatureMap = *PTID.OptionalFeatureMap;
+
+      auto XnackIt = FeatureMap.find("xnack");
+      if (XnackIt != FeatureMap.end()) {
+        DAL->AddFlagArg(nullptr, Opts.getOption(XnackIt->second
                                                     ? options::OPT_mxnack
                                                     : options::OPT_mno_xnack));
 

@@ -5,6 +5,7 @@
 ;    amdgpu.named_barrier.uses metadata with (barrier, func...) format
 ; 2. AMDGPULowerModuleLDS does not handle named barriers at all
 ; 3. amdgpu.lds.uses does NOT contain barrier entries
+; 4. A named barrier in a comdat becomes a declaration outside the comdat
 
 $comdat_bar = comdat any
 
