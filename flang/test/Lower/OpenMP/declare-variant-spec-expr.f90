@@ -1,5 +1,4 @@
 ! RUN: %flang_fc1 -fopenmp -fopenmp-version=52 -emit-hlfir %s -o - | FileCheck %s
-
 module spec_context
 contains
   ! Specification expressions are lowered before any current evaluation.
@@ -19,7 +18,7 @@ contains
 
   pure integer function bound(n)
     integer, intent(in) :: n
-    !$omp declare variant(replacement) match(implementation={vendor(llvm)})
+    !$omp declare variant(replacement) match(implementation={vendor(amd)})
     bound = n
   end function
 

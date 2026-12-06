@@ -1,7 +1,6 @@
 ! RUN: %flang_fc1 -fopenmp -fopenmp-version=52 -emit-hlfir %s -o - | \
 ! RUN:   FileCheck %s --implicit-check-not=omp.taskyield \
 ! RUN:   --implicit-check-not='fir.call @_QMloop_depthPdo_value'
-
 module selected_context
 contains
   pure integer function in_parallel(n)
@@ -52,7 +51,7 @@ contains
   subroutine static_parallel(n, a)
     integer :: n, a(n)
     !$omp begin metadirective &
-    !$omp& when(implementation={vendor(llvm)}: parallel num_threads(value(n))) &
+    !$omp& when(implementation={vendor(amd)}: parallel num_threads(value(n))) &
     !$omp& otherwise(nothing)
       a(1) = value(n)
     !$omp end metadirective
@@ -111,7 +110,7 @@ contains
   ! CHECK: return
   subroutine static_do(n, a)
     integer :: n, a(n), i
-    !$omp metadirective when(implementation={vendor(llvm)}: do) &
+    !$omp metadirective when(implementation={vendor(amd)}: do) &
     !$omp& otherwise(nothing)
     do i = 1, value(n)
       a(i) = value(n)
@@ -149,7 +148,7 @@ contains
   subroutine delimited_do(n, a)
     integer :: n, a(n), i
     !$omp begin metadirective &
-    !$omp& when(implementation={vendor(llvm)}: do) otherwise(nothing)
+    !$omp& when(implementation={vendor(amd)}: do) otherwise(nothing)
     do i = 1, value(n)
       a(i) = value(n)
     end do
@@ -262,7 +261,7 @@ contains
   integer function value()
     !$omp declare variant(do_value) match(construct={do})
     !$omp declare variant(scored_value) &
-    !$omp& match(implementation={vendor(score(3): llvm)})
+    !$omp& match(implementation={vendor(score(3): amd)})
     value = 0
   end function
 
@@ -304,7 +303,7 @@ contains
     !$omp parallel do
     do i = 1, n
       !$omp metadirective when(construct={do}: taskyield) &
-      !$omp& when(implementation={vendor(score(3): llvm)}: taskwait)
+      !$omp& when(implementation={vendor(score(3): amd)}: taskwait)
       !$omp metadirective when(construct={parallel, do}: taskwait) &
       !$omp& otherwise(taskyield)
       a(i) = value()
