@@ -421,6 +421,8 @@ X86TargetLowering::X86TargetLowering(const X86TargetMachine &TM,
       continue;
     setOperationAction(ISD::SELECT, VT, Custom);
     setOperationAction(ISD::SETCC,  VT, Custom);
+    // Custom lowering only handles UMAX(X,1); everything else is expanded.
+    setOperationAction(ISD::UMAX, VT, Custom);
   }
 
   setOperationAction(ISD::COND_LOOP, MVT::Other, Custom);
@@ -30256,6 +30258,22 @@ static SDValue LowerMINMAX(SDValue Op, const X86Subtarget &Subtarget,
   bool IsSigned = Op.getOpcode() == ISD::SMAX || Op.getOpcode() == ISD::SMIN;
   SDLoc DL(Op);
 
+  // umax(X, 1) --> X + (X == 0) --> adc X, 0, (sub X, 1)
+  // The SUB sets CF iff X u< 1, i.e. X == 0, in which case the ADC makes 1.
+  if (!VT.isVector() && Op.getOpcode() == ISD::UMAX &&
+      isOneConstant(Op.getOperand(1))) {
+    SDValue X = Op.getOperand(0);
+    SDValue Sub = DAG.getNode(X86ISD::SUB, DL, DAG.getVTList(VT, MVT::i32), X,
+                              Op.getOperand(1));
+    SDValue EFLAGS(Sub.getNode(), 1);
+    // Avoid 8/16-bit ADC: only the low bits of the result are demanded.
+    MVT AdcVT = VT.getSizeInBits() < 32 ? MVT::i32 : VT;
+    SDValue Res = DAG.getNode(X86ISD::ADC, DL, DAG.getVTList(AdcVT, MVT::i32),
+                              DAG.getAnyExtOrTrunc(X, DL, AdcVT),
+                              DAG.getConstant(0, DL, AdcVT), EFLAGS);
+    return DAG.getZExtOrTrunc(Res, DL, VT);
+  }
+
   // For AVX1 cases, split to use legal ops.
   if (VT.is256BitVector() && !Subtarget.hasInt256())
     return splitVectorIntBinary(Op, DAG, DL);
@@ -49794,14 +49812,17 @@ static SDValue combineSelect(SDNode *N, SelectionDAG &DAG,
       }
       // Otherwise blend in v8i16 (not v8f16) since a v8f16 VSELECT can fail to
       // select on some subtargets
-      SDValue Mask =
-          DAG.getNegative(DAG.getZExtOrTrunc(Cond, DL, MVT::i16), DL, MVT::i16);
-      SDValue VMask = DAG.getNode(ISD::SCALAR_TO_VECTOR, DL, MVT::v8i16, Mask);
-      SDValue VSel =
-          DAG.getSelect(DL, MVT::v8i16, VMask, DAG.getBitcast(MVT::v8i16, VLHS),
-                        DAG.getBitcast(MVT::v8i16, VRHS));
-      SDValue Res = DAG.getExtractVectorElt(DL, MVT::i16, VSel, 0);
-      return DAG.getBitcast(VT, Res);
+      if (DCI.isBeforeLegalizeOps() || Subtarget.hasSSE41()) {
+        SDValue Mask = DAG.getNegative(DAG.getZExtOrTrunc(Cond, DL, MVT::i16),
+                                       DL, MVT::i16);
+        SDValue VMask =
+            DAG.getNode(ISD::SCALAR_TO_VECTOR, DL, MVT::v8i16, Mask);
+        SDValue VSel = DAG.getSelect(DL, MVT::v8i16, VMask,
+                                     DAG.getBitcast(MVT::v8i16, VLHS),
+                                     DAG.getBitcast(MVT::v8i16, VRHS));
+        SDValue Res = DAG.getExtractVectorElt(DL, MVT::i16, VSel, 0);
+        return DAG.getBitcast(VT, Res);
+      }
     }
   }
 
@@ -51249,31 +51270,6 @@ static SDValue combineCMov(SDNode *N, SelectionDAG &DAG,
                          DAG.getTargetConstant(CC, DL, MVT::i8), Cond};
         return DAG.getNode(X86ISD::CMOV, DL, VT, Ops, N->getFlags());
       }
-    }
-  }
-
-  // Transform:
-  //
-  //   (cmov 1 T (uge T 2))
-  //
-  // to:
-  //
-  //   (adc T 0 (sub T 1))
-  if (CC == X86::COND_AE && isOneConstant(FalseOp) &&
-      Cond.getOpcode() == X86ISD::SUB && Cond->hasOneUse()) {
-    SDValue Cond0 = Cond.getOperand(0);
-    if (Cond0.getOpcode() == ISD::TRUNCATE)
-      Cond0 = Cond0.getOperand(0);
-    auto *Sub1C = dyn_cast<ConstantSDNode>(Cond.getOperand(1));
-    if (Cond0 == TrueOp && Sub1C && Sub1C->getZExtValue() == 2) {
-      EVT CondVT = Cond->getValueType(0);
-      // Subtract 1 and generate a carry.
-      SDValue NewSub =
-          DAG.getNode(X86ISD::SUB, DL, Cond->getVTList(), Cond.getOperand(0),
-                      DAG.getConstant(1, DL, CondVT));
-      SDValue EFLAGS(NewSub.getNode(), 1);
-      return DAG.getNode(X86ISD::ADC, DL, DAG.getVTList(VT, MVT::i32), TrueOp,
-                         DAG.getConstant(0, DL, VT), EFLAGS);
     }
   }
 
