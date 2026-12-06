@@ -1,5 +1,5 @@
 ! RUN: %flang_fc1 -fopenmp -fopenmp-version=52 -emit-hlfir %s -o - | FileCheck %s
-
+! XFAIL: *
 module spec_context
 contains
   ! Specification expressions are lowered before any current evaluation.

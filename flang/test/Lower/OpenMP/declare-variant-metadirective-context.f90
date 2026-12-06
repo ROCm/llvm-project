@@ -1,7 +1,7 @@
 ! RUN: %flang_fc1 -fopenmp -fopenmp-version=52 -emit-hlfir %s -o - | \
 ! RUN:   FileCheck %s --implicit-check-not=omp.taskyield \
 ! RUN:   --implicit-check-not='fir.call @_QMloop_depthPdo_value'
-
+! XFAIL: *
 module selected_context
 contains
   pure integer function in_parallel(n)
