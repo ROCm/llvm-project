@@ -15,7 +15,7 @@ approval.
 4. Never write a bare "scope" where a role is meant. Write "execution scope",
    "syncscope" or "A/V scope". Bare "scope" is only for the kind itself, e.g.
    the "workgroup" scope.
-5. Line references are against commit `a9060d2f7e7e`. The docs are unchanged
+5. Line references are against commit `c4a195658d07`. The docs are unchanged
    since `f90cd61934b1`.
 
 ## Files
@@ -71,8 +71,7 @@ approval.
    Observing the writes of a DMA operation must never be sufficient to
    establish happens-before for bytes that the DMA operation did not access.
 10. "lds-dma" names the scope instance that a thread shares with its DMA
-    operations: "singlethread" on GFX9 and "cluster" on GFX1250. The set of
-    operations executed by one DMA operation has no scope name.
+    operations: "singlethread" on GFX9 and "cluster" on GFX1250.
 11. A plain write is a store-available that specifies its own execution scope.
     A plain read is a load-visible that specifies its own execution scope.
 12. The model has no notion of where an operation "acts" other than its
@@ -80,6 +79,32 @@ approval.
     meaning of an execution scope.
 13. Write-write *location-order* does not ask where the second write is. It
     compares where the two writes are available.
+14. When an operation's definition names a scope instance, the instance is
+    bound to the resource acted upon (the accessed LDS bytes, the barrier), not
+    to the initiating thread. The accessed bytes are what truly constrain the
+    scope instance.
+15. A DMA operation is itself a thread, although not a normal program thread.
+    This anonymous thread has an anonymous scope instance, which is a child of
+    the "lds-dma" scope instance. The reason is to keep the model clean.
+16. The barrier sequence is also an anonymous thread with an anonymous scope
+    instance.
+17. On a target where "lds-dma" is "singlethread", a "singlethread" instance
+    contains the anonymous threads of its DMA operations as well as its program
+    thread. This is intentional.
+18. The asyncmark always tracks `dma_end<D>`. It is inserted by the user and is
+    not part of the DMA expansion.
+19. A reader sees a write that is available or visible at any boundary from
+    itself out to its A/V scope instance. This is scope inclusion on the reader
+    side. Requiring the write to be at the A/V scope instance itself loses
+    valid executions.
+20. A rule is complete in itself, or says clearly that it is necessary but not
+    sufficient. No "only precondition" sentence is appended to a rule. Where an
+    A/V scope instance might not contain its operation, an informational note
+    says so at the point of use.
+21. The terms stay "A/V scope" and "A/V scope instance". "Boundary" describes
+    what a scope instance is for availability and visibility; it does not
+    replace the terms. The comparison with Vulkan's memory domain is recorded
+    as a proposal for informational text.
 
 ## Alternatives already rejected
 
@@ -124,6 +149,18 @@ approval.
     sequence. One DMA sequence would then execute in two scope instances, and
     it cannot be split because the loaded value flows from one access to the
     other. Not chosen.
+14. Describing a DMA sequence as a plain set of operations that executes
+    directly in the "lds-dma" instance, with no scope instance of its own. It
+    gives the same observable results. Rejected by decision 15.
+15. Tracking the end of the barrier sequence with the asyncmark. Rejected by
+    decision 18.
+16. Requiring a visibility operation to find the write at its A/V scope
+    instance itself. A "workgroup" release followed by an "agent" acquire in
+    the same workgroup would synchronize but not make the data visible, and the
+    *program-order* rule would have to be restored as a separate rule. Rejected
+    by decision 19.
+17. Renaming "A/V scope instance" to "A/V boundary". Not adopted, by
+    decision 21.
 
 ## The model
 
@@ -138,24 +175,27 @@ Notation: `E(X)` is the execution scope instance of an operation `X`, and
 - **1.2** An instance contains an operation by membership and contains another
   instance by subset. A scope *encloses* `X` if one of its instances contains
   `X`.
-- **1.3** The scopes are system, "agent", "cluster", "workgroup", "wavefront"
-  and "singlethread".
+- **1.3** The named scopes are system, "agent", "cluster", "workgroup",
+  "wavefront" and "singlethread".
 - **1.4** "lds-dma" is "singlethread" on GFX9 and "cluster" on GFX1250.
   `"<scope>;lds-dma"` is the larger of the two scopes.
-- **1.5** The *DMA sequence* of a DMA dynamic instance `D` is the set of
-  operations that `D` executes, from `dma_start<D>` to `dma_end<D>`, related by
-  *program-order*. It is not a scope instance.
-- **1.6** Every operation in the DMA sequence of `D` is contained in the
-  initiating thread's "lds-dma" scope instance and in no smaller scope
-  instance.
+- **1.5** An *anonymous thread* is a sequence of operations, related by
+  *program-order*, that no program thread performs. Its operations form an
+  *anonymous scope instance*. Anonymous scope instances are pairwise disjoint.
+- **1.6** The *DMA sequence* of a DMA dynamic instance `D`, from `dma_start<D>`
+  to `dma_end<D>`, is an anonymous thread. Its anonymous scope instance is
+  contained in the initiating thread's "lds-dma" scope instance and in no
+  smaller named scope instance.
+- **1.7** A *barrier sequence* is an anonymous thread. Its anonymous scope
+  instance is contained in the "workgroup" instance where the barrier is
+  reachable and in no smaller named scope instance.
 
 ### 2. Scope roles
 
 - **2.1** *Execution scope instance*: `E(X)` is the smallest scope instance
   that contains `X`. No IR argument names it. It is the "singlethread" instance
-  for an operation performed by a thread, the initiating thread's "lds-dma"
-  instance for an operation in a DMA sequence, and a "workgroup" instance for
-  an operation in a barrier sequence.
+  for an operation performed by a program thread, and the anonymous scope
+  instance for an operation in an anonymous thread.
 - **2.2** *Syncscope instance*: the instance of the scope named by the
   syncscope argument that contains `X`. It governs atomicity and inclusive
   scopes.
@@ -180,9 +220,9 @@ Notation: `E(X)` is the execution scope instance of an operation `X`, and
 | `av.load`, `av.store`, non-atomic volatile | "singlethread" | none | named A/V scope |
 | atomic access | "singlethread" | its syncscope argument | its syncscope argument ("workgroup" for LDS) |
 | fence | "singlethread" | its syncscope argument | its syncscope argument; none if `amdgcn-av none` |
-| DMA global access | "lds-dma" | none | `max(S, "lds-dma")` |
-| DMA LDS access | "lds-dma" | none | "workgroup" instance where the LDS bytes are reachable |
-| barrier sequence fence | "workgroup" | its syncscope argument ("workgroup") | none (non-av) |
+| DMA global access | anonymous, in "lds-dma" | none | `max(S, "lds-dma")` |
+| DMA LDS access | anonymous, in "lds-dma" | none | "workgroup" instance where the LDS bytes are reachable |
+| barrier sequence fence | anonymous, in "workgroup" | its syncscope argument ("workgroup") | none (non-av) |
 
 ### 3. Boundaries
 
@@ -196,19 +236,31 @@ Notation: `E(X)` is the execution scope instance of an operation `X`, and
 
 ### 4. Availability and visibility operations
 
-- **4.1** A store-available `X` makes its write available at `A(X)` and at
-  every `I` with `X ∈ I ⊆ A(X)`.
+- **4.1** A store-available `X` makes its write available at `A(X)`. If `A(X)`
+  contains `X`, it also makes the write available at every `I` with
+  `X ∈ I ⊊ A(X)`.
+
+  [Informational note --- `A(X)` need not contain `X`, by 2.5. Such a write is
+  available at `A(X)` alone. The DMA LDS access on GFX1250 is the only one
+  today.]
 - **4.2** A make-available `X` on `B` acts on every write `W` to `B` that an
   availability operation `Z` made available at some `S'` containing `X`, where
   `Z` *amdgpu-happens-before\<B\>* `X`. It makes `W` available at every `I`
   with `S' ⊆ I ⊆ A(X)`.
 - **4.3** An *availability operation* on `W` is `W` itself, or a
   make-available to which 4.2 applies.
-- **4.4** A load-visible or make-visible `Y` on `B` is a *visibility operation*
-  on `W` if some `X` *amdgpu-happens-before\<B\>* `Y` and `X` made `W`
-  available or visible at an instance `S` that is `A(Y)` or satisfies
-  `Y ∈ S ⊆ A(Y)`. `Y` then makes `W` visible at `S` and at every `I` with
-  `Y ∈ I ⊆ S`.
+- **4.4** A load-visible or make-visible `Y` *retrieves from* `A(Y)`. If `A(Y)`
+  contains `Y`, it also retrieves from every `I` with `Y ∈ I ⊊ A(Y)`.
+
+  [Informational note --- `A(Y)` need not contain `Y`: by 2.5 a load-visible
+  may name an A/V scope instance that it is not in. Such an operation retrieves
+  from `A(Y)` alone. The DMA LDS access on GFX1250 is the only one today. A
+  make-visible is always in its A/V scope instance, by 2.4.]
+- **4.5** A load-visible or make-visible `Y` on `B` is a *visibility operation*
+  on `W` if some `X` *amdgpu-happens-before\<B\>* `Y`, and `X` made `W`
+  available or visible at an instance `I` from which `Y` retrieves. `Y` then
+  makes `W` visible at `I` and at every subscope instance of `I` that
+  contains `Y`.
 
 ### 5. Location order
 
@@ -234,13 +286,16 @@ Notation: `E(X)` is the execution scope instance of an operation `X`, and
   scope.
 - **6.2** A synchronizing operation is enclosed by its syncscope.
 - **6.3** Both are checked statically, by comparing a scope name with the
-  scopes that enclose the operation's execution scope on the target.
+  named scopes that enclose the operation on the target.
+- **6.4** No instruction in today's IR can violate 6.1 or 6.2, because a
+  program thread is enclosed by every scope it can name. The rules constrain
+  the definitions of new operations.
 
-| Execution scope | Enclosing scopes on GFX9 | Enclosing scopes on GFX1250 |
+| Operation is in | Enclosing named scopes on GFX9 | Enclosing named scopes on GFX1250 |
 |---|---|---|
-| "singlethread" | "singlethread" and larger | "singlethread" and larger |
-| "lds-dma" | "singlethread" and larger | "cluster" and larger |
-| "workgroup" | "workgroup" and larger | "workgroup" and larger |
+| a program thread | "singlethread" and larger | "singlethread" and larger |
+| a DMA sequence | "singlethread" and larger | "cluster" and larger |
+| a barrier sequence | "workgroup" and larger | "workgroup" and larger |
 
 ### 7. DMA operations
 
@@ -256,14 +311,15 @@ Notation: `E(X)` is the execution scope instance of an operation `X`, and
   reachable. On GFX1250 this instance does not contain the access.
 - **7.4** When a barrier is specified, `D` also initiates a *barrier sequence*:
   a non-av `fence syncscope("workgroup") release`, then the barrier arrival.
-  It executes in the "workgroup" instance where the barrier is reachable, and
-  is not part of the DMA sequence. The fence synchronizes all bytes.
+  It is an anonymous thread of its own (1.7), not part of the DMA sequence.
+  The fence synchronizes all bytes.
 - **7.5** `dma_start<D>` and `dma_end<D>` include only the bytes accessed by
   `D`. For each byte `B` accessed by `D`, `D` *synchronizes-with\<B\>*
   `dma_start<D>`, and `dma_end<D>` *synchronizes-with\<B\>* the start of the
   barrier sequence.
-- **7.6** Completion is tracked on the end of the barrier sequence when there
-  is one, and on `dma_end<D>` otherwise.
+- **7.6** The asyncmark tracks `dma_end<D>`, with or without a barrier. It is
+  inserted by the user and is not part of the DMA sequence. The barrier arrival
+  is observed through a barrier wait.
 
 ### 8. Properties
 
@@ -272,7 +328,7 @@ Notation: `E(X)` is the execution scope instance of an operation `X`, and
 - **8.2** A make-available acts only on writes that are already available at a
   boundary that contains it. Every write by its own thread is such a write.
 - **8.3** Visibility moves inward only, toward the operation that performs it.
-  A read observes a write only through a boundary on its own path.
+  A read observes a write only at an instance it retrieves from.
 - **8.4** Only a store-available or load-visible can act at a boundary that
   does not contain it, and only at `A(X)`. Its definition must state the direct
   hardware path. The DMA LDS access on GFX1250 is the only such operation.
@@ -285,55 +341,98 @@ Notation: `E(X)` is the execution scope instance of an operation `X`, and
   `dma_end<D>`, which includes only the bytes accessed by `D`. Observing the
   writes of `D` therefore never establishes *amdgpu-happens-before* for other
   bytes.
-- **8.8** On GFX9, a thread's plain accesses and its DMA sequences specify the
-  same "singlethread" instance, so a DMA operation is coherent with its
-  initiating thread once the ordering in 7.5 and 7.6 is in place. On GFX1250 it
-  is not: the plain access specifies "singlethread" and the DMA global access
-  specifies "cluster".
+- **8.8** On GFX9, the A/V scope instance of a DMA global access is the
+  initiating thread's "singlethread" instance, which is also the A/V scope
+  instance of that thread's plain accesses. A DMA operation is therefore
+  coherent with its initiating thread once the ordering in 7.5 and 7.6 is in
+  place. On GFX1250 it is not: the plain access specifies "singlethread" and
+  the DMA global access specifies "cluster".
+- **8.9** On a target where "lds-dma" is "singlethread", a "singlethread"
+  instance contains the anonymous threads of its DMA sequences as well as its
+  program thread. This is intentional, and it is what produces 8.8.
 
 ## Discrepancies
 
-Closed: D1 (decision 4: the barrier arrival is a separately initiated
-sequence, and P3 covers the data transfer), D2 (decision 9), D4 and D5
-(decision 11), D7 (decision 13 and rule 5.2), D11 (the DMA barrier sequence is
-the one at `AMDGPUAsyncOperations.md:129`).
+Closed:
 
-- **D3. The DMA sequence is not a scope instance.** P3 therefore holds as "its
-  own *program-order*", not "its own scope instance". On GFX9 a DMA sequence
-  shares its execution scope instance with its thread, and on GFX1250 all DMA
-  sequences in a cluster share one. The alternative is an anonymous scope whose
-  instances are the DMA sequences; it gives the same observable results at the
-  cost of a nameless seventh scope. Awaiting approval.
-- **D6. Rules 6.1 and 6.2 cannot be violated by any instruction in today's
-  IR.** Every thread-performed operation is enclosed by every scope it can
-  name, and 7.2 always encloses. The static diagnostic has no case to fire on.
-- **D8. The anchoring in 7.3 is a proposal.** The alternative is the
-  initiating thread's "workgroup" instance. They coincide on current hardware.
-- **D9. On GFX9, a "singlethread" instance contains operations its thread does
-  not perform.** By 1.6, the DMA sequence is inside it. This is what produces
-  8.8, but it departs from the LLVM definition of "singlethread".
-- **D10. Rule 4.4 may promise too much for a wider load-visible.** A thread
-  can make `W` visible at its own instance with a "workgroup" load-visible,
-  and then issue an "agent" load-visible on the same byte. 4.4 makes the second
-  read a visibility operation on `W` although `W` is not available at the
-  "agent" instance. The same holds in the current document. Not checked against
-  the hardware.
-- **D12. Rule 7.6 is a proposal.** With a barrier, the asyncmark could instead
-  track `dma_end<D>` and leave the arrival to the barrier wait. Not yet
-  discussed.
+- D1: decision 4. The barrier arrival is a separately initiated sequence, and
+  P3 covers the data transfer.
+- D2: decision 9.
+- D3: decision 15.
+- D4 and D5: decision 11.
+- D6: not a discrepancy. Recorded as rule 6.4.
+- D7: decision 13 and rule 5.2.
+- D8: decision 14.
+- D9: decision 17. Recorded as property 8.9.
+- D10: not a discrepancy. A wider reader seeing a write that is available only
+  at a narrower boundary is intended, by decision 19.
+- D11: the DMA barrier sequence is the one at `AMDGPUAsyncOperations.md:129`.
+- D12: decision 18.
+- D13 (whether the barrier sequence is an anonymous thread): decision 16.
+
+Open: none.
 
 ## Open decisions
 
-1. D3: accept the DMA sequence form, or use an anonymous scope?
-2. D8: anchor the LDS access on the LDS bytes or on the initiating thread?
-3. D12: what does the asyncmark track when a barrier is specified?
+None. The model is ready to be approved for the doc edits.
+
+## Proposals for informational text
+
+### Boundary and memory domain
+
+Source: the Memory Model appendix of the Vulkan specification,
+<https://docs.vulkan.org/spec/latest/appendices/memorymodel.html>, sections
+"Availability and Visibility" and "Availability and Visibility Semantics".
+
+Vulkan tracks availability per *memory domain* and says that each memory domain
+is the dual of a scope. This model has no separate object: a scope instance is
+a set of operations, and the same scope instance is also the boundary at which
+a write is available or visible. A Vulkan memory domain corresponds to a scope
+instance viewed as a boundary.
+
+| | Vulkan | This model |
+|---|---|---|
+| A write is available | to a memory domain | at a scope instance |
+| A write is visible | to an (agent, reference) pair | at a scope instance |
+| A write before any A/V operation | available to no memory domain, visible to its own (agent, reference) | available at its own execution scope instance (2.6) |
+| Smaller instances | an operation that uses the domain of scope instance S also uses the domain of every smaller scope instance that is a subset of S and includes the agent | 4.1 and 4.4: every subscope instance of the A/V scope instance that contains the operation |
+| A visibility operation finds the write | available in any domain in its source scope | at any instance it retrieves from (4.5, decision 19) |
+| An operation outside the instance it names | not expressible: the agent is in its scope instance | allowed for a store-available or load-visible (2.5) |
+| Movement between unrelated places | memory domain operations, e.g. host to device | none |
+
+The fourth and fifth rows are the Vulkan counterpart of decision 19: a reader
+with a wider scope also sees a write that is available only in a smaller
+domain that includes the reader.
+
+Proposed text for the Vulkan section at `AMDGPUMemoryModel.md:572`:
+
+```markdown
+### Boundaries and Memory Domains
+
+Vulkan tracks the availability of a write per *memory domain*, and defines each
+memory domain as the dual of a scope. The AMDGPU memory model does not
+introduce a separate object. A scope instance is a set of operations, and the
+same scope instance is also the boundary at which a write is available or
+visible. A Vulkan memory domain corresponds to an AMDGPU scope instance viewed
+as a boundary.
+
+The two models differ as follows:
+
+- Vulkan tracks visibility per (agent, reference) pair. The AMDGPU memory model
+  tracks visibility at scope instances, in the same way as availability.
+- In Vulkan, an agent is always in the scope instance whose memory domain it
+  uses. In the AMDGPU memory model, a *store-available* or *load-visible*
+  operation may name an A/V scope instance that does not contain it.
+- Vulkan has memory domain operations that move a write between unrelated
+  domains, such as host and device. The AMDGPU memory model has none.
+```
 
 ## Scenarios checked by hand
 
 None of these was checked mechanically.
 
 1. GFX1250, same thread: `av.store` at "lds-dma" makes `W` available at the
-   "cluster" instance. The DMA global load has `A(Y)` = that instance, so 4.4
+   "cluster" instance. The DMA global load has `A(Y)` = that instance, so 4.5
    applies.
 2. GFX1250, same workgroup: `av.store` at "workgroup" by one thread, default
    DMA load by another. `W` is available only at the "workgroup" instance,
@@ -341,10 +440,11 @@ None of these was checked mechanically.
 3. Handoff, `av.store("workgroup;lds-dma")` to a DMA load with `S` =
    "workgroup": both are "workgroup" on GFX9 and "cluster" on GFX1250.
 4. Handoff, DMA store with `S` = "workgroup" to `av.load("workgroup;lds-dma")`:
-   same scopes, 4.4 applies.
+   same scopes, 4.5 applies.
 5. GFX1250, a thread's LDS store followed by a DMA LDS store to the same byte:
    5.2 holds because both stores are available at the "workgroup" instance.
-6. GFX1250, LDS load of an lds-to-global operation: 4.4 holds with `S = A(Y)`.
+6. GFX1250, LDS load of an lds-to-global operation: by 4.4 it retrieves from
+   `A(Y)` alone, where the thread's LDS store is available, so 4.5 applies.
 7. GFX9, plain global store followed by a DMA load from the same thread: the
    load is a visibility operation on the store, because both specify the
    "singlethread" instance. GFX9 has no DMA store to global memory, so the
@@ -362,7 +462,7 @@ None of these was checked mechanically.
 10. Thread-only equivalence of 5.2 and 5.3 with the current rules: the
     *program-order* rule and the "visibility operation *program-ordered*
     before the read" rule both follow, because every read is a load-visible
-    whose path includes its own "singlethread" instance.
+    that retrieves from its own "singlethread" instance.
 11. Equivalence of 5.2 with "contains `W1`" for a write inside its A/V scope
     instance: by 4.1 the write is available at its execution scope instance,
     which is the smallest instance containing it, so an instance includes one
@@ -372,9 +472,22 @@ None of these was checked mechanically.
     then a plain store `W1`. `W` is available at the "agent" instance, which
     includes T2's "singlethread" instance where `W1` is available. So `W` is
     *location-ordered* before `W1`, and a later read by T2 returns `W1`.
-13. The barrier sequence fence is in a "workgroup" instance, so it has
-    inclusive scopes with a thread's fence exactly as a thread's "workgroup"
-    fence would.
+13. The anonymous scope instance of a barrier sequence is inside a "workgroup"
+    instance, so its fence has inclusive scopes with a thread's fence exactly
+    as a thread's "workgroup" fence would.
+14. The anonymous scope instance of a DMA sequence adds one boundary between
+    its global access and that access's A/V scope instance, and likewise for
+    its LDS access on GFX9. Only the sequence's own operations are on that
+    boundary, so scenarios 1 to 8 are unchanged.
+15. Reader wider than writer: T1 does `av.store` at "workgroup", and T2 in the
+    same workgroup synchronizes and does `av.load` at "agent". The load
+    retrieves from the "workgroup" instance, where `W` is available, so it sees
+    `W`. The same holds for a "workgroup" release followed by an "agent"
+    acquire and a plain load.
+16. Own write at a wider scope: a thread does a plain store and then
+    `load atomic syncscope("agent")` on the same byte. The load retrieves from
+    the thread's "singlethread" instance, where the store is available, so 8.6
+    holds without a separate *program-order* rule.
 
 ## Where the edits would land once approved
 
@@ -384,12 +497,13 @@ None of these was checked mechanically.
 3. `AMDGPUMemoryModel.md:213` Inclusive Scopes: 5.5. The inclusive scopes
    sentence at `:217` already matches 5.4.
 4. `AMDGPUMemoryModel.md:262` store-available and `:290` load-visible: 2.6,
-   4.1 and 4.4.
+   4.1 and 4.4, each with its informational note.
 5. `AMDGPUMemoryModel.md:424` Availability Operation and `:441` Visibility
-   Operation: 4.2 to 4.4.
+   Operation: 4.2, 4.3 and 4.5.
 6. `AMDGPUMemoryModel.md:461` location-order: 5.1 to 5.3. The *program-order*
    rule at `:468` becomes property 8.6.
-7. `AMDGPUMemoryModel.md:514` Properties: section 8.
+7. `AMDGPUMemoryModel.md:514` Properties: section 8. The "only precondition"
+   sentence of property 4 at `:531` is deleted, per decision 20.
 8. A new well-formedness section in `AMDGPUMemoryModel.md`: section 6.
 9. `AMDGPUDMAOperations.md:241` The "lds-dma" Scope, `:272` Effect on
    Inclusive A/V Scopes, `:384` coherence note, `:530` AMDGPU DMA Memory Model:
@@ -401,4 +515,9 @@ None of these was checked mechanically.
     7.5.
 12. `AMDGPUAsyncOperations.md:129` barrier sequence: also initiated by a DMA
     operation that is supplied a barrier, anchored on the barrier per
-    decision 5.
+    decision 5. The execution scope sentence at `:136` becomes 1.7.
+13. `AMDGPUMemoryModel.md:179` Execution Scope and `AMDGPUDMAOperations.md:536`:
+    anonymous threads and their anonymous scope instances, per 1.5 to 1.7 and
+    2.1.
+14. `AMDGPUMemoryModel.md:572` The Vulkan Memory Model: the proposed
+    "Boundaries and Memory Domains" subsection.
