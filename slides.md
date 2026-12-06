@@ -10,8 +10,8 @@ Plan for a presentation to the wider team. The model itself is recorded in
 - Backup slides are not presented; they are mentioned verbally and shown only
   if asked.
 
-Status: slides 1 to 6 have agreed text. Slides 7 to 11 and B1 to B6 are
-outlines.
+Status: slides 1 to 8 have agreed text. Slides 9 to 11 are drafts.
+Slides 12 to 14 and B1 to B6 are outlines.
 
 Style for slide text: few words, and follow-on sentences as sub-bullets.
 
@@ -34,6 +34,12 @@ Style for slide text: few words, and follow-on sentences as sub-bullets.
    - Property 2: "A write cannot be made available in a scope that does not
      contain it."
 
+3. DMA handoff:
+   - Two threads synchronize in the same workgroup.
+   - The producer performs a store-available; the consumer reads using DMA.
+   - `av.store` at "workgroup" reaches the DMA on GFX9, but GFX1250 needs
+     "cluster".
+
 ### 2. The proposal
 
 - Decouple containment from availability and visibility.
@@ -46,6 +52,10 @@ Style for slide text: few words, and follow-on sentences as sub-bullets.
   - Operations inside a DMA can name A/V scope instances that do not contain
     it.
   - On GFX1250, the LDS access names a "workgroup" instance.
+- `";lds-dma"` selects an A/V scope that reaches the DMA on each target.
+  *(fixes 3)*
+  - Use `av.store("workgroup;lds-dma")` and pass `S = "workgroup"` to the DMA.
+  - The threads still synchronize at "workgroup".
 
 ### 3. Three scope roles
 
@@ -99,42 +109,109 @@ dma_end<D>
 
 ### 7. DMA as an anonymous thread (GFX1250)
 
-- The DMA sequence is an anonymous thread.
-  - It has its own anonymous scope instance.
-  - That instance is inside "cluster", and outside every "workgroup".
-- The whole sequence executes there.
-- Each access names its A/V scope instance.
-  - Global access: `max(S, "lds-dma")`, which contains the DMA.
-  - LDS access: the "workgroup" where the LDS bytes are reachable, which does
-    not contain the DMA.
-- Property 2 goes away.
-  - A store-available is available at the A/V scope instance it names.
+- The whole DMA sequence executes in one anonymous scope instance.
+  - Inside the initiating thread's "cluster" instance; outside every
+    "workgroup" instance.
+- Each access has its own A/V scope instance.
+  - Global load: `max(S, "lds-dma")`, which contains the DMA.
+  - LDS store: the "workgroup" instance where the bytes are reachable.
+    - The write is available only at that instance, even though the store
+      executes outside it.
+- LDS-to-global reverses the accesses, not the A/V scope instances.
 
 ### 8. The barrier sequence is its own anonymous thread
 
-- It sits inside the "workgroup" instance where the barrier is reachable, so
-  its fence has inclusive scopes with thread fences.
-- `dma_end<D>` *synchronizes-with* its start, only for the bytes the DMA
-  accessed.
-- The fence synchronizes all bytes, and the asyncmark always tracks
-  `dma_end<D>`.
+```llvm
+mbar_begin<D>
+non-av fence syncscope("workgroup") release
+barrier-arrive %barrier
+mbar_end<D>
+```
 
-### 9. `";lds-dma"`: the smallest sufficient scope on each target
+- The sequence executes inside the "workgroup" instance where the barrier is
+  reachable.
+  - The fence has inclusive scopes with "workgroup" thread fences there and
+    synchronizes all bytes.
+- `dma_end<D>` *synchronizes-with* `mbar_begin<D>` only for bytes the DMA
+  accesses.
+  - The asyncmark tracks `dma_end<D>`, not `mbar_end<D>`.
 
-- The problem: "lds-dma" is "singlethread" on GFX9 and "cluster" on GFX1250. A
-  handoff between a thread and a DMA must reach both "lds-dma" and the scope
-  the two threads synchronize at. Any fixed scope is too narrow on one target
-  or too wide on the other.
-- The syntax: any syncscope or A/V scope argument may be `"<scope>;lds-dma"`,
-  which means the larger of the two scopes. It is orthogonal to `-one-as`.
-- DMA instructions do this implicitly: the global access uses
-  `max(S, "lds-dma")`, so the user never writes `";lds-dma"` there.
-- A small table: `"workgroup;lds-dma"` is "workgroup" on GFX9 and "cluster" on
-  GFX1250; `"agent;lds-dma"` is "agent" on both.
-- One handoff example: `av.store("workgroup;lds-dma")` feeding a DMA load with
-  `S` = "workgroup".
+### 9. Global-to-LDS DMA with a barrier
 
-### 10. What falls out
+```llvm
+global-to-lds(%src, %dst, scope S, barrier %barrier)
+```
+
+**DMA sequence**
+
+```llvm
+M = max("lds-dma", S)
+
+dma_start<D>
+%tmp = load-visible %src, M
+store-available %dst, %tmp, "workgroup"
+dma_end<D>
+```
+
+**Barrier sequence**
+
+```llvm
+mbar_begin<D>
+non-av fence syncscope("workgroup") release
+barrier-arrive %barrier
+mbar_end<D>
+```
+
+- `dma_end<D>` *synchronizes-with* `mbar_begin<D>` only for bytes the DMA
+  accesses.
+
+### 10. DMA handoff
+
+- A handoff between a thread and a DMA must reach both "lds-dma" and the scope
+  the two threads synchronize at.
+- "lds-dma" is "singlethread" on GFX9 and "cluster" on GFX1250.
+  - Any fixed scope is too narrow on one target or too wide on the other.
+- Allow  `"<scope>;lds-dma"` on any scope argument.
+  - Implementation chooses the  larger of the two scopes.
+  - Orthogonal to `-one-as`.
+- DMA instructions do this implicitly:
+  - The global access uses `max(S, "lds-dma")`.
+
+| Scope argument | GFX9 | GFX1250 |
+|---|---|---|
+| `"workgroup;lds-dma"` | `"workgroup"` | `"cluster"` |
+| `"agent;lds-dma"` | `"agent"` | `"agent"` |
+
+### 11. DMA handoff: store to DMA load
+
+```llvm
+; Producer
+av.store(%global, %val, "workgroup;lds-dma")
+non-av store atomic syncscope("workgroup") release %flag, 1
+
+; Consumer
+non-av load atomic syncscope("workgroup") acquire %flag until 1
+global-to-lds(%global, %lds, scope "workgroup")
+asyncmark(0)
+wait.asyncmark(0, 0)
+%val = load %lds
+```
+
+### 12. DMA handoff: DMA store to load
+
+```llvm
+; Producer (%lds holds the payload)
+lds-to-global(%lds, %global, scope "workgroup")
+asyncmark(0)
+wait.asyncmark(0, 0)
+non-av store atomic syncscope("workgroup") release %flag, 1
+
+; Consumer
+non-av load atomic syncscope("workgroup") acquire %flag until 1
+%val = av.load(%global, "workgroup;lds-dma")
+```
+
+### 13. What falls out
 
 - GFX9: a DMA operation with the default scope is coherent with its initiating
   thread, with no `av.store`. GFX1250: it is not.
@@ -142,7 +219,7 @@ dma_end<D>
   not access.
 - On GFX9 a "singlethread" instance contains its DMA threads, by design.
 
-### 11. What does not change, and what we need from you
+### 14. What does not change, and what we need from you
 
 - Programs without DMA behave as they do today.
 - The scenarios were checked by hand only, and not against the lowering tables
@@ -156,7 +233,7 @@ dma_end<D>
 - A plain write is a store-available at its own execution scope instance, and
   a plain read is a load-visible there.
 - The program-order rule becomes a consequence, not a separate rule.
-- This is what gives DMA coherence on GFX9 (slide 10).
+- This is what gives DMA coherence on GFX9 (slide 13).
 
 ### B2. The rules, restated
 
