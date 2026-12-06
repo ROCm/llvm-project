@@ -95,8 +95,8 @@ global-to-lds(%src, %dst, scope S)
 M = max("lds-dma", S)
 
 dma_start<D>
-%tmp = load-visible %src, M
-store-available %dst, %tmp, "workgroup"
+%tmp = load-visible ptr addrspace(1) %src, M
+store-available ptr addrspace(3) %dst, %tmp, "workgroup"
 dma_end<D>
 ```
 
@@ -148,8 +148,8 @@ global-to-lds(%src, %dst, scope S, barrier %barrier)
 M = max("lds-dma", S)
 
 dma_start<D>
-%tmp = load-visible %src, M
-store-available %dst, %tmp, "workgroup"
+%tmp = load-visible ptr addrspace(1) %src, M
+store-available ptr addrspace(3) %dst, %tmp, "workgroup"
 dma_end<D>
 ```
 
