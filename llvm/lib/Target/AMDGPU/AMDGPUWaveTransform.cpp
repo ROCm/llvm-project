@@ -1773,6 +1773,18 @@ private:
   void noteCopy(MachineBasicBlock *BB, Register Dst, Register Src);
   void noteXor(MachineBasicBlock *BB, Register Dst, Register Src);
   Register lookupXorExec(MachineBasicBlock *BB, Register PrimaryExec) const;
+
+  /// Lane-mask copies `Dst = COPY Src`. After all sections are emitted, a
+  /// `Dst` whose only def is the copy inherits `Src`'s RA hint (e.g. VCC from
+  /// SIShrinkInstructions). The coalescer drops hints when it joins the copy,
+  /// leaving the compare unshrinkable to e32. Multi-def accumulators are
+  /// skipped: a long-lived mask hinted to VCC would starve shorter compares.
+  SmallVector<std::pair<Register, Register>, 8> HintCandidates;
+  void noteHintCandidate(Register Dst, Register Src) {
+    assert(Dst.isVirtual() && Src.isVirtual());
+    HintCandidates.push_back({Dst, Src});
+  }
+  void applyHintCandidates();
   void createResetRejoinAccSection();
   void createSetExecSection();
   void createSetExecZeroSection();
@@ -2238,6 +2250,18 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
   }
 
   createSections();
+  applyHintCandidates();
+}
+
+// Transfer RA hints from Src to single-def copy destinations.
+void ControlFlowRewriter::applyHintCandidates() {
+  for (auto [Dst, Src] : HintCandidates) {
+    if (!MRI.hasOneDef(Dst) || MRI.getSimpleHint(Dst))
+      continue;
+    if (Register Hint = MRI.getSimpleHint(Src))
+      MRI.setSimpleHint(Dst, Hint);
+  }
+  HintCandidates.clear();
 }
 
 // Allocate a lane-mask temporary.
@@ -2446,6 +2470,7 @@ void ControlFlowRewriter::createExplicitContribSection(
       else {
         emit(*Rec.Block, I, AMDGPU::COPY, Rec.Dst).addReg(PrevCond);
         noteCopy(Rec.Block, Rec.Dst, PrevCond);
+        noteHintCandidate(Rec.Dst, PrevCond);
       }
     } else if (CondKind == LaneMaskKind::Subset && Invert) {
       if (Rec.Accumulate) {
@@ -2519,8 +2544,10 @@ void ControlFlowRewriter::createRejoinContribSection() {
     if (S) {
       if (Rec.Accumulate)
         emit(*Rec.Block, I, LMC.OrOpc, Rec.Dst).addReg(Rec.Dst).addReg(S);
-      else
+      else {
         emit(*Rec.Block, I, AMDGPU::COPY, Rec.Dst).addReg(S);
+        noteHintCandidate(Rec.Dst, S);
+      }
     } else if (Rec.Accumulate) {
       Register Rejoin = freshTemp();
       emit(*Rec.Block, I, LMC.XorOpc, Rejoin)
