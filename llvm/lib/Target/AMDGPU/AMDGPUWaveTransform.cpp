@@ -321,6 +321,11 @@ static bool cycleContains(const MachineCycleInfo &CI, CycleRef Outer,
   return Inner.isValid() && CI.contains(Outer, Inner);
 }
 
+/// True if C is reducible and not nested in or containing another cycle.
+static bool isFlatReducibleCycle(const MachineCycleInfo &CI, CycleRef C) {
+  return CI.isReducible(C) && !CI.getParentCycle(C) && CI.children(C).empty();
+}
+
 class HeartAdjustedPostOrder {
 public:
   using BlockT = MachineBasicBlock;
@@ -2048,6 +2053,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
   LiveAccResetAtEndBlocks.clear();
 
   MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
+  MachineCycleInfo &CI = ReconvergeCfg.getCycleInfo();
 
   ResetUpdaterContext Ctx(Function);
 
@@ -2066,6 +2072,8 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
         !LaneTargetInfo.origins[0].Node->Cycle &&
         llvm::all_of(LaneTargetInfo.OriginBranch,
                      [&](const PointerIntPair<WaveNode *, 1, bool> &OB) {
+                       if (!OB.getInt()) // Skip uniform OriginBranch
+                         return true;
                        return DomTree.dominates(
                            LaneTargetInfo.origins[0].Node->Block,
                            OB.getPointer()->Block);
@@ -2174,8 +2182,12 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
       DivPreds.push_back(Pred);
     }
 
+    // Bypass if the only divergent pred dominates the node, and both are
+    // in no cycle or in the same flat reducible cycle.
     const bool HasSingleDivergentPred =
-        DivPreds.size() == 1 && !DivPreds[0]->Cycle && !Node->Cycle &&
+        DivPreds.size() == 1 && DivPreds[0] != Node &&
+        DivPreds[0]->Cycle == Node->Cycle &&
+        (!Node->Cycle || isFlatReducibleCycle(CI, Node->Cycle)) &&
         DomTree.dominates(DivPreds[0]->Block, Node->Block);
 
     Register RejoinAcc = LMU.createLaneMaskReg();
@@ -2970,6 +2982,10 @@ bool AMDGPUWaveTransform::run(MachineFunction &MF) {
 
   // Recompute cycle info.
   CycleInfo->compute(MF);
+
+  // compute() renumbers cycles; refresh the now-stale CycleRef handles.
+  for (WaveNode *WN : ReconvergeHelper.nodes())
+    WN->Cycle = CycleInfo->getCycle(WN->Block);
 
   // Step 3: Fix up terminators and insert rejoin masks.
   CFRewriter.rewrite();
