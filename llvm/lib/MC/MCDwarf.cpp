@@ -1932,8 +1932,8 @@ const MCSymbol &FrameEmitterImpl::EmitCIE(const MCDwarfFrameInfo &Frame) {
   uint8_t CIEVersion = getCIEVersion(IsEH, context.getDwarfVersion());
   Streamer.emitInt8(CIEVersion);
 
-  SmallString<8> Augmentation;
   if (IsEH) {
+    SmallString<8> Augmentation;
     Augmentation += "z";
     if (Frame.Personality)
       Augmentation += "P";
@@ -1948,8 +1948,10 @@ const MCSymbol &FrameEmitterImpl::EmitCIE(const MCDwarfFrameInfo &Frame) {
       Augmentation += "G";
     if (Frame.IsNonHintPAuthFrame)
       Augmentation += "N";
+    Streamer.emitBytes(Augmentation);
+  } else if (Frame.IsSignalFrame) {
+    Streamer.emitInt8('S');
   }
-  Streamer.emitBytes(Augmentation);
   Streamer.emitInt8(0);
 
   if (CIEVersion >= 4) {
@@ -2129,8 +2131,8 @@ struct CIEKey {
   bool operator<(const CIEKey &Other) const {
     assert(IsEH == Other.IsEH);
     if (!IsEH)
-      return std::make_tuple(RAReg, IsSimple) <
-             std::make_tuple(Other.RAReg, Other.IsSimple);
+      return std::make_tuple(RAReg, IsSimple, IsSignalFrame) <
+             std::make_tuple(Other.RAReg, Other.IsSimple, Other.IsSignalFrame);
 
     return std::make_tuple(PersonalityName(), PersonalityEncoding, LsdaEncoding,
                            IsSignalFrame, IsSimple, RAReg, IsBKeyFrame,
@@ -2144,7 +2146,8 @@ struct CIEKey {
   bool operator==(const CIEKey &Other) const {
     assert(IsEH == Other.IsEH);
     if (!IsEH)
-      return RAReg == Other.RAReg && IsSimple == Other.IsSimple;
+      return RAReg == Other.RAReg && IsSimple == Other.IsSimple &&
+             IsSignalFrame == Other.IsSignalFrame;
 
     return Personality == Other.Personality &&
            PersonalityEncoding == Other.PersonalityEncoding &&
