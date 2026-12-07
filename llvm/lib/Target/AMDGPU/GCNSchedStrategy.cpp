@@ -3020,7 +3020,6 @@ void PreRARematStage::buildRematRegions(const BitVector &TargetRegions,
     MachineInstr *Split = Walk[*SplitPos].MI;
     LLVM_DEBUG(dbgs() << "Split region " << I << " after " << *Split);
     SplitMIs[I] = Split;
-    MachineBasicBlock::iterator SplitEnd = Split->getIterator();
     MachineBasicBlock::iterator SplitBegin = getSplitBegin(*Split, End);
 
     // The walk lists the second half from its last instruction, then the split
@@ -3036,14 +3035,10 @@ void PreRARematStage::buildRematRegions(const BitVector &TargetRegions,
     RPTracker.recede(SplitBegin, End);
     GCNRPTracker::LiveRegSet SplitLive = RPTracker.moveLiveRegs();
 
-    // The first half's live-outs are the registers live after the split
-    // instruction, consistently with the rematerializer, which considers the
-    // instruction at the end of a region to be part of that region.
-    RematRegions.emplace_back(Begin, SplitEnd);
+    RematRegions.emplace_back(Begin, SplitBegin);
     RematLiveIns.push_back(DAG.LiveIns[I]);
     RematLiveOuts.push_back(SplitLive);
     RematPressure.push_back(FirstMaxRP);
-    FirstInfo.IncludeEnd = true;
     RematRPInfo.push_back(FirstInfo);
     RematToSchedRegion.push_back(I);
 
@@ -3186,7 +3181,8 @@ PreRARematStage::findRematSplit(ArrayRef<InstrPressure> Walk, bool UnifiedRF,
   }
 
   // Split after the first instruction at or after the peak that cannot be
-  // deleted, so that the first region's end stays valid.
+  // deleted, so that the boundary between the halves can be found again after
+  // rematerializations.
   for (size_t Pos = std::min(PeakPos, Walk.size() - 2); Pos != 0; --Pos) {
     if (isSplitPoint(*Walk[Pos].MI))
       return Pos;
@@ -3209,10 +3205,10 @@ void PreRARematStage::updateRematRegions() {
       RematRegions[First] = Region;
       continue;
     }
-    MachineBasicBlock::iterator Split = SplitMIs[I]->getIterator();
-    RematRegions[First] = {Region.first, Split};
-    RematRegions[First + 1] = {getSplitBegin(*SplitMIs[I], Region.second),
-                               Region.second};
+    MachineBasicBlock::iterator SplitBegin =
+        getSplitBegin(*SplitMIs[I], Region.second);
+    RematRegions[First] = {Region.first, SplitBegin};
+    RematRegions[First + 1] = {SplitBegin, Region.second};
   }
 }
 

@@ -69,14 +69,12 @@ GCNRegPressure GCNRematStrategy::RematRegions::computeMaxRegPressure(
     unsigned RegionIdx) const {
   assert(RegionIdx < Bounds.size() && "out of bounds");
   auto [Begin, End] = Bounds[RegionIdx];
-  if (!RPInfo.empty() && RPInfo[RegionIdx].IncludeEnd) {
-    MachineBasicBlock::iterator MBBEnd = End->getParent()->end();
-    End = std::next(End);
-    while (End != MBBEnd && End->isDebugOrPseudoInstr())
-      ++End;
-  }
   if (Begin == End)
     return llvm::getRegPressure(MRI, LiveIns[RegionIdx]);
+  // The tracker stops only at an instruction with a slot index.
+  for (MachineBasicBlock::iterator MBBEnd = Begin->getParent()->end();
+       End != MBBEnd && End->isDebugOrPseudoInstr();)
+    ++End;
   GCNDownwardRPTracker RPTracker(LIS);
   RPTracker.advance(Begin, End, &LiveIns[RegionIdx]);
   return RPTracker.moveMaxPressure();
@@ -165,12 +163,11 @@ void GCNRematStrategy::RematCandidate::init(const RematRegions &RF,
   // rematerialization and dead there after it. In the defining region, the
   // original register stays when it has users there. Otherwise its definition
   // is deleted, which also saves the register at a peak at the definition. In
-  // a using region, the
-  // rematerialized register lives from the first to the last use in the
-  // region, and the original register is live at the peak before the
-  // rematerialization unless all uses are before the peak and the register is
-  // not live-out. The peaks are those of the initial schedule and are not
-  // updated after rematerializations.
+  // a using region, the rematerialized register lives from the first to the
+  // last use in the region, and the original register is live at the peak
+  // before the rematerialization unless all uses are before the peak and the
+  // register is not live-out. The peaks are those of the initial schedule and
+  // are not updated after rematerializations.
   const GCNRegPressure::RegKind Kind = GCNRegPressure::getRegKind(DefReg, MRI);
   for (unsigned I : Live.set_bits()) {
     const SlotIndex Peak = RF.getPeak(I, Kind);

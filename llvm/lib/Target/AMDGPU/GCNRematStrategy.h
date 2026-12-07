@@ -51,8 +51,6 @@ public:
     /// also with a unified VGPR file. A slot is invalid when the peak is
     /// unknown.
     SlotIndex SGPRPeak, ArchVGPRPeak, AGPRPeak;
-    /// Whether the region's pressure includes the instruction at its end.
-    bool IncludeEnd = false;
   };
 
   /// Creates a strategy that can rematerialize across \p Regions whose live-ins
