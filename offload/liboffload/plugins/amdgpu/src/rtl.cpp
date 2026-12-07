@@ -3189,11 +3189,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     // detect special cases for MI200
     specialBehaviorHandling();
 
-    // detect ROCm-specific environment variables
-    // for map and zero-copy control
-    // TODO: put them back in constructor
-    //    readEnvVars();
-
     // Retrieve the size of the group memory.
     for (const auto *Pool : AllMemoryPools) {
       if (Pool->isGroup()) {
@@ -4709,8 +4704,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     return DeviceOptions.UseMultipleSdmaEngines;
   }
 
-  bool useStrictSanityChecks() const { return OMPX_StrictSanityChecks; }
-
 private:
   using AMDGPUEventRef = AMDGPUResourceRef<AMDGPUEventTy>;
   using AMDGPUEventManagerTy = GenericDeviceResourceManagerTy<AMDGPUEventRef>;
@@ -4819,30 +4812,6 @@ private:
 
   /// Returns whether the device is a gfx90a.
   bool hasGfx90aDeviceImpl() override final { return IsEquippedWithGFX90A; }
-
-  /// Returns whether AMD GPU supports unified memory in
-  /// the current configuration.
-  bool supportsUnifiedMemoryImpl() override final { return IsXnackEnabled; }
-
-  /// Get the normalized marketing name of the device.
-  /// It only targets Instinct MI series for now.
-  /// e.g AMD Instinct MI210 => MI210
-  std::string getNormMarketingName() const {
-    char MarketingName[64];
-    hsa_status_t Status = hsa_agent_get_info(
-        Agent, static_cast<hsa_agent_info_t>(HSA_AMD_AGENT_INFO_PRODUCT_NAME),
-        MarketingName);
-
-    if (Status != HSA_STATUS_SUCCESS)
-      return "UNKNOWN";
-
-    // Normalize
-    const char *MIPos = strstr(MarketingName, "MI");
-    if (MIPos)
-      return std::string(MIPos);
-
-    return "UNKNOWN";
-  }
 
   /// Runtime options of the device.
   AMDGPUDeviceOptionsTy DeviceOptions;
@@ -6124,15 +6093,8 @@ getKernelStartAndEndTime(const ProfilingInfoTy *Args) {
   hsa_status_t Status = hsa_amd_profiling_get_dispatch_time(
       Args->Agent, Args->Signal->get(), &TimeRec);
   if (auto Err = Plugin::check(
-          Status,
-          "WARNING Could not retrieve kernel dispatch timestamps: %s")) {
+          Status, "WARNING Could not retrieve kernel dispatch timestamps: %s"))
     MESSAGE0(toString(std::move(Err)).data());
-
-    // XXX Is this important enough to keep it?
-    // auto *AMDGPUDevice = reinterpret_cast<AMDGPUDeviceTy *>(Args->Device);
-    // if (AMDGPUDevice->useStrictSanityChecks())
-    //   llvm_unreachable("User-requested hard stop on sanity check errors.");
-  }
 
   uint64_t StartTime = TimeRec.start * Args->TicksToTime;
   uint64_t EndTime = TimeRec.end * Args->TicksToTime;
@@ -6148,14 +6110,8 @@ getCopyStartAndEndTime(const ProfilingInfoTy *Args) {
   hsa_status_t Status =
       hsa_amd_profiling_get_async_copy_time(Args->Signal->get(), &TimeRec);
   if (auto Err = Plugin::check(
-          Status, "WARNING Could not retrieve data-copy timestamps: %s")) {
+          Status, "WARNING Could not retrieve data-copy timestamps: %s"))
     MESSAGE0(toString(std::move(Err)).data());
-
-    // XXX Is this important enough to keep it?
-    // auto *AMDGPUDevice = reinterpret_cast<AMDGPUDeviceTy *>(Args->Device);
-    // if (AMDGPUDevice->useStrictSanityChecks())
-    //   llvm_unreachable("User-requested hard stop on sanity check errors.");
-  }
 
   uint64_t StartTime = TimeRec.start * Args->TicksToTime;
   uint64_t EndTime = TimeRec.end * Args->TicksToTime;
