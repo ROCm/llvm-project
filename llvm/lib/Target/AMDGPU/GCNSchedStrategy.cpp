@@ -210,13 +210,6 @@ GCNSchedStrategy::getBankedPressure(const GCNRegPressure &RP) const {
   return RP.getBankedVGPRNum(ArchVGPRBankLimit, AGPRBankLimit);
 }
 
-unsigned GCNSchedStrategy::getArchVGPRPressure(ArrayRef<unsigned> Pressure) {
-  unsigned AVNum = Pressure[AMDGPU::RegisterPressureSets::AV_32];
-  unsigned AGPRNum = Pressure[AMDGPU::RegisterPressureSets::AGPR_32];
-  assert(AVNum >= AGPRNum && "AV_32 set must include every AGPR");
-  return AVNum - AGPRNum;
-}
-
 /// Fills \p Pressure and \p MaxPressure, indexed by pressure set, with the
 /// generic RegPressureTracker's pressure after scheduling \p SU.
 static void getRegisterPressures(bool AtTop,
@@ -281,10 +274,11 @@ void GCNSchedStrategy::initCandidate(SchedCandidate &Cand, SUnit *SU,
     if (AtTop || !canUsePressureDiffs(*SU)) {
       getRegisterPressures(AtTop, RPTracker, SU, Pressure, MaxPressure);
     } else {
-      // Start from the tracker's pressure in every set. VGPRPressure cannot
-      // seed the VGPR_32 set: it also counts AV registers.
-      ArrayRef<unsigned> CurPressure = RPTracker.getRegSetPressureAtPos();
-      Pressure.assign(CurPressure.begin(), CurPressure.end());
+      // Reserve 4 slots.
+      Pressure.resize(4, 0);
+      Pressure[AMDGPU::RegisterPressureSets::SReg_32] = SGPRPressure;
+      Pressure[AMDGPU::RegisterPressureSets::VGPR_32] = VGPRPressure;
+      Pressure[AMDGPU::RegisterPressureSets::AGPR_32] = AGPRPressure;
 
       for (const auto &Diff : DAG->getPressureDiff(SU)) {
         if (!Diff.isValid())
@@ -304,9 +298,7 @@ void GCNSchedStrategy::initCandidate(SchedCandidate &Cand, SUnit *SU,
           Pressure[AMDGPU::RegisterPressureSets::VGPR_32] !=
               CheckPressure[AMDGPU::RegisterPressureSets::VGPR_32] ||
           Pressure[AMDGPU::RegisterPressureSets::AGPR_32] !=
-              CheckPressure[AMDGPU::RegisterPressureSets::AGPR_32] ||
-          Pressure[AMDGPU::RegisterPressureSets::AV_32] !=
-              CheckPressure[AMDGPU::RegisterPressureSets::AV_32]) {
+              CheckPressure[AMDGPU::RegisterPressureSets::AGPR_32]) {
         errs() << "Register Pressure is inaccurate when calculated through "
                   "PressureDiff\n"
                << "SGPR got " << Pressure[AMDGPU::RegisterPressureSets::SReg_32]
@@ -317,17 +309,14 @@ void GCNSchedStrategy::initCandidate(SchedCandidate &Cand, SUnit *SU,
                << CheckPressure[AMDGPU::RegisterPressureSets::VGPR_32] << "\n"
                << "AGPR got " << Pressure[AMDGPU::RegisterPressureSets::AGPR_32]
                << ", expected "
-               << CheckPressure[AMDGPU::RegisterPressureSets::AGPR_32] << "\n"
-               << "AV got " << Pressure[AMDGPU::RegisterPressureSets::AV_32]
-               << ", expected "
-               << CheckPressure[AMDGPU::RegisterPressureSets::AV_32] << "\n";
+               << CheckPressure[AMDGPU::RegisterPressureSets::AGPR_32] << "\n";
         report_fatal_error("inaccurate register pressure calculation");
       }
 #endif
     }
 
     NewSGPRPressure = Pressure[AMDGPU::RegisterPressureSets::SReg_32];
-    NewVGPRPressure = getArchVGPRPressure(Pressure);
+    NewVGPRPressure = Pressure[AMDGPU::RegisterPressureSets::VGPR_32];
     NewAGPRPressure = Pressure[AMDGPU::RegisterPressureSets::AGPR_32];
   }
 
@@ -481,7 +470,7 @@ void GCNSchedStrategy::pickNodeFromQueue(SchedBoundary &Zone,
   if (DAG->isTrackingPressure()) {
     if (!useGCNTrackers()) {
       SGPRPressure = Pressure[AMDGPU::RegisterPressureSets::SReg_32];
-      VGPRPressure = getArchVGPRPressure(Pressure);
+      VGPRPressure = Pressure[AMDGPU::RegisterPressureSets::VGPR_32];
       AGPRPressure = Pressure[AMDGPU::RegisterPressureSets::AGPR_32];
     } else {
       GCNRPTracker *T = IsBottomUp
@@ -1398,8 +1387,11 @@ bool RewriteMFMAFormStage::initGCNSchedStage() {
   // Additionally, we don't use AGPRs at occupancy levels above 1 so there
   // is no need for this pass in that case, either.
   const GCNSubtarget &ST = MF.getSubtarget<GCNSubtarget>();
-  if (!ST.hasGFX90AInsts() || MFI.getMinWavesPerEU() > 1)
+  if (!ST.hasGFX90AInsts() || MFI.getMinWavesPerEU() > 1) {
+    LLVM_DEBUG(dbgs() << "Rewrite MFMA form: skipped, needs gfx90a insts and "
+                         "min waves per EU of 1\n");
     return false;
+  }
 
   RegionsWithExcessArchVGPR.resize(static_cast<unsigned>(DAG.Regions.size()));
   RegionsWithExcessArchVGPR.reset();
@@ -1409,8 +1401,11 @@ bool RewriteMFMAFormStage::initGCNSchedStage() {
       RegionsWithExcessArchVGPR[Region] = true;
   }
 
-  if (RegionsWithExcessArchVGPR.none())
+  if (RegionsWithExcessArchVGPR.none()) {
+    LLVM_DEBUG(dbgs() << "Rewrite MFMA form: skipped, no region exceeds "
+                      << ST.getAddressableNumArchVGPRs() << " ArchVGPRs\n");
     return false;
+  }
 
   TII = ST.getInstrInfo();
   SRI = ST.getRegisterInfo();
@@ -1419,10 +1414,14 @@ bool RewriteMFMAFormStage::initGCNSchedStage() {
   DenseMap<MachineBasicBlock *, std::set<Register>> CopyForUse;
   SmallPtrSet<MachineInstr *, 8> CopyForDef;
 
-  if (!initHeuristics(RewriteCands, CopyForUse, CopyForDef))
+  if (!initHeuristics(RewriteCands, CopyForUse, CopyForDef)) {
+    LLVM_DEBUG(dbgs() << "Rewrite MFMA form: skipped, no candidates\n");
     return false;
+  }
 
   int64_t Cost = getRewriteCost(RewriteCands, CopyForUse, CopyForDef);
+  LLVM_DEBUG(dbgs() << "Rewrite MFMA form: " << RewriteCands.size()
+                    << " candidates, cost " << Cost << '\n');
 
   // If we haven't found the beneficial conditions, prefer the VGPR form which
   // may result in less cross RC copies.
@@ -2497,6 +2496,12 @@ int64_t RewriteMFMAFormStage::getRewriteCost(
     else
       SpillCost *= (int64_t)RelativeFreq;
 
+    LLVM_DEBUG(dbgs() << "Rewrite MFMA form: region " << Region
+                      << " spill cost before " << SpillCostBefore << ", after "
+                      << SpillCostAfter << ", weighted " << SpillCost
+                      << "\n  before: " << print(PressureBefore, &ST)
+                      << "  after: " << print(PressureAfter, &ST));
+
     // If we have increased spilling in any block, just bail.
     if (SpillCost > 0) {
       resetRewriteCandsToVGPR(RewriteCands);
@@ -2537,6 +2542,11 @@ int64_t RewriteMFMAFormStage::getRewriteCost(
       CopyCost += static_cast<unsigned>(RC->getCopyCost() * UseFreq);
     }
   }
+
+  LLVM_DEBUG(dbgs() << "Rewrite MFMA form: spill cost " << Cost
+                    << ", copy cost " << CopyCost << " (" << CopyForDef.size()
+                    << " def copies, " << CopyForUse.size()
+                    << " blocks with use copies)\n");
 
   // Reset the classes that were changed to AGPR for better register bank
   // analysis. We must do rewriting after copy-insertion, as some defs of the
