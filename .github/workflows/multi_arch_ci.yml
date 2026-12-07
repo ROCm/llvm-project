@@ -1,141 +1,1707 @@
-# Multi-Arch CI
-#
-# This is a staging workflow for the sharded multi-arch build pipeline.
-# It mirrors ci.yml but uses multi_arch_build_portable_linux.yml instead of
-# ci_linux.yml. Once validated, ci.yml will be updated to use the multi-arch
-# sub-workflows directly.
+# Copyright Advanced Micro Devices, Inc.
+# SPDX-License-Identifier: MIT
 
-name: Multi-Arch CI
+# DO NOT MERGE.
+#
+# This file is not Multi-Arch CI. On this branch it holds a copy of
+# cherry_pick_testing.yml so that the cherry-pick pipeline can be started from
+# the Actions tab. Merging it to amd-staging would delete the real Multi-Arch
+# CI workflow.
+#
+# Why the copy exists. GitHub shows a "Run workflow" button only for a
+# workflow whose path exists on the default branch. cherry_pick_testing.yml is
+# not on amd-staging, so it has no button and is reachable only through the
+# REST API. multi_arch_ci.yml is on amd-staging, so the button is there, and
+# selecting a branch under "Use workflow from" runs *that branch's* content at
+# this path. Nothing on this branch calls multi_arch_ci.yml -- the callers that
+# look similar name multi_arch_ci_linux.yml and multi_arch_ci_windows.yml,
+# which are different files and are untouched -- so replacing it here changes
+# only what a manual dispatch from this branch runs.
+#
+# Keeping it in step. Everything below is a verbatim copy of
+# cherry_pick_testing.yml at 01de5ac. Exactly two things diverge: this header,
+# and the `name:` line. To re-sync after any change to cherry_pick_testing.yml,
+# copy that file over this one and re-apply those two. They have drifted
+# before: an earlier scaffold fell 218 lines behind and still referenced a
+# credential that had been abandoned, which is the failure this note exists to
+# prevent.
+#
+# The `name:` is deliberately not "Cherry-pick Testing". `github.workflow`
+# feeds the concurrency group, so sharing a name with cherry_pick_testing.yml
+# would put both files in one group on the same SHA, and a dispatch of either
+# would cancel an in-flight run of the other for the same LLVM_BRANCH.
+
+# Cherry-pick Testing
+#
+# Qualifies a single cherry-pick against a release candidate.
+#
+# The developer picks their patch onto the exact llvm commit the candidate
+# already pins, pushes the result as a branch to ROCm/llvm-project, then
+# dispatches this workflow with that branch plus the candidate's TheRock branch.
+# Every other component stays where the candidate pinned it, so a pass or a
+# fail is attributable to the patch alone.
+#
+# Multi Arch Parameterised CI amd-staging cannot serve this case: it resolves
+# changes through refs/pull/<n>/head and so needs an open PR, which a
+# cherry-pick branch does not have and often never will.
+#
+# The job graph calls the build, test and packaging workflows directly rather
+# than going through multi_arch_ci_linux.yml, following compiler_bump.yml in
+# TheRock. That workflow aggregates a dozen jobs into one result and gates most
+# of them on `!failure()`, which is true when *any* earlier job in the run
+# failed, so a package install test could skip the tarballs and the wheels.
+# Here every consumer of the build names the build explicitly, and a failure
+# stays local to the job that produced it.
+
+name: Cherry-pick Testing (Multi-Arch CI path)
 
 on:
-  push:
-    branches:
-      # While we are iterating on testing.
-      - 'multi_arch/**'
   workflow_dispatch:
     inputs:
-      linux_amdgpu_families:
+      LLVM_BRANCH:
+        description: "ROCm/llvm-project branch holding the cherry-pick, e.g. users/estewart/revert-wave-llvm-cache-cp-10-14-26."
+        required: true
         type: string
-        description: "Insert comma-separated list of Linux GPU families to build and test. ex: gfx94X, gfx1201X"
-        default: ""
-      linux_test_labels:
+      THEROCK_REF:
+        description: "TheRock branch supplying every other component pin, e.g. amd-compiler-2026-10-8-COT-2."
+        required: true
         type: string
-        description: "If enabled, reduce test set on Linux to the list of labels prefixed with 'test:'. ex: test:rocprim, test:hipcub"
-        default: ""
-      linux_use_prebuilt_artifacts:
+      retain_compiler_submodules:
+        description: "Keep hipify and spirv-llvm-translator exactly as THEROCK_REF pinned them, instead of floating them to amd-staging tips."
         type: boolean
-        description: "If enabled, the CI will pull Linux artifacts using artifact_run_id and only run tests"
-      windows_amdgpu_families:
+        default: true
+      # Platforms. "none" skips the platform entirely.
+      linux_amdgpu_families:
+        description: 'Comma-separated list of Linux GPU families. "all" = all, "none" = skip platform.'
         type: string
-        description: "Insert comma-separated list of Windows GPU families to build and test. ex: gfx94X, gfx1201X"
+        default: "gfx950"
+      windows_amdgpu_families:
+        description: 'Comma-separated list of Windows GPU families. "all" = all, "none" = skip platform.'
+        type: string
+        default: "none"
+      # Scope.
+      dry_run:
+        description: "Validate the cherry-pick base and resolve the build configuration, then stop without building."
+        type: boolean
+        default: false
+      # Wheels.
+      build_pytorch:
+        description: "Build PyTorch wheels."
+        type: boolean
+        default: false
+      build_jax:
+        description: "Build JAX wheels."
+        type: boolean
+        default: false
+      python_version:
+        description: >-
+          Python versions for wheel builds, comma-separated. Empty means 3.12
+          for PyTorch wheels and the full matrix for ROCm Python packages.
+        type: string
+        default: ""
+      # Packaging.
+      build_native_packages:
+        description: "Build deb and rpm packages. The install tests that consume them are not part of this workflow."
+        type: boolean
+        default: true
+      # Tests.
+      run_tests:
+        description: "Run tests after the build. Uncheck for a build-only run; artifacts are still produced."
+        type: boolean
+        default: true
+      test_type:
+        description: >-
+          Component test depth. "quick" runs a 15 component smoke set; the
+          other three schedule the same 51 components and differ only in
+          which test cases run inside each one.
+        type: choice
+        options:
+          - quick
+          - standard
+          - comprehensive
+          - full
+        default: quick
+      linux_test_labels:
+        description: "Comma-separated test options. Use test:* to filter tests (e.g. test:rocprim). Use test_filter:* to set test type (e.g. test_filter:quick)."
+        type: string
         default: ""
       windows_test_labels:
+        description: "Comma-separated test options. Use test:* to filter tests (e.g. test:rocprim). Use test_filter:* to set test type (e.g. test_filter:quick)."
         type: string
-        description: "If enabled, reduce test set on Windows to the list of labels prefixed with 'test:' ex: test:rocprim, test:hipcub"
         default: ""
-      windows_use_prebuilt_artifacts:
+      run_performance_tests:
+        description: "Run performance tests after the build, on the qa-forge perf machines. Results are informational and do not gate the run."
         type: boolean
-        description: "If enabled, the CI will pull Windows artifacts using artifact_run_id and only run tests"
-      artifact_run_id:
-        type: string
-        description: "If provided, the tests will run on this artifact ID"
-        default: ""
-  # pull_request:
-  #   types:
-  #     - labeled
-  #     - opened
-  #     - synchronize
+        default: false
+      performance_family:
+        description: "Perf machine family. Each one maps to a fixed qa-forge machine."
+        type: choice
+        options:
+          - gfx94X-dcgpu
+          - gfx950-dcgpu
+        default: gfx94X-dcgpu
 
 permissions:
   contents: read
 
+run-name: >-
+  CP ${{ inputs.LLVM_BRANCH }} on ${{ inputs.THEROCK_REF }}
+  | Linux: ${{ inputs.linux_amdgpu_families }}
+  | Windows: ${{ inputs.windows_amdgpu_families }}
+  | ${{ inputs.dry_run && 'Dry run' || !inputs.run_tests && 'Build only' || format('Tests: {0}', inputs.test_type) }}
+
 concurrency:
-  # A PR number if a pull request and otherwise the commit hash. This cancels
-  # queued and in-progress runs for the same PR (presubmit) or commit
-  # (postsubmit). The workflow name is prepended to avoid conflicts between
-  # different workflows.
-  group: ${{ github.workflow }}-${{ github.event.number || github.sha }}
+  # Keyed on the branch under test rather than the dispatching ref, so
+  # qualifying several cherry-picks at once does not cancel them all. A repeat
+  # dispatch of the same branch still supersedes the run in flight.
+  group: ${{ github.workflow }}-${{ inputs.LLVM_BRANCH || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  setup:
-    uses: ./.github/workflows/setup.yml
-    with:
-      build_variant: "release"
-      multi_arch: true
+  # A cherry-pick result only means something as a delta against a baseline QA
+  # has already tested. If the branch is not a descendant of the llvm commit
+  # THEROCK_REF pins, the build carries changes beyond the patch and neither a
+  # pass nor a fail is attributable, so this gate is unconditionally blocking.
+  validate_cp_base:
+    name: Validate cherry-pick base
+    runs-on: ubuntu-24.04
+    outputs:
+      llvm_sha: ${{ steps.compare.outputs.llvm_sha }}
+    steps:
+      - name: Compare branch against the llvm commit TheRock pins
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LLVM_BRANCH: ${{ inputs.LLVM_BRANCH }}
+          THEROCK_REF: ${{ inputs.THEROCK_REF }}
+        run: |
+          set -euo pipefail
 
-  linux_build_and_test:
-    name: Linux::${{ matrix.variant.build_variant_label }}
-    needs: setup
+          LLVM_SHA=$(git ls-remote --exit-code --heads \
+            https://github.com/ROCm/llvm-project.git \
+            "refs/heads/${LLVM_BRANCH}" | cut -f1) || {
+            echo "::error::Branch '${LLVM_BRANCH}' not found on ROCm/llvm-project."
+            exit 1
+          }
+          echo "Cherry-pick commit: ${LLVM_SHA}"
+          echo "llvm_sha=${LLVM_SHA}" >> "$GITHUB_OUTPUT"
+
+          ENTRY=$(gh api "repos/ROCm/TheRock/contents/compiler/amd-llvm?ref=${THEROCK_REF}")
+          BASE_SHA=$(jq -r '.sha' <<<"${ENTRY}")
+
+          COMPARE=$(gh api "repos/ROCm/llvm-project/compare/${BASE_SHA}...${LLVM_SHA}?per_page=1")
+          STATUS=$(jq -r '.status' <<<"${COMPARE}")
+          AHEAD=$(jq -r '.ahead_by' <<<"${COMPARE}")
+          BEHIND=$(jq -r '.behind_by' <<<"${COMPARE}")
+
+          {
+            echo "## Cherry-pick under test"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| llvm-project branch | \`${LLVM_BRANCH}\` |"
+            echo "| llvm-project commit | \`${LLVM_SHA:0:12}\` |"
+            echo "| TheRock base branch | \`${THEROCK_REF}\` |"
+            echo "| Base llvm commit | \`${BASE_SHA:0:12}\` |"
+            echo "| Comparison | ${STATUS} |"
+            echo "| Commits on top of base | ${AHEAD} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "${STATUS}" != "ahead" ]]; then
+            echo "::error::'${LLVM_BRANCH}' is '${STATUS}' relative to the llvm commit ${THEROCK_REF} pins (${BEHIND} missing, ${AHEAD} extra). Rebase onto ${BASE_SHA}."
+            exit 1
+          fi
+
+          # "ahead" on its own is a weak check: a branch thousands of commits
+          # ahead is a different lineage, not a cherry-pick, and any failure it
+          # produces cannot be attributed to the commits under test. Warn
+          # rather than fail, because batches are legitimately larger than one.
+          readonly MAX_EXPECTED_COMMITS=25
+          if (( AHEAD > MAX_EXPECTED_COMMITS )); then
+            echo "::warning::'${LLVM_BRANCH}' is ${AHEAD} commits ahead of the llvm commit ${THEROCK_REF} pins, well over the ${MAX_EXPECTED_COMMITS} a cherry-pick would add. Results will not isolate your change; rebase onto ${BASE_SHA} to qualify the cherry-pick on its own."
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
+            echo "> ${AHEAD} commits on top of the pinned base, so this run exercises more than the cherry-pick." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # rock-ci-deps/submodule-pr-update runs inside the build workflows, where
+  # these inputs are out of scope, so it reads them from an artifact instead.
+  cp_params:
+    name: Publish cherry-pick parameters
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Store cherry-pick parameters into file
+        env:
+          LLVM_BRANCH: ${{ inputs.LLVM_BRANCH }}
+          RETAIN_COMPILER_SUBMODULES: ${{ inputs.retain_compiler_submodules }}
+        run: |
+          # The PR URL keys stay present but empty. The action sources this file
+          # and echoes each one, and a cherry-pick has no PR to point at.
+          cat > "${{ github.run_id }}_PR_params.env" <<EOF
+          LLVM_PR_URL=
+          LLVM_ROCm_PR_URL=
+          SPIRV_PR_URL=
+          HIPIFY_PR_URL=
+          LLVM_BRANCH=${LLVM_BRANCH}
+          RETAIN_COMPILER_SUBMODULES=${RETAIN_COMPILER_SUBMODULES}
+          EOF
+
+      - name: Upload cherry-pick parameters
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: multiple-pr-build-params
+          path: ${{ github.run_id }}_PR_params.env
+
+  # Runs even for a dry run, so that resolving the configuration and the
+  # package version is itself a cheap preflight.
+  setup:
+    needs: validate_cp_base
+    uses: ./.github/workflows/setup_multi_arch.yml
+    with:
+      honor_requested_families: true
+      version_git_sha: ${{ needs.validate_cp_base.outputs.llvm_sha }}
+      build_variant: "release"
+      linux_amdgpu_families: ${{ inputs.linux_amdgpu_families }}
+      windows_amdgpu_families: ${{ inputs.windows_amdgpu_families }}
+      linux_test_labels: ${{ inputs.linux_test_labels }}
+      windows_test_labels: ${{ inputs.windows_test_labels }}
+      build_pytorch: ${{ inputs.build_pytorch }}
+      build_jax: ${{ inputs.build_jax }}
+      python_version: ${{ inputs.python_version }}
+      repository: "ROCm/TheRock"
+      ref: ${{ inputs.THEROCK_REF }}
+
+  # ==========================================================================
+  # Linux
+  # ==========================================================================
+  build_linux:
+    name: Linux::${{ fromJSON(needs.setup.outputs.linux_build_config || '{}').build_variant_label || 'skip' }}
+    needs:
+      - setup
+      - cp_params
+    # The platform guard reads the inputs rather than the resolved config,
+    # because setup_multi_arch always emits a config for both platforms and so
+    # cannot express "this platform was not requested". compiler_bump.yml gates
+    # its own per-platform setup jobs the same way.
     if: >-
       ${{
-        needs.setup.outputs.linux_variants != '[]' &&
+        !cancelled() && !inputs.dry_run &&
+        needs.setup.result == 'success' &&
+        needs.cp_params.result == 'success' &&
+        inputs.linux_amdgpu_families != '' &&
+        inputs.linux_amdgpu_families != 'none' &&
+        needs.setup.outputs.linux_build_config != '' &&
         needs.setup.outputs.enable_build_jobs == 'true'
       }}
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: ${{ fromJSON(needs.setup.outputs.linux_variants) }}
     uses: ./.github/workflows/multi_arch_build_portable_linux.yml
     with:
-      matrix_per_family_json: ${{ matrix.variant.matrix_per_family_json }}
-      dist_amdgpu_families: ${{ matrix.variant.dist_amdgpu_families }}
-      artifact_group: ${{ matrix.variant.artifact_group }}
-      build_variant_label: ${{ matrix.variant.build_variant_label }}
-      build_variant_suffix: ${{ matrix.variant.build_variant_suffix }}
-      build_variant_cmake_preset: ${{ matrix.variant.build_variant_cmake_preset }}
-      test_labels: ${{ needs.setup.outputs.linux_test_labels }}
-      artifact_run_id: ${{ inputs.artifact_run_id }}
-      expect_failure: ${{ matrix.variant.expect_failure == true }}
-      use_prebuilt_artifacts: ${{ inputs.linux_use_prebuilt_artifacts == true && 'true' || 'false' }}
+      matrix_per_family_json: ${{ toJSON(fromJSON(needs.setup.outputs.linux_build_config).per_family_info) }}
+      dist_amdgpu_families: ${{ fromJSON(needs.setup.outputs.linux_build_config).dist_amdgpu_families }}
+      artifact_group: ${{ fromJSON(needs.setup.outputs.linux_build_config).artifact_group }}
+      build_variant_label: ${{ fromJSON(needs.setup.outputs.linux_build_config).build_variant_label }}
+      build_variant_cmake_preset: ${{ fromJSON(needs.setup.outputs.linux_build_config).build_variant_cmake_preset }}
+      build_variant_suffix: ${{ fromJSON(needs.setup.outputs.linux_build_config).build_variant_suffix }}
+      build_runs_on: ${{ fromJSON(needs.setup.outputs.linux_build_config).build_runs_on }}
       rocm_package_version: ${{ needs.setup.outputs.rocm_package_version }}
-      test_type: ${{ needs.setup.outputs.test_type }}
+      # test_type picks the configure branch as well as the test depth: any
+      # value but "full" disables MIOpen, composable_kernel, hipDNN, hipTensor
+      # and hipBLASLt-provider, and PyTorch cannot configure without MIOpen.
+      # The test jobs still get the requested depth, so asking for wheels
+      # widens the build without also widening the test run.
+      test_type: ${{ inputs.build_pytorch && 'full' || inputs.test_type }}
+      external_repo_config: ${{ needs.setup.outputs.external_repo_config }}
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
     permissions:
       contents: read
       id-token: write
 
-  # TODO: Add windows_build_and_test when ready
-  # windows_build_and_test:
-  #   name: Windows::${{ matrix.variant.family }}::${{ matrix.variant.build_variant_label }}
-  #   needs: setup
-  #   if: >-
-  #     ${{
-  #       needs.setup.outputs.windows_variants != '[]' &&
-  #       needs.setup.outputs.enable_build_jobs == 'true'
-  #     }}
-  #   strategy:
-  #     fail-fast: false
-  #     matrix:
-  #       variant: ${{ fromJSON(needs.setup.outputs.windows_variants) }}
-  #   uses: ./.github/workflows/ci_windows.yml
-  #   ...
+  validate_linux_artifacts:
+    name: Validate Linux Artifact Structure
+    needs: [setup, build_linux]
+    if: ${{ !cancelled() && needs.build_linux.result == 'success' }}
+    uses: ./.github/workflows/test_artifacts_structure.yml
+    with:
+      amdgpu_families: ${{ fromJSON(needs.setup.outputs.linux_build_config).dist_amdgpu_families }}
+      platform: linux
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+
+  test_linux:
+    name: Test Linux ${{ matrix.family_info.amdgpu_family }}
+    needs: [setup, build_linux]
+    if: >-
+      ${{
+        !cancelled() && inputs.run_tests &&
+        needs.build_linux.result == 'success'
+      }}
+    strategy:
+      fail-fast: false
+      matrix:
+        family_info: ${{ fromJSON(needs.setup.outputs.linux_build_config).per_family_info }}
+    uses: ./.github/workflows/test_artifacts.yml
+    with:
+      artifact_group: ${{ fromJSON(needs.setup.outputs.linux_build_config).artifact_group }}
+      amdgpu_families: ${{ matrix.family_info.amdgpu_family }}
+      amdgpu_targets: ${{ matrix.family_info.amdgpu_targets }}
+      test_runs_on: ${{ matrix.family_info.test-runs-on }}
+      test_type: ${{ inputs.test_type }}
+      test_labels: ${{ needs.setup.outputs.linux_test_labels }}
+      sanity_check_only_for_family: ${{ matrix.family_info.sanity_check_only_for_family }}
+      build_variant: ${{ fromJSON(needs.setup.outputs.linux_build_config).build_variant_label }}
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+
+  build_linux_tarballs:
+    name: Build Linux Tarballs
+    needs: [setup, build_linux]
+    if: ${{ !cancelled() && needs.build_linux.result == 'success' }}
+    uses: ./.github/workflows/multi_arch_build_tarballs.yml
+    with:
+      dist_amdgpu_families: ${{ fromJSON(needs.setup.outputs.linux_build_config).dist_amdgpu_families }}
+      platform: linux
+      package_version: ${{ needs.setup.outputs.rocm_package_version }}
+      # Stays on 'ci', which is the one bucket this repository can write:
+      # release_type 'dev' resolves to therock-dev-artifacts behind the
+      # therock-dev role, which only ROCm/TheRock is federated for. 'ci'
+      # resolves to therock-ci-artifacts-external, which is also where the
+      # measurement installs from, so the tarball lands where it is read.
+      release_type: ci
+      # The perf suites run the test binaries, which live in the -tests-
+      # sibling rather than the base tarball. Building it costs a second pass
+      # over the artifacts, so it is asked for only when it will be used.
+      include_test_tarballs: ${{ inputs.run_performance_tests }}
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+    permissions:
+      contents: read
+      id-token: write
+
+  build_linux_python_packages:
+    name: Build Linux Python Packages
+    needs: [setup, build_linux]
+    if: ${{ !cancelled() && needs.build_linux.result == 'success' }}
+    uses: ./.github/workflows/build_portable_linux_python_packages.yml
+    with:
+      artifact_group: ${{ fromJSON(needs.setup.outputs.linux_build_config).artifact_group }}
+      amdgpu_families: ${{ fromJSON(needs.setup.outputs.linux_build_config).dist_amdgpu_families }}
+      linux_amdgpu_families: ${{ fromJSON(needs.setup.outputs.linux_build_config).linux_amdgpu_families }}
+      windows_amdgpu_families: ${{ fromJSON(needs.setup.outputs.linux_build_config).windows_amdgpu_families }}
+      multiarch_index: true
+      package_version: ${{ needs.setup.outputs.rocm_package_version }}
+      # Must be a real release type. The called workflow defaults this input to
+      # the empty string, but write_artifacts_bucket_info.py rejects it, so an
+      # empty value fails the job after the wheels have already been built.
+      # 'ci' for the same reason the tarballs use it: it is the one bucket this
+      # repository is federated to write.
+      release_type: ci
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+    permissions:
+      contents: read
+      id-token: write
+
+  build_linux_deb_packages:
+    name: Build Linux DEB Packages
+    needs: [setup, build_linux]
+    if: >-
+      ${{
+        !cancelled() && inputs.build_native_packages &&
+        needs.build_linux.result == 'success'
+      }}
+    uses: ./.github/workflows/multi_arch_build_native_linux_packages.yml
+    with:
+      dist_amdgpu_families: ${{ fromJSON(needs.setup.outputs.linux_build_config).dist_amdgpu_families }}
+      rocm_version: ${{ needs.setup.outputs.rocm_deb_package_version || needs.setup.outputs.rocm_package_version }}
+      native_package_type: deb
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+    permissions:
+      contents: read
+      id-token: write
+
+  build_linux_rpm_packages:
+    name: Build Linux RPM Packages
+    needs: [setup, build_linux]
+    if: >-
+      ${{
+        !cancelled() && inputs.build_native_packages &&
+        needs.build_linux.result == 'success'
+      }}
+    uses: ./.github/workflows/multi_arch_build_native_linux_packages.yml
+    with:
+      dist_amdgpu_families: ${{ fromJSON(needs.setup.outputs.linux_build_config).dist_amdgpu_families }}
+      rocm_version: ${{ needs.setup.outputs.rocm_rpm_package_version || needs.setup.outputs.rocm_package_version }}
+      native_package_type: rpm
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+    permissions:
+      contents: read
+      id-token: write
+
+  # TheRock derives the wheel matrix from the release type, and ci pins that to
+  # release/2.13 alone. Its generator accepts explicit refs but
+  # configure_multi_arch_ci.py never forwards them, so cross the requested refs
+  # with the requested Python versions here instead.
+  pytorch_matrix:
+    name: Resolve PyTorch matrix
+    needs: setup
+    if: >-
+      ${{
+        !cancelled() && !inputs.dry_run && inputs.build_pytorch &&
+        needs.setup.result == 'success' &&
+        needs.setup.outputs.linux_build_config != ''
+      }}
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.resolve.outputs.matrix }}
+    steps:
+      - name: Cross Python versions with PyTorch refs
+        id: resolve
+        env:
+          REQUESTED_PYTHON: ${{ inputs.python_version }}
+          FAMILIES: ${{ fromJSON(needs.setup.outputs.linux_build_config).dist_amdgpu_families }}
+        run: |
+          python3 - <<'RESOLVE'
+          import json
+          import os
+
+          # Qualifying a cherry-pick means covering every supported release
+          # line, so the refs are fixed rather than an input. Keep this in step
+          # with RELEASE_STABLE_PYTORCH_REFS in TheRock's
+          # build_tools/github_actions/configure_pytorch_release_matrix.py,
+          # whose table trails the branches that actually exist upstream.
+          PYTORCH_REFS = [
+              "release/2.13",
+              "release/2.14",
+              "release/2.15",
+              "nightly",
+          ]
+
+          python_versions = [
+              v.strip()
+              for v in os.environ["REQUESTED_PYTHON"].replace(";", ",").split(",")
+              if v.strip()
+          ] or ["3.12"]
+
+          matrix = [
+              {
+                  "python_version": python_version,
+                  "pytorch_git_ref": pytorch_git_ref,
+                  "amdgpu_families": os.environ["FAMILIES"],
+              }
+              for python_version in python_versions
+              for pytorch_git_ref in PYTORCH_REFS
+          ]
+
+          print(f"{len(matrix)} wheel build(s):")
+          for row in matrix:
+              print(f"  py{row['python_version']} {row['pytorch_git_ref']}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"matrix={json.dumps(matrix)}\n")
+          RESOLVE
+
+  build_linux_pytorch_wheels:
+    name: Build PyTorch | py${{ matrix.python_version }} ${{ matrix.pytorch_git_ref }}
+    needs: [setup, pytorch_matrix, build_linux_python_packages]
+    if: >-
+      ${{
+        !cancelled() && inputs.build_pytorch &&
+        needs.build_linux_python_packages.result == 'success' &&
+        needs.pytorch_matrix.result == 'success' &&
+        needs.pytorch_matrix.outputs.matrix != '[]'
+      }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pytorch_matrix.outputs.matrix) }}
+    uses: ./.github/workflows/multi_arch_build_portable_linux_pytorch_wheels_ci.yml
+    with:
+      artifact_group: ${{ fromJSON(needs.setup.outputs.linux_build_config).artifact_group }}
+      python_version: ${{ matrix.python_version }}
+      pytorch_git_ref: ${{ matrix.pytorch_git_ref }}
+      amdgpu_families: ${{ matrix.amdgpu_families }}
+      kpack_split: ${{ needs.build_linux_python_packages.outputs.kpack_split }}
+      rocm_package_find_links_url: ${{ needs.build_linux_python_packages.outputs.package_find_links_url }}
+      rocm_version: ${{ needs.setup.outputs.rocm_package_version }}
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+    permissions:
+      contents: read
+      id-token: write
+
+  # Deliberately depends on nothing, so it starts beside validate_cp_base
+  # rather than behind the build. The perf jobs themselves only come up after a
+  # full Linux build, so without this a token that cannot reach qa-forge is
+  # discovered about two hours in -- and a newly issued fine-grained token is
+  # the case most likely to be wrong, because three of its four usual failures
+  # are settings on the qa-forge organisation rather than on the token.
+  #
+  # Both workflows are checked here, together, before either is dispatched.
+  # Checking each beside its own dispatch would let a run install onto the perf
+  # machine, hold it, and only then be refused the measurement.
+  performance_preflight:
+    name: Performance Preflight
+    if: ${{ inputs.run_performance_tests }}
+    # Reports, does not gate. An absent or unapproved qa-forge token is a
+    # fact about the organisation that issued it, not about the patch, and
+    # the person who pressed Run workflow cannot fix it. It still fails this
+    # job, loudly and with its diagnostics, so the reason stays visible; it
+    # just stops short of failing the run. See the note in ci_summary.
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # continue-on-error makes needs.performance_preflight.result read 'success'
+    # to every dependent job even when this one fails, so the result cannot be
+    # used to gate the dispatch. This output can: it is written only on the
+    # path that reaches the end of the check, and is empty otherwise.
+    outputs:
+      ok: ${{ steps.check.outputs.ok }}
+    permissions:
+      contents: read
+    env:
+      QA_FORGE_REPO: AMD-ROCm-Internal/qa-forge
+      INSTALL_WORKFLOW: rocm-func-core-therock-install-dev.yml
+      PERF_WORKFLOW: performance-test-run.yml
+    steps:
+      # continue-on-error so that a failure to mint reaches the check step
+      # rather than ending the job with the action's own message. An App that
+      # is not installed on qa-forge fails exactly here, and that is the most
+      # likely thing to be wrong, so it is worth diagnosing properly.
+      - name: Mint a qa-forge token from the App
+        id: token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.QA_FORGE_APP_ID }}
+          private-key: ${{ secrets.QA_FORGE_APP_PRIVATE_KEY }}
+          owner: AMD-ROCm-Internal
+          repositories: qa-forge
+
+      - name: Check the dispatch token reaches both qa-forge workflows
+        id: check
+        env:
+          QA_FORGE_TOKEN: ${{ steps.token.outputs.token }}
+          # The secrets context cannot be read in a step `if:`, and neither
+          # value may be compared in one. Mirror only whether each is set.
+          APP_ID_PRESENT: ${{ secrets.QA_FORGE_APP_ID != '' && 'true' || 'false' }}
+          APP_KEY_PRESENT: ${{ secrets.QA_FORGE_APP_PRIVATE_KEY != '' && 'true' || 'false' }}
+        run: |
+          set -uo pipefail
+
+          REQUIRED="Actions: Read and write"
+
+          if [[ "${APP_ID_PRESENT}" != "true" || "${APP_KEY_PRESENT}" != "true" ]]; then
+            echo "::error::QA_FORGE_APP_ID and QA_FORGE_APP_PRIVATE_KEY must both be set as repository secrets for a qa-forge token to be minted; one or both is missing. Add them, or turn run_performance_tests off."
+            exit 1
+          fi
+
+          # Distinct from the checks below: this is a failure to obtain a
+          # credential at all, which no amount of probing can explain.
+          if [[ -z "${QA_FORGE_TOKEN}" ]]; then
+            echo "::error::The App credentials are set but no token could be minted for ${QA_FORGE_REPO}. The App is most likely not installed on that repository, or is installed without '${REQUIRED}'. A private key that does not belong to QA_FORGE_APP_ID fails the same way. The preceding step carries GitHub's own message."
+            exit 1
+          fi
+
+          probe() {
+            curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+              -H "Authorization: Bearer ${QA_FORGE_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com/$1" 2>/dev/null || echo "000"
+          }
+
+          # GitHub answers 404 rather than 403 for a token without access, so
+          # that a token cannot be used to discover which private repositories
+          # exist. It therefore reads as "no such workflow" while meaning "no
+          # such permission", which is the part that is never guessed.
+          WHY_404="A 404 is what GitHub returns for a credential that lacks access, not for a missing repository, so the cause is usually that the App's installation on AMD-ROCm-Internal does not include qa-forge, or that it was installed with a narrower permission set than '${REQUIRED}'. A token minted for an installation that does not cover the repository is valid, and still sees nothing."
+
+          case "$(probe "repos/${QA_FORGE_REPO}")" in
+            200)
+              echo "Reached ${QA_FORGE_REPO}."
+              ;;
+            401)
+              echo "::error::The minted token was rejected by GitHub (401). An installation token lasts one hour, so this is either a token that has already expired -- which should not happen this early in the job -- or one that was revoked. Re-running the workflow mints a fresh one."
+              exit 1
+              ;;
+            403)
+              echo "::error::The minted token was refused access to ${QA_FORGE_REPO} (403), which is an organisation policy blocking the App or a rate limit rather than a missing permission. The permission it needs is '${REQUIRED}' on ${QA_FORGE_REPO}."
+              exit 1
+              ;;
+            404)
+              echo "::error::The minted token cannot see ${QA_FORGE_REPO} (404). ${WHY_404} The permission it needs, once it can see the repository, is '${REQUIRED}' on ${QA_FORGE_REPO}."
+              exit 1
+              ;;
+            000)
+              echo "::warning::Could not reach api.github.com to check the token. Continuing; the dispatch itself will be the test."
+              exit 0
+              ;;
+            *)
+              echo "::error::Checking ${QA_FORGE_REPO} returned an unexpected status, neither success nor a recognised refusal. The token needs '${REQUIRED}' on ${QA_FORGE_REPO}."
+              exit 1
+              ;;
+          esac
+
+          INSTALL_STATUS="$(probe "repos/${QA_FORGE_REPO}/actions/workflows/${INSTALL_WORKFLOW}")"
+          PERF_STATUS="$(probe "repos/${QA_FORGE_REPO}/actions/workflows/${PERF_WORKFLOW}")"
+          echo "${INSTALL_WORKFLOW}: ${INSTALL_STATUS}"
+          echo "${PERF_WORKFLOW}: ${PERF_STATUS}"
+
+          # The case this job exists to catch early. Reaching the measurement
+          # dispatch to discover it means the install has already taken the
+          # machine and is holding it.
+          if [[ "${INSTALL_STATUS}" == "200" && "${PERF_STATUS}" != "200" ]]; then
+            echo "::error::The token can read ${INSTALL_WORKFLOW} but not ${PERF_WORKFLOW} (${PERF_STATUS}). Dispatching anyway would install onto the perf machine, hold it, and then be refused the measurement, so the run stops here instead. ${WHY_404} Grant '${REQUIRED}' on ${QA_FORGE_REPO}; because that permission covers every workflow in the repository, one readable and one not more often means ${PERF_WORKFLOW} has been renamed on the qa-forge side."
+            exit 1
+          fi
+
+          if [[ "${INSTALL_STATUS}" != "200" && "${PERF_STATUS}" != "200" ]]; then
+            echo "::error::The token reaches ${QA_FORGE_REPO} but can read neither ${INSTALL_WORKFLOW} (${INSTALL_STATUS}) nor ${PERF_WORKFLOW} (${PERF_STATUS}). Access to the repository is therefore not what is missing; the Actions permission is. Grant '${REQUIRED}' on ${QA_FORGE_REPO}."
+            exit 1
+          fi
+
+          if [[ "${INSTALL_STATUS}" != "200" ]]; then
+            echo "::error::The token can read ${PERF_WORKFLOW} but not ${INSTALL_WORKFLOW} (${INSTALL_STATUS}). ${WHY_404} Grant '${REQUIRED}' on ${QA_FORGE_REPO}; since that permission is repository-wide, one readable and one not more often means ${INSTALL_WORKFLOW} has been renamed on the qa-forge side."
+            exit 1
+          fi
+
+          echo "Both workflows are readable."
+          echo "ok=true" >> "${GITHUB_OUTPUT}"
+          {
+            echo "### Performance preflight"
+            echo
+            echo "A token minted from the GitHub App reaches \`${QA_FORGE_REPO}\` and can read both workflows."
+            echo
+            echo "> [!NOTE]"
+            echo "> This is the read half only. Creating a dispatch needs"
+            echo "> \`${REQUIRED}\`, and the write half cannot be proven without"
+            echo "> dispatching, so an installation granted read alone would"
+            echo "> still be refused at the install."
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  # Performance qualification lives in qa-forge: the suites are ROCmTest suites,
+  # the machines are its baremetal perf servers, and the result store is its
+  # own. Nothing here reimplements any of that. These two jobs drive qa-forge's
+  # two existing workflows in order — install the ROCm under test on the perf
+  # machine, then measure it — because the ordering is the one part neither
+  # workflow owns.
+  #
+  # Split in two because only the first half waits. The measurement has to
+  # start after the install has finished, and that ordering is the reason this
+  # workflow is involved at all, so the install is waited out. Nothing depends
+  # on the measurement's outcome, so it is dispatched and left to run.
+  #
+  # Both halves hold the perf machine exclusively, but only the install holds a
+  # runner here while it does so.
+  #
+  # Finding the dispatched run is not a search. The dispatch API is called with
+  # return_run_details, so the created run's id comes back from the call that
+  # created it. Two cherry-picks dispatching at the same moment each get their
+  # own id from their own call and cannot be confused; they contend for the
+  # machine, not for the identity of their run.
+  performance_install:
+    name: Performance Install
+    needs: [setup, build_linux, build_linux_tarballs, performance_preflight]
+    # The tarball job is the one that matters: it is what puts the tarball in
+    # the bucket the install is pointed at. Nothing is published to a release
+    # channel on the way, and nothing here waits on anything that would be.
+    # Preflight is deliberately absent from this condition. The copy into
+    # tarball-multi-arch/ depends on the artifacts bucket, not on qa-forge, so
+    # it can be done -- and proved -- on a run whose dispatch token is not yet
+    # approved. Only the dispatch step itself waits on preflight.
+    if: >-
+      ${{
+        !cancelled() && inputs.run_performance_tests &&
+        needs.build_linux.result == 'success' &&
+        needs.build_linux_tarballs.result == 'success'
+      }}
+    # As with preflight: a refused bucket write or a dispatch that does not
+    # land is an infrastructure fault, not a verdict on the patch.
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    # The hard ceiling. The wait itself is bounded below this by
+    # PERFORMANCE_INSTALL_WAIT_MINUTES, so the action reports a timeout and the
+    # check step runs, rather than the job being killed mid-wait.
+    timeout-minutes: 360
+    # No actions: write. The dispatch crosses into another repository on a
+    # separate token, so GITHUB_TOKEN needs nothing beyond the default read.
+    # id-token is for the artifacts bucket: the copy step assumes the same
+    # OIDC role the tarball job used, and there is no secret behind it.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # The secrets context is not available in a step `if:`, and the token
+      # itself must never be compared in one. Mirror only whether it is set.
+      PERF_TOKEN_PRESENT: ${{ (secrets.QA_FORGE_APP_ID != '' && secrets.QA_FORGE_APP_PRIVATE_KEY != '') && 'true' || 'false' }}
+    outputs:
+      server: ${{ steps.plan.outputs.server }}
+      rocm_version: ${{ steps.plan.outputs.rocm_version }}
+      perf_dispatch_inputs: ${{ steps.plan.outputs.perf_dispatch_inputs }}
+      suites: ${{ steps.plan.outputs.suites }}
+      install_run_url: ${{ steps.dispatch.outputs.runUrlHtml }}
+      # Same reason as the preflight: continue-on-error hides this job's
+      # failure from every consumer of needs.*.result, so the run summary
+      # needs a signal that a failed step actually suppresses. A step with no
+      # condition does not run once an earlier one has failed, which is
+      # exactly the semantics wanted here.
+      ok: ${{ steps.done.outputs.ok }}
+    steps:
+      - name: Plan the performance run
+        id: plan
+        env:
+          BUILD_CONFIG: ${{ needs.setup.outputs.linux_build_config }}
+          PACKAGE_VERSION: ${{ needs.setup.outputs.rocm_package_version }}
+          PERFORMANCE_FAMILY: ${{ inputs.performance_family }}
+          # Whoever pressed Run workflow. Sent bare rather than decorated with
+          # the branch, because qa-forge records it as the requester of a
+          # measurement, and an id is what reads there. The cherry-pick a
+          # measurement belongs to is already carried by package_name.
+          #
+          # This is only ever as good as the identity that started this run.
+          # A run this repository's own automation starts with a token is
+          # attributed to that token, so the value here is the bot, truthfully.
+          TRIGGERED_BY: ${{ github.triggering_actor }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          # ════════════════════════════════════════════════════════════════
+          # SETTINGS — fixed, because every one of them is a property of the
+          # qa-forge side rather than of a given cherry-pick. Changing one is
+          # an edit here, which is a reviewable act; it is deliberately not a
+          # dispatch field, so a measurement cannot be quietly recorded under
+          # the wrong label or sent to the wrong machine.
+          # ════════════════════════════════════════════════════════════════
+          EXECUTION_LABEL="stg-compiler-full"
+          INSTALL_METHOD="therock_tarball_multiarch_alldevice"
+          SUITES="hip-hipperf,rocmlibs-rocrand-perf,rocmlibs-rocfft-perf,rocmlibs-rccl-perf"
+          QA_FORGE_REPO="AMD-ROCm-Internal/qa-forge"
+          INSTALL_WAIT_MINUTES="120"
+          # 1=Prod_Test. Sent rather than left to qa-forge's default, which is
+          # the same value: a measurement lands in production tracking, so the
+          # tier it is recorded under should be visible in the payload rather
+          # than inherited from a default that could change.
+          TEST_FLAG="1"
+
+          # execution_label is a choice on both target workflows, and the two
+          # option lists are not the same -- stg-rocm-staging, for one, is
+          # offered by the measurement workflow and not by the install. A
+          # label has to be in both, since the same one is sent to each.
+          #
+          # Checked here because the alternative is a dispatch the API refuses
+          # for a value it will not name back to us, halfway through: the
+          # install would already have taken the machine before the
+          # measurement was turned away.
+          INSTALL_LABELS="sqa-core-nightly sqa-core-weekly sqa-core-rel-cp sqa-frameworks-nightly sqa-frameworks-weekly stg-compiler-nightly stg-compiler-weekly stg-compiler-full stg-gfx-staging sqa-npi-nightly sqa-npi-mainline sqa-npi-release sqa-npi-phtm sqa-npi-aws sqa-npi-msft sqa-npi-oai sqa-npi-oci sqa-npi-row sqa-npi-at2-bm sqa-npi-phtm-mc-hm-a0 sqa-npi-phtm-mc-hm-b0 sqa-npi-phtm-mc-lt sqa-npi-phtm-mc-lt-a0 sqa-npi-phtm-mc-lt-b0 workflow-test"
+          PERF_LABELS="sqa-core-nightly sqa-core-weekly sqa-core-nightly-amdgpu sqa-core-weekly-amdgpu sqa-core-rel-cp sqa-core-robustness sqa-frameworks-nightly sqa-frameworks-weekly stg-compiler-nightly stg-compiler-weekly stg-compiler-full stg-rocm-staging stg-gfx-staging stg-gfx-nightly stg-gfx-weekly stg-rocm-nightly-windows stg-rocm-weekly-windows stg-rocm-windows sqa-npi-nightly sqa-npi-weekly sqa-npi-mainline sqa-npi-release sqa-npi-phtm sqa-npi-aws sqa-npi-msft sqa-npi-oai sqa-npi-oci sqa-npi-row sqa-npi-at2-bm sqa-npi-phtm-mc-hm-a0 sqa-npi-phtm-mc-hm-b0 sqa-npi-phtm-mc-lt sqa-npi-phtm-mc-lt-a0 sqa-npi-phtm-mc-lt-b0 new-test sqa-core-new-tct workflow-test"
+          for target in INSTALL PERF; do
+            offered="${target}_LABELS"
+            if [[ " ${!offered} " != *" ${EXECUTION_LABEL} "* ]]; then
+              echo "::error::'${EXECUTION_LABEL}' is not an option that the ${target,,} workflow's execution_label offers, so the dispatch would be refused. Pick a label both workflows list, or update the mirrored lists here if qa-forge's have changed."
+              exit 1
+            fi
+          done
+
+          # Perf machines are qa-forge's, not TheRock's, so they are absent
+          # from runner-config-v2.json and the family's `benchmark-runs-on`
+          # does not point at them. The mapping has to live somewhere, and a
+          # table here is more legible than another workflow input.
+          #
+          # Keyed on the resolved family name, which is what the build config
+          # carries and what the tarballs are named after. The dispatch input
+          # that produces it is the CI family key -- `gfx94x` resolves to
+          # `gfx94X-dcgpu`. The two spellings are not interchangeable.
+          declare -A PERF_SERVERS=(
+            # Named rather than pooled, because it is one machine. qa-forge
+            # carries the same string as a fixed label.
+            [gfx94X-dcgpu]=SMC-SC-DI13-13
+          )
+
+          if [[ "${PERF_TOKEN_PRESENT}" != "true" ]]; then
+            echo "::error::The QA_FORGE_APP_ID and QA_FORGE_APP_PRIVATE_KEY secrets are not both configured, so no qa-forge token can be minted and no dispatch can be made. Turn run_performance_tests off, or have the secrets added."
+            exit 1
+          fi
+
+          # An unmapped family fails here rather than later. The two quiet
+          # outcomes are both worse: skipping reports success for a
+          # measurement nobody took, and falling back to some other machine
+          # records numbers against hardware the run did not ask for.
+          SERVER="${PERF_SERVERS[${PERFORMANCE_FAMILY}]:-}"
+          if [[ -z "${SERVER}" ]]; then
+            echo "::error::No perf machine is mapped to '${PERFORMANCE_FAMILY}'. Mapped families: ${!PERF_SERVERS[*]}. Add it to the PERF_SERVERS table in this workflow once qa-forge has a machine for it, or pick a family that has one."
+            exit 1
+          fi
+
+          # The family being measured has to be a family this run actually
+          # built, or the install would fetch a tarball that does not contain
+          # the targets the suites then run on.
+          if [[ -n "${BUILD_CONFIG}" ]]; then
+            mapfile -t BUILT < <(jq -r '.per_family_info[].amdgpu_family' <<<"${BUILD_CONFIG}")
+          else
+            BUILT=()
+          fi
+          FOUND="no"
+          for candidate in "${BUILT[@]}"; do
+            [[ "${candidate}" == "${PERFORMANCE_FAMILY}" ]] && FOUND="yes"
+          done
+          if [[ "${FOUND}" != "yes" ]]; then
+            echo "::error::This run built [${BUILT[*]:-none}], which does not include '${PERFORMANCE_FAMILY}'. Set linux_amdgpu_families to the CI family key that resolves to it, or pick a performance_family this run builds."
+            exit 1
+          fi
+
+          # The tarball is named after the build's own full version string,
+          # commit sha and all, so naming it identifies exactly one build and
+          # nobody has to type it.
+          #
+          # The name is the one TheRock's build_tarballs.py writes:
+          #   therock-dist-{platform}-{family|multiarch}[-tests]-{version}.tar.gz
+          # Perf takes the multiarch tests variant, because the suites need the
+          # test binaries that the plain tarball leaves out.
+          #
+          # One tarball, not two. The -tests- variant is a superset rather than
+          # a companion: build_tarballs.py fetches the plain multiarch tree with
+          # exclude_components=["test"] and exclude_artifacts=["fftw3"], and
+          # fetches the -tests- tree with no exclusions at all. So it carries
+          # everything the plain tarball has, plus the test components and
+          # fftw3. Copying both would stage the same files twice.
+          #
+          # It exists only when build_linux_tarballs ran with
+          # include_test_tarballs, which this workflow wires from
+          # run_performance_tests -- so a "Build only" run has no -tests-
+          # tarball, and the checks below are what catch that.
+          if [[ -z "${PACKAGE_VERSION}" ]]; then
+            echo "::error::setup resolved no package version, so there is no tarball name to derive."
+            exit 1
+          fi
+          TAR_NAME="therock-dist-linux-multiarch-tests-${PACKAGE_VERSION}.tar.gz"
+
+          # Where to fetch it from. This run's own build goes to the CI
+          # artifacts bucket under this run's id, publicly readable, with the
+          # credentials the build already has -- so naming that prefix needs
+          # nothing published anywhere first, and it is derived rather than
+          # configured, so it cannot drift from the run it describes.
+          BUCKET="therock-ci-artifacts-external"
+          BUCKET_HOST="https://${BUCKET}.s3.amazonaws.com"
+          RUN_PREFIX="${GITHUB_REPOSITORY//\//-}/${GITHUB_RUN_ID}-linux/tarballs"
+
+          # ROCmTest does not fetch from the directory it is handed. Its
+          # _normalize_multi_arch_packages_url keeps the scheme and host and
+          # drops the path, then re-appends the channel subpath, because it
+          # assumes the URL names a release channel root:
+          #
+          #   root = f"{parsed.scheme}://{parsed.netloc}/"
+          #   return f"{root}{sub}"
+          #
+          # 'tarball-multi-arch' is that subpath -- it is AMD's legacy
+          # multi-arch channel layout, as served at
+          # rocm.nightlies.amd.com/tarball-multi-arch/ and its siblings. So the
+          # tarball has to sit under that name for the URL it derives to
+          # resolve, and the copy step below puts a second copy of it there.
+          #
+          # Inside this run's own prefix, not at the bucket root. The tarball
+          # name carries the llvm-project commit but not the TheRock ref, so at
+          # the root the same cherry-pick built against two different refs
+          # would collide on one key and a measurement could silently be taken
+          # against the wrong compiler. Run-scoped, that cannot happen.
+          MULTIARCH_SUBDIR="tarball-multi-arch"
+          SOURCE_KEY="${RUN_PREFIX}/${TAR_NAME}"
+          DEST_KEY="${RUN_PREFIX}/${MULTIARCH_SUBDIR}/${TAR_NAME}"
+          PACKAGES_URL="${BUCKET_HOST}/${RUN_PREFIX}/${MULTIARCH_SUBDIR}/"
+
+          # The '+' in the version must be sent as %2B. A literal '+' is a 404
+          # on the bucket and on the ROCm channels alike, so the encoding is a
+          # property of the name rather than of the host.
+          SOURCE_URL="${BUCKET_HOST}/${SOURCE_KEY//+/%2B}"
+
+          # Checked before dispatching rather than after. The install takes a
+          # perf machine exclusively and holds it for as long as the install
+          # runs, so letting it start on a tarball that demonstrably is not
+          # there spends the scarce thing in this pipeline to reach a 404.
+          # Unreachable is not the same as absent: this host may be closed to
+          # some runners, so only a definitive answer is treated as one.
+          SOURCE_CODE="$(curl -sI -o /dev/null -w '%{http_code}' --max-time 30 "${SOURCE_URL}" || echo "000")"
+          case "${SOURCE_CODE}" in
+            200)
+              echo "Found ${TAR_NAME} as built."
+              ;;
+            000)
+              echo "::warning::Could not reach the artifacts bucket to check that ${TAR_NAME} is present. Continuing; the copy step verifies it with credentials."
+              ;;
+            404)
+              echo "::error::${TAR_NAME} is not at ${BUCKET_HOST}/${RUN_PREFIX}/. The -tests- tarball is only built when run_performance_tests is on, so a build that ran without it will not have one."
+              exit 1
+              ;;
+            *)
+              echo "::warning::The artifacts bucket answered ${SOURCE_CODE} for ${TAR_NAME}, which is neither a hit nor a clear miss. Continuing."
+              ;;
+          esac
+
+          # qa-forge installs by ROCm version, which it expects as X.Y.Z, so
+          # trim the commit suffix off the version carried in the tarball name.
+          ROCM_VERSION="$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' <<<"${TAR_NAME}" | head -1 || true)"
+          if [[ -z "${ROCM_VERSION}" ]]; then
+            echo "::error::Could not read a ROCm version out of the tarball name '${TAR_NAME}'."
+            exit 1
+          fi
+
+          # ════════════════════════════════════════════════════════════════
+          # DISPATCH KEYS — the only place either payload is built.
+          #
+          # The install keys are the input list of
+          # rocm-func-core-therock-install-dev.yml as it stands on
+          # mliyakat_amdeng/custom, which is the branch that declares
+          # therock_packages_url. Inputs left out here take the defaults that
+          # workflow declares: is_release false, and amdgpu_build, driver_url,
+          # rocm_path and therock_branch empty, all of which are what this
+          # wants.
+          #
+          #   rocm-func-core-therock-install-dev.yml
+          #     target_type           'servers' to address a machine by name
+          #     target_server         the perf machine
+          #     install_method        the bare multiarch alldevice method; the
+          #                           ' amdgpu' suffixed form would make
+          #                           amdgpu_build mandatory
+          #     execution_label       what the install is recorded under
+          #     package_name          the tarball naming this exact build,
+          #                           with a literal '+'; ROCmTest encodes it
+          #     therock_packages_url  the directory to fetch from, bypassing
+          #                           the channel routing and the commit-hash
+          #                           domain lookup that a CI artifacts prefix
+          #                           has no business going through
+          #     rocm_version          X.Y.Z
+          #     build_type            'dev'
+          #     triggered_by          attribution, optional
+          #
+          #   performance-test-run.yml
+          #     workflow_id       comma-separated suite ids
+          #     target_server     the same perf machine the install just used
+          #     execution_label   recorded against the same label
+          #     test_flag         result tier
+          #     triggered_by      attribution, optional
+          #
+          # Its other four inputs are left to their defaults, deliberately:
+          #     params                 every key it carries selects a docker
+          #                            image or a framework branch, for
+          #                            pytorch, jax, tf, vllm, ORT, kokkos or
+          #                            gromacs. None of the four suites here
+          #                            is one of those, so each key would be
+          #                            empty, which is what the default
+          #                            already is.
+          #     max_parallel           0, meaning fan out to however many
+          #                            runners the one machine turns out to
+          #                            have. A number here would be this
+          #                            workflow asserting a machine's runner
+          #                            count from the outside.
+          #     force_ufb_docker       false. The escape hatch is for pulling
+          #                            a docker image; this installs a tarball
+          #                            onto baremetal.
+          #     prebuilt_rocm_version  declared but read by nothing in that
+          #                            workflow -- not passed to the batch
+          #                            workflow, not in its template vars. So
+          #                            it cannot reach the suites whatever it
+          #                            is set to, and its own description
+          #                            scopes it to RVS, RBT and TransferBench
+          #                            regardless, none of which are here.
+          # ════════════════════════════════════════════════════════════════
+          export SERVER ROCM_VERSION TAR_NAME PACKAGES_URL INSTALL_METHOD EXECUTION_LABEL SUITES TEST_FLAG
+          python3 - <<'PAYLOADS' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+          import sys
+
+          def line(key, payload):
+              return f"{key}={json.dumps(payload, separators=(',', ':'))}"
+
+          # Every value here reaches qa-forge, which interpolates it into a
+          # shell variable and then into a Python argv. A trailing space on the
+          # directory URL survives both and silently changes what is fetched --
+          # observed on 2026-11-16, where a hand-entered URL arrived as
+          # ".../tarballs/ " and became ".../tarballs/ /" one step later.
+          #
+          # None of these values legitimately contains whitespace, so rejecting
+          # all of it is safe and catches the whole class rather than the one
+          # case. Warnings go to stderr because stdout is GITHUB_OUTPUT.
+          def value(name):
+              raw = os.environ[name]
+              trimmed = raw.strip()
+              if trimmed != raw:
+                  print(
+                      f"::warning::{name} arrived with surrounding whitespace; trimmed before dispatch.",
+                      file=sys.stderr,
+                  )
+              if not trimmed or any(c.isspace() for c in trimmed):
+                  raise SystemExit(
+                      f"::error::{name} is empty or contains whitespace after trimming ({trimmed!r}). "
+                      "qa-forge would carry it into the fetch URL, so the dispatch is stopped here."
+                  )
+              return trimmed
+
+          install = {
+              "target_type": "servers",
+              "target_server": value("SERVER"),
+              "install_method": value("INSTALL_METHOD"),
+              "execution_label": value("EXECUTION_LABEL"),
+              "package_name": value("TAR_NAME"),
+              "therock_packages_url": value("PACKAGES_URL"),
+              "rocm_version": value("ROCM_VERSION"),
+              "build_type": "dev",
+              "triggered_by": value("TRIGGERED_BY"),
+          }
+          perf = {
+              "workflow_id": value("SUITES"),
+              "target_server": value("SERVER"),
+              "execution_label": value("EXECUTION_LABEL"),
+              "test_flag": value("TEST_FLAG"),
+              "triggered_by": value("TRIGGERED_BY"),
+          }
+
+          print(line("install_dispatch_inputs", install))
+          print(line("perf_dispatch_inputs", perf))
+          PAYLOADS
+
+          echo "Installing ROCm ${ROCM_VERSION} on ${SERVER} from ${TAR_NAME}"
+          {
+            echo "server=${SERVER}"
+            echo "rocm_version=${ROCM_VERSION}"
+            echo "tar_name=${TAR_NAME}"
+            echo "packages_url=${PACKAGES_URL}"
+            echo "bucket=${BUCKET}"
+            echo "source_key=${SOURCE_KEY}"
+            echo "dest_key=${DEST_KEY}"
+            echo "suites=${SUITES}"
+            echo "qa_forge_repo=${QA_FORGE_REPO}"
+            echo "install_wait_seconds=$(( INSTALL_WAIT_MINUTES * 60 ))"
+          } >> "$GITHUB_OUTPUT"
+
+      # TheRock, not this repository: the credentials action and the script it
+      # runs live there, and checking it out is how the build itself reaches
+      # them. Same ref the tarballs were built from, so the role this assumes
+      # is the one that wrote them.
+      - name: Check out TheRock for its artifact credentials
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          repository: ROCm/TheRock
+          ref: ${{ needs.setup.outputs.ref }}
+
+      # The credentials script is stdlib-only, but it is invoked as `python`,
+      # which ubuntu-24.04 does not provide until this runs.
+      - name: Set up Python for the credentials script
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.12"
+
+      # release_type ci resolves, for a repository that is not ROCm/TheRock, to
+      # bucket therock-ci-artifacts-external and role therock-ci-external --
+      # the same identity the tarball job used to write the object being
+      # copied. OIDC, so nothing here depends on a stored secret.
+      - name: Configure AWS credentials for the artifacts bucket
+        uses: ./.github/actions/configure_aws_artifacts_credentials
+        with:
+          release_type: ci
+
+      - name: Publish the tarball under the channel subpath ROCmTest derives
+        id: multiarch_copy
+        env:
+          BUCKET: ${{ steps.plan.outputs.bucket }}
+          SOURCE_KEY: ${{ steps.plan.outputs.source_key }}
+          DEST_KEY: ${{ steps.plan.outputs.dest_key }}
+          PACKAGES_URL: ${{ steps.plan.outputs.packages_url }}
+        run: |
+          set -euo pipefail
+
+          # Server-side copy. Both sides are s3:// URIs rather than a
+          # --copy-source header, so the '+' in the version stays a literal '+'
+          # instead of being re-encoded into a space by the header's own
+          # escaping rules.
+          echo "Copying to ${DEST_KEY}"
+          if ! COPY_ERR="$(aws s3 cp "s3://${BUCKET}/${SOURCE_KEY}" "s3://${BUCKET}/${DEST_KEY}" 2>&1 >/dev/null)"; then
+            echo "${COPY_ERR}"
+            if grep -qiE 'AccessDenied|not authorized|ExpiredToken' <<<"${COPY_ERR}"; then
+              echo "::error::The artifacts role was refused the write to ${DEST_KEY}. If this is AccessDenied, the therock-ci-external policy does not permit writing this key even inside this run's own prefix, and the tarball cannot be staged where ROCmTest looks for it. That is a question for TheRock's CI owners, not something this workflow can work around."
+            elif grep -qiE 'NoSuchKey|does not exist|Not Found|404' <<<"${COPY_ERR}"; then
+              echo "::error::${SOURCE_KEY##*/} is not in the bucket, so the packaging job produced the plain multiarch tarball but not the -tests- one. The suites need the test binaries, so installing the plain tarball would measure a tree without them. Check that build_linux_tarballs ran with include_test_tarballs true, which this workflow wires from run_performance_tests."
+            else
+              echo "::error::Could not copy the tarball to ${DEST_KEY}. The install would have been dispatched at a directory with nothing in it, so it is stopped here instead."
+            fi
+            exit 1
+          fi
+
+          # Proved, not assumed. A copy that reported success but left nothing
+          # readable would otherwise be found by a perf machine, which is the
+          # expensive place to find it.
+          SOURCE_SIZE="$(aws s3api head-object --bucket "${BUCKET}" --key "${SOURCE_KEY}" --query ContentLength --output text)"
+          DEST_SIZE="$(aws s3api head-object --bucket "${BUCKET}" --key "${DEST_KEY}" --query ContentLength --output text)"
+          if [[ "${SOURCE_SIZE}" != "${DEST_SIZE}" ]]; then
+            echo "::error::The copy at ${DEST_KEY} is ${DEST_SIZE} bytes but the tarball it came from is ${SOURCE_SIZE}. Refusing to dispatch an install against a partial object."
+            exit 1
+          fi
+          echo "Verified ${DEST_SIZE} bytes at ${DEST_KEY}."
+
+          # The machine fetches it anonymously over HTTPS, which is a different
+          # path from the authenticated head above, so it is worth confirming
+          # separately that the object is publicly readable.
+          PUBLIC_CODE="$(curl -sI -o /dev/null -w '%{http_code}' --max-time 30 "${PACKAGES_URL}$(sed 's/+/%2B/g' <<<"${DEST_KEY##*/}")" || echo "000")"
+          case "${PUBLIC_CODE}" in
+            200) echo "Publicly readable." ;;
+            000) echo "::warning::Could not reach the bucket over HTTPS from this runner to confirm public readability. The authenticated check above passed." ;;
+            *)   echo "::error::The copy is in the bucket but answers ${PUBLIC_CODE} over HTTPS, so the perf machine could not fetch it."; exit 1 ;;
+          esac
+
+          # upload_tarballs.py reports only the plain multiarch URL in its
+          # tarball_urls output, so a run that built the -tests- tarball shows
+          # no sign of it outside this log. Name it in the summary: 'was the
+          # test tarball built' should not need a log read to answer.
+          {
+            echo "### Tarball staged for the measurement"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Tarball | \`${SOURCE_KEY##*/}\` |"
+            echo "| Size | $(numfmt --to=iec --suffix=B "${DEST_SIZE}" 2>/dev/null || echo "${DEST_SIZE} bytes") |"
+            echo "| Staged at | \`${DEST_KEY}\` |"
+            echo "| Fetched from | ${PACKAGES_URL} |"
+            echo
+            echo "This is the \`-tests-\` tarball, which carries the test binaries the"
+            echo "perf suites execute. It is a superset of the plain multiarch tarball,"
+            echo "so only the one object is staged."
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      # Dispatched against mliyakat_amdeng/custom rather than main, because
+      # therock_packages_url is declared there and not yet on main. A
+      # workflow_dispatch carrying an input the target does not declare is
+      # rejected outright, so this ref is load-bearing.
+      - name: Say why no install was dispatched
+        if: ${{ needs.performance_preflight.outputs.ok != 'true' }}
+        run: |
+          echo "::warning::The qa-forge preflight did not pass, so no install was dispatched and no measurement will be taken. The tarball was still built, published and staged under tarball-multi-arch/, so this run's artifacts are complete and can be installed by hand or re-dispatched once the token is approved."
+          {
+            echo "> [!WARNING]"
+            echo "> **No performance measurement.** The qa-forge preflight did not pass, so the"
+            echo "> install was not dispatched. Everything up to and including the"
+            echo "> \`tarball-multi-arch/\` copy ran, so the artifacts are complete."
+            echo "> See the Performance Preflight job for which check failed."
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Mint a qa-forge token from the App
+        id: app_token
+        if: ${{ needs.performance_preflight.outputs.ok == 'true' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.QA_FORGE_APP_ID }}
+          private-key: ${{ secrets.QA_FORGE_APP_PRIVATE_KEY }}
+          owner: AMD-ROCm-Internal
+          repositories: qa-forge
+
+      - name: Dispatch the ROCm install onto the perf machine
+        id: dispatch
+        if: ${{ needs.performance_preflight.outputs.ok == 'true' }}
+        uses: benc-uk/workflow-dispatch@d004979be141727c7a17c28f603e2facc40d0855 # v1.3.3
+        with:
+          repo: ${{ steps.plan.outputs.qa_forge_repo }}
+          ref: mliyakat_amdeng/custom
+          workflow: rocm-func-core-therock-install-dev.yml
+          token: ${{ steps.app_token.outputs.token }}
+          # The wait is done by the step below instead of here. An installation
+          # token lasts one hour and the install is allowed two, so a wait held
+          # inside this action would start returning 401s partway through and
+          # report that as an unknown status. The step below re-mints as it
+          # goes. runId and runUrlHtml are still set either way: the action
+          # takes them from the dispatch response, not from the wait.
+          wait-for-completion: false
+          inputs: ${{ steps.plan.outputs.install_dispatch_inputs }}
+
+      - name: Link the install run
+        if: ${{ always() && steps.dispatch.outputs.runUrlHtml != '' }}
+        env:
+          INSTALL_RUN_URL: ${{ steps.dispatch.outputs.runUrlHtml }}
+          PERF_SERVER: ${{ steps.plan.outputs.server }}
+          ROCM_VERSION: ${{ steps.plan.outputs.rocm_version }}
+          TAR_NAME: ${{ steps.plan.outputs.tar_name }}
+          PACKAGES_URL: ${{ steps.plan.outputs.packages_url }}
+        run: |
+          {
+            echo "### Performance install"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Run | ${INSTALL_RUN_URL} |"
+            echo "| Machine | \`${PERF_SERVER}\` |"
+            echo "| ROCm version | \`${ROCM_VERSION}\` |"
+            echo "| Tarball | \`${TAR_NAME}\` |"
+            echo "| Fetched from | ${PACKAGES_URL} |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Wait for the install run and check it succeeded
+        if: ${{ always() && steps.dispatch.outputs.runId != '' }}
+        env:
+          APP_ID: ${{ secrets.QA_FORGE_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.QA_FORGE_APP_PRIVATE_KEY }}
+          QA_FORGE_REPO: ${{ steps.plan.outputs.qa_forge_repo }}
+          RUN_ID: ${{ steps.dispatch.outputs.runId }}
+          INSTALL_RUN_URL: ${{ steps.dispatch.outputs.runUrlHtml }}
+          WAIT_SECONDS: ${{ steps.plan.outputs.install_wait_seconds }}
+        run: |
+          set -euo pipefail
+
+          b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+
+          # A GitHub App installation token lasts one hour and the lifetime is
+          # not negotiable, while this wait is allowed INSTALL_WAIT_MINUTES.
+          # Carrying one token across the whole wait would turn every poll
+          # after the first hour into a 401, which reads as "status unknown"
+          # rather than as an expired credential. So mint as we go.
+          mint() {
+            local now header payload sig jwt install_id
+            now=$(date +%s)
+            header=$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)
+            payload=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' \
+              "$((now - 60))" "$((now + 540))" "${APP_ID}" | b64url)
+            sig=$(printf '%s' "${header}.${payload}" \
+              | openssl dgst -sha256 -sign <(printf '%s' "${APP_PRIVATE_KEY}") -binary \
+              | b64url)
+            jwt="${header}.${payload}.${sig}"
+
+            install_id=$(curl -sS --max-time 30 \
+              -H "Authorization: Bearer ${jwt}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${QA_FORGE_REPO}/installation" \
+              | jq -r '.id // empty')
+            # stderr, not stdout: the caller reads this function's stdout as
+            # the token, so anything said here would be captured instead of
+            # printed and the job would fail with nothing in the log.
+            if [[ -z "${install_id}" ]]; then
+              echo "::error::Could not find the App installation on ${QA_FORGE_REPO} while refreshing the token. The install is still running; see ${INSTALL_RUN_URL}." >&2
+              return 1
+            fi
+
+            curl -sS --max-time 30 -X POST \
+              -H "Authorization: Bearer ${jwt}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/app/installations/${install_id}/access_tokens" \
+              | jq -r '.token // empty'
+          }
+
+          TOKEN=""
+          MINTED_AT=0
+
+          refresh_token() {
+            local now
+            now=$(date +%s)
+            # 45 minutes into a 60 minute life: late enough not to mint on
+            # every poll, early enough that a slow request cannot land after
+            # the token has expired.
+            if [[ -n "${TOKEN}" ]] && (( now - MINTED_AT < 2700 )); then
+              return 0
+            fi
+            # Tested rather than left to `set -e`: a failed assignment from a
+            # command substitution exits immediately and silently, which is
+            # the one outcome a wait this long must never have.
+            if ! TOKEN="$(mint)" || [[ -z "${TOKEN}" ]]; then
+              echo "::error::Could not mint a qa-forge token to poll the install. The install itself is unaffected and is still running; see ${INSTALL_RUN_URL}."
+              exit 1
+            fi
+            # Not masked automatically: it was fetched at runtime rather than
+            # taken from the secrets context.
+            echo "::add-mask::${TOKEN}"
+            MINTED_AT=$(date +%s)
+          }
+
+          DEADLINE=$(( $(date +%s) + WAIT_SECONDS ))
+          STATUS="unknown"
+          CONCLUSION="none"
+
+          while :; do
+            refresh_token
+
+            RESPONSE="$(curl -sS --max-time 30 \
+              -H "Authorization: Bearer ${TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${QA_FORGE_REPO}/actions/runs/${RUN_ID}" || true)"
+            STATUS="$(jq -r '.status // "unknown"' <<<"${RESPONSE}" 2>/dev/null || echo unknown)"
+            CONCLUSION="$(jq -r '.conclusion // "none"' <<<"${RESPONSE}" 2>/dev/null || echo none)"
+            echo "Install run ${RUN_ID}: status=${STATUS} conclusion=${CONCLUSION}"
+
+            [[ "${STATUS}" == "completed" ]] && break
+
+            if (( $(date +%s) >= DEADLINE )); then
+              echo "Stopped waiting after ${WAIT_SECONDS}s."
+              break
+            fi
+
+            sleep 30
+          done
+
+          if [[ "${STATUS}" != "completed" ]]; then
+            echo "::error::The install run is still ${STATUS} after the wait expired. Measuring now would measure an unknown stack, so no performance run is dispatched. See ${INSTALL_RUN_URL}."
+            {
+              echo "> [!CAUTION]"
+              echo "> The install did not finish within the wait. No measurement was taken."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 1
+          fi
+
+          if [[ "${CONCLUSION}" != "success" ]]; then
+            echo "::error::The install run concluded '${CONCLUSION}'. No performance run is dispatched, because the stack on the machine is not the one under test. See ${INSTALL_RUN_URL}."
+            {
+              echo "> [!CAUTION]"
+              echo "> The install ${CONCLUSION}. No measurement was taken."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 1
+          fi
+
+      - name: Record that this job got to the end
+        id: done
+        run: echo "ok=true" >> "${GITHUB_OUTPUT}"
+
+  performance_tests:
+    name: Performance Tests
+    needs: [performance_install]
+    # A failed install must take this with it. Measuring a stack that did not
+    # install is worse than not measuring.
+    #
+    # This tests the install job's own 'ok' output rather than its result:
+    # continue-on-error there makes needs.performance_install.result read
+    # 'success' even when the job failed, so result cannot tell a completed
+    # install from a broken one. The failure mode that guards against is a
+    # real one -- a dispatch that succeeds followed by an install that
+    # concludes failure leaves install_run_url set, so without this the
+    # measurement would go ahead against a machine it already knows is bad.
+    #
+    # install_run_url is empty when the dispatch step was skipped, which is
+    # exactly the no-token case: the job succeeded, but no install happened,
+    # so there is nothing on the machine to measure.
+    if: >-
+      ${{
+        needs.performance_install.outputs.ok == 'true' &&
+        needs.performance_install.outputs.install_run_url != ''
+      }}
+    # As with the two jobs above.
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    # This job dispatches and stops. Nothing downstream depends on the
+    # measurement, so waiting out a run that can take five hours would hold a
+    # concurrency slot for the whole time and buy only a line in this summary.
+    # The ceiling therefore has to cover minting a token and one dispatch.
+    timeout-minutes: 20
+    outputs:
+      ok: ${{ steps.done.outputs.ok }}
+    permissions:
+      contents: read
+    steps:
+      - name: Mint a qa-forge token from the App
+        id: app_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.QA_FORGE_APP_ID }}
+          private-key: ${{ secrets.QA_FORGE_APP_PRIVATE_KEY }}
+          owner: AMD-ROCm-Internal
+          repositories: qa-forge
+
+      # Dispatched against main, unlike the install: this workflow needs no
+      # change on the qa-forge side, so there is no reason to run a branch of
+      # it. The payload comes from the single keys block in the install job.
+      - name: Dispatch the performance run
+        id: dispatch
+        uses: benc-uk/workflow-dispatch@d004979be141727c7a17c28f603e2facc40d0855 # v1.3.3
+        with:
+          repo: AMD-ROCm-Internal/qa-forge
+          ref: main
+          workflow: performance-test-run.yml
+          token: ${{ steps.app_token.outputs.token }}
+          # Dispatch and stop. runId and runUrlHtml come from the dispatch
+          # response rather than from a wait, so the summary below can still
+          # name the run this job started.
+          wait-for-completion: false
+          inputs: ${{ needs.performance_install.outputs.perf_dispatch_inputs }}
+
+      - name: Link the performance run
+        if: ${{ always() && steps.dispatch.outputs.runUrlHtml != '' }}
+        env:
+          PERF_RUN_URL: ${{ steps.dispatch.outputs.runUrlHtml }}
+          PERF_SERVER: ${{ needs.performance_install.outputs.server }}
+          INSTALL_RUN_URL: ${{ needs.performance_install.outputs.install_run_url }}
+          ROCM_VERSION: ${{ needs.performance_install.outputs.rocm_version }}
+          SUITES: ${{ needs.performance_install.outputs.suites }}
+        run: |
+          {
+            echo "### Performance tests"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Measurement run | ${PERF_RUN_URL} |"
+            echo "| Install run | ${INSTALL_RUN_URL} |"
+            echo "| Machine | \`${PERF_SERVER}\` |"
+            echo "| ROCm version | \`${ROCM_VERSION}\` |"
+            echo "| Suites | \`${SUITES}\` |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      # No verdict is read back. The measurement runs for hours and nothing in
+      # this workflow depends on its outcome, so this job reports where it is
+      # happening and ends. A green mark here means the measurement was
+      # started, not that it passed -- which is why the note below says so in
+      # the summary rather than leaving a reader to assume otherwise.
+      #
+      # Measured values are published as logs to Artifactory by the
+      # measurement run and are read there.
+      - name: Say where the measurement is being made
+        if: ${{ always() && steps.dispatch.outputs.runId != '' }}
+        env:
+          PERF_RUN_URL: ${{ steps.dispatch.outputs.runUrlHtml }}
+        run: |
+          set -euo pipefail
+          {
+            echo
+            echo "> [!NOTE]"
+            echo "> The measurement was dispatched and is running on the perf"
+            echo "> machine; this run does not wait for it. A green mark on this"
+            echo "> job means the measurement started, not that it passed."
+            echo "> Follow ${PERF_RUN_URL} for the outcome, and read the measured"
+            echo "> values from the logs it publishes to Artifactory."
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Record that this job got to the end
+        id: done
+        run: echo "ok=true" >> "${GITHUB_OUTPUT}"
+
+  # ==========================================================================
+  # Windows
+  # ==========================================================================
+  build_windows:
+    name: Windows::${{ fromJSON(needs.setup.outputs.windows_build_config || '{}').build_variant_label || 'skip' }}
+    needs:
+      - setup
+      - cp_params
+    if: >-
+      ${{
+        !cancelled() && !inputs.dry_run &&
+        needs.setup.result == 'success' &&
+        needs.cp_params.result == 'success' &&
+        inputs.windows_amdgpu_families != '' &&
+        inputs.windows_amdgpu_families != 'none' &&
+        needs.setup.outputs.windows_build_config != '' &&
+        needs.setup.outputs.enable_build_jobs == 'true'
+      }}
+    uses: ./.github/workflows/multi_arch_build_windows.yml
+    with:
+      matrix_per_family_json: ${{ toJSON(fromJSON(needs.setup.outputs.windows_build_config).per_family_info) }}
+      dist_amdgpu_families: ${{ fromJSON(needs.setup.outputs.windows_build_config).dist_amdgpu_families }}
+      artifact_group: ${{ fromJSON(needs.setup.outputs.windows_build_config).artifact_group }}
+      build_variant_label: ${{ fromJSON(needs.setup.outputs.windows_build_config).build_variant_label }}
+      build_variant_cmake_preset: ${{ fromJSON(needs.setup.outputs.windows_build_config).build_variant_cmake_preset }}
+      build_variant_suffix: ${{ fromJSON(needs.setup.outputs.windows_build_config).build_variant_suffix }}
+      build_runs_on: ${{ fromJSON(needs.setup.outputs.windows_build_config).build_runs_on }}
+      rocm_package_version: ${{ needs.setup.outputs.rocm_package_version }}
+      test_type: ${{ inputs.test_type }}
+      external_repo_config: ${{ needs.setup.outputs.external_repo_config }}
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+    permissions:
+      contents: read
+      id-token: write
+
+  validate_windows_artifacts:
+    name: Validate Windows Artifact Structure
+    needs: [setup, build_windows]
+    if: ${{ !cancelled() && needs.build_windows.result == 'success' }}
+    uses: ./.github/workflows/test_artifacts_structure.yml
+    with:
+      amdgpu_families: ${{ fromJSON(needs.setup.outputs.windows_build_config).dist_amdgpu_families }}
+      platform: windows
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+
+  test_windows:
+    name: Test Windows ${{ matrix.family_info.amdgpu_family }}
+    needs: [setup, build_windows]
+    if: >-
+      ${{
+        !cancelled() && inputs.run_tests &&
+        needs.build_windows.result == 'success'
+      }}
+    strategy:
+      fail-fast: false
+      matrix:
+        family_info: ${{ fromJSON(needs.setup.outputs.windows_build_config).per_family_info }}
+    uses: ./.github/workflows/test_artifacts.yml
+    with:
+      # Windows publishes per-architecture artifacts, so the fetch has to name
+      # the family rather than the shared group.
+      artifact_group: ${{ matrix.family_info.amdgpu_family }}
+      amdgpu_families: ${{ matrix.family_info.amdgpu_family }}
+      amdgpu_targets: ${{ matrix.family_info.amdgpu_targets }}
+      test_runs_on: ${{ matrix.family_info.test-runs-on }}
+      test_type: ${{ inputs.test_type }}
+      test_labels: ${{ needs.setup.outputs.windows_test_labels }}
+      sanity_check_only_for_family: ${{ matrix.family_info.sanity_check_only_for_family }}
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+
+  build_windows_tarballs:
+    name: Build Windows Tarballs
+    needs: [setup, build_windows]
+    if: ${{ !cancelled() && needs.build_windows.result == 'success' }}
+    uses: ./.github/workflows/multi_arch_build_tarballs.yml
+    with:
+      dist_amdgpu_families: ${{ fromJSON(needs.setup.outputs.windows_build_config).dist_amdgpu_families }}
+      platform: windows
+      package_version: ${{ needs.setup.outputs.rocm_package_version }}
+      release_type: ci
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+    permissions:
+      contents: read
+      id-token: write
+
+  build_windows_python_packages:
+    name: Build Windows Python Packages
+    needs: [setup, build_windows]
+    if: ${{ !cancelled() && needs.build_windows.result == 'success' }}
+    uses: ./.github/workflows/build_windows_python_packages.yml
+    with:
+      artifact_group: ${{ fromJSON(needs.setup.outputs.windows_build_config).artifact_group }}
+      amdgpu_families: ${{ fromJSON(needs.setup.outputs.windows_build_config).dist_amdgpu_families }}
+      linux_amdgpu_families: ${{ fromJSON(needs.setup.outputs.windows_build_config).linux_amdgpu_families }}
+      windows_amdgpu_families: ${{ fromJSON(needs.setup.outputs.windows_build_config).windows_amdgpu_families }}
+      multiarch_index: true
+      package_version: ${{ needs.setup.outputs.rocm_package_version }}
+      repository: "ROCm/TheRock"
+      ref: ${{ needs.setup.outputs.ref }}
+    permissions:
+      contents: read
+      id-token: write
 
   ci_summary:
     name: CI Summary
     if: always()
     needs:
+      - validate_cp_base
       - setup
-      - linux_build_and_test
+      - build_linux
+      - validate_linux_artifacts
+      - test_linux
+      - build_linux_tarballs
+      - build_linux_python_packages
+      - pytorch_matrix
+      - build_linux_deb_packages
+      - build_linux_rpm_packages
+      - build_linux_pytorch_wheels
+      - performance_preflight
+      - performance_install
+      - performance_tests
+      - build_windows
+      - validate_windows_artifacts
+      - test_windows
+      - build_windows_tarballs
+      - build_windows_python_packages
     runs-on: ubuntu-24.04
     steps:
-      - name: Output failed jobs
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: "ROCm/TheRock"
+          ref: ${{ needs.setup.outputs.ref }}
+      # Ahead of the evaluation step, which exits non-zero when anything
+      # failed and would otherwise take the links down with it.
+      - name: Link the tarballs
+        env:
+          LINUX_TARBALL_URLS: ${{ needs.build_linux_tarballs.outputs.tarball_urls }}
+          WINDOWS_TARBALL_URLS: ${{ needs.build_windows_tarballs.outputs.tarball_urls }}
         run: |
-          # Build a list of failed jobs, but ignore those marked continue-on-error
-          FAILED_JOBS="$(echo '${{ toJson(needs) }}' \
-            | jq --raw-output '
-              to_entries
-              | map(select(
-                  (.value.result != "success" and .value.result != "skipped")
-                  and (.value.outputs.continue_on_error | not)
-                ))
-              | map(.key)
-              | join(",")
-            ' \
-          )"
+          python3 - <<'LINKS'
+          import json
+          import os
 
-          if [[ -n "${FAILED_JOBS}" ]]; then
-            echo "The following jobs failed: ${FAILED_JOBS}"
-            exit 1
-          else
-            echo "All required jobs succeeded (continue-on-error jobs ignored)."
-          fi
+          rows = []
+          for platform in ("linux", "windows"):
+              raw = os.environ[f"{platform.upper()}_TARBALL_URLS"]
+              # Skipped jobs hand back an empty string rather than "{}".
+              for family, url in (json.loads(raw) if raw else {}).items():
+                  rows.append((platform, family, url))
+
+          if not rows:
+              print("No tarballs were published.")
+              raise SystemExit(0)
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\n## Tarballs\n\n")
+              summary.write("| Platform | Family | Download |\n|---|---|---|\n")
+              for platform, family, url in rows:
+                  name = url.rsplit("/", 1)[-1]
+                  summary.write(f"| {platform} | `{family}` | [{name}]({url}) |\n")
+                  print(f"{platform} {family}: {url}")
+          LINKS
+
+      - name: Evaluate workflow results
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+
+          # The performance path reports; it does not judge. Nothing in it
+          # compares against a baseline -- the measurement, in its own words,
+          # "can only fail for not having run" -- so every way it fails is an
+          # infrastructure fault: a qa-forge token that is absent or not yet
+          # approved, a refused bucket write, a dispatch that did not land.
+          # None of that is a statement about the patch, and none of it is
+          # something the person who pressed Run workflow can fix, so it does
+          # not turn this run red. The jobs still fail, in red, with their
+          # diagnostics intact.
+          #
+          # Revisit this the day the measurement gains a baseline comparison.
+          # At that point a perf failure becomes a verdict on the patch and
+          # should be able to fail the run, and these three jobs stop being
+          # interchangeable: the measurement would judge, while the token and
+          # the bucket would still only report.
+          #
+          # workflow_summary.py already carries the contract for this -- a job
+          # with a truthy continue_on_error output counts as ok. Setting it
+          # here rather than on the jobs keeps the verdict from depending on
+          # whether a failed job propagates its outputs.
+          PATCHED_NEEDS="$(python3 -c '
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          for name in ("performance_preflight", "performance_install", "performance_tests"):
+              if name in needs:
+                  needs[name].setdefault("outputs", {})["continue_on_error"] = "true"
+          sys.stdout.write(json.dumps(needs))
+          ')"
+
+          # Said once, in the run summary, so a green run that took no
+          # measurement cannot be mistaken for one that did.
+          python3 -c '
+          import json, os
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          # Deliberately not needs[n]["result"]. continue-on-error on these
+          # three jobs makes result read "success" to every consumer even
+          # when the job failed, which would leave this warning silent in
+          # precisely the case it exists for. Each job instead publishes
+          # ok=true from a final step that a failure earlier in the job
+          # suppresses. result is still right for "skipped", which
+          # continue-on-error does not touch, and that is all it is used for.
+          bad = []
+          for n in ("performance_preflight", "performance_install", "performance_tests"):
+              if n not in needs:
+                  continue
+              result = needs[n].get("result")
+              if result == "skipped":
+                  continue
+              if (needs[n].get("outputs") or {}).get("ok") != "true":
+                  bad.append(n)
+          if bad:
+              listed = ", ".join(f"`{n}`" for n in bad)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                  f.write(
+                      "\n> [!WARNING]\n"
+                      f"> **The performance path did not complete:** {listed}.\n"
+                      "> This does not fail the run, because nothing there judges the patch.\n"
+                      "> Open those jobs for the reason.\n"
+                  )
+          '
+
+          python build_tools/github_actions/workflow_summary.py \
+            --needs-json "${PATCHED_NEEDS}"
