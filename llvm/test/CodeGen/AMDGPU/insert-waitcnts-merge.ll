@@ -37,9 +37,9 @@ define amdgpu_kernel void @widget(ptr addrspace(1) %arg, i1 %arg1) #0 {
   ; CHECK-NEXT:   renamable $vgpr0 = GLOBAL_LOAD_DWORD killed renamable $vgpr6_vgpr7, 0, 0, implicit $exec :: (load (s32) from %ir.getelementptr, align 16, addrspace 1)
   ; CHECK-NEXT:   renamable $sgpr6_sgpr7 = S_MOV_B64 0
   ; CHECK-NEXT:   S_WAITCNT .Vmcnt_0
-  ; CHECK-NEXT:   renamable $sgpr8_sgpr9 = V_CMP_GT_I32_e64 1, killed $vgpr0, implicit $exec
-  ; CHECK-NEXT:   renamable $sgpr10_sgpr11 = S_XOR_B64 renamable $sgpr8_sgpr9, $exec, implicit-def $scc
-  ; CHECK-NEXT:   $exec = S_MOV_B64 killed $sgpr8_sgpr9
+  ; CHECK-NEXT:   V_CMP_GT_I32_e32 1, killed $vgpr0, implicit-def $vcc, implicit $exec
+  ; CHECK-NEXT:   renamable $sgpr10_sgpr11 = S_XOR_B64 renamable $vcc, $exec, implicit-def $scc
+  ; CHECK-NEXT:   $exec = S_MOV_B64 killed $vcc
   ; CHECK-NEXT:   SI_WAVE_CF_EDGE implicit-def $scc
   ; CHECK-NEXT:   S_CBRANCH_EXECZ %bb.2, implicit $exec
   ; CHECK-NEXT: {{  $}}

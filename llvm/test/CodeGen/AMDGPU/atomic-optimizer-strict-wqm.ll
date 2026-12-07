@@ -27,9 +27,9 @@ define amdgpu_ps void @main(i32 %arg) {
 ; GFX10-NEXT:    s_cbranch_execz .LBB0_5
 ; GFX10-NEXT:  .LBB0_2: ; %bb4
 ; GFX10-NEXT:    ; =>This Inner Loop Header: Depth=1
-; GFX10-NEXT:    v_cmp_ne_u32_e64 s1, 0, v1
-; GFX10-NEXT:    s_xor_b32 s5, exec_lo, s1
-; GFX10-NEXT:    s_mov_b32 exec_lo, s1
+; GFX10-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v1
+; GFX10-NEXT:    s_xor_b32 s5, exec_lo, vcc_lo
+; GFX10-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB0_1
 ; GFX10-NEXT:  .LBB0_3: ; in Loop: Header=BB0_2 Depth=1

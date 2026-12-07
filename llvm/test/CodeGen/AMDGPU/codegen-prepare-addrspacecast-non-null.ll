@@ -322,13 +322,13 @@ define void @recursive_phis(i1 %cond, ptr addrspace(5) %ptr) {
 ; DAGISEL-ASM:       ; %bb.0: ; %entry
 ; DAGISEL-ASM-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; DAGISEL-ASM-NEXT:    v_and_b32_e32 v0, 1, v0
-; DAGISEL-ASM-NEXT:    v_cmp_eq_u32_e64 s[10:11], 1, v0
-; DAGISEL-ASM-NEXT:    s_xor_b64 s[8:9], s[10:11], exec
+; DAGISEL-ASM-NEXT:    v_cmp_eq_u32_e32 vcc, 1, v0
+; DAGISEL-ASM-NEXT:    s_xor_b64 s[8:9], vcc, exec
 ; DAGISEL-ASM-NEXT:    s_mov_b64 s[4:5], 0
-; DAGISEL-ASM-NEXT:    v_cndmask_b32_e64 v2, 0, -1, s[10:11]
+; DAGISEL-ASM-NEXT:    v_cndmask_b32_e64 v2, 0, -1, vcc
 ; DAGISEL-ASM-NEXT:    v_lshrrev_b32_e64 v0, 6, s32
 ; DAGISEL-ASM-NEXT:    s_mov_b64 s[6:7], s[8:9]
-; DAGISEL-ASM-NEXT:    s_mov_b64 exec, s[10:11]
+; DAGISEL-ASM-NEXT:    s_mov_b64 exec, vcc
 ; DAGISEL-ASM-NEXT:    ; divergent control-flow edge
 ; DAGISEL-ASM-NEXT:    s_cbranch_execz .LBB11_2
 ; DAGISEL-ASM-NEXT:  .LBB11_1: ; %then

@@ -85,8 +85,8 @@ loop:
 define amdgpu_kernel void @infinite_loop_ret(ptr addrspace(1) %out) {
 ; SI-LABEL: infinite_loop_ret:
 ; SI:       ; %bb.0: ; %entry
-; SI-NEXT:    v_cmp_ne_u32_e64 s[0:1], 1, v0
-; SI-NEXT:    s_xor_b64 exec, s[0:1], exec
+; SI-NEXT:    v_cmp_ne_u32_e32 vcc, 1, v0
+; SI-NEXT:    s_xor_b64 exec, vcc, exec
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB2_3
 ; SI-NEXT:  .LBB2_1: ; %loop.preheader

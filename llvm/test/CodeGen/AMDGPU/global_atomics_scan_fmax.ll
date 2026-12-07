@@ -20,8 +20,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_agent_scope_
 ; GFX7LESS:       ; %bb.0:
 ; GFX7LESS-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB0_2
 ; GFX7LESS-NEXT:  .LBB0_1:
@@ -71,8 +71,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_agent_scope_
 ; GFX1064:       ; %bb.0:
 ; GFX1064-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB0_2
 ; GFX1064-NEXT:  .LBB0_1:
@@ -88,8 +88,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_agent_scope_
 ; GFX1032-LABEL: global_atomic_fmax_uni_address_uni_value_agent_scope_unsafe:
 ; GFX1032:       ; %bb.0:
 ; GFX1032-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB0_2
 ; GFX1032-NEXT:  .LBB0_1:
@@ -107,8 +107,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_agent_scope_
 ; GFX1164-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1164-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1164-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1164-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1164-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-NEXT:    ; divergent control-flow edge
 ; GFX1164-NEXT:    s_cbranch_execnz .LBB0_2
 ; GFX1164-NEXT:  .LBB0_1:
@@ -125,8 +125,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_agent_scope_
 ; GFX1132:       ; %bb.0:
 ; GFX1132-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1132-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1132-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1132-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1132-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-NEXT:    ; divergent control-flow edge
 ; GFX1132-NEXT:    s_cbranch_execnz .LBB0_2
 ; GFX1132-NEXT:  .LBB0_1:
@@ -142,8 +142,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_agent_scope_
 ; GFX7LESS-DPP:       ; %bb.0:
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-DPP-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-DPP-NEXT:    s_cbranch_execnz .LBB0_2
 ; GFX7LESS-DPP-NEXT:  .LBB0_1:
@@ -193,8 +193,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_agent_scope_
 ; GFX1064-DPP:       ; %bb.0:
 ; GFX1064-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB0_2
 ; GFX1064-DPP-NEXT:  .LBB0_1:
@@ -210,8 +210,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_agent_scope_
 ; GFX1032-DPP-LABEL: global_atomic_fmax_uni_address_uni_value_agent_scope_unsafe:
 ; GFX1032-DPP:       ; %bb.0:
 ; GFX1032-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB0_2
 ; GFX1032-DPP-NEXT:  .LBB0_1:
@@ -229,8 +229,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_agent_scope_
 ; GFX1164-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1164-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1164-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1164-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1164-DPP-NEXT:    s_cbranch_execnz .LBB0_2
 ; GFX1164-DPP-NEXT:  .LBB0_1:
@@ -247,8 +247,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_agent_scope_
 ; GFX1132-DPP:       ; %bb.0:
 ; GFX1132-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1132-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1132-DPP-NEXT:    s_cbranch_execnz .LBB0_2
 ; GFX1132-DPP-NEXT:  .LBB0_1:
@@ -308,8 +308,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_agent_scope_
 ; GFX7LESS-NEXT:    v_readfirstlane_b32 s2, v2
 ; GFX7LESS-NEXT:    s_cbranch_scc1 .LBB1_1
 ; GFX7LESS-NEXT:  ; %bb.2:
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v1
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB1_4
 ; GFX7LESS-NEXT:  .LBB1_3:
@@ -435,8 +435,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_agent_scope_
 ; GFX1064-NEXT:    v_readfirstlane_b32 s2, v2
 ; GFX1064-NEXT:    s_cbranch_scc1 .LBB1_1
 ; GFX1064-NEXT:  ; %bb.2:
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v1
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB1_4
 ; GFX1064-NEXT:  .LBB1_3:
@@ -490,8 +490,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_agent_scope_
 ; GFX1032-NEXT:    v_readfirstlane_b32 s0, v2
 ; GFX1032-NEXT:    s_cbranch_scc1 .LBB1_1
 ; GFX1032-NEXT:  ; %bb.2:
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s1, 0, v1
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s1, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v1
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB1_4
 ; GFX1032-NEXT:  .LBB1_3:
@@ -539,8 +539,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_agent_scope_
 ; GFX1164-NEXT:    v_readfirstlane_b32 s2, v2
 ; GFX1164-NEXT:    s_cbranch_scc1 .LBB1_1
 ; GFX1164-NEXT:  ; %bb.2:
-; GFX1164-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v1
-; GFX1164-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
+; GFX1164-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-NEXT:    ; divergent control-flow edge
 ; GFX1164-NEXT:    s_cbranch_execnz .LBB1_4
 ; GFX1164-NEXT:  .LBB1_3:
@@ -586,8 +586,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_agent_scope_
 ; GFX1132-NEXT:    v_readfirstlane_b32 s0, v2
 ; GFX1132-NEXT:    s_cbranch_scc1 .LBB1_1
 ; GFX1132-NEXT:  ; %bb.2:
-; GFX1132-NEXT:    v_cmp_ne_u32_e64 s1, 0, v1
-; GFX1132-NEXT:    s_xor_b32 exec_lo, s1, exec_lo
+; GFX1132-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v1
+; GFX1132-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-NEXT:    ; divergent control-flow edge
 ; GFX1132-NEXT:    s_cbranch_execnz .LBB1_4
 ; GFX1132-NEXT:  .LBB1_3:
@@ -761,17 +761,18 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_agent_scope_
 ; GFX1064-DPP-NEXT:    s_mov_b64 exec, s[0:1]
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
 ; GFX1064-DPP-NEXT:    s_or_saveexec_b64 s[0:1], -1
-; GFX1064-DPP-NEXT:    v_readlane_b32 s4, v3, 63
+; GFX1064-DPP-NEXT:    v_readlane_b32 s2, v3, 63
 ; GFX1064-DPP-NEXT:    s_mov_b64 exec, s[0:1]
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB1_2
 ; GFX1064-DPP-NEXT:  .LBB1_1:
 ; GFX1064-DPP-NEXT:    s_endpgm
 ; GFX1064-DPP-NEXT:  .LBB1_2:
+; GFX1064-DPP-NEXT:    s_mov_b32 s0, s2
 ; GFX1064-DPP-NEXT:    s_load_dwordx2 s[2:3], s[34:35], 0x24
-; GFX1064-DPP-NEXT:    v_mov_b32_e32 v0, s4
+; GFX1064-DPP-NEXT:    v_mov_b32_e32 v0, s0
 ; GFX1064-DPP-NEXT:    v_mov_b32_e32 v1, 0
 ; GFX1064-DPP-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX1064-DPP-NEXT:    s_waitcnt_vscnt null, 0x0
@@ -821,8 +822,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_agent_scope_
 ; GFX1032-DPP-NEXT:    s_or_saveexec_b32 s0, -1
 ; GFX1032-DPP-NEXT:    v_readlane_b32 s1, v3, 31
 ; GFX1032-DPP-NEXT:    s_mov_b32 exec_lo, s0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s2, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB1_2
 ; GFX1032-DPP-NEXT:  .LBB1_1:
@@ -884,17 +885,18 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_agent_scope_
 ; GFX1164-DPP-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1164-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
 ; GFX1164-DPP-NEXT:    s_or_saveexec_b64 s[0:1], -1
-; GFX1164-DPP-NEXT:    v_readlane_b32 s4, v1, 63
+; GFX1164-DPP-NEXT:    v_readlane_b32 s2, v1, 63
 ; GFX1164-DPP-NEXT:    s_mov_b64 exec, s[0:1]
-; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v0
-; GFX1164-DPP-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1164-DPP-NEXT:    s_cbranch_execnz .LBB1_2
 ; GFX1164-DPP-NEXT:  .LBB1_1:
 ; GFX1164-DPP-NEXT:    s_endpgm
 ; GFX1164-DPP-NEXT:  .LBB1_2:
+; GFX1164-DPP-NEXT:    s_mov_b32 s0, s2
 ; GFX1164-DPP-NEXT:    s_load_b64 s[2:3], s[34:35], 0x24
-; GFX1164-DPP-NEXT:    v_mov_b32_e32 v0, s4
+; GFX1164-DPP-NEXT:    v_mov_b32_e32 v0, s0
 ; GFX1164-DPP-NEXT:    v_mov_b32_e32 v4, 0
 ; GFX1164-DPP-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX1164-DPP-NEXT:    global_atomic_max_f32 v4, v0, s[2:3]
@@ -937,8 +939,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_agent_scope_
 ; GFX1132-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX1132-DPP-NEXT:    v_readlane_b32 s1, v1, 31
 ; GFX1132-DPP-NEXT:    s_mov_b32 exec_lo, s0
-; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e64 s2, 0, v0
-; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1132-DPP-NEXT:    s_cbranch_execnz .LBB1_2
 ; GFX1132-DPP-NEXT:  .LBB1_1:
@@ -959,8 +961,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_one_as_scope
 ; GFX7LESS:       ; %bb.0:
 ; GFX7LESS-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB2_2
 ; GFX7LESS-NEXT:  .LBB2_1:
@@ -1010,8 +1012,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_one_as_scope
 ; GFX1064:       ; %bb.0:
 ; GFX1064-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB2_2
 ; GFX1064-NEXT:  .LBB2_1:
@@ -1027,8 +1029,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_one_as_scope
 ; GFX1032-LABEL: global_atomic_fmax_uni_address_uni_value_one_as_scope_unsafe:
 ; GFX1032:       ; %bb.0:
 ; GFX1032-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB2_2
 ; GFX1032-NEXT:  .LBB2_1:
@@ -1046,8 +1048,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_one_as_scope
 ; GFX1164-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1164-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1164-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1164-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1164-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-NEXT:    ; divergent control-flow edge
 ; GFX1164-NEXT:    s_cbranch_execnz .LBB2_2
 ; GFX1164-NEXT:  .LBB2_1:
@@ -1064,8 +1066,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_one_as_scope
 ; GFX1132:       ; %bb.0:
 ; GFX1132-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1132-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1132-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1132-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1132-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-NEXT:    ; divergent control-flow edge
 ; GFX1132-NEXT:    s_cbranch_execnz .LBB2_2
 ; GFX1132-NEXT:  .LBB2_1:
@@ -1081,8 +1083,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_one_as_scope
 ; GFX7LESS-DPP:       ; %bb.0:
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-DPP-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-DPP-NEXT:    s_cbranch_execnz .LBB2_2
 ; GFX7LESS-DPP-NEXT:  .LBB2_1:
@@ -1132,8 +1134,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_one_as_scope
 ; GFX1064-DPP:       ; %bb.0:
 ; GFX1064-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB2_2
 ; GFX1064-DPP-NEXT:  .LBB2_1:
@@ -1149,8 +1151,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_one_as_scope
 ; GFX1032-DPP-LABEL: global_atomic_fmax_uni_address_uni_value_one_as_scope_unsafe:
 ; GFX1032-DPP:       ; %bb.0:
 ; GFX1032-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB2_2
 ; GFX1032-DPP-NEXT:  .LBB2_1:
@@ -1168,8 +1170,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_one_as_scope
 ; GFX1164-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1164-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1164-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1164-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1164-DPP-NEXT:    s_cbranch_execnz .LBB2_2
 ; GFX1164-DPP-NEXT:  .LBB2_1:
@@ -1186,8 +1188,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_one_as_scope
 ; GFX1132-DPP:       ; %bb.0:
 ; GFX1132-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1132-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1132-DPP-NEXT:    s_cbranch_execnz .LBB2_2
 ; GFX1132-DPP-NEXT:  .LBB2_1:
@@ -1248,8 +1250,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_one_as_scope
 ; GFX7LESS-NEXT:    v_readfirstlane_b32 s2, v2
 ; GFX7LESS-NEXT:    s_cbranch_scc1 .LBB3_1
 ; GFX7LESS-NEXT:  ; %bb.2:
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v1
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB3_4
 ; GFX7LESS-NEXT:  .LBB3_3:
@@ -1375,8 +1377,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_one_as_scope
 ; GFX1064-NEXT:    v_readfirstlane_b32 s2, v2
 ; GFX1064-NEXT:    s_cbranch_scc1 .LBB3_1
 ; GFX1064-NEXT:  ; %bb.2:
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v1
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB3_4
 ; GFX1064-NEXT:  .LBB3_3:
@@ -1430,8 +1432,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_one_as_scope
 ; GFX1032-NEXT:    v_readfirstlane_b32 s0, v2
 ; GFX1032-NEXT:    s_cbranch_scc1 .LBB3_1
 ; GFX1032-NEXT:  ; %bb.2:
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s1, 0, v1
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s1, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v1
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB3_4
 ; GFX1032-NEXT:  .LBB3_3:
@@ -1479,8 +1481,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_one_as_scope
 ; GFX1164-NEXT:    v_readfirstlane_b32 s2, v2
 ; GFX1164-NEXT:    s_cbranch_scc1 .LBB3_1
 ; GFX1164-NEXT:  ; %bb.2:
-; GFX1164-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v1
-; GFX1164-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
+; GFX1164-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-NEXT:    ; divergent control-flow edge
 ; GFX1164-NEXT:    s_cbranch_execnz .LBB3_4
 ; GFX1164-NEXT:  .LBB3_3:
@@ -1526,8 +1528,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_one_as_scope
 ; GFX1132-NEXT:    v_readfirstlane_b32 s0, v2
 ; GFX1132-NEXT:    s_cbranch_scc1 .LBB3_1
 ; GFX1132-NEXT:  ; %bb.2:
-; GFX1132-NEXT:    v_cmp_ne_u32_e64 s1, 0, v1
-; GFX1132-NEXT:    s_xor_b32 exec_lo, s1, exec_lo
+; GFX1132-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v1
+; GFX1132-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-NEXT:    ; divergent control-flow edge
 ; GFX1132-NEXT:    s_cbranch_execnz .LBB3_4
 ; GFX1132-NEXT:  .LBB3_3:
@@ -1701,17 +1703,18 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_one_as_scope
 ; GFX1064-DPP-NEXT:    s_mov_b64 exec, s[0:1]
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
 ; GFX1064-DPP-NEXT:    s_or_saveexec_b64 s[0:1], -1
-; GFX1064-DPP-NEXT:    v_readlane_b32 s4, v3, 63
+; GFX1064-DPP-NEXT:    v_readlane_b32 s2, v3, 63
 ; GFX1064-DPP-NEXT:    s_mov_b64 exec, s[0:1]
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB3_2
 ; GFX1064-DPP-NEXT:  .LBB3_1:
 ; GFX1064-DPP-NEXT:    s_endpgm
 ; GFX1064-DPP-NEXT:  .LBB3_2:
+; GFX1064-DPP-NEXT:    s_mov_b32 s0, s2
 ; GFX1064-DPP-NEXT:    s_load_dwordx2 s[2:3], s[34:35], 0x24
-; GFX1064-DPP-NEXT:    v_mov_b32_e32 v0, s4
+; GFX1064-DPP-NEXT:    v_mov_b32_e32 v0, s0
 ; GFX1064-DPP-NEXT:    v_mov_b32_e32 v1, 0
 ; GFX1064-DPP-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX1064-DPP-NEXT:    s_waitcnt_vscnt null, 0x0
@@ -1761,8 +1764,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_one_as_scope
 ; GFX1032-DPP-NEXT:    s_or_saveexec_b32 s0, -1
 ; GFX1032-DPP-NEXT:    v_readlane_b32 s1, v3, 31
 ; GFX1032-DPP-NEXT:    s_mov_b32 exec_lo, s0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s2, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB3_2
 ; GFX1032-DPP-NEXT:  .LBB3_1:
@@ -1824,17 +1827,18 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_one_as_scope
 ; GFX1164-DPP-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1164-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
 ; GFX1164-DPP-NEXT:    s_or_saveexec_b64 s[0:1], -1
-; GFX1164-DPP-NEXT:    v_readlane_b32 s4, v1, 63
+; GFX1164-DPP-NEXT:    v_readlane_b32 s2, v1, 63
 ; GFX1164-DPP-NEXT:    s_mov_b64 exec, s[0:1]
-; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v0
-; GFX1164-DPP-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1164-DPP-NEXT:    s_cbranch_execnz .LBB3_2
 ; GFX1164-DPP-NEXT:  .LBB3_1:
 ; GFX1164-DPP-NEXT:    s_endpgm
 ; GFX1164-DPP-NEXT:  .LBB3_2:
+; GFX1164-DPP-NEXT:    s_mov_b32 s0, s2
 ; GFX1164-DPP-NEXT:    s_load_b64 s[2:3], s[34:35], 0x24
-; GFX1164-DPP-NEXT:    v_mov_b32_e32 v0, s4
+; GFX1164-DPP-NEXT:    v_mov_b32_e32 v0, s0
 ; GFX1164-DPP-NEXT:    v_mov_b32_e32 v4, 0
 ; GFX1164-DPP-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX1164-DPP-NEXT:    global_atomic_max_f32 v4, v0, s[2:3]
@@ -1877,8 +1881,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_one_as_scope
 ; GFX1132-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX1132-DPP-NEXT:    v_readlane_b32 s1, v1, 31
 ; GFX1132-DPP-NEXT:    s_mov_b32 exec_lo, s0
-; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e64 s2, 0, v0
-; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1132-DPP-NEXT:    s_cbranch_execnz .LBB3_2
 ; GFX1132-DPP-NEXT:  .LBB3_1:
@@ -1900,8 +1904,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_default_scop
 ; GFX7LESS:       ; %bb.0:
 ; GFX7LESS-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB4_2
 ; GFX7LESS-NEXT:  .LBB4_1:
@@ -1951,8 +1955,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_default_scop
 ; GFX1064:       ; %bb.0:
 ; GFX1064-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB4_2
 ; GFX1064-NEXT:  .LBB4_1:
@@ -1968,8 +1972,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_default_scop
 ; GFX1032-LABEL: global_atomic_fmax_uni_address_uni_value_default_scope_unsafe:
 ; GFX1032:       ; %bb.0:
 ; GFX1032-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB4_2
 ; GFX1032-NEXT:  .LBB4_1:
@@ -1987,8 +1991,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_default_scop
 ; GFX1164-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1164-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1164-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1164-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1164-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-NEXT:    ; divergent control-flow edge
 ; GFX1164-NEXT:    s_cbranch_execnz .LBB4_2
 ; GFX1164-NEXT:  .LBB4_1:
@@ -2005,8 +2009,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_default_scop
 ; GFX1132:       ; %bb.0:
 ; GFX1132-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1132-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1132-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1132-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1132-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-NEXT:    ; divergent control-flow edge
 ; GFX1132-NEXT:    s_cbranch_execnz .LBB4_2
 ; GFX1132-NEXT:  .LBB4_1:
@@ -2022,8 +2026,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_default_scop
 ; GFX7LESS-DPP:       ; %bb.0:
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-DPP-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-DPP-NEXT:    s_cbranch_execnz .LBB4_2
 ; GFX7LESS-DPP-NEXT:  .LBB4_1:
@@ -2073,8 +2077,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_default_scop
 ; GFX1064-DPP:       ; %bb.0:
 ; GFX1064-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB4_2
 ; GFX1064-DPP-NEXT:  .LBB4_1:
@@ -2090,8 +2094,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_default_scop
 ; GFX1032-DPP-LABEL: global_atomic_fmax_uni_address_uni_value_default_scope_unsafe:
 ; GFX1032-DPP:       ; %bb.0:
 ; GFX1032-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB4_2
 ; GFX1032-DPP-NEXT:  .LBB4_1:
@@ -2109,8 +2113,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_default_scop
 ; GFX1164-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1164-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1164-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1164-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1164-DPP-NEXT:    s_cbranch_execnz .LBB4_2
 ; GFX1164-DPP-NEXT:  .LBB4_1:
@@ -2127,8 +2131,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_default_scop
 ; GFX1132-DPP:       ; %bb.0:
 ; GFX1132-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1132-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1132-DPP-NEXT:    s_cbranch_execnz .LBB4_2
 ; GFX1132-DPP-NEXT:  .LBB4_1:
@@ -2188,8 +2192,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_default_scop
 ; GFX7LESS-NEXT:    v_readfirstlane_b32 s2, v2
 ; GFX7LESS-NEXT:    s_cbranch_scc1 .LBB5_1
 ; GFX7LESS-NEXT:  ; %bb.2:
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v1
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB5_4
 ; GFX7LESS-NEXT:  .LBB5_3:
@@ -2315,8 +2319,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_default_scop
 ; GFX1064-NEXT:    v_readfirstlane_b32 s2, v2
 ; GFX1064-NEXT:    s_cbranch_scc1 .LBB5_1
 ; GFX1064-NEXT:  ; %bb.2:
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v1
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB5_4
 ; GFX1064-NEXT:  .LBB5_3:
@@ -2370,8 +2374,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_default_scop
 ; GFX1032-NEXT:    v_readfirstlane_b32 s0, v2
 ; GFX1032-NEXT:    s_cbranch_scc1 .LBB5_1
 ; GFX1032-NEXT:  ; %bb.2:
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s1, 0, v1
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s1, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v1
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB5_4
 ; GFX1032-NEXT:  .LBB5_3:
@@ -2419,8 +2423,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_default_scop
 ; GFX1164-NEXT:    v_readfirstlane_b32 s2, v2
 ; GFX1164-NEXT:    s_cbranch_scc1 .LBB5_1
 ; GFX1164-NEXT:  ; %bb.2:
-; GFX1164-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v1
-; GFX1164-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
+; GFX1164-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-NEXT:    ; divergent control-flow edge
 ; GFX1164-NEXT:    s_cbranch_execnz .LBB5_4
 ; GFX1164-NEXT:  .LBB5_3:
@@ -2466,8 +2470,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_default_scop
 ; GFX1132-NEXT:    v_readfirstlane_b32 s0, v2
 ; GFX1132-NEXT:    s_cbranch_scc1 .LBB5_1
 ; GFX1132-NEXT:  ; %bb.2:
-; GFX1132-NEXT:    v_cmp_ne_u32_e64 s1, 0, v1
-; GFX1132-NEXT:    s_xor_b32 exec_lo, s1, exec_lo
+; GFX1132-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v1
+; GFX1132-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-NEXT:    ; divergent control-flow edge
 ; GFX1132-NEXT:    s_cbranch_execnz .LBB5_4
 ; GFX1132-NEXT:  .LBB5_3:
@@ -2641,17 +2645,18 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_default_scop
 ; GFX1064-DPP-NEXT:    s_mov_b64 exec, s[0:1]
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
 ; GFX1064-DPP-NEXT:    s_or_saveexec_b64 s[0:1], -1
-; GFX1064-DPP-NEXT:    v_readlane_b32 s4, v3, 63
+; GFX1064-DPP-NEXT:    v_readlane_b32 s2, v3, 63
 ; GFX1064-DPP-NEXT:    s_mov_b64 exec, s[0:1]
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB5_2
 ; GFX1064-DPP-NEXT:  .LBB5_1:
 ; GFX1064-DPP-NEXT:    s_endpgm
 ; GFX1064-DPP-NEXT:  .LBB5_2:
+; GFX1064-DPP-NEXT:    s_mov_b32 s0, s2
 ; GFX1064-DPP-NEXT:    s_load_dwordx2 s[2:3], s[34:35], 0x24
-; GFX1064-DPP-NEXT:    v_mov_b32_e32 v0, s4
+; GFX1064-DPP-NEXT:    v_mov_b32_e32 v0, s0
 ; GFX1064-DPP-NEXT:    v_mov_b32_e32 v1, 0
 ; GFX1064-DPP-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX1064-DPP-NEXT:    s_waitcnt_vscnt null, 0x0
@@ -2701,8 +2706,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_default_scop
 ; GFX1032-DPP-NEXT:    s_or_saveexec_b32 s0, -1
 ; GFX1032-DPP-NEXT:    v_readlane_b32 s1, v3, 31
 ; GFX1032-DPP-NEXT:    s_mov_b32 exec_lo, s0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s2, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB5_2
 ; GFX1032-DPP-NEXT:  .LBB5_1:
@@ -2764,17 +2769,18 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_default_scop
 ; GFX1164-DPP-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1164-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
 ; GFX1164-DPP-NEXT:    s_or_saveexec_b64 s[0:1], -1
-; GFX1164-DPP-NEXT:    v_readlane_b32 s4, v1, 63
+; GFX1164-DPP-NEXT:    v_readlane_b32 s2, v1, 63
 ; GFX1164-DPP-NEXT:    s_mov_b64 exec, s[0:1]
-; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v0
-; GFX1164-DPP-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1164-DPP-NEXT:    s_cbranch_execnz .LBB5_2
 ; GFX1164-DPP-NEXT:  .LBB5_1:
 ; GFX1164-DPP-NEXT:    s_endpgm
 ; GFX1164-DPP-NEXT:  .LBB5_2:
+; GFX1164-DPP-NEXT:    s_mov_b32 s0, s2
 ; GFX1164-DPP-NEXT:    s_load_b64 s[2:3], s[34:35], 0x24
-; GFX1164-DPP-NEXT:    v_mov_b32_e32 v0, s4
+; GFX1164-DPP-NEXT:    v_mov_b32_e32 v0, s0
 ; GFX1164-DPP-NEXT:    v_mov_b32_e32 v4, 0
 ; GFX1164-DPP-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX1164-DPP-NEXT:    global_atomic_max_f32 v4, v0, s[2:3]
@@ -2817,8 +2823,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_div_value_default_scop
 ; GFX1132-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX1132-DPP-NEXT:    v_readlane_b32 s1, v1, 31
 ; GFX1132-DPP-NEXT:    s_mov_b32 exec_lo, s0
-; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e64 s2, 0, v0
-; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1132-DPP-NEXT:    s_cbranch_execnz .LBB5_2
 ; GFX1132-DPP-NEXT:  .LBB5_1:
@@ -2839,8 +2845,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_agent
 ; GFX7LESS:       ; %bb.0:
 ; GFX7LESS-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB6_2
 ; GFX7LESS-NEXT:  .LBB6_1:
@@ -2893,8 +2899,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_agent
 ; GFX1064:       ; %bb.0:
 ; GFX1064-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB6_2
 ; GFX1064-NEXT:  .LBB6_1:
@@ -2911,8 +2917,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_agent
 ; GFX1032-LABEL: global_atomic_fmax_double_uni_address_uni_value_agent_scope_unsafe:
 ; GFX1032:       ; %bb.0:
 ; GFX1032-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB6_2
 ; GFX1032-NEXT:  .LBB6_1:
@@ -2999,8 +3005,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_agent
 ; GFX7LESS-DPP:       ; %bb.0:
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-DPP-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-DPP-NEXT:    s_cbranch_execnz .LBB6_2
 ; GFX7LESS-DPP-NEXT:  .LBB6_1:
@@ -3053,8 +3059,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_agent
 ; GFX1064-DPP:       ; %bb.0:
 ; GFX1064-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB6_2
 ; GFX1064-DPP-NEXT:  .LBB6_1:
@@ -3071,8 +3077,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_agent
 ; GFX1032-DPP-LABEL: global_atomic_fmax_double_uni_address_uni_value_agent_scope_unsafe:
 ; GFX1032-DPP:       ; %bb.0:
 ; GFX1032-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB6_2
 ; GFX1032-DPP-NEXT:  .LBB6_1:
@@ -3207,8 +3213,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_agent
 ; GFX7LESS-NEXT:    v_readfirstlane_b32 s1, v4
 ; GFX7LESS-NEXT:    s_cbranch_scc1 .LBB7_1
 ; GFX7LESS-NEXT:  ; %bb.2:
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v2
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v2
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB7_4
 ; GFX7LESS-NEXT:  .LBB7_3:
@@ -3343,8 +3349,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_agent
 ; GFX1064-NEXT:    v_readfirstlane_b32 s1, v4
 ; GFX1064-NEXT:    s_cbranch_scc1 .LBB7_1
 ; GFX1064-NEXT:  ; %bb.2:
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v2
-; GFX1064-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v2
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB7_4
 ; GFX1064-NEXT:  .LBB7_3:
@@ -3402,8 +3408,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_agent
 ; GFX1032-NEXT:    v_readfirstlane_b32 s1, v4
 ; GFX1032-NEXT:    s_cbranch_scc1 .LBB7_1
 ; GFX1032-NEXT:  ; %bb.2:
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s2, 0, v2
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v2
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB7_4
 ; GFX1032-NEXT:  .LBB7_3:
@@ -3761,8 +3767,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_agent
 ; GFX1064-DPP-NEXT:    v_readlane_b32 s2, v3, 63
 ; GFX1064-DPP-NEXT:    v_readlane_b32 s3, v4, 63
 ; GFX1064-DPP-NEXT:    s_mov_b64 exec, s[0:1]
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[4:5], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[4:5], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB7_2
 ; GFX1064-DPP-NEXT:  .LBB7_1:
@@ -3841,8 +3847,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_agent
 ; GFX1032-DPP-NEXT:    v_readlane_b32 s0, v3, 31
 ; GFX1032-DPP-NEXT:    v_readlane_b32 s1, v4, 31
 ; GFX1032-DPP-NEXT:    s_mov_b32 exec_lo, s2
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s2, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB7_2
 ; GFX1032-DPP-NEXT:  .LBB7_1:
@@ -4062,8 +4068,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_one_a
 ; GFX7LESS:       ; %bb.0:
 ; GFX7LESS-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB8_2
 ; GFX7LESS-NEXT:  .LBB8_1:
@@ -4116,8 +4122,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_one_a
 ; GFX1064:       ; %bb.0:
 ; GFX1064-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB8_2
 ; GFX1064-NEXT:  .LBB8_1:
@@ -4134,8 +4140,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_one_a
 ; GFX1032-LABEL: global_atomic_fmax_double_uni_address_uni_value_one_as_scope_unsafe:
 ; GFX1032:       ; %bb.0:
 ; GFX1032-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB8_2
 ; GFX1032-NEXT:  .LBB8_1:
@@ -4222,8 +4228,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_one_a
 ; GFX7LESS-DPP:       ; %bb.0:
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-DPP-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-DPP-NEXT:    s_cbranch_execnz .LBB8_2
 ; GFX7LESS-DPP-NEXT:  .LBB8_1:
@@ -4276,8 +4282,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_one_a
 ; GFX1064-DPP:       ; %bb.0:
 ; GFX1064-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB8_2
 ; GFX1064-DPP-NEXT:  .LBB8_1:
@@ -4294,8 +4300,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_one_a
 ; GFX1032-DPP-LABEL: global_atomic_fmax_double_uni_address_uni_value_one_as_scope_unsafe:
 ; GFX1032-DPP:       ; %bb.0:
 ; GFX1032-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB8_2
 ; GFX1032-DPP-NEXT:  .LBB8_1:
@@ -4430,8 +4436,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_one_a
 ; GFX7LESS-NEXT:    v_readfirstlane_b32 s1, v4
 ; GFX7LESS-NEXT:    s_cbranch_scc1 .LBB9_1
 ; GFX7LESS-NEXT:  ; %bb.2:
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v2
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v2
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB9_4
 ; GFX7LESS-NEXT:  .LBB9_3:
@@ -4566,8 +4572,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_one_a
 ; GFX1064-NEXT:    v_readfirstlane_b32 s1, v4
 ; GFX1064-NEXT:    s_cbranch_scc1 .LBB9_1
 ; GFX1064-NEXT:  ; %bb.2:
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v2
-; GFX1064-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v2
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB9_4
 ; GFX1064-NEXT:  .LBB9_3:
@@ -4625,8 +4631,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_one_a
 ; GFX1032-NEXT:    v_readfirstlane_b32 s1, v4
 ; GFX1032-NEXT:    s_cbranch_scc1 .LBB9_1
 ; GFX1032-NEXT:  ; %bb.2:
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s2, 0, v2
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v2
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB9_4
 ; GFX1032-NEXT:  .LBB9_3:
@@ -4984,8 +4990,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_one_a
 ; GFX1064-DPP-NEXT:    v_readlane_b32 s2, v3, 63
 ; GFX1064-DPP-NEXT:    v_readlane_b32 s3, v4, 63
 ; GFX1064-DPP-NEXT:    s_mov_b64 exec, s[0:1]
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[4:5], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[4:5], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB9_2
 ; GFX1064-DPP-NEXT:  .LBB9_1:
@@ -5064,8 +5070,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_one_a
 ; GFX1032-DPP-NEXT:    v_readlane_b32 s0, v3, 31
 ; GFX1032-DPP-NEXT:    v_readlane_b32 s1, v4, 31
 ; GFX1032-DPP-NEXT:    s_mov_b32 exec_lo, s2
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s2, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB9_2
 ; GFX1032-DPP-NEXT:  .LBB9_1:
@@ -5285,8 +5291,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_defau
 ; GFX7LESS:       ; %bb.0:
 ; GFX7LESS-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB10_2
 ; GFX7LESS-NEXT:  .LBB10_1:
@@ -5339,8 +5345,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_defau
 ; GFX1064:       ; %bb.0:
 ; GFX1064-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB10_2
 ; GFX1064-NEXT:  .LBB10_1:
@@ -5357,8 +5363,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_defau
 ; GFX1032-LABEL: global_atomic_fmax_double_uni_address_uni_value_default_scope_unsafe:
 ; GFX1032:       ; %bb.0:
 ; GFX1032-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB10_2
 ; GFX1032-NEXT:  .LBB10_1:
@@ -5445,8 +5451,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_defau
 ; GFX7LESS-DPP:       ; %bb.0:
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-DPP-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-DPP-NEXT:    s_cbranch_execnz .LBB10_2
 ; GFX7LESS-DPP-NEXT:  .LBB10_1:
@@ -5499,8 +5505,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_defau
 ; GFX1064-DPP:       ; %bb.0:
 ; GFX1064-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB10_2
 ; GFX1064-DPP-NEXT:  .LBB10_1:
@@ -5517,8 +5523,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_uni_value_defau
 ; GFX1032-DPP-LABEL: global_atomic_fmax_double_uni_address_uni_value_default_scope_unsafe:
 ; GFX1032-DPP:       ; %bb.0:
 ; GFX1032-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB10_2
 ; GFX1032-DPP-NEXT:  .LBB10_1:
@@ -5653,8 +5659,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_defau
 ; GFX7LESS-NEXT:    v_readfirstlane_b32 s1, v4
 ; GFX7LESS-NEXT:    s_cbranch_scc1 .LBB11_1
 ; GFX7LESS-NEXT:  ; %bb.2:
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v2
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v2
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB11_4
 ; GFX7LESS-NEXT:  .LBB11_3:
@@ -5789,8 +5795,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_defau
 ; GFX1064-NEXT:    v_readfirstlane_b32 s1, v4
 ; GFX1064-NEXT:    s_cbranch_scc1 .LBB11_1
 ; GFX1064-NEXT:  ; %bb.2:
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v2
-; GFX1064-NEXT:    s_xor_b64 exec, s[2:3], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v2
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB11_4
 ; GFX1064-NEXT:  .LBB11_3:
@@ -5848,8 +5854,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_defau
 ; GFX1032-NEXT:    v_readfirstlane_b32 s1, v4
 ; GFX1032-NEXT:    s_cbranch_scc1 .LBB11_1
 ; GFX1032-NEXT:  ; %bb.2:
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s2, 0, v2
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v2
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB11_4
 ; GFX1032-NEXT:  .LBB11_3:
@@ -6207,8 +6213,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_defau
 ; GFX1064-DPP-NEXT:    v_readlane_b32 s2, v3, 63
 ; GFX1064-DPP-NEXT:    v_readlane_b32 s3, v4, 63
 ; GFX1064-DPP-NEXT:    s_mov_b64 exec, s[0:1]
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[4:5], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[4:5], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB11_2
 ; GFX1064-DPP-NEXT:  .LBB11_1:
@@ -6287,8 +6293,8 @@ define amdgpu_kernel void @global_atomic_fmax_double_uni_address_div_value_defau
 ; GFX1032-DPP-NEXT:    v_readlane_b32 s0, v3, 31
 ; GFX1032-DPP-NEXT:    v_readlane_b32 s1, v4, 31
 ; GFX1032-DPP-NEXT:    s_mov_b32 exec_lo, s2
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s2, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s2, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB11_2
 ; GFX1032-DPP-NEXT:  .LBB11_1:
@@ -6508,8 +6514,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX7LESS:       ; %bb.0:
 ; GFX7LESS-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB12_2
 ; GFX7LESS-NEXT:  .LBB12_1:
@@ -6559,8 +6565,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1064:       ; %bb.0:
 ; GFX1064-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB12_2
 ; GFX1064-NEXT:  .LBB12_1:
@@ -6576,8 +6582,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1032-LABEL: global_atomic_fmax_uni_address_uni_value_system_scope__amdgpu_ignore_denormal_mode__amdgpu_no_fine_grained_memory__amdgpu_no_remote_memory:
 ; GFX1032:       ; %bb.0:
 ; GFX1032-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB12_2
 ; GFX1032-NEXT:  .LBB12_1:
@@ -6595,8 +6601,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1164-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1164-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1164-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1164-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1164-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-NEXT:    ; divergent control-flow edge
 ; GFX1164-NEXT:    s_cbranch_execnz .LBB12_2
 ; GFX1164-NEXT:  .LBB12_1:
@@ -6613,8 +6619,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1132:       ; %bb.0:
 ; GFX1132-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1132-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1132-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1132-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1132-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-NEXT:    ; divergent control-flow edge
 ; GFX1132-NEXT:    s_cbranch_execnz .LBB12_2
 ; GFX1132-NEXT:  .LBB12_1:
@@ -6630,8 +6636,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX7LESS-DPP:       ; %bb.0:
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-DPP-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-DPP-NEXT:    s_cbranch_execnz .LBB12_2
 ; GFX7LESS-DPP-NEXT:  .LBB12_1:
@@ -6681,8 +6687,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1064-DPP:       ; %bb.0:
 ; GFX1064-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB12_2
 ; GFX1064-DPP-NEXT:  .LBB12_1:
@@ -6698,8 +6704,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1032-DPP-LABEL: global_atomic_fmax_uni_address_uni_value_system_scope__amdgpu_ignore_denormal_mode__amdgpu_no_fine_grained_memory__amdgpu_no_remote_memory:
 ; GFX1032-DPP:       ; %bb.0:
 ; GFX1032-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB12_2
 ; GFX1032-DPP-NEXT:  .LBB12_1:
@@ -6717,8 +6723,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1164-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1164-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1164-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1164-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1164-DPP-NEXT:    s_cbranch_execnz .LBB12_2
 ; GFX1164-DPP-NEXT:  .LBB12_1:
@@ -6735,8 +6741,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1132-DPP:       ; %bb.0:
 ; GFX1132-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1132-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1132-DPP-NEXT:    s_cbranch_execnz .LBB12_2
 ; GFX1132-DPP-NEXT:  .LBB12_1:
@@ -6756,8 +6762,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX7LESS:       ; %bb.0:
 ; GFX7LESS-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-NEXT:    s_cbranch_execnz .LBB13_2
 ; GFX7LESS-NEXT:  .LBB13_1:
@@ -6807,8 +6813,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1064:       ; %bb.0:
 ; GFX1064-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB13_2
 ; GFX1064-NEXT:  .LBB13_1:
@@ -6824,8 +6830,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1032-LABEL: global_atomic_fmax_uni_address_uni_value_system_scope__amdgpu_no_fine_grained_memory__amdgpu_no_remote_memory:
 ; GFX1032:       ; %bb.0:
 ; GFX1032-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB13_2
 ; GFX1032-NEXT:  .LBB13_1:
@@ -6843,8 +6849,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1164-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1164-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1164-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1164-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1164-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-NEXT:    ; divergent control-flow edge
 ; GFX1164-NEXT:    s_cbranch_execnz .LBB13_2
 ; GFX1164-NEXT:  .LBB13_1:
@@ -6861,8 +6867,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1132:       ; %bb.0:
 ; GFX1132-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1132-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1132-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1132-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1132-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-NEXT:    ; divergent control-flow edge
 ; GFX1132-NEXT:    s_cbranch_execnz .LBB13_2
 ; GFX1132-NEXT:  .LBB13_1:
@@ -6878,8 +6884,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX7LESS-DPP:       ; %bb.0:
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_lo_u32_b32_e64 v0, exec_lo, 0
 ; GFX7LESS-DPP-NEXT:    v_mbcnt_hi_u32_b32_e32 v0, exec_hi, v0
-; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX7LESS-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX7LESS-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX7LESS-DPP-NEXT:    ; divergent control-flow edge
 ; GFX7LESS-DPP-NEXT:    s_cbranch_execnz .LBB13_2
 ; GFX7LESS-DPP-NEXT:  .LBB13_1:
@@ -6929,8 +6935,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1064-DPP:       ; %bb.0:
 ; GFX1064-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1064-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1064-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1064-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1064-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1064-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1064-DPP-NEXT:    s_cbranch_execnz .LBB13_2
 ; GFX1064-DPP-NEXT:  .LBB13_1:
@@ -6946,8 +6952,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1032-DPP-LABEL: global_atomic_fmax_uni_address_uni_value_system_scope__amdgpu_no_fine_grained_memory__amdgpu_no_remote_memory:
 ; GFX1032-DPP:       ; %bb.0:
 ; GFX1032-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
-; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1032-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1032-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1032-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1032-DPP-NEXT:    s_cbranch_execnz .LBB13_2
 ; GFX1032-DPP-NEXT:  .LBB13_1:
@@ -6965,8 +6971,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1164-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1164-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1164-DPP-NEXT:    v_mbcnt_hi_u32_b32 v0, exec_hi, v0
-; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
-; GFX1164-DPP-NEXT:    s_xor_b64 exec, s[0:1], exec
+; GFX1164-DPP-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
+; GFX1164-DPP-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX1164-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1164-DPP-NEXT:    s_cbranch_execnz .LBB13_2
 ; GFX1164-DPP-NEXT:  .LBB13_1:
@@ -6983,8 +6989,8 @@ define amdgpu_kernel void @global_atomic_fmax_uni_address_uni_value_system_scope
 ; GFX1132-DPP:       ; %bb.0:
 ; GFX1132-DPP-NEXT:    v_mbcnt_lo_u32_b32 v0, exec_lo, 0
 ; GFX1132-DPP-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; GFX1132-DPP-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; GFX1132-DPP-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GFX1132-DPP-NEXT:    ; divergent control-flow edge
 ; GFX1132-DPP-NEXT:    s_cbranch_execnz .LBB13_2
 ; GFX1132-DPP-NEXT:  .LBB13_1:

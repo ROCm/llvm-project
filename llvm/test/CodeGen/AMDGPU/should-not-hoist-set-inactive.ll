@@ -24,9 +24,9 @@ define amdgpu_cs void @should_not_hoist_set_inactive(<4 x i32> inreg %i14, i32 i
 ; GCN-NEXT:    s_cbranch_execz .LBB0_5
 ; GCN-NEXT:  .LBB0_2: ; %bb
 ; GCN-NEXT:    ; =>This Inner Loop Header: Depth=1
-; GCN-NEXT:    v_cmp_ne_u32_e64 s7, 0, v1
-; GCN-NEXT:    s_xor_b32 s6, exec_lo, s7
-; GCN-NEXT:    s_mov_b32 exec_lo, s7
+; GCN-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v1
+; GCN-NEXT:    s_xor_b32 s6, exec_lo, vcc_lo
+; GCN-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GCN-NEXT:    ; divergent control-flow edge
 ; GCN-NEXT:    s_cbranch_execz .LBB0_1
 ; GCN-NEXT:  .LBB0_3: ; %bb1
@@ -36,11 +36,11 @@ define amdgpu_cs void @should_not_hoist_set_inactive(<4 x i32> inreg %i14, i32 i
 ; GCN-NEXT:    v_mov_b32_e32 v4, 0
 ; GCN-NEXT:    v_mov_b32_dpp v4, v3 row_xmask:1 row_mask:0xf bank_mask:0xf
 ; GCN-NEXT:    s_mov_b32 exec_lo, s7
-; GCN-NEXT:    v_cmp_ne_u32_e64 s7, 0, v0
+; GCN-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
 ; GCN-NEXT:    v_mov_b32_e32 v5, v4
-; GCN-NEXT:    s_xor_b32 s8, exec_lo, s7
-; GCN-NEXT:    s_or_b32 s6, s6, s8
-; GCN-NEXT:    s_mov_b32 exec_lo, s7
+; GCN-NEXT:    s_xor_b32 s7, exec_lo, vcc_lo
+; GCN-NEXT:    s_or_b32 s6, s6, s7
+; GCN-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GCN-NEXT:    ; divergent control-flow edge
 ; GCN-NEXT:    s_cbranch_execz .LBB0_1
 ; GCN-NEXT:  .LBB0_4: ; %bb2

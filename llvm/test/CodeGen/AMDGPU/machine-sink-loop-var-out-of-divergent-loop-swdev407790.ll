@@ -63,11 +63,11 @@ define void @machinesink_loop_variable_out_of_divergent_loop(i32 %arg, i1 %cmp49
 ; CHECK-NEXT:  .LBB0_5: ; %for.body51
 ; CHECK-NEXT:    ; Parent Loop BB0_2 Depth=1
 ; CHECK-NEXT:    ; => This Inner Loop Header: Depth=2
-; CHECK-NEXT:    v_cmp_ne_u32_e64 s8, 0, v1
+; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v1
 ; CHECK-NEXT:    v_mov_b32_e32 v5, v7
 ; CHECK-NEXT:    v_mov_b32_e32 v6, 1
-; CHECK-NEXT:    s_xor_b32 s7, exec_lo, s8
-; CHECK-NEXT:    s_mov_b32 exec_lo, s8
+; CHECK-NEXT:    s_xor_b32 s7, exec_lo, vcc_lo
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_4
 ; CHECK-NEXT:  .LBB0_6: ; %if.then112

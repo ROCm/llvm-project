@@ -65,11 +65,11 @@ define amdgpu_vs void @multi_else_break(<4 x float> %vec, i32 %ub, i32 %cont) {
 ; GCN-NEXT:    s_cbranch_execz .LBB0_4
 ; GCN-NEXT:  .LBB0_2: ; %LOOP
 ; GCN-NEXT:    ; =>This Inner Loop Header: Depth=1
-; GCN-NEXT:    v_cmp_lt_i32_e64 s[4:5], v0, v4
-; GCN-NEXT:    s_xor_b64 s[6:7], exec, s[4:5]
+; GCN-NEXT:    v_cmp_lt_i32_e32 vcc, v0, v4
+; GCN-NEXT:    s_xor_b64 s[4:5], exec, vcc
 ; GCN-NEXT:    v_mov_b32_e32 v3, v1
-; GCN-NEXT:    s_or_b64 s[0:1], s[0:1], s[6:7]
-; GCN-NEXT:    s_mov_b64 exec, s[4:5]
+; GCN-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
+; GCN-NEXT:    s_mov_b64 exec, vcc
 ; GCN-NEXT:    ; divergent control-flow edge
 ; GCN-NEXT:    s_cbranch_execz .LBB0_1
 ; GCN-NEXT:  .LBB0_3: ; %ENDIF

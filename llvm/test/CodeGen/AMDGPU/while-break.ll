@@ -11,9 +11,9 @@ define amdgpu_ps float @while_break(i32 %z, float %v, i32 %x, i32 %y) #0 {
 ; GCN-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GCN-NEXT:    s_add_i32 s1, s1, 1
 ; GCN-NEXT:    ; implicit-def: $vgpr4
-; GCN-NEXT:    v_cmp_ge_i32_e64 s4, s1, v2
-; GCN-NEXT:    s_xor_b32 s3, s4, exec_lo
-; GCN-NEXT:    s_mov_b32 exec_lo, s4
+; GCN-NEXT:    v_cmp_ge_i32_e32 vcc_lo, s1, v2
+; GCN-NEXT:    s_xor_b32 s3, vcc_lo, exec_lo
+; GCN-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GCN-NEXT:    ; divergent control-flow edge
 ; GCN-NEXT:    s_cbranch_execz .LBB0_3
 ; GCN-NEXT:  .LBB0_2: ; %else
@@ -91,9 +91,9 @@ define amdgpu_ps float @while_break2(i32 %z, float %v, i32 %x, i32 %y) #0 {
 ; GCN-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GCN-NEXT:    s_add_i32 s1, s1, 1
 ; GCN-NEXT:    ; implicit-def: $vgpr4
-; GCN-NEXT:    v_cmp_lt_i32_e64 s3, s1, v2
-; GCN-NEXT:    s_xor_b32 s4, s3, exec_lo
-; GCN-NEXT:    s_mov_b32 exec_lo, s4
+; GCN-NEXT:    v_cmp_lt_i32_e32 vcc_lo, s1, v2
+; GCN-NEXT:    s_xor_b32 s3, vcc_lo, exec_lo
+; GCN-NEXT:    s_mov_b32 exec_lo, s3
 ; GCN-NEXT:    ; divergent control-flow edge
 ; GCN-NEXT:    s_cbranch_execz .LBB1_3
 ; GCN-NEXT:  .LBB1_2: ; %if
@@ -101,19 +101,19 @@ define amdgpu_ps float @while_break2(i32 %z, float %v, i32 %x, i32 %y) #0 {
 ; GCN-NEXT:    v_add_f32_e32 v4, 1.0, v1
 ; GCN-NEXT:    s_mov_b32 s2, exec_lo
 ; GCN-NEXT:  .LBB1_3: ; in Loop: Header=BB1_1 Depth=1
-; GCN-NEXT:    s_or_b32 exec_lo, exec_lo, s3
-; GCN-NEXT:    s_xor_b32 s4, exec_lo, s3
-; GCN-NEXT:    s_mov_b32 exec_lo, s3
+; GCN-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
+; GCN-NEXT:    s_xor_b32 s3, exec_lo, vcc_lo
+; GCN-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GCN-NEXT:    ; divergent control-flow edge
 ; GCN-NEXT:    s_cbranch_execz .LBB1_5
 ; GCN-NEXT:  .LBB1_4: ; %else
 ; GCN-NEXT:    ; in Loop: Header=BB1_1 Depth=1
 ; GCN-NEXT:    v_cmp_ge_i32_e32 vcc_lo, s1, v3
 ; GCN-NEXT:    v_mov_b32_e32 v4, v1
-; GCN-NEXT:    s_xor_b32 s3, vcc_lo, exec_lo
-; GCN-NEXT:    s_or_b32 s2, s2, s3
+; GCN-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
+; GCN-NEXT:    s_or_b32 s2, s2, s4
 ; GCN-NEXT:  .LBB1_5: ; in Loop: Header=BB1_1 Depth=1
-; GCN-NEXT:    s_or_b32 exec_lo, exec_lo, s4
+; GCN-NEXT:    s_or_b32 exec_lo, exec_lo, s3
 ; GCN-NEXT:    s_xor_b32 s3, exec_lo, s2
 ; GCN-NEXT:    s_or_b32 s0, s0, s3
 ; GCN-NEXT:    s_mov_b32 exec_lo, s2

@@ -217,9 +217,9 @@ define amdgpu_cs void @uniform_around_nonuniform_if_else(i32 inreg %u1, i32 inre
 ; CHECK-NEXT:    global_store_b32 v[1:2], v0, off
 ; CHECK-NEXT:    s_endpgm
 ; CHECK-NEXT:  .LBB3_3: ; %A
-; CHECK-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; CHECK-NEXT:    s_xor_b32 s1, s0, exec_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s0
+; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; CHECK-NEXT:    s_xor_b32 s1, vcc_lo, exec_lo
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB3_5
 ; CHECK-NEXT:  .LBB3_4: ; %A.else
@@ -286,15 +286,15 @@ define amdgpu_cs void @nonuniform_subregion_exit_is_uniform_loop_header(i32 inre
 ; CHECK-NEXT:  .LBB4_2: ; %exit
 ; CHECK-NEXT:    s_endpgm
 ; CHECK-NEXT:  .LBB4_3: ; %D
-; CHECK-NEXT:    v_cmp_ne_u32_e64 s0, 0, v0
-; CHECK-NEXT:    s_xor_b32 exec_lo, s0, exec_lo
+; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
+; CHECK-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB4_5
 ; CHECK-NEXT:  .LBB4_4: ; %D.then
 ; CHECK-NEXT:    v_mov_b32_e32 v0, 1
 ; CHECK-NEXT:    global_store_b32 v[1:2], v0, off
 ; CHECK-NEXT:  .LBB4_5: ; %H.preheader
-; CHECK-NEXT:    s_or_b32 exec_lo, exec_lo, s0
+; CHECK-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; CHECK-NEXT:    v_dual_mov_b32 v0, 0 :: v_dual_mov_b32 v3, 3
 ; CHECK-NEXT:  .LBB4_6: ; %H
 ; CHECK-NEXT:    ; =>This Inner Loop Header: Depth=1

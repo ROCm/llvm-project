@@ -225,10 +225,10 @@ define hidden void @blam() #0 {
 ; GCN-NEXT:    s_cbranch_execz .LBB1_8
 ; GCN-NEXT:  .LBB1_2: ; %bb6
 ; GCN-NEXT:    ; in Loop: Header=BB1_1 Depth=1
-; GCN-NEXT:    v_cmp_eq_u32_e64 s[26:27], 3, v5
-; GCN-NEXT:    s_xor_b64 s[20:21], s[26:27], exec
+; GCN-NEXT:    v_cmp_eq_u32_e32 vcc, 3, v5
+; GCN-NEXT:    s_xor_b64 s[20:21], vcc, exec
 ; GCN-NEXT:    s_or_b64 s[24:25], s[24:25], s[20:21]
-; GCN-NEXT:    s_mov_b64 exec, s[26:27]
+; GCN-NEXT:    s_mov_b64 exec, vcc
 ; GCN-NEXT:    ; divergent control-flow edge
 ; GCN-NEXT:    s_cbranch_execz .LBB1_8
 ; GCN-NEXT:  .LBB1_3: ; %bb11

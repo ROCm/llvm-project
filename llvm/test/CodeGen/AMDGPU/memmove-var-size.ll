@@ -11,7 +11,7 @@ define void @memmove_p0_p0(ptr addrspace(0) align 1 %dst, ptr addrspace(0) align
 ; CHECK:       ; %bb.0: ; %entry
 ; CHECK-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CHECK-NEXT:    v_mov_b32_e32 v6, v4
-; CHECK-NEXT:    v_cmp_ge_u64_e64 s6, v[2:3], v[0:1]
+; CHECK-NEXT:    v_cmp_ge_u64_e32 vcc_lo, v[2:3], v[0:1]
 ; CHECK-NEXT:    v_mov_b32_e32 v10, v3
 ; CHECK-NEXT:    v_mov_b32_e32 v9, v2
 ; CHECK-NEXT:    v_mov_b32_e32 v12, v1
@@ -19,13 +19,13 @@ define void @memmove_p0_p0(ptr addrspace(0) align 1 %dst, ptr addrspace(0) align
 ; CHECK-NEXT:    v_and_b32_e32 v4, -16, v6
 ; CHECK-NEXT:    v_mov_b32_e32 v11, v0
 ; CHECK-NEXT:    v_mov_b32_e32 v8, 0
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v7
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v7
+; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[4:5]
+; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[4:5]
-; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_7
 ; CHECK-NEXT:  .LBB0_1: ; %memmove_copy_forward
@@ -170,7 +170,7 @@ define void @memmove_p0_p1(ptr addrspace(0) align 1 %dst, ptr addrspace(1) align
 ; CHECK:       ; %bb.0: ; %entry
 ; CHECK-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CHECK-NEXT:    v_mov_b32_e32 v6, v4
-; CHECK-NEXT:    v_cmp_ge_u64_e64 s6, v[2:3], v[0:1]
+; CHECK-NEXT:    v_cmp_ge_u64_e32 vcc_lo, v[2:3], v[0:1]
 ; CHECK-NEXT:    v_mov_b32_e32 v10, v3
 ; CHECK-NEXT:    v_mov_b32_e32 v9, v2
 ; CHECK-NEXT:    v_mov_b32_e32 v12, v1
@@ -178,13 +178,13 @@ define void @memmove_p0_p1(ptr addrspace(0) align 1 %dst, ptr addrspace(1) align
 ; CHECK-NEXT:    v_and_b32_e32 v4, -16, v6
 ; CHECK-NEXT:    v_mov_b32_e32 v11, v0
 ; CHECK-NEXT:    v_mov_b32_e32 v8, 0
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v7
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v7
+; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[4:5]
+; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[4:5]
-; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB1_7
 ; CHECK-NEXT:  .LBB1_1: ; %memmove_copy_forward
@@ -336,14 +336,14 @@ define void @memmove_p0_p3(ptr addrspace(0) align 1 %dst, ptr addrspace(3) align
 ; CHECK-NEXT:    v_and_b32_e32 v6, 15, v5
 ; CHECK-NEXT:    v_and_b32_e32 v3, -16, v5
 ; CHECK-NEXT:    v_cndmask_b32_e32 v10, -1, v0, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v6
-; CHECK-NEXT:    v_cmp_ge_u32_e64 s6, v2, v10
-; CHECK-NEXT:    v_cndmask_b32_e64 v13, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[3:4]
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v6
+; CHECK-NEXT:    v_cmp_ge_u32_e32 vcc_lo, v2, v10
+; CHECK-NEXT:    v_cndmask_b32_e64 v13, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[3:4]
+; CHECK-NEXT:    v_cndmask_b32_e64 v12, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cndmask_b32_e64 v12, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB2_7
 ; CHECK-NEXT:  .LBB2_1: ; %memmove_copy_forward
@@ -482,7 +482,7 @@ define void @memmove_p0_p4(ptr addrspace(0) align 1 %dst, ptr addrspace(4) align
 ; CHECK:       ; %bb.0: ; %entry
 ; CHECK-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CHECK-NEXT:    v_mov_b32_e32 v6, v4
-; CHECK-NEXT:    v_cmp_ge_u64_e64 s6, v[2:3], v[0:1]
+; CHECK-NEXT:    v_cmp_ge_u64_e32 vcc_lo, v[2:3], v[0:1]
 ; CHECK-NEXT:    v_mov_b32_e32 v10, v3
 ; CHECK-NEXT:    v_mov_b32_e32 v9, v2
 ; CHECK-NEXT:    v_mov_b32_e32 v12, v1
@@ -490,13 +490,13 @@ define void @memmove_p0_p4(ptr addrspace(0) align 1 %dst, ptr addrspace(4) align
 ; CHECK-NEXT:    v_and_b32_e32 v4, -16, v6
 ; CHECK-NEXT:    v_mov_b32_e32 v11, v0
 ; CHECK-NEXT:    v_mov_b32_e32 v8, 0
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v7
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v7
+; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[4:5]
+; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[4:5]
-; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB3_7
 ; CHECK-NEXT:  .LBB3_1: ; %memmove_copy_forward
@@ -648,14 +648,14 @@ define void @memmove_p0_p5(ptr addrspace(0) align 1 %dst, ptr addrspace(5) align
 ; CHECK-NEXT:    v_and_b32_e32 v6, 15, v5
 ; CHECK-NEXT:    v_and_b32_e32 v3, -16, v5
 ; CHECK-NEXT:    v_cndmask_b32_e32 v10, -1, v0, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v6
-; CHECK-NEXT:    v_cmp_ge_u32_e64 s6, v2, v10
-; CHECK-NEXT:    v_cndmask_b32_e64 v13, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[3:4]
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v6
+; CHECK-NEXT:    v_cmp_ge_u32_e32 vcc_lo, v2, v10
+; CHECK-NEXT:    v_cndmask_b32_e64 v13, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[3:4]
+; CHECK-NEXT:    v_cndmask_b32_e64 v12, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cndmask_b32_e64 v12, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB4_7
 ; CHECK-NEXT:  .LBB4_1: ; %memmove_copy_forward
@@ -803,7 +803,7 @@ define void @memmove_p1_p0(ptr addrspace(1) align 1 %dst, ptr addrspace(0) align
 ; CHECK:       ; %bb.0: ; %entry
 ; CHECK-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CHECK-NEXT:    v_mov_b32_e32 v6, v4
-; CHECK-NEXT:    v_cmp_ge_u64_e64 s6, v[2:3], v[0:1]
+; CHECK-NEXT:    v_cmp_ge_u64_e32 vcc_lo, v[2:3], v[0:1]
 ; CHECK-NEXT:    v_mov_b32_e32 v10, v3
 ; CHECK-NEXT:    v_mov_b32_e32 v9, v2
 ; CHECK-NEXT:    v_mov_b32_e32 v12, v1
@@ -811,13 +811,13 @@ define void @memmove_p1_p0(ptr addrspace(1) align 1 %dst, ptr addrspace(0) align
 ; CHECK-NEXT:    v_and_b32_e32 v4, -16, v6
 ; CHECK-NEXT:    v_mov_b32_e32 v11, v0
 ; CHECK-NEXT:    v_mov_b32_e32 v8, 0
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v7
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v7
+; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[4:5]
+; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[4:5]
-; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB5_7
 ; CHECK-NEXT:  .LBB5_1: ; %memmove_copy_forward
@@ -961,7 +961,7 @@ define void @memmove_p1_p1(ptr addrspace(1) align 1 %dst, ptr addrspace(1) align
 ; CHECK:       ; %bb.0: ; %entry
 ; CHECK-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CHECK-NEXT:    v_mov_b32_e32 v6, v4
-; CHECK-NEXT:    v_cmp_ge_u64_e64 s6, v[2:3], v[0:1]
+; CHECK-NEXT:    v_cmp_ge_u64_e32 vcc_lo, v[2:3], v[0:1]
 ; CHECK-NEXT:    v_mov_b32_e32 v10, v3
 ; CHECK-NEXT:    v_mov_b32_e32 v9, v2
 ; CHECK-NEXT:    v_mov_b32_e32 v12, v1
@@ -969,13 +969,13 @@ define void @memmove_p1_p1(ptr addrspace(1) align 1 %dst, ptr addrspace(1) align
 ; CHECK-NEXT:    v_and_b32_e32 v4, -16, v6
 ; CHECK-NEXT:    v_mov_b32_e32 v11, v0
 ; CHECK-NEXT:    v_mov_b32_e32 v8, 0
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v7
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v7
+; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[4:5]
+; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[4:5]
-; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB6_7
 ; CHECK-NEXT:  .LBB6_1: ; %memmove_copy_forward
@@ -1188,7 +1188,7 @@ define void @memmove_p1_p4(ptr addrspace(1) align 1 %dst, ptr addrspace(4) align
 ; CHECK:       ; %bb.0: ; %entry
 ; CHECK-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CHECK-NEXT:    v_mov_b32_e32 v6, v4
-; CHECK-NEXT:    v_cmp_ge_u64_e64 s6, v[2:3], v[0:1]
+; CHECK-NEXT:    v_cmp_ge_u64_e32 vcc_lo, v[2:3], v[0:1]
 ; CHECK-NEXT:    v_mov_b32_e32 v10, v3
 ; CHECK-NEXT:    v_mov_b32_e32 v9, v2
 ; CHECK-NEXT:    v_mov_b32_e32 v12, v1
@@ -1196,13 +1196,13 @@ define void @memmove_p1_p4(ptr addrspace(1) align 1 %dst, ptr addrspace(4) align
 ; CHECK-NEXT:    v_and_b32_e32 v4, -16, v6
 ; CHECK-NEXT:    v_mov_b32_e32 v11, v0
 ; CHECK-NEXT:    v_mov_b32_e32 v8, 0
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v7
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v7
+; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[4:5]
+; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[4:5]
-; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB8_7
 ; CHECK-NEXT:  .LBB8_1: ; %memmove_copy_forward
@@ -1425,18 +1425,18 @@ define void @memmove_p3_p0(ptr addrspace(3) align 1 %dst, ptr addrspace(0) align
 ; CHECK-NEXT:    v_mov_b32_e32 v9, v2
 ; CHECK-NEXT:    v_mov_b32_e32 v8, v1
 ; CHECK-NEXT:    v_and_b32_e32 v6, 15, v5
+; CHECK-NEXT:    v_and_b32_e32 v3, -16, v5
 ; CHECK-NEXT:    v_cndmask_b32_e64 v11, 0, s5, vcc_lo
 ; CHECK-NEXT:    v_cndmask_b32_e32 v10, 0, v0, vcc_lo
-; CHECK-NEXT:    v_and_b32_e32 v3, -16, v5
 ; CHECK-NEXT:    v_mov_b32_e32 v7, 0
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v6
-; CHECK-NEXT:    v_cmp_ge_u64_e64 s6, v[1:2], v[10:11]
-; CHECK-NEXT:    v_cndmask_b32_e64 v13, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[3:4]
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v6
+; CHECK-NEXT:    v_cmp_ge_u64_e32 vcc_lo, v[1:2], v[10:11]
+; CHECK-NEXT:    v_cndmask_b32_e64 v13, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[3:4]
+; CHECK-NEXT:    v_cndmask_b32_e64 v12, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cndmask_b32_e64 v12, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB10_7
 ; CHECK-NEXT:  .LBB10_1: ; %memmove_copy_forward
@@ -1643,17 +1643,17 @@ define void @memmove_p3_p3(ptr addrspace(3) align 1 %dst, ptr addrspace(3) align
 ; CHECK:       ; %bb.0: ; %entry
 ; CHECK-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CHECK-NEXT:    v_mov_b32_e32 v4, v2
-; CHECK-NEXT:    v_cmp_ge_u32_e64 s6, v1, v0
+; CHECK-NEXT:    v_cmp_ge_u32_e32 vcc_lo, v1, v0
 ; CHECK-NEXT:    v_mov_b32_e32 v6, 0
 ; CHECK-NEXT:    v_and_b32_e32 v5, 15, v4
 ; CHECK-NEXT:    v_and_b32_e32 v2, -16, v4
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v5
+; CHECK-NEXT:    v_cndmask_b32_e64 v10, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[2:3]
+; CHECK-NEXT:    v_cndmask_b32_e64 v9, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v5
-; CHECK-NEXT:    v_cndmask_b32_e64 v10, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[2:3]
-; CHECK-NEXT:    v_cndmask_b32_e64 v9, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB12_7
 ; CHECK-NEXT:  .LBB12_1: ; %memmove_copy_forward
@@ -1929,18 +1929,18 @@ define void @memmove_p5_p0(ptr addrspace(5) align 1 %dst, ptr addrspace(0) align
 ; CHECK-NEXT:    v_mov_b32_e32 v9, v2
 ; CHECK-NEXT:    v_mov_b32_e32 v8, v1
 ; CHECK-NEXT:    v_and_b32_e32 v6, 15, v5
+; CHECK-NEXT:    v_and_b32_e32 v3, -16, v5
 ; CHECK-NEXT:    v_cndmask_b32_e64 v11, 0, s5, vcc_lo
 ; CHECK-NEXT:    v_cndmask_b32_e32 v10, 0, v0, vcc_lo
-; CHECK-NEXT:    v_and_b32_e32 v3, -16, v5
 ; CHECK-NEXT:    v_mov_b32_e32 v7, 0
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v6
-; CHECK-NEXT:    v_cmp_ge_u64_e64 s6, v[1:2], v[10:11]
-; CHECK-NEXT:    v_cndmask_b32_e64 v13, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[3:4]
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v6
+; CHECK-NEXT:    v_cmp_ge_u64_e32 vcc_lo, v[1:2], v[10:11]
+; CHECK-NEXT:    v_cndmask_b32_e64 v13, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[3:4]
+; CHECK-NEXT:    v_cndmask_b32_e64 v12, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cndmask_b32_e64 v12, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB15_7
 ; CHECK-NEXT:  .LBB15_1: ; %memmove_copy_forward
@@ -2295,17 +2295,17 @@ define void @memmove_p5_p5(ptr addrspace(5) align 1 %dst, ptr addrspace(5) align
 ; CHECK:       ; %bb.0: ; %entry
 ; CHECK-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CHECK-NEXT:    v_mov_b32_e32 v4, v2
-; CHECK-NEXT:    v_cmp_ge_u32_e64 s6, v1, v0
+; CHECK-NEXT:    v_cmp_ge_u32_e32 vcc_lo, v1, v0
 ; CHECK-NEXT:    v_mov_b32_e32 v6, 0
 ; CHECK-NEXT:    v_and_b32_e32 v5, 15, v4
 ; CHECK-NEXT:    v_and_b32_e32 v2, -16, v4
-; CHECK-NEXT:    s_xor_b32 s4, s6, exec_lo
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s4, 0, v5
+; CHECK-NEXT:    v_cndmask_b32_e64 v10, 0, -1, s4
+; CHECK-NEXT:    v_cmp_eq_u64_e64 s4, 0, v[2:3]
+; CHECK-NEXT:    v_cndmask_b32_e64 v9, 0, -1, s4
+; CHECK-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s5, s4
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v5
-; CHECK-NEXT:    v_cndmask_b32_e64 v10, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u64_e32 vcc_lo, 0, v[2:3]
-; CHECK-NEXT:    v_cndmask_b32_e64 v9, 0, -1, vcc_lo
-; CHECK-NEXT:    s_mov_b32 exec_lo, s6
+; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB19_7
 ; CHECK-NEXT:  .LBB19_1: ; %memmove_copy_forward

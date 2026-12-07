@@ -49,11 +49,11 @@ define amdgpu_ps void @main(i32 %0, float %1) {
 ; ISA-NEXT:    s_cbranch_scc0 .LBB0_1
 ; ISA-NEXT:  ; %bb.3: ; %endif1
 ; ISA-NEXT:    ; in Loop: Header=BB0_2 Depth=1
-; ISA-NEXT:    v_cmp_ne_u32_e64 s[6:7], 0, v1
+; ISA-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
 ; ISA-NEXT:    v_mov_b32_e32 v5, v2
 ; ISA-NEXT:    v_mov_b32_e32 v4, v3
-; ISA-NEXT:    s_xor_b64 s[2:3], exec, s[6:7]
-; ISA-NEXT:    s_mov_b64 exec, s[6:7]
+; ISA-NEXT:    s_xor_b64 s[2:3], exec, vcc
+; ISA-NEXT:    s_mov_b64 exec, vcc
 ; ISA-NEXT:    ; divergent control-flow edge
 ; ISA-NEXT:    s_cbranch_execz .LBB0_1
 ; ISA-NEXT:  .LBB0_4: ; %endif2
@@ -64,10 +64,10 @@ define amdgpu_ps void @main(i32 %0, float %1) {
 ; ISA-NEXT:    s_branch .LBB0_1
 ; ISA-NEXT:  .LBB0_5: ; %Flow2
 ; ISA-NEXT:    s_or_b64 exec, exec, s[0:1]
-; ISA-NEXT:    v_cmp_ne_u32_e64 s[2:3], 0, v4
+; ISA-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v4
 ; ISA-NEXT:    v_mov_b32_e32 v1, 0
-; ISA-NEXT:    s_xor_b64 s[0:1], exec, s[2:3]
-; ISA-NEXT:    s_mov_b64 exec, s[2:3]
+; ISA-NEXT:    s_xor_b64 s[0:1], exec, vcc
+; ISA-NEXT:    s_mov_b64 exec, vcc
 ; ISA-NEXT:    ; divergent control-flow edge
 ; ISA-NEXT:    s_cbranch_execz .LBB0_7
 ; ISA-NEXT:  .LBB0_6: ; %if1

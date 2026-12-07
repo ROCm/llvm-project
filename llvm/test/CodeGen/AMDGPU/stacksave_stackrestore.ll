@@ -379,9 +379,9 @@ define void @func_stacksave_nonentry_block(i1 %cond) #0 {
 ; WAVE32-OPT:       ; %bb.0: ; %bb0
 ; WAVE32-OPT-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; WAVE32-OPT-NEXT:    v_and_b32_e32 v0, 1, v0
-; WAVE32-OPT-NEXT:    v_cmp_eq_u32_e64 s5, 1, v0
-; WAVE32-OPT-NEXT:    s_xor_b32 s4, exec_lo, s5
-; WAVE32-OPT-NEXT:    s_mov_b32 exec_lo, s5
+; WAVE32-OPT-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 1, v0
+; WAVE32-OPT-NEXT:    s_xor_b32 s4, exec_lo, vcc_lo
+; WAVE32-OPT-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; WAVE32-OPT-NEXT:    ; divergent control-flow edge
 ; WAVE32-OPT-NEXT:    s_cbranch_execz .LBB4_2
 ; WAVE32-OPT-NEXT:  .LBB4_1: ; %bb1
@@ -397,9 +397,9 @@ define void @func_stacksave_nonentry_block(i1 %cond) #0 {
 ; WAVE64-OPT:       ; %bb.0: ; %bb0
 ; WAVE64-OPT-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; WAVE64-OPT-NEXT:    v_and_b32_e32 v0, 1, v0
-; WAVE64-OPT-NEXT:    v_cmp_eq_u32_e64 s[6:7], 1, v0
-; WAVE64-OPT-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; WAVE64-OPT-NEXT:    s_mov_b64 exec, s[6:7]
+; WAVE64-OPT-NEXT:    v_cmp_eq_u32_e32 vcc, 1, v0
+; WAVE64-OPT-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; WAVE64-OPT-NEXT:    s_mov_b64 exec, vcc
 ; WAVE64-OPT-NEXT:    ; divergent control-flow edge
 ; WAVE64-OPT-NEXT:    s_cbranch_execz .LBB4_2
 ; WAVE64-OPT-NEXT:  .LBB4_1: ; %bb1

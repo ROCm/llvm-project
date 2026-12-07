@@ -61,11 +61,11 @@ define void @sgpr_scavenge_fi_stack_id(double %input, i1 %enter_fma_path, i1 %re
 ; CHECK-NEXT:    ; Child Loop BB0_4 Depth 2
 ; CHECK-NEXT:    ; Child Loop BB0_5 Depth 3
 ; CHECK-NEXT:    ; Child Loop BB0_7 Depth 4
-; CHECK-NEXT:    v_cmp_ne_u32_e64 s[4:5], 0, v9
-; CHECK-NEXT:    s_xor_b64 s[26:27], s[4:5], exec
+; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v9
+; CHECK-NEXT:    s_xor_b64 s[26:27], vcc, exec
 ; CHECK-NEXT:    s_mov_b64 s[28:29], s[26:27]
 ; CHECK-NEXT:    ; implicit-def: $vgpr15
-; CHECK-NEXT:    s_mov_b64 exec, s[4:5]
+; CHECK-NEXT:    s_mov_b64 exec, vcc
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_14
 ; CHECK-NEXT:  .LBB0_3: ; %fma_setup
@@ -77,12 +77,12 @@ define void @sgpr_scavenge_fi_stack_id(double %input, i1 %enter_fma_path, i1 %re
 ; CHECK-NEXT:    ; => This Loop Header: Depth=2
 ; CHECK-NEXT:    ; Child Loop BB0_5 Depth 3
 ; CHECK-NEXT:    ; Child Loop BB0_7 Depth 4
-; CHECK-NEXT:    v_cmp_ne_u32_e64 s[4:5], 0, v7
-; CHECK-NEXT:    s_xor_b64 s[40:41], exec, s[4:5]
+; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v7
+; CHECK-NEXT:    s_xor_b64 s[4:5], exec, vcc
 ; CHECK-NEXT:    v_mov_b32_e32 v15, v10
 ; CHECK-NEXT:    v_mov_b32_e32 v16, v11
-; CHECK-NEXT:    s_or_b64 s[12:13], s[12:13], s[40:41]
-; CHECK-NEXT:    s_mov_b64 exec, s[4:5]
+; CHECK-NEXT:    s_or_b64 s[12:13], s[12:13], s[4:5]
+; CHECK-NEXT:    s_mov_b64 exec, vcc
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_13
 ; CHECK-NEXT:  .LBB0_5: ; %sgpr_pressure_loop
@@ -90,13 +90,13 @@ define void @sgpr_scavenge_fi_stack_id(double %input, i1 %enter_fma_path, i1 %re
 ; CHECK-NEXT:    ; Parent Loop BB0_4 Depth=2
 ; CHECK-NEXT:    ; => This Loop Header: Depth=3
 ; CHECK-NEXT:    ; Child Loop BB0_7 Depth 4
-; CHECK-NEXT:    v_cmp_ne_u32_e64 s[46:47], 0, v6
-; CHECK-NEXT:    s_xor_b64 s[40:41], s[46:47], exec
+; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v6
+; CHECK-NEXT:    s_xor_b64 s[40:41], vcc, exec
 ; CHECK-NEXT:    s_mov_b64 s[42:43], s[40:41]
 ; CHECK-NEXT:    ; implicit-def: $sgpr4_sgpr5
 ; CHECK-NEXT:    ; implicit-def: $sgpr44_sgpr45
 ; CHECK-NEXT:    ; implicit-def: $vgpr15
-; CHECK-NEXT:    s_mov_b64 exec, s[46:47]
+; CHECK-NEXT:    s_mov_b64 exec, vcc
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_9
 ; CHECK-NEXT:  .LBB0_6: ; %inner_stack_loop.preheader

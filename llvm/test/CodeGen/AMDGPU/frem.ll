@@ -18,19 +18,19 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; SI-NEXT:    v_cvt_f32_f16_e64 v3, |v0|
 ; SI-NEXT:    v_cvt_f32_f16_e64 v2, |v1|
 ; SI-NEXT:    ; implicit-def: $vgpr4
-; SI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v3, v2
-; SI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v3, v2
+; SI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; SI-NEXT:    s_mov_b64 exec, s[4:5]
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB0_2
 ; SI-NEXT:  .LBB0_1: ; %frem.else
 ; SI-NEXT:    v_and_b32_e32 v4, 0xffff8000, v0
-; SI-NEXT:    v_cmp_eq_f32_e32 vcc, v3, v2
-; SI-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc
+; SI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v3, v2
+; SI-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s[4:5]
 ; SI-NEXT:  .LBB0_2:
-; SI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; SI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; SI-NEXT:    s_mov_b64 exec, s[6:7]
+; SI-NEXT:    s_or_b64 exec, exec, vcc
+; SI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; SI-NEXT:    s_mov_b64 exec, vcc
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB0_7
 ; SI-NEXT:  .LBB0_3: ; %frem.compute
@@ -120,19 +120,19 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; CI-NEXT:    v_cvt_f32_f16_e64 v4, |v0|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v2, |v1|
 ; CI-NEXT:    ; implicit-def: $vgpr3
-; CI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v4, v2
-; CI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v4, v2
+; CI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; CI-NEXT:    s_mov_b64 exec, s[4:5]
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB0_2
 ; CI-NEXT:  .LBB0_1: ; %frem.else
 ; CI-NEXT:    v_and_b32_e32 v3, 0xffff8000, v0
-; CI-NEXT:    v_cmp_eq_f32_e32 vcc, v4, v2
-; CI-NEXT:    v_cndmask_b32_e32 v3, v0, v3, vcc
+; CI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v4, v2
+; CI-NEXT:    v_cndmask_b32_e64 v3, v0, v3, s[4:5]
 ; CI-NEXT:  .LBB0_2:
-; CI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; CI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; CI-NEXT:    s_mov_b64 exec, s[6:7]
+; CI-NEXT:    s_or_b64 exec, exec, vcc
+; CI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; CI-NEXT:    s_mov_b64 exec, vcc
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB0_7
 ; CI-NEXT:  .LBB0_3: ; %frem.compute
@@ -215,19 +215,19 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; VI-NEXT:    v_cvt_f32_f16_e64 v3, |v0|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v2, |v1|
 ; VI-NEXT:    ; implicit-def: $vgpr4
-; VI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v3, v2
-; VI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v3, v2
+; VI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; VI-NEXT:    s_mov_b64 exec, s[4:5]
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB0_2
 ; VI-NEXT:  .LBB0_1: ; %frem.else
 ; VI-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; VI-NEXT:    v_cmp_eq_f32_e32 vcc, v3, v2
-; VI-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc
+; VI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v3, v2
+; VI-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s[4:5]
 ; VI-NEXT:  .LBB0_2:
-; VI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; VI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; VI-NEXT:    s_mov_b64 exec, s[6:7]
+; VI-NEXT:    s_or_b64 exec, exec, vcc
+; VI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; VI-NEXT:    s_mov_b64 exec, vcc
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB0_7
 ; VI-NEXT:  .LBB0_3: ; %frem.compute
@@ -308,19 +308,19 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v3, |v0|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v2, |v1|
 ; GFX9-NEXT:    ; implicit-def: $vgpr4
-; GFX9-NEXT:    v_cmp_gt_f32_e64 s[6:7], v3, v2
-; GFX9-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v3, v2
+; GFX9-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; GFX9-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB0_2
 ; GFX9-NEXT:  .LBB0_1: ; %frem.else
 ; GFX9-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; GFX9-NEXT:    v_cmp_eq_f32_e32 vcc, v3, v2
-; GFX9-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc
+; GFX9-NEXT:    v_cmp_eq_f32_e64 s[4:5], v3, v2
+; GFX9-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s[4:5]
 ; GFX9-NEXT:  .LBB0_2:
-; GFX9-NEXT:    s_or_b64 exec, exec, s[6:7]
-; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; GFX9-NEXT:    s_mov_b64 exec, s[6:7]
+; GFX9-NEXT:    s_or_b64 exec, exec, vcc
+; GFX9-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX9-NEXT:    s_mov_b64 exec, vcc
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB0_7
 ; GFX9-NEXT:  .LBB0_3: ; %frem.compute
@@ -400,19 +400,19 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v3, |v0|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v2, |v1|
 ; GFX10-NEXT:    ; implicit-def: $vgpr4
-; GFX10-NEXT:    v_cmp_gt_f32_e64 s5, v3, v2
-; GFX10-NEXT:    s_xor_b32 s4, s5, exec_lo
+; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v3, v2
+; GFX10-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; GFX10-NEXT:    s_mov_b32 exec_lo, s4
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB0_2
 ; GFX10-NEXT:  .LBB0_1: ; %frem.else
 ; GFX10-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; GFX10-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v3, v2
-; GFX10-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc_lo
+; GFX10-NEXT:    v_cmp_eq_f32_e64 s4, v3, v2
+; GFX10-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s4
 ; GFX10-NEXT:  .LBB0_2:
-; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, s5
-; GFX10-NEXT:    s_xor_b32 s4, exec_lo, s5
-; GFX10-NEXT:    s_mov_b32 exec_lo, s5
+; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
+; GFX10-NEXT:    s_xor_b32 s4, exec_lo, vcc_lo
+; GFX10-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB0_7
 ; GFX10-NEXT:  .LBB0_3: ; %frem.compute
@@ -493,22 +493,22 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v2.l, v1.l
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v2, |v2.l|
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v3, v2
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v3, v2
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB0_2
 ; GFX11-TRUE16-NEXT:  .LBB0_1: ; %frem.else
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v4.l, v0.l
-; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v3, v2
+; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v3, v2
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v4.l
-; GFX11-TRUE16-NEXT:    v_cndmask_b16 v4.l, v4.l, v4.h, vcc_lo
+; GFX11-TRUE16-NEXT:    v_cndmask_b16 v4.l, v4.l, v4.h, s0
 ; GFX11-TRUE16-NEXT:  .LBB0_2:
-; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB0_7
 ; GFX11-TRUE16-NEXT:  .LBB0_3: ; %frem.compute
@@ -607,21 +607,21 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v2, |v1|
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr4
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v3, v2
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v3, v2
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB0_2
 ; GFX11-FAKE16-NEXT:  .LBB0_1: ; %frem.else
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v3, v2
+; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v3, v2
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-FAKE16-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc_lo
+; GFX11-FAKE16-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s0
 ; GFX11-FAKE16-NEXT:  .LBB0_2:
-; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB0_7
 ; GFX11-FAKE16-NEXT:  .LBB0_3: ; %frem.compute
@@ -721,22 +721,22 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; GFX1150-TRUE16-NEXT:    v_mov_b16_e32 v2.l, v1.l
 ; GFX1150-TRUE16-NEXT:    v_cvt_f32_f16_e64 v2, |v2.l|
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v3, v2
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v3, v2
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB0_2
 ; GFX1150-TRUE16-NEXT:  .LBB0_1: ; %frem.else
 ; GFX1150-TRUE16-NEXT:    v_mov_b16_e32 v4.l, v0.l
-; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v3, v2
+; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v3, v2
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(NEXT) | instid1(VALU_DEP_1)
 ; GFX1150-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v4.l
-; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v4.l, v4.l, v4.h, vcc_lo
+; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v4.l, v4.l, v4.h, s0
 ; GFX1150-TRUE16-NEXT:  .LBB0_2:
-; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB0_7
 ; GFX1150-TRUE16-NEXT:  .LBB0_3: ; %frem.compute
@@ -835,21 +835,21 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; GFX1150-FAKE16-NEXT:    v_cvt_f32_f16_e64 v2, |v1|
 ; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr4
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v3, v2
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v3, v2
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB0_2
 ; GFX1150-FAKE16-NEXT:  .LBB0_1: ; %frem.else
 ; GFX1150-FAKE16-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v3, v2
+; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v3, v2
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc_lo
+; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s0
 ; GFX1150-FAKE16-NEXT:  .LBB0_2:
-; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB0_7
 ; GFX1150-FAKE16-NEXT:  .LBB0_3: ; %frem.compute
@@ -953,24 +953,24 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; GFX1200-TRUE16-NEXT:    v_mov_b16_e32 v2.l, v1.l
 ; GFX1200-TRUE16-NEXT:    v_cvt_f32_f16_e64 v2, |v2.l|
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v3, v2
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v3, v2
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB0_2
 ; GFX1200-TRUE16-NEXT:  .LBB0_1: ; %frem.else
 ; GFX1200-TRUE16-NEXT:    v_mov_b16_e32 v4.l, v0.l
-; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v3, v2
+; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v3, v2
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX1200-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v4.l
-; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
-; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v4.l, v4.l, v4.h, vcc_lo
+; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_sdst(0)
+; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v4.l, v4.l, v4.h, s0
 ; GFX1200-TRUE16-NEXT:  .LBB0_2:
-; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB0_7
 ; GFX1200-TRUE16-NEXT:  .LBB0_3: ; %frem.compute
@@ -1075,23 +1075,23 @@ define half @frem_f16(half %in1, half %in2) #0 {
 ; GFX1200-FAKE16-NEXT:    v_cvt_f32_f16_e64 v2, |v1|
 ; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr4
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v3, v2
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v3, v2
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB0_2
 ; GFX1200-FAKE16-NEXT:  .LBB0_1: ; %frem.else
 ; GFX1200-FAKE16-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v3, v2
-; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v3, v2
+; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc_lo
+; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s0
 ; GFX1200-FAKE16-NEXT:  .LBB0_2:
-; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB0_7
 ; GFX1200-FAKE16-NEXT:  .LBB0_3: ; %frem.compute
@@ -4290,19 +4290,19 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; SI-NEXT:    v_lshrrev_b32_e32 v3, 16, v1
 ; SI-NEXT:    v_lshrrev_b32_e32 v2, 16, v0
 ; SI-NEXT:    ; implicit-def: $vgpr4
-; SI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v6, v5
-; SI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v6, v5
+; SI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; SI-NEXT:    s_mov_b64 exec, s[4:5]
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB9_2
 ; SI-NEXT:  .LBB9_1: ; %frem.else20
 ; SI-NEXT:    v_and_b32_e32 v4, 0xffff8000, v0
-; SI-NEXT:    v_cmp_eq_f32_e32 vcc, v6, v5
-; SI-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc
+; SI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v6, v5
+; SI-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s[4:5]
 ; SI-NEXT:  .LBB9_2:
-; SI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; SI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; SI-NEXT:    s_mov_b64 exec, s[6:7]
+; SI-NEXT:    s_or_b64 exec, exec, vcc
+; SI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; SI-NEXT:    s_mov_b64 exec, vcc
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB9_7
 ; SI-NEXT:  .LBB9_3: ; %frem.compute19
@@ -4379,19 +4379,19 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; SI-NEXT:    v_cvt_f32_f16_e64 v7, |v2|
 ; SI-NEXT:    v_cvt_f32_f16_e64 v5, |v3|
 ; SI-NEXT:    ; implicit-def: $vgpr6
-; SI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v7, v5
-; SI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v7, v5
+; SI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; SI-NEXT:    s_mov_b64 exec, s[4:5]
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB9_9
 ; SI-NEXT:  .LBB9_8: ; %frem.else
 ; SI-NEXT:    v_and_b32_e32 v6, 0x8000, v2
-; SI-NEXT:    v_cmp_eq_f32_e32 vcc, v7, v5
-; SI-NEXT:    v_cndmask_b32_e32 v6, v2, v6, vcc
+; SI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v7, v5
+; SI-NEXT:    v_cndmask_b32_e64 v6, v2, v6, s[4:5]
 ; SI-NEXT:  .LBB9_9:
-; SI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; SI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; SI-NEXT:    s_mov_b64 exec, s[6:7]
+; SI-NEXT:    s_or_b64 exec, exec, vcc
+; SI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; SI-NEXT:    s_mov_b64 exec, vcc
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB9_14
 ; SI-NEXT:  .LBB9_10: ; %frem.compute
@@ -4493,19 +4493,19 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; CI-NEXT:    v_lshrrev_b32_e32 v3, 16, v1
 ; CI-NEXT:    v_lshrrev_b32_e32 v2, 16, v0
 ; CI-NEXT:    ; implicit-def: $vgpr4
-; CI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v6, v5
-; CI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v6, v5
+; CI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; CI-NEXT:    s_mov_b64 exec, s[4:5]
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB9_2
 ; CI-NEXT:  .LBB9_1: ; %frem.else20
 ; CI-NEXT:    v_and_b32_e32 v4, 0xffff8000, v0
-; CI-NEXT:    v_cmp_eq_f32_e32 vcc, v6, v5
-; CI-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc
+; CI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v6, v5
+; CI-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s[4:5]
 ; CI-NEXT:  .LBB9_2:
-; CI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; CI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; CI-NEXT:    s_mov_b64 exec, s[6:7]
+; CI-NEXT:    s_or_b64 exec, exec, vcc
+; CI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; CI-NEXT:    s_mov_b64 exec, vcc
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB9_7
 ; CI-NEXT:  .LBB9_3: ; %frem.compute19
@@ -4575,19 +4575,19 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; CI-NEXT:    v_cvt_f32_f16_e64 v7, |v2|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v6, |v3|
 ; CI-NEXT:    ; implicit-def: $vgpr5
-; CI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v7, v6
-; CI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v7, v6
+; CI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; CI-NEXT:    s_mov_b64 exec, s[4:5]
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB9_9
 ; CI-NEXT:  .LBB9_8: ; %frem.else
 ; CI-NEXT:    v_and_b32_e32 v5, 0x8000, v2
-; CI-NEXT:    v_cmp_eq_f32_e32 vcc, v7, v6
-; CI-NEXT:    v_cndmask_b32_e32 v5, v2, v5, vcc
+; CI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v7, v6
+; CI-NEXT:    v_cndmask_b32_e64 v5, v2, v5, s[4:5]
 ; CI-NEXT:  .LBB9_9:
-; CI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; CI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; CI-NEXT:    s_mov_b64 exec, s[6:7]
+; CI-NEXT:    s_or_b64 exec, exec, vcc
+; CI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; CI-NEXT:    s_mov_b64 exec, vcc
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB9_14
 ; CI-NEXT:  .LBB9_10: ; %frem.compute
@@ -4680,19 +4680,19 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; VI-NEXT:    v_cvt_f32_f16_e64 v4, |v0|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v3, |v1|
 ; VI-NEXT:    ; implicit-def: $vgpr2
-; VI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v4, v3
-; VI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v4, v3
+; VI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; VI-NEXT:    s_mov_b64 exec, s[4:5]
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB9_2
 ; VI-NEXT:  .LBB9_1: ; %frem.else20
 ; VI-NEXT:    v_and_b32_e32 v2, 0x8000, v0
-; VI-NEXT:    v_cmp_eq_f32_e32 vcc, v4, v3
-; VI-NEXT:    v_cndmask_b32_e32 v2, v0, v2, vcc
+; VI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v4, v3
+; VI-NEXT:    v_cndmask_b32_e64 v2, v0, v2, s[4:5]
 ; VI-NEXT:  .LBB9_2:
-; VI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; VI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; VI-NEXT:    s_mov_b64 exec, s[6:7]
+; VI-NEXT:    s_or_b64 exec, exec, vcc
+; VI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; VI-NEXT:    s_mov_b64 exec, vcc
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB9_7
 ; VI-NEXT:  .LBB9_3: ; %frem.compute19
@@ -4764,19 +4764,19 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; VI-NEXT:    v_cvt_f32_f16_e64 v7, |v3|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v6, |v4|
 ; VI-NEXT:    ; implicit-def: $vgpr5
-; VI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v7, v6
-; VI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v7, v6
+; VI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; VI-NEXT:    s_mov_b64 exec, s[4:5]
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB9_9
 ; VI-NEXT:  .LBB9_8: ; %frem.else
 ; VI-NEXT:    v_and_b32_e32 v5, 0x8000, v3
-; VI-NEXT:    v_cmp_eq_f32_e32 vcc, v7, v6
-; VI-NEXT:    v_cndmask_b32_e32 v5, v3, v5, vcc
+; VI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v7, v6
+; VI-NEXT:    v_cndmask_b32_e64 v5, v3, v5, s[4:5]
 ; VI-NEXT:  .LBB9_9:
-; VI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; VI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; VI-NEXT:    s_mov_b64 exec, s[6:7]
+; VI-NEXT:    s_or_b64 exec, exec, vcc
+; VI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; VI-NEXT:    s_mov_b64 exec, vcc
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB9_14
 ; VI-NEXT:  .LBB9_10: ; %frem.compute
@@ -4862,19 +4862,19 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v4, |v0|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v3, |v1|
 ; GFX9-NEXT:    ; implicit-def: $vgpr2
-; GFX9-NEXT:    v_cmp_gt_f32_e64 s[6:7], v4, v3
-; GFX9-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v4, v3
+; GFX9-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; GFX9-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB9_2
 ; GFX9-NEXT:  .LBB9_1: ; %frem.else20
 ; GFX9-NEXT:    v_and_b32_e32 v2, 0x8000, v0
-; GFX9-NEXT:    v_cmp_eq_f32_e32 vcc, v4, v3
-; GFX9-NEXT:    v_cndmask_b32_e32 v2, v0, v2, vcc
+; GFX9-NEXT:    v_cmp_eq_f32_e64 s[4:5], v4, v3
+; GFX9-NEXT:    v_cndmask_b32_e64 v2, v0, v2, s[4:5]
 ; GFX9-NEXT:  .LBB9_2:
-; GFX9-NEXT:    s_or_b64 exec, exec, s[6:7]
-; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; GFX9-NEXT:    s_mov_b64 exec, s[6:7]
+; GFX9-NEXT:    s_or_b64 exec, exec, vcc
+; GFX9-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX9-NEXT:    s_mov_b64 exec, vcc
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB9_7
 ; GFX9-NEXT:  .LBB9_3: ; %frem.compute19
@@ -4944,19 +4944,19 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v6, |v3|
 ; GFX9-NEXT:    v_cvt_f32_f16_sdwa v5, |v1| dst_sel:DWORD dst_unused:UNUSED_PAD src0_sel:WORD_1
 ; GFX9-NEXT:    ; implicit-def: $vgpr4
-; GFX9-NEXT:    v_cmp_gt_f32_e64 s[6:7], v6, v5
-; GFX9-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v6, v5
+; GFX9-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; GFX9-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB9_9
 ; GFX9-NEXT:  .LBB9_8: ; %frem.else
 ; GFX9-NEXT:    v_and_b32_e32 v4, 0x8000, v3
-; GFX9-NEXT:    v_cmp_eq_f32_e32 vcc, v6, v5
-; GFX9-NEXT:    v_cndmask_b32_e32 v4, v3, v4, vcc
+; GFX9-NEXT:    v_cmp_eq_f32_e64 s[4:5], v6, v5
+; GFX9-NEXT:    v_cndmask_b32_e64 v4, v3, v4, s[4:5]
 ; GFX9-NEXT:  .LBB9_9:
-; GFX9-NEXT:    s_or_b64 exec, exec, s[6:7]
-; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; GFX9-NEXT:    s_mov_b64 exec, s[6:7]
+; GFX9-NEXT:    s_or_b64 exec, exec, vcc
+; GFX9-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX9-NEXT:    s_mov_b64 exec, vcc
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB9_14
 ; GFX9-NEXT:  .LBB9_10: ; %frem.compute
@@ -5043,19 +5043,19 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v4, |v0|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v3, |v1|
 ; GFX10-NEXT:    ; implicit-def: $vgpr2
-; GFX10-NEXT:    v_cmp_gt_f32_e64 s5, v4, v3
-; GFX10-NEXT:    s_xor_b32 s4, s5, exec_lo
+; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v4, v3
+; GFX10-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; GFX10-NEXT:    s_mov_b32 exec_lo, s4
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB9_2
 ; GFX10-NEXT:  .LBB9_1: ; %frem.else20
 ; GFX10-NEXT:    v_and_b32_e32 v2, 0x8000, v0
-; GFX10-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v4, v3
-; GFX10-NEXT:    v_cndmask_b32_e32 v2, v0, v2, vcc_lo
+; GFX10-NEXT:    v_cmp_eq_f32_e64 s4, v4, v3
+; GFX10-NEXT:    v_cndmask_b32_e64 v2, v0, v2, s4
 ; GFX10-NEXT:  .LBB9_2:
-; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, s5
-; GFX10-NEXT:    s_xor_b32 s4, exec_lo, s5
-; GFX10-NEXT:    s_mov_b32 exec_lo, s5
+; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
+; GFX10-NEXT:    s_xor_b32 s4, exec_lo, vcc_lo
+; GFX10-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB9_7
 ; GFX10-NEXT:  .LBB9_3: ; %frem.compute19
@@ -5124,19 +5124,19 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX10-NEXT:    v_cvt_f32_f16_sdwa v5, |v1| dst_sel:DWORD dst_unused:UNUSED_PAD src0_sel:WORD_1
 ; GFX10-NEXT:    ; implicit-def: $vgpr4
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v6, |v3|
-; GFX10-NEXT:    v_cmp_gt_f32_e64 s5, v6, v5
-; GFX10-NEXT:    s_xor_b32 s4, s5, exec_lo
+; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v6, v5
+; GFX10-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; GFX10-NEXT:    s_mov_b32 exec_lo, s4
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB9_9
 ; GFX10-NEXT:  .LBB9_8: ; %frem.else
 ; GFX10-NEXT:    v_and_b32_e32 v4, 0x8000, v3
-; GFX10-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v6, v5
-; GFX10-NEXT:    v_cndmask_b32_e32 v4, v3, v4, vcc_lo
+; GFX10-NEXT:    v_cmp_eq_f32_e64 s4, v6, v5
+; GFX10-NEXT:    v_cndmask_b32_e64 v4, v3, v4, s4
 ; GFX10-NEXT:  .LBB9_9:
-; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, s5
-; GFX10-NEXT:    s_xor_b32 s4, exec_lo, s5
-; GFX10-NEXT:    s_mov_b32 exec_lo, s5
+; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
+; GFX10-NEXT:    s_xor_b32 s4, exec_lo, vcc_lo
+; GFX10-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB9_14
 ; GFX10-NEXT:  .LBB9_10: ; %frem.compute
@@ -5220,21 +5220,21 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v3, |v1.l|
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr2_lo16
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v4, v3
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v4, v3
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB9_2
 ; GFX11-TRUE16-NEXT:  .LBB9_1: ; %frem.else20
 ; GFX11-TRUE16-NEXT:    v_and_b16 v2.l, 0x8000, v0.l
-; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v4, v3
+; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v4, v3
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-TRUE16-NEXT:    v_cndmask_b16 v2.l, v0.l, v2.l, vcc_lo
+; GFX11-TRUE16-NEXT:    v_cndmask_b16 v2.l, v0.l, v2.l, s0
 ; GFX11-TRUE16-NEXT:  .LBB9_2:
-; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB9_7
 ; GFX11-TRUE16-NEXT:  .LBB9_3: ; %frem.compute19
@@ -5322,21 +5322,21 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v3, |v1.h|
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr4_lo16
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v5, v3
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v5, v3
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB9_9
 ; GFX11-TRUE16-NEXT:  .LBB9_8: ; %frem.else
 ; GFX11-TRUE16-NEXT:    v_and_b16 v2.h, 0x8000, v0.h
-; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v5, v3
+; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v5, v3
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.h, v2.h, vcc_lo
+; GFX11-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.h, v2.h, s0
 ; GFX11-TRUE16-NEXT:  .LBB9_9:
-; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB9_14
 ; GFX11-TRUE16-NEXT:  .LBB9_10: ; %frem.compute
@@ -5439,21 +5439,21 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v3, |v1|
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v4, v3
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v4, v3
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB9_2
 ; GFX11-FAKE16-NEXT:  .LBB9_1: ; %frem.else20
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0x8000, v0
-; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v4, v3
+; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v4, v3
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-FAKE16-NEXT:    v_cndmask_b32_e32 v2, v0, v2, vcc_lo
+; GFX11-FAKE16-NEXT:    v_cndmask_b32_e64 v2, v0, v2, s0
 ; GFX11-FAKE16-NEXT:  .LBB9_2:
-; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB9_7
 ; GFX11-FAKE16-NEXT:  .LBB9_3: ; %frem.compute19
@@ -5544,21 +5544,21 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v7, |v3|
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v5, |v4|
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v7, v5
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v7, v5
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB9_9
 ; GFX11-FAKE16-NEXT:  .LBB9_8: ; %frem.else
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v6, 0x8000, v3
-; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v7, v5
+; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v7, v5
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-FAKE16-NEXT:    v_cndmask_b32_e32 v6, v3, v6, vcc_lo
+; GFX11-FAKE16-NEXT:    v_cndmask_b32_e64 v6, v3, v6, s0
 ; GFX11-FAKE16-NEXT:  .LBB9_9:
-; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB9_14
 ; GFX11-FAKE16-NEXT:  .LBB9_10: ; %frem.compute
@@ -5661,21 +5661,21 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX1150-TRUE16-NEXT:    v_cvt_f32_f16_e64 v3, |v1.l|
 ; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr2_lo16
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v4, v3
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v4, v3
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB9_2
 ; GFX1150-TRUE16-NEXT:  .LBB9_1: ; %frem.else20
 ; GFX1150-TRUE16-NEXT:    v_and_b16 v2.l, 0x8000, v0.l
-; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v4, v3
+; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v4, v3
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v2.l, v0.l, v2.l, vcc_lo
+; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v2.l, v0.l, v2.l, s0
 ; GFX1150-TRUE16-NEXT:  .LBB9_2:
-; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB9_7
 ; GFX1150-TRUE16-NEXT:  .LBB9_3: ; %frem.compute19
@@ -5762,21 +5762,21 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX1150-TRUE16-NEXT:    v_cvt_f32_f16_e64 v3, |v1.h|
 ; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr4_lo16
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v5, v3
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v5, v3
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB9_9
 ; GFX1150-TRUE16-NEXT:  .LBB9_8: ; %frem.else
 ; GFX1150-TRUE16-NEXT:    v_and_b16 v2.h, 0x8000, v0.h
-; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v5, v3
+; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v5, v3
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.h, v2.h, vcc_lo
+; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.h, v2.h, s0
 ; GFX1150-TRUE16-NEXT:  .LBB9_9:
-; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB9_14
 ; GFX1150-TRUE16-NEXT:  .LBB9_10: ; %frem.compute
@@ -5879,21 +5879,21 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX1150-FAKE16-NEXT:    v_cvt_f32_f16_e64 v3, |v1|
 ; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v4, v3
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v4, v3
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB9_2
 ; GFX1150-FAKE16-NEXT:  .LBB9_1: ; %frem.else20
 ; GFX1150-FAKE16-NEXT:    v_and_b32_e32 v2, 0x8000, v0
-; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v4, v3
+; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v4, v3
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e32 v2, v0, v2, vcc_lo
+; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e64 v2, v0, v2, s0
 ; GFX1150-FAKE16-NEXT:  .LBB9_2:
-; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB9_7
 ; GFX1150-FAKE16-NEXT:  .LBB9_3: ; %frem.compute19
@@ -5983,21 +5983,21 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX1150-FAKE16-NEXT:    v_cvt_f32_f16_e64 v7, |v3|
 ; GFX1150-FAKE16-NEXT:    v_cvt_f32_f16_e64 v5, |v4|
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v7, v5
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v7, v5
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB9_9
 ; GFX1150-FAKE16-NEXT:  .LBB9_8: ; %frem.else
 ; GFX1150-FAKE16-NEXT:    v_and_b32_e32 v6, 0x8000, v3
-; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v7, v5
+; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v7, v5
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e32 v6, v3, v6, vcc_lo
+; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e64 v6, v3, v6, s0
 ; GFX1150-FAKE16-NEXT:  .LBB9_9:
-; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB9_14
 ; GFX1150-FAKE16-NEXT:  .LBB9_10: ; %frem.compute
@@ -6104,23 +6104,23 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX1200-TRUE16-NEXT:    v_cvt_f32_f16_e64 v3, |v1.l|
 ; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr2_lo16
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v4, v3
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v4, v3
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB9_2
 ; GFX1200-TRUE16-NEXT:  .LBB9_1: ; %frem.else20
 ; GFX1200-TRUE16-NEXT:    v_and_b16 v2.l, 0x8000, v0.l
-; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v4, v3
-; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v4, v3
+; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v2.l, v0.l, v2.l, vcc_lo
+; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v2.l, v0.l, v2.l, s0
 ; GFX1200-TRUE16-NEXT:  .LBB9_2:
-; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB9_7
 ; GFX1200-TRUE16-NEXT:  .LBB9_3: ; %frem.compute19
@@ -6210,23 +6210,23 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX1200-TRUE16-NEXT:    v_cvt_f32_f16_e64 v3, |v1.h|
 ; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr4_lo16
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v5, v3
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v5, v3
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB9_9
 ; GFX1200-TRUE16-NEXT:  .LBB9_8: ; %frem.else
 ; GFX1200-TRUE16-NEXT:    v_and_b16 v2.h, 0x8000, v0.h
-; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v5, v3
-; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v5, v3
+; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.h, v2.h, vcc_lo
+; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.h, v2.h, s0
 ; GFX1200-TRUE16-NEXT:  .LBB9_9:
-; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB9_14
 ; GFX1200-TRUE16-NEXT:  .LBB9_10: ; %frem.compute
@@ -6336,23 +6336,23 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX1200-FAKE16-NEXT:    v_cvt_f32_f16_e64 v3, |v1|
 ; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v4, v3
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v4, v3
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB9_2
 ; GFX1200-FAKE16-NEXT:  .LBB9_1: ; %frem.else20
 ; GFX1200-FAKE16-NEXT:    v_and_b32_e32 v2, 0x8000, v0
-; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v4, v3
-; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v4, v3
+; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e32 v2, v0, v2, vcc_lo
+; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e64 v2, v0, v2, s0
 ; GFX1200-FAKE16-NEXT:  .LBB9_2:
-; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB9_7
 ; GFX1200-FAKE16-NEXT:  .LBB9_3: ; %frem.compute19
@@ -6445,23 +6445,23 @@ define <2 x half> @frem_v2f16(<2 x half> %in1, <2 x half> %in2) #0 {
 ; GFX1200-FAKE16-NEXT:    v_cvt_f32_f16_e64 v7, |v3|
 ; GFX1200-FAKE16-NEXT:    v_cvt_f32_f16_e64 v5, |v4|
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v7, v5
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v7, v5
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB9_9
 ; GFX1200-FAKE16-NEXT:  .LBB9_8: ; %frem.else
 ; GFX1200-FAKE16-NEXT:    v_and_b32_e32 v6, 0x8000, v3
-; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v7, v5
-; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v7, v5
+; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e32 v6, v3, v6, vcc_lo
+; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e64 v6, v3, v6, s0
 ; GFX1200-FAKE16-NEXT:  .LBB9_9:
-; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB9_14
 ; GFX1200-FAKE16-NEXT:  .LBB9_10: ; %frem.compute
@@ -6573,19 +6573,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; SI-NEXT:    v_lshrrev_b32_e32 v5, 16, v2
 ; SI-NEXT:    v_lshrrev_b32_e32 v4, 16, v0
 ; SI-NEXT:    ; implicit-def: $vgpr6
-; SI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v8, v7
-; SI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v8, v7
+; SI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; SI-NEXT:    s_mov_b64 exec, s[4:5]
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB10_2
 ; SI-NEXT:  .LBB10_1: ; %frem.else86
 ; SI-NEXT:    v_and_b32_e32 v6, 0xffff8000, v0
-; SI-NEXT:    v_cmp_eq_f32_e32 vcc, v8, v7
-; SI-NEXT:    v_cndmask_b32_e32 v6, v0, v6, vcc
+; SI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v8, v7
+; SI-NEXT:    v_cndmask_b32_e64 v6, v0, v6, s[4:5]
 ; SI-NEXT:  .LBB10_2:
-; SI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; SI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; SI-NEXT:    s_mov_b64 exec, s[6:7]
+; SI-NEXT:    s_or_b64 exec, exec, vcc
+; SI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; SI-NEXT:    s_mov_b64 exec, vcc
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB10_7
 ; SI-NEXT:  .LBB10_3: ; %frem.compute85
@@ -6662,19 +6662,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; SI-NEXT:    v_cvt_f32_f16_e64 v9, |v4|
 ; SI-NEXT:    v_cvt_f32_f16_e64 v8, |v5|
 ; SI-NEXT:    ; implicit-def: $vgpr7
-; SI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v9, v8
-; SI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v9, v8
+; SI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; SI-NEXT:    s_mov_b64 exec, s[4:5]
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB10_9
 ; SI-NEXT:  .LBB10_8: ; %frem.else53
 ; SI-NEXT:    v_and_b32_e32 v7, 0x8000, v4
-; SI-NEXT:    v_cmp_eq_f32_e32 vcc, v9, v8
-; SI-NEXT:    v_cndmask_b32_e32 v7, v4, v7, vcc
+; SI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v9, v8
+; SI-NEXT:    v_cndmask_b32_e64 v7, v4, v7, s[4:5]
 ; SI-NEXT:  .LBB10_9:
-; SI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; SI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; SI-NEXT:    s_mov_b64 exec, s[6:7]
+; SI-NEXT:    s_or_b64 exec, exec, vcc
+; SI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; SI-NEXT:    s_mov_b64 exec, vcc
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB10_14
 ; SI-NEXT:  .LBB10_10: ; %frem.compute52
@@ -6754,19 +6754,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; SI-NEXT:    v_lshrrev_b32_e32 v9, 16, v3
 ; SI-NEXT:    v_lshrrev_b32_e32 v8, 16, v1
 ; SI-NEXT:    ; implicit-def: $vgpr10
-; SI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v12, v11
-; SI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v12, v11
+; SI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; SI-NEXT:    s_mov_b64 exec, s[4:5]
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB10_16
 ; SI-NEXT:  .LBB10_15: ; %frem.else20
 ; SI-NEXT:    v_and_b32_e32 v10, 0xffff8000, v1
-; SI-NEXT:    v_cmp_eq_f32_e32 vcc, v12, v11
-; SI-NEXT:    v_cndmask_b32_e32 v10, v1, v10, vcc
+; SI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v12, v11
+; SI-NEXT:    v_cndmask_b32_e64 v10, v1, v10, s[4:5]
 ; SI-NEXT:  .LBB10_16:
-; SI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; SI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; SI-NEXT:    s_mov_b64 exec, s[6:7]
+; SI-NEXT:    s_or_b64 exec, exec, vcc
+; SI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; SI-NEXT:    s_mov_b64 exec, vcc
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB10_21
 ; SI-NEXT:  .LBB10_17: ; %frem.compute19
@@ -6843,19 +6843,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; SI-NEXT:    v_cvt_f32_f16_e64 v13, |v8|
 ; SI-NEXT:    v_cvt_f32_f16_e64 v12, |v9|
 ; SI-NEXT:    ; implicit-def: $vgpr11
-; SI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v13, v12
-; SI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v13, v12
+; SI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; SI-NEXT:    s_mov_b64 exec, s[4:5]
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB10_23
 ; SI-NEXT:  .LBB10_22: ; %frem.else
 ; SI-NEXT:    v_and_b32_e32 v11, 0x8000, v8
-; SI-NEXT:    v_cmp_eq_f32_e32 vcc, v13, v12
-; SI-NEXT:    v_cndmask_b32_e32 v11, v8, v11, vcc
+; SI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v13, v12
+; SI-NEXT:    v_cndmask_b32_e64 v11, v8, v11, s[4:5]
 ; SI-NEXT:  .LBB10_23:
-; SI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; SI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; SI-NEXT:    s_mov_b64 exec, s[6:7]
+; SI-NEXT:    s_or_b64 exec, exec, vcc
+; SI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; SI-NEXT:    s_mov_b64 exec, vcc
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB10_28
 ; SI-NEXT:  .LBB10_24: ; %frem.compute
@@ -6972,19 +6972,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; CI-NEXT:    v_lshrrev_b32_e32 v5, 16, v2
 ; CI-NEXT:    v_lshrrev_b32_e32 v4, 16, v0
 ; CI-NEXT:    ; implicit-def: $vgpr6
-; CI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v8, v7
-; CI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v8, v7
+; CI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; CI-NEXT:    s_mov_b64 exec, s[4:5]
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB10_2
 ; CI-NEXT:  .LBB10_1: ; %frem.else86
 ; CI-NEXT:    v_and_b32_e32 v6, 0xffff8000, v0
-; CI-NEXT:    v_cmp_eq_f32_e32 vcc, v8, v7
-; CI-NEXT:    v_cndmask_b32_e32 v6, v0, v6, vcc
+; CI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v8, v7
+; CI-NEXT:    v_cndmask_b32_e64 v6, v0, v6, s[4:5]
 ; CI-NEXT:  .LBB10_2:
-; CI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; CI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; CI-NEXT:    s_mov_b64 exec, s[6:7]
+; CI-NEXT:    s_or_b64 exec, exec, vcc
+; CI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; CI-NEXT:    s_mov_b64 exec, vcc
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB10_7
 ; CI-NEXT:  .LBB10_3: ; %frem.compute85
@@ -7054,19 +7054,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; CI-NEXT:    v_cvt_f32_f16_e64 v9, |v4|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v8, |v5|
 ; CI-NEXT:    ; implicit-def: $vgpr7
-; CI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v9, v8
-; CI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v9, v8
+; CI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; CI-NEXT:    s_mov_b64 exec, s[4:5]
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB10_9
 ; CI-NEXT:  .LBB10_8: ; %frem.else53
 ; CI-NEXT:    v_and_b32_e32 v7, 0x8000, v4
-; CI-NEXT:    v_cmp_eq_f32_e32 vcc, v9, v8
-; CI-NEXT:    v_cndmask_b32_e32 v7, v4, v7, vcc
+; CI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v9, v8
+; CI-NEXT:    v_cndmask_b32_e64 v7, v4, v7, s[4:5]
 ; CI-NEXT:  .LBB10_9:
-; CI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; CI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; CI-NEXT:    s_mov_b64 exec, s[6:7]
+; CI-NEXT:    s_or_b64 exec, exec, vcc
+; CI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; CI-NEXT:    s_mov_b64 exec, vcc
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB10_14
 ; CI-NEXT:  .LBB10_10: ; %frem.compute52
@@ -7139,19 +7139,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; CI-NEXT:    v_lshrrev_b32_e32 v9, 16, v3
 ; CI-NEXT:    v_lshrrev_b32_e32 v8, 16, v1
 ; CI-NEXT:    ; implicit-def: $vgpr10
-; CI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v12, v11
-; CI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v12, v11
+; CI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; CI-NEXT:    s_mov_b64 exec, s[4:5]
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB10_16
 ; CI-NEXT:  .LBB10_15: ; %frem.else20
 ; CI-NEXT:    v_and_b32_e32 v10, 0xffff8000, v1
-; CI-NEXT:    v_cmp_eq_f32_e32 vcc, v12, v11
-; CI-NEXT:    v_cndmask_b32_e32 v10, v1, v10, vcc
+; CI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v12, v11
+; CI-NEXT:    v_cndmask_b32_e64 v10, v1, v10, s[4:5]
 ; CI-NEXT:  .LBB10_16:
-; CI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; CI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; CI-NEXT:    s_mov_b64 exec, s[6:7]
+; CI-NEXT:    s_or_b64 exec, exec, vcc
+; CI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; CI-NEXT:    s_mov_b64 exec, vcc
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB10_21
 ; CI-NEXT:  .LBB10_17: ; %frem.compute19
@@ -7221,19 +7221,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; CI-NEXT:    v_cvt_f32_f16_e64 v13, |v8|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v12, |v9|
 ; CI-NEXT:    ; implicit-def: $vgpr11
-; CI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v13, v12
-; CI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v13, v12
+; CI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; CI-NEXT:    s_mov_b64 exec, s[4:5]
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB10_23
 ; CI-NEXT:  .LBB10_22: ; %frem.else
 ; CI-NEXT:    v_and_b32_e32 v11, 0x8000, v8
-; CI-NEXT:    v_cmp_eq_f32_e32 vcc, v13, v12
-; CI-NEXT:    v_cndmask_b32_e32 v11, v8, v11, vcc
+; CI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v13, v12
+; CI-NEXT:    v_cndmask_b32_e64 v11, v8, v11, s[4:5]
 ; CI-NEXT:  .LBB10_23:
-; CI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; CI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; CI-NEXT:    s_mov_b64 exec, s[6:7]
+; CI-NEXT:    s_or_b64 exec, exec, vcc
+; CI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; CI-NEXT:    s_mov_b64 exec, vcc
 ; CI-NEXT:    ; divergent control-flow edge
 ; CI-NEXT:    s_cbranch_execz .LBB10_28
 ; CI-NEXT:  .LBB10_24: ; %frem.compute
@@ -7341,19 +7341,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; VI-NEXT:    v_cvt_f32_f16_e64 v6, |v0|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v5, |v2|
 ; VI-NEXT:    ; implicit-def: $vgpr4
-; VI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v6, v5
-; VI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v6, v5
+; VI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; VI-NEXT:    s_mov_b64 exec, s[4:5]
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB10_2
 ; VI-NEXT:  .LBB10_1: ; %frem.else86
 ; VI-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; VI-NEXT:    v_cmp_eq_f32_e32 vcc, v6, v5
-; VI-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc
+; VI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v6, v5
+; VI-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s[4:5]
 ; VI-NEXT:  .LBB10_2:
-; VI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; VI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; VI-NEXT:    s_mov_b64 exec, s[6:7]
+; VI-NEXT:    s_or_b64 exec, exec, vcc
+; VI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; VI-NEXT:    s_mov_b64 exec, vcc
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB10_7
 ; VI-NEXT:  .LBB10_3: ; %frem.compute85
@@ -7425,19 +7425,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; VI-NEXT:    v_cvt_f32_f16_e64 v9, |v5|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v8, |v6|
 ; VI-NEXT:    ; implicit-def: $vgpr7
-; VI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v9, v8
-; VI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v9, v8
+; VI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; VI-NEXT:    s_mov_b64 exec, s[4:5]
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB10_9
 ; VI-NEXT:  .LBB10_8: ; %frem.else53
 ; VI-NEXT:    v_and_b32_e32 v7, 0x8000, v5
-; VI-NEXT:    v_cmp_eq_f32_e32 vcc, v9, v8
-; VI-NEXT:    v_cndmask_b32_e32 v7, v5, v7, vcc
+; VI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v9, v8
+; VI-NEXT:    v_cndmask_b32_e64 v7, v5, v7, s[4:5]
 ; VI-NEXT:  .LBB10_9:
-; VI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; VI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; VI-NEXT:    s_mov_b64 exec, s[6:7]
+; VI-NEXT:    s_or_b64 exec, exec, vcc
+; VI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; VI-NEXT:    s_mov_b64 exec, vcc
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB10_14
 ; VI-NEXT:  .LBB10_10: ; %frem.compute52
@@ -7507,19 +7507,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; VI-NEXT:    v_cvt_f32_f16_e64 v10, |v1|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v9, |v3|
 ; VI-NEXT:    ; implicit-def: $vgpr8
-; VI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v10, v9
-; VI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v10, v9
+; VI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; VI-NEXT:    s_mov_b64 exec, s[4:5]
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB10_16
 ; VI-NEXT:  .LBB10_15: ; %frem.else20
 ; VI-NEXT:    v_and_b32_e32 v8, 0x8000, v1
-; VI-NEXT:    v_cmp_eq_f32_e32 vcc, v10, v9
-; VI-NEXT:    v_cndmask_b32_e32 v8, v1, v8, vcc
+; VI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v10, v9
+; VI-NEXT:    v_cndmask_b32_e64 v8, v1, v8, s[4:5]
 ; VI-NEXT:  .LBB10_16:
-; VI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; VI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; VI-NEXT:    s_mov_b64 exec, s[6:7]
+; VI-NEXT:    s_or_b64 exec, exec, vcc
+; VI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; VI-NEXT:    s_mov_b64 exec, vcc
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB10_21
 ; VI-NEXT:  .LBB10_17: ; %frem.compute19
@@ -7591,19 +7591,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; VI-NEXT:    v_cvt_f32_f16_e64 v13, |v9|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v12, |v10|
 ; VI-NEXT:    ; implicit-def: $vgpr11
-; VI-NEXT:    v_cmp_gt_f32_e64 s[6:7], v13, v12
-; VI-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v13, v12
+; VI-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; VI-NEXT:    s_mov_b64 exec, s[4:5]
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB10_23
 ; VI-NEXT:  .LBB10_22: ; %frem.else
 ; VI-NEXT:    v_and_b32_e32 v11, 0x8000, v9
-; VI-NEXT:    v_cmp_eq_f32_e32 vcc, v13, v12
-; VI-NEXT:    v_cndmask_b32_e32 v11, v9, v11, vcc
+; VI-NEXT:    v_cmp_eq_f32_e64 s[4:5], v13, v12
+; VI-NEXT:    v_cndmask_b32_e64 v11, v9, v11, s[4:5]
 ; VI-NEXT:  .LBB10_23:
-; VI-NEXT:    s_or_b64 exec, exec, s[6:7]
-; VI-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; VI-NEXT:    s_mov_b64 exec, s[6:7]
+; VI-NEXT:    s_or_b64 exec, exec, vcc
+; VI-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; VI-NEXT:    s_mov_b64 exec, vcc
 ; VI-NEXT:    ; divergent control-flow edge
 ; VI-NEXT:    s_cbranch_execz .LBB10_28
 ; VI-NEXT:  .LBB10_24: ; %frem.compute
@@ -7698,19 +7698,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v6, |v0|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v5, |v2|
 ; GFX9-NEXT:    ; implicit-def: $vgpr4
-; GFX9-NEXT:    v_cmp_gt_f32_e64 s[6:7], v6, v5
-; GFX9-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v6, v5
+; GFX9-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; GFX9-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB10_2
 ; GFX9-NEXT:  .LBB10_1: ; %frem.else86
 ; GFX9-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; GFX9-NEXT:    v_cmp_eq_f32_e32 vcc, v6, v5
-; GFX9-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc
+; GFX9-NEXT:    v_cmp_eq_f32_e64 s[4:5], v6, v5
+; GFX9-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s[4:5]
 ; GFX9-NEXT:  .LBB10_2:
-; GFX9-NEXT:    s_or_b64 exec, exec, s[6:7]
-; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; GFX9-NEXT:    s_mov_b64 exec, s[6:7]
+; GFX9-NEXT:    s_or_b64 exec, exec, vcc
+; GFX9-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX9-NEXT:    s_mov_b64 exec, vcc
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB10_7
 ; GFX9-NEXT:  .LBB10_3: ; %frem.compute85
@@ -7780,19 +7780,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v8, |v5|
 ; GFX9-NEXT:    v_cvt_f32_f16_sdwa v7, |v2| dst_sel:DWORD dst_unused:UNUSED_PAD src0_sel:WORD_1
 ; GFX9-NEXT:    ; implicit-def: $vgpr6
-; GFX9-NEXT:    v_cmp_gt_f32_e64 s[6:7], v8, v7
-; GFX9-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v8, v7
+; GFX9-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; GFX9-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB10_9
 ; GFX9-NEXT:  .LBB10_8: ; %frem.else53
 ; GFX9-NEXT:    v_and_b32_e32 v6, 0x8000, v5
-; GFX9-NEXT:    v_cmp_eq_f32_e32 vcc, v8, v7
-; GFX9-NEXT:    v_cndmask_b32_e32 v6, v5, v6, vcc
+; GFX9-NEXT:    v_cmp_eq_f32_e64 s[4:5], v8, v7
+; GFX9-NEXT:    v_cndmask_b32_e64 v6, v5, v6, s[4:5]
 ; GFX9-NEXT:  .LBB10_9:
-; GFX9-NEXT:    s_or_b64 exec, exec, s[6:7]
-; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; GFX9-NEXT:    s_mov_b64 exec, s[6:7]
+; GFX9-NEXT:    s_or_b64 exec, exec, vcc
+; GFX9-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX9-NEXT:    s_mov_b64 exec, vcc
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB10_14
 ; GFX9-NEXT:  .LBB10_10: ; %frem.compute52
@@ -7861,19 +7861,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v9, |v1|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v8, |v3|
 ; GFX9-NEXT:    ; implicit-def: $vgpr7
-; GFX9-NEXT:    v_cmp_gt_f32_e64 s[6:7], v9, v8
-; GFX9-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v9, v8
+; GFX9-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; GFX9-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB10_16
 ; GFX9-NEXT:  .LBB10_15: ; %frem.else20
 ; GFX9-NEXT:    v_and_b32_e32 v7, 0x8000, v1
-; GFX9-NEXT:    v_cmp_eq_f32_e32 vcc, v9, v8
-; GFX9-NEXT:    v_cndmask_b32_e32 v7, v1, v7, vcc
+; GFX9-NEXT:    v_cmp_eq_f32_e64 s[4:5], v9, v8
+; GFX9-NEXT:    v_cndmask_b32_e64 v7, v1, v7, s[4:5]
 ; GFX9-NEXT:  .LBB10_16:
-; GFX9-NEXT:    s_or_b64 exec, exec, s[6:7]
-; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; GFX9-NEXT:    s_mov_b64 exec, s[6:7]
+; GFX9-NEXT:    s_or_b64 exec, exec, vcc
+; GFX9-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX9-NEXT:    s_mov_b64 exec, vcc
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB10_21
 ; GFX9-NEXT:  .LBB10_17: ; %frem.compute19
@@ -7943,19 +7943,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v11, |v8|
 ; GFX9-NEXT:    v_cvt_f32_f16_sdwa v10, |v3| dst_sel:DWORD dst_unused:UNUSED_PAD src0_sel:WORD_1
 ; GFX9-NEXT:    ; implicit-def: $vgpr9
-; GFX9-NEXT:    v_cmp_gt_f32_e64 s[6:7], v11, v10
-; GFX9-NEXT:    s_xor_b64 s[4:5], s[6:7], exec
+; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v11, v10
+; GFX9-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; GFX9-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB10_23
 ; GFX9-NEXT:  .LBB10_22: ; %frem.else
 ; GFX9-NEXT:    v_and_b32_e32 v9, 0x8000, v8
-; GFX9-NEXT:    v_cmp_eq_f32_e32 vcc, v11, v10
-; GFX9-NEXT:    v_cndmask_b32_e32 v9, v8, v9, vcc
+; GFX9-NEXT:    v_cmp_eq_f32_e64 s[4:5], v11, v10
+; GFX9-NEXT:    v_cndmask_b32_e64 v9, v8, v9, s[4:5]
 ; GFX9-NEXT:  .LBB10_23:
-; GFX9-NEXT:    s_or_b64 exec, exec, s[6:7]
-; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[6:7]
-; GFX9-NEXT:    s_mov_b64 exec, s[6:7]
+; GFX9-NEXT:    s_or_b64 exec, exec, vcc
+; GFX9-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX9-NEXT:    s_mov_b64 exec, vcc
 ; GFX9-NEXT:    ; divergent control-flow edge
 ; GFX9-NEXT:    s_cbranch_execz .LBB10_28
 ; GFX9-NEXT:  .LBB10_24: ; %frem.compute
@@ -8051,19 +8051,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v6, |v0|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v5, |v2|
 ; GFX10-NEXT:    ; implicit-def: $vgpr4
-; GFX10-NEXT:    v_cmp_gt_f32_e64 s5, v6, v5
-; GFX10-NEXT:    s_xor_b32 s4, s5, exec_lo
+; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v6, v5
+; GFX10-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; GFX10-NEXT:    s_mov_b32 exec_lo, s4
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB10_2
 ; GFX10-NEXT:  .LBB10_1: ; %frem.else86
 ; GFX10-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; GFX10-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v6, v5
-; GFX10-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc_lo
+; GFX10-NEXT:    v_cmp_eq_f32_e64 s4, v6, v5
+; GFX10-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s4
 ; GFX10-NEXT:  .LBB10_2:
-; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, s5
-; GFX10-NEXT:    s_xor_b32 s4, exec_lo, s5
-; GFX10-NEXT:    s_mov_b32 exec_lo, s5
+; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
+; GFX10-NEXT:    s_xor_b32 s4, exec_lo, vcc_lo
+; GFX10-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB10_7
 ; GFX10-NEXT:  .LBB10_3: ; %frem.compute85
@@ -8132,19 +8132,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX10-NEXT:    v_cvt_f32_f16_sdwa v7, |v2| dst_sel:DWORD dst_unused:UNUSED_PAD src0_sel:WORD_1
 ; GFX10-NEXT:    ; implicit-def: $vgpr6
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v8, |v5|
-; GFX10-NEXT:    v_cmp_gt_f32_e64 s5, v8, v7
-; GFX10-NEXT:    s_xor_b32 s4, s5, exec_lo
+; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v8, v7
+; GFX10-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; GFX10-NEXT:    s_mov_b32 exec_lo, s4
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB10_9
 ; GFX10-NEXT:  .LBB10_8: ; %frem.else53
 ; GFX10-NEXT:    v_and_b32_e32 v6, 0x8000, v5
-; GFX10-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v8, v7
-; GFX10-NEXT:    v_cndmask_b32_e32 v6, v5, v6, vcc_lo
+; GFX10-NEXT:    v_cmp_eq_f32_e64 s4, v8, v7
+; GFX10-NEXT:    v_cndmask_b32_e64 v6, v5, v6, s4
 ; GFX10-NEXT:  .LBB10_9:
-; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, s5
-; GFX10-NEXT:    s_xor_b32 s4, exec_lo, s5
-; GFX10-NEXT:    s_mov_b32 exec_lo, s5
+; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
+; GFX10-NEXT:    s_xor_b32 s4, exec_lo, vcc_lo
+; GFX10-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB10_14
 ; GFX10-NEXT:  .LBB10_10: ; %frem.compute52
@@ -8212,19 +8212,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v9, |v1|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v8, |v3|
 ; GFX10-NEXT:    ; implicit-def: $vgpr7
-; GFX10-NEXT:    v_cmp_gt_f32_e64 s5, v9, v8
-; GFX10-NEXT:    s_xor_b32 s4, s5, exec_lo
+; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v9, v8
+; GFX10-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; GFX10-NEXT:    s_mov_b32 exec_lo, s4
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB10_16
 ; GFX10-NEXT:  .LBB10_15: ; %frem.else20
 ; GFX10-NEXT:    v_and_b32_e32 v7, 0x8000, v1
-; GFX10-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v9, v8
-; GFX10-NEXT:    v_cndmask_b32_e32 v7, v1, v7, vcc_lo
+; GFX10-NEXT:    v_cmp_eq_f32_e64 s4, v9, v8
+; GFX10-NEXT:    v_cndmask_b32_e64 v7, v1, v7, s4
 ; GFX10-NEXT:  .LBB10_16:
-; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, s5
-; GFX10-NEXT:    s_xor_b32 s4, exec_lo, s5
-; GFX10-NEXT:    s_mov_b32 exec_lo, s5
+; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
+; GFX10-NEXT:    s_xor_b32 s4, exec_lo, vcc_lo
+; GFX10-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB10_21
 ; GFX10-NEXT:  .LBB10_17: ; %frem.compute19
@@ -8293,19 +8293,19 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX10-NEXT:    v_cvt_f32_f16_sdwa v10, |v3| dst_sel:DWORD dst_unused:UNUSED_PAD src0_sel:WORD_1
 ; GFX10-NEXT:    ; implicit-def: $vgpr9
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v11, |v8|
-; GFX10-NEXT:    v_cmp_gt_f32_e64 s5, v11, v10
-; GFX10-NEXT:    s_xor_b32 s4, s5, exec_lo
+; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v11, v10
+; GFX10-NEXT:    s_xor_b32 s4, vcc_lo, exec_lo
 ; GFX10-NEXT:    s_mov_b32 exec_lo, s4
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB10_23
 ; GFX10-NEXT:  .LBB10_22: ; %frem.else
 ; GFX10-NEXT:    v_and_b32_e32 v9, 0x8000, v8
-; GFX10-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v11, v10
-; GFX10-NEXT:    v_cndmask_b32_e32 v9, v8, v9, vcc_lo
+; GFX10-NEXT:    v_cmp_eq_f32_e64 s4, v11, v10
+; GFX10-NEXT:    v_cndmask_b32_e64 v9, v8, v9, s4
 ; GFX10-NEXT:  .LBB10_23:
-; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, s5
-; GFX10-NEXT:    s_xor_b32 s4, exec_lo, s5
-; GFX10-NEXT:    s_mov_b32 exec_lo, s5
+; GFX10-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
+; GFX10-NEXT:    s_xor_b32 s4, exec_lo, vcc_lo
+; GFX10-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX10-NEXT:    ; divergent control-flow edge
 ; GFX10-NEXT:    s_cbranch_execz .LBB10_28
 ; GFX10-NEXT:  .LBB10_24: ; %frem.compute
@@ -8398,21 +8398,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v5, |v2.l|
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr4_lo16
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v6, v5
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v6, v5
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB10_2
 ; GFX11-TRUE16-NEXT:  .LBB10_1: ; %frem.else86
 ; GFX11-TRUE16-NEXT:    v_and_b16 v4.l, 0x8000, v0.l
-; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v6, v5
+; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v6, v5
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.l, v4.l, vcc_lo
+; GFX11-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.l, v4.l, s0
 ; GFX11-TRUE16-NEXT:  .LBB10_2:
-; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB10_7
 ; GFX11-TRUE16-NEXT:  .LBB10_3: ; %frem.compute85
@@ -8500,21 +8500,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v6, |v2.h|
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr5_lo16
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v7, v6
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v7, v6
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB10_9
 ; GFX11-TRUE16-NEXT:  .LBB10_8: ; %frem.else53
 ; GFX11-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v0.h
-; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v7, v6
+; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v7, v6
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-TRUE16-NEXT:    v_cndmask_b16 v5.l, v0.h, v4.h, vcc_lo
+; GFX11-TRUE16-NEXT:    v_cndmask_b16 v5.l, v0.h, v4.h, s0
 ; GFX11-TRUE16-NEXT:  .LBB10_9:
-; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB10_14
 ; GFX11-TRUE16-NEXT:  .LBB10_10: ; %frem.compute52
@@ -8603,21 +8603,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v7, |v3.l|
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr6_lo16
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v8, v7
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v8, v7
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB10_16
 ; GFX11-TRUE16-NEXT:  .LBB10_15: ; %frem.else20
 ; GFX11-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v1.l
-; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v8, v7
+; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v8, v7
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-TRUE16-NEXT:    v_cndmask_b16 v6.l, v1.l, v4.h, vcc_lo
+; GFX11-TRUE16-NEXT:    v_cndmask_b16 v6.l, v1.l, v4.h, s0
 ; GFX11-TRUE16-NEXT:  .LBB10_16:
-; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB10_21
 ; GFX11-TRUE16-NEXT:  .LBB10_17: ; %frem.compute19
@@ -8705,21 +8705,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v8, |v3.h|
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr7_lo16
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v9, v8
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v9, v8
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB10_23
 ; GFX11-TRUE16-NEXT:  .LBB10_22: ; %frem.else
 ; GFX11-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v1.h
-; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v9, v8
+; GFX11-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v9, v8
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-TRUE16-NEXT:    v_cndmask_b16 v7.l, v1.h, v4.h, vcc_lo
+; GFX11-TRUE16-NEXT:    v_cndmask_b16 v7.l, v1.h, v4.h, s0
 ; GFX11-TRUE16-NEXT:  .LBB10_23:
-; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX11-TRUE16-NEXT:    s_cbranch_execz .LBB10_28
 ; GFX11-TRUE16-NEXT:  .LBB10_24: ; %frem.compute
@@ -8830,21 +8830,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v5, |v2|
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr4
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v6, v5
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v6, v5
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB10_2
 ; GFX11-FAKE16-NEXT:  .LBB10_1: ; %frem.else86
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v6, v5
+; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v6, v5
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-FAKE16-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc_lo
+; GFX11-FAKE16-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s0
 ; GFX11-FAKE16-NEXT:  .LBB10_2:
-; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB10_7
 ; GFX11-FAKE16-NEXT:  .LBB10_3: ; %frem.compute85
@@ -8935,21 +8935,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v9, |v5|
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v8, |v6|
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v9, v8
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v9, v8
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB10_9
 ; GFX11-FAKE16-NEXT:  .LBB10_8: ; %frem.else53
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v7, 0x8000, v5
-; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v9, v8
+; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v9, v8
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-FAKE16-NEXT:    v_cndmask_b32_e32 v7, v5, v7, vcc_lo
+; GFX11-FAKE16-NEXT:    v_cndmask_b32_e64 v7, v5, v7, s0
 ; GFX11-FAKE16-NEXT:  .LBB10_9:
-; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB10_14
 ; GFX11-FAKE16-NEXT:  .LBB10_10: ; %frem.compute52
@@ -9037,21 +9037,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v9, |v3|
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr8
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v10, v9
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v10, v9
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB10_16
 ; GFX11-FAKE16-NEXT:  .LBB10_15: ; %frem.else20
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v8, 0x8000, v1
-; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v10, v9
+; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v10, v9
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-FAKE16-NEXT:    v_cndmask_b32_e32 v8, v1, v8, vcc_lo
+; GFX11-FAKE16-NEXT:    v_cndmask_b32_e64 v8, v1, v8, s0
 ; GFX11-FAKE16-NEXT:  .LBB10_16:
-; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB10_21
 ; GFX11-FAKE16-NEXT:  .LBB10_17: ; %frem.compute19
@@ -9142,21 +9142,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v13, |v9|
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v12, |v10|
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v13, v12
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v13, v12
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB10_23
 ; GFX11-FAKE16-NEXT:  .LBB10_22: ; %frem.else
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v11, 0x8000, v9
-; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v13, v12
+; GFX11-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v13, v12
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX11-FAKE16-NEXT:    v_cndmask_b32_e32 v11, v9, v11, vcc_lo
+; GFX11-FAKE16-NEXT:    v_cndmask_b32_e64 v11, v9, v11, s0
 ; GFX11-FAKE16-NEXT:  .LBB10_23:
-; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX11-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX11-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX11-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX11-FAKE16-NEXT:    s_cbranch_execz .LBB10_28
 ; GFX11-FAKE16-NEXT:  .LBB10_24: ; %frem.compute
@@ -9268,21 +9268,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1150-TRUE16-NEXT:    v_cvt_f32_f16_e64 v5, |v2.l|
 ; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr4_lo16
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v6, v5
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v6, v5
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB10_2
 ; GFX1150-TRUE16-NEXT:  .LBB10_1: ; %frem.else86
 ; GFX1150-TRUE16-NEXT:    v_and_b16 v4.l, 0x8000, v0.l
-; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v6, v5
+; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v6, v5
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.l, v4.l, vcc_lo
+; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.l, v4.l, s0
 ; GFX1150-TRUE16-NEXT:  .LBB10_2:
-; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB10_7
 ; GFX1150-TRUE16-NEXT:  .LBB10_3: ; %frem.compute85
@@ -9369,21 +9369,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1150-TRUE16-NEXT:    v_cvt_f32_f16_e64 v6, |v2.h|
 ; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr5_lo16
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v7, v6
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v7, v6
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB10_9
 ; GFX1150-TRUE16-NEXT:  .LBB10_8: ; %frem.else53
 ; GFX1150-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v0.h
-; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v7, v6
+; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v7, v6
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v5.l, v0.h, v4.h, vcc_lo
+; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v5.l, v0.h, v4.h, s0
 ; GFX1150-TRUE16-NEXT:  .LBB10_9:
-; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB10_14
 ; GFX1150-TRUE16-NEXT:  .LBB10_10: ; %frem.compute52
@@ -9471,21 +9471,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1150-TRUE16-NEXT:    v_cvt_f32_f16_e64 v7, |v3.l|
 ; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr6_lo16
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v8, v7
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v8, v7
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB10_16
 ; GFX1150-TRUE16-NEXT:  .LBB10_15: ; %frem.else20
 ; GFX1150-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v1.l
-; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v8, v7
+; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v8, v7
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v6.l, v1.l, v4.h, vcc_lo
+; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v6.l, v1.l, v4.h, s0
 ; GFX1150-TRUE16-NEXT:  .LBB10_16:
-; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB10_21
 ; GFX1150-TRUE16-NEXT:  .LBB10_17: ; %frem.compute19
@@ -9572,21 +9572,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1150-TRUE16-NEXT:    v_cvt_f32_f16_e64 v8, |v3.h|
 ; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr7_lo16
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v9, v8
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v9, v8
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB10_23
 ; GFX1150-TRUE16-NEXT:  .LBB10_22: ; %frem.else
 ; GFX1150-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v1.h
-; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v9, v8
+; GFX1150-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v9, v8
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v7.l, v1.h, v4.h, vcc_lo
+; GFX1150-TRUE16-NEXT:    v_cndmask_b16 v7.l, v1.h, v4.h, s0
 ; GFX1150-TRUE16-NEXT:  .LBB10_23:
-; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-TRUE16-NEXT:    s_cbranch_execz .LBB10_28
 ; GFX1150-TRUE16-NEXT:  .LBB10_24: ; %frem.compute
@@ -9696,21 +9696,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1150-FAKE16-NEXT:    v_cvt_f32_f16_e64 v5, |v2|
 ; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr4
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v6, v5
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v6, v5
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB10_2
 ; GFX1150-FAKE16-NEXT:  .LBB10_1: ; %frem.else86
 ; GFX1150-FAKE16-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v6, v5
+; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v6, v5
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc_lo
+; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s0
 ; GFX1150-FAKE16-NEXT:  .LBB10_2:
-; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB10_7
 ; GFX1150-FAKE16-NEXT:  .LBB10_3: ; %frem.compute85
@@ -9800,21 +9800,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1150-FAKE16-NEXT:    v_cvt_f32_f16_e64 v9, |v5|
 ; GFX1150-FAKE16-NEXT:    v_cvt_f32_f16_e64 v8, |v6|
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v9, v8
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v9, v8
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB10_9
 ; GFX1150-FAKE16-NEXT:  .LBB10_8: ; %frem.else53
 ; GFX1150-FAKE16-NEXT:    v_and_b32_e32 v7, 0x8000, v5
-; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v9, v8
+; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v9, v8
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e32 v7, v5, v7, vcc_lo
+; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e64 v7, v5, v7, s0
 ; GFX1150-FAKE16-NEXT:  .LBB10_9:
-; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB10_14
 ; GFX1150-FAKE16-NEXT:  .LBB10_10: ; %frem.compute52
@@ -9901,21 +9901,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1150-FAKE16-NEXT:    v_cvt_f32_f16_e64 v9, |v3|
 ; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr8
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v10, v9
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v10, v9
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB10_16
 ; GFX1150-FAKE16-NEXT:  .LBB10_15: ; %frem.else20
 ; GFX1150-FAKE16-NEXT:    v_and_b32_e32 v8, 0x8000, v1
-; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v10, v9
+; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v10, v9
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e32 v8, v1, v8, vcc_lo
+; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e64 v8, v1, v8, s0
 ; GFX1150-FAKE16-NEXT:  .LBB10_16:
-; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB10_21
 ; GFX1150-FAKE16-NEXT:  .LBB10_17: ; %frem.compute19
@@ -10005,21 +10005,21 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1150-FAKE16-NEXT:    v_cvt_f32_f16_e64 v13, |v9|
 ; GFX1150-FAKE16-NEXT:    v_cvt_f32_f16_e64 v12, |v10|
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v13, v12
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1150-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v13, v12
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB10_23
 ; GFX1150-FAKE16-NEXT:  .LBB10_22: ; %frem.else
 ; GFX1150-FAKE16-NEXT:    v_and_b32_e32 v11, 0x8000, v9
-; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v13, v12
+; GFX1150-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v13, v12
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e32 v11, v9, v11, vcc_lo
+; GFX1150-FAKE16-NEXT:    v_cndmask_b32_e64 v11, v9, v11, s0
 ; GFX1150-FAKE16-NEXT:  .LBB10_23:
-; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1150-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1150-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1150-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1150-FAKE16-NEXT:    s_cbranch_execz .LBB10_28
 ; GFX1150-FAKE16-NEXT:  .LBB10_24: ; %frem.compute
@@ -10134,23 +10134,23 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1200-TRUE16-NEXT:    v_cvt_f32_f16_e64 v5, |v2.l|
 ; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr4_lo16
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v6, v5
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v6, v5
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB10_2
 ; GFX1200-TRUE16-NEXT:  .LBB10_1: ; %frem.else86
 ; GFX1200-TRUE16-NEXT:    v_and_b16 v4.l, 0x8000, v0.l
-; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v6, v5
-; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v6, v5
+; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.l, v4.l, vcc_lo
+; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v4.l, v0.l, v4.l, s0
 ; GFX1200-TRUE16-NEXT:  .LBB10_2:
-; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB10_7
 ; GFX1200-TRUE16-NEXT:  .LBB10_3: ; %frem.compute85
@@ -10240,23 +10240,23 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1200-TRUE16-NEXT:    v_cvt_f32_f16_e64 v6, |v2.h|
 ; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr5_lo16
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v7, v6
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v7, v6
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB10_9
 ; GFX1200-TRUE16-NEXT:  .LBB10_8: ; %frem.else53
 ; GFX1200-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v0.h
-; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v7, v6
-; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v7, v6
+; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v5.l, v0.h, v4.h, vcc_lo
+; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v5.l, v0.h, v4.h, s0
 ; GFX1200-TRUE16-NEXT:  .LBB10_9:
-; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB10_14
 ; GFX1200-TRUE16-NEXT:  .LBB10_10: ; %frem.compute52
@@ -10347,23 +10347,23 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1200-TRUE16-NEXT:    v_cvt_f32_f16_e64 v7, |v3.l|
 ; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr6_lo16
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v8, v7
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v8, v7
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB10_16
 ; GFX1200-TRUE16-NEXT:  .LBB10_15: ; %frem.else20
 ; GFX1200-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v1.l
-; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v8, v7
-; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v8, v7
+; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v6.l, v1.l, v4.h, vcc_lo
+; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v6.l, v1.l, v4.h, s0
 ; GFX1200-TRUE16-NEXT:  .LBB10_16:
-; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB10_21
 ; GFX1200-TRUE16-NEXT:  .LBB10_17: ; %frem.compute19
@@ -10453,23 +10453,23 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1200-TRUE16-NEXT:    v_cvt_f32_f16_e64 v8, |v3.h|
 ; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr7_lo16
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e64 s1, v9, v8
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v9, v8
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB10_23
 ; GFX1200-TRUE16-NEXT:  .LBB10_22: ; %frem.else
 ; GFX1200-TRUE16-NEXT:    v_and_b16 v4.h, 0x8000, v1.h
-; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v9, v8
-; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-TRUE16-NEXT:    v_cmp_eq_f32_e64 s0, v9, v8
+; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v7.l, v1.h, v4.h, vcc_lo
+; GFX1200-TRUE16-NEXT:    v_cndmask_b16 v7.l, v1.h, v4.h, s0
 ; GFX1200-TRUE16-NEXT:  .LBB10_23:
-; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-TRUE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-TRUE16-NEXT:    s_cbranch_execz .LBB10_28
 ; GFX1200-TRUE16-NEXT:  .LBB10_24: ; %frem.compute
@@ -10589,23 +10589,23 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1200-FAKE16-NEXT:    v_cvt_f32_f16_e64 v5, |v2|
 ; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr4
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v6, v5
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v6, v5
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB10_2
 ; GFX1200-FAKE16-NEXT:  .LBB10_1: ; %frem.else86
 ; GFX1200-FAKE16-NEXT:    v_and_b32_e32 v4, 0x8000, v0
-; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v6, v5
-; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v6, v5
+; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e32 v4, v0, v4, vcc_lo
+; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e64 v4, v0, v4, s0
 ; GFX1200-FAKE16-NEXT:  .LBB10_2:
-; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB10_7
 ; GFX1200-FAKE16-NEXT:  .LBB10_3: ; %frem.compute85
@@ -10698,23 +10698,23 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1200-FAKE16-NEXT:    v_cvt_f32_f16_e64 v9, |v5|
 ; GFX1200-FAKE16-NEXT:    v_cvt_f32_f16_e64 v8, |v6|
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v9, v8
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v9, v8
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB10_9
 ; GFX1200-FAKE16-NEXT:  .LBB10_8: ; %frem.else53
 ; GFX1200-FAKE16-NEXT:    v_and_b32_e32 v7, 0x8000, v5
-; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v9, v8
-; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v9, v8
+; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e32 v7, v5, v7, vcc_lo
+; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e64 v7, v5, v7, s0
 ; GFX1200-FAKE16-NEXT:  .LBB10_9:
-; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB10_14
 ; GFX1200-FAKE16-NEXT:  .LBB10_10: ; %frem.compute52
@@ -10804,23 +10804,23 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1200-FAKE16-NEXT:    v_cvt_f32_f16_e64 v9, |v3|
 ; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr8
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v10, v9
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v10, v9
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB10_16
 ; GFX1200-FAKE16-NEXT:  .LBB10_15: ; %frem.else20
 ; GFX1200-FAKE16-NEXT:    v_and_b32_e32 v8, 0x8000, v1
-; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v10, v9
-; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v10, v9
+; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e32 v8, v1, v8, vcc_lo
+; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e64 v8, v1, v8, s0
 ; GFX1200-FAKE16-NEXT:  .LBB10_16:
-; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB10_21
 ; GFX1200-FAKE16-NEXT:  .LBB10_17: ; %frem.compute19
@@ -10913,23 +10913,23 @@ define <4 x half> @frem_v4f16(<4 x half> %in1, <4 x half> %in2) #0 {
 ; GFX1200-FAKE16-NEXT:    v_cvt_f32_f16_e64 v13, |v9|
 ; GFX1200-FAKE16-NEXT:    v_cvt_f32_f16_e64 v12, |v10|
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e64 s1, v13, v12
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, s1, exec_lo
+; GFX1200-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v13, v12
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, vcc_lo, exec_lo
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s0
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB10_23
 ; GFX1200-FAKE16-NEXT:  .LBB10_22: ; %frem.else
 ; GFX1200-FAKE16-NEXT:    v_and_b32_e32 v11, 0x8000, v9
-; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e32 vcc_lo, v13, v12
-; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
+; GFX1200-FAKE16-NEXT:    v_cmp_eq_f32_e64 s0, v13, v12
+; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e32 v11, v9, v11, vcc_lo
+; GFX1200-FAKE16-NEXT:    v_cndmask_b32_e64 v11, v9, v11, s0
 ; GFX1200-FAKE16-NEXT:  .LBB10_23:
-; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, s1
-; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
+; GFX1200-FAKE16-NEXT:    s_xor_b32 s0, exec_lo, vcc_lo
+; GFX1200-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; GFX1200-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX1200-FAKE16-NEXT:    s_cbranch_execz .LBB10_28
 ; GFX1200-FAKE16-NEXT:  .LBB10_24: ; %frem.compute
