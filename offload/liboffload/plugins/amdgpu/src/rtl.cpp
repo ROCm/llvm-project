@@ -3366,8 +3366,8 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
                                "failed to find `lld` on the PATH.");
 
     std::string LLDPath = ErrorOrPath.get();
-    INFO(OMP_INFOTYPE_PLUGIN_KERNEL, getDeviceId(),
-         "Using `%s` to link JITed amdgcn output.", LLDPath.c_str());
+    INFO(OMP_INFOTYPE_PLUGIN_KERNEL, getDeviceId())
+        << "Using `" << LLDPath << "` to link JITed amdgcn output.";
 
     std::string MCPU = "-plugin-opt=mcpu=" + getComputeUnitKind();
     StringRef Args[] = {LLDPath,
@@ -4509,20 +4509,20 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     // The following IsXnackEnable variables comes from compiler flags so it
     // might be true even when we run with HSA_XNACK=0.
     if (IsXnackEnabled)
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId(), "XNACK is enabled.\n");
+      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId()) << "XNACK is enabled.";
     else
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId(), "XNACK is disabled.\n");
+      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId()) << "XNACK is disabled.";
     if (isUnifiedSharedMemory)
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId(),
-           "Application configured to run in zero-copy using "
-           "unified_shared_memory.\n");
+      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId())
+          << "Application configured to run in zero-copy using "
+             "unified_shared_memory.";
     else if (isAutoZeroCopy)
-      INFO(
-          OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId(),
-          "Application configured to run in zero-copy using auto zero-copy.\n");
+      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId())
+          << "Application configured to run in zero-copy using auto "
+             "zero-copy.";
     if (isEagerMaps)
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId(),
-           "Requested pre-faulting of GPU page tables.\n");
+      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId())
+          << "Requested pre-faulting of GPU page tables.";
 
     // Sanity checks: selecting unified_shared_memory with XNACK-Disabled
     // triggers a warning that can be turned into a fatal error using an
@@ -5902,7 +5902,7 @@ Error AMDGPUKernelTy::printLaunchInfoDetails(
                                NumBlocks);
 
   // Only do all this when the output is requested
-  if (!(getInfoLevel() & OMP_INFOTYPE_PLUGIN_KERNEL))
+  if (!INFO_VERBOSITY(OMP_INFOTYPE_PLUGIN_KERNEL))
     return Plugin::success();
 
   // General Info
@@ -5930,13 +5930,16 @@ Error AMDGPUKernelTy::printLaunchInfoDetails(
   // LDS Usage: Amount of bytes used in LDS storage
   // S/VGPR Count: the number of S/V GPRs occupied by the kernel
   // S/VGPR Spill Count: how many S/VGPRs are spilled by the kernel
-  INFO(OMP_INFOTYPE_PLUGIN_KERNEL, GenericDevice.getDeviceId(),
-       "#Args: %d Teams x Thrds: %4ux%4u (MaxFlatWorkGroupSize: %u) LDS "
-       "Usage: %uB Scratch: %uB #SGPRs/VGPRs: %u/%u #SGPR/VGPR Spills: %u/%u\n",
-       ArgNum, NumGroups[0] * NumGroups[1] * NumGroups[2],
-       ThreadsPerGroup[0] * ThreadsPerGroup[1] * ThreadsPerGroup[2],
-       MaxFlatWorkgroupSize, GroupSegmentSize, getPrivateSize(), SGPRCount,
-       VGPRCount, SGPRSpillCount, VGPRSpillCount);
+  INFO(OMP_INFOTYPE_PLUGIN_KERNEL, GenericDevice.getDeviceId())
+      << "#Args: " << ArgNum << " Teams x Thrds: "
+      << format_decimal(NumGroups[0] * NumGroups[1] * NumGroups[2], 4) << "x"
+      << format_decimal(
+             ThreadsPerGroup[0] * ThreadsPerGroup[1] * ThreadsPerGroup[2], 4)
+      << " (MaxFlatWorkGroupSize: " << MaxFlatWorkgroupSize
+      << ") LDS Usage: " << GroupSegmentSize
+      << "B Scratch: " << getPrivateSize() << "B #SGPRs/VGPRs: " << SGPRCount
+      << "/" << VGPRCount << " #SGPR/VGPR Spills: " << SGPRSpillCount << "/"
+      << VGPRSpillCount;
 
   return Plugin::success();
 }
