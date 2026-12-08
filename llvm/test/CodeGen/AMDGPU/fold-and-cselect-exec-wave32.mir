@@ -13,8 +13,9 @@ body: |
     ; CHECK-NEXT: {{  $}}
     ; CHECK-NEXT: [[V_CMP_LT_I32_e64_:%[0-9]+]]:sreg_32_xm0_xexec = V_CMP_LT_I32_e64 $vgpr0, $vgpr1, implicit $exec
     ; CHECK-NEXT: S_CMP_LG_U32 $sgpr0, 0, implicit-def $scc
-    ; CHECK-NEXT: [[S_CSELECT_B32_:%[0-9]+]]:sreg_32_xm0_xexec = S_CSELECT_B32 [[V_CMP_LT_I32_e64_]], 0, implicit $scc
-    ; CHECK-NEXT: $vcc_lo = COPY [[S_CSELECT_B32_]]
+    ; CHECK-NEXT: [[S_CSELECT_B32_:%[0-9]+]]:sreg_32_xm0_xexec = S_CSELECT_B32 $exec_lo, 0, implicit $scc
+    ; CHECK-NEXT: [[S_AND_B32_:%[0-9]+]]:sreg_32_xm0_xexec = S_AND_B32 [[S_CSELECT_B32_]], [[V_CMP_LT_I32_e64_]], implicit-def dead $scc
+    ; CHECK-NEXT: $vcc_lo = COPY [[S_AND_B32_]]
     ; CHECK-NEXT: S_ENDPGM 0, implicit $vcc_lo
     %0:sreg_32_xm0_xexec = V_CMP_LT_I32_e64 $vgpr0, $vgpr1, implicit $exec
     S_CMP_LG_U32 $sgpr0, 0, implicit-def $scc
@@ -34,8 +35,9 @@ body: |
     ; CHECK-NEXT: {{  $}}
     ; CHECK-NEXT: S_CMP_LG_U32 $sgpr0, 0, implicit-def $scc
     ; CHECK-NEXT: [[COPY:%[0-9]+]]:sreg_32_xm0_xexec = COPY $sgpr1
-    ; CHECK-NEXT: [[S_CSELECT_B32_:%[0-9]+]]:sreg_32_xm0_xexec = S_CSELECT_B32 [[COPY]], 0, implicit $scc
-    ; CHECK-NEXT: $vcc_lo = COPY [[S_CSELECT_B32_]]
+    ; CHECK-NEXT: [[S_CSELECT_B32_:%[0-9]+]]:sreg_32_xm0_xexec = S_CSELECT_B32 -1, 0, implicit $scc
+    ; CHECK-NEXT: [[S_AND_B32_:%[0-9]+]]:sreg_32_xm0_xexec = S_AND_B32 [[S_CSELECT_B32_]], [[COPY]], implicit-def dead $scc
+    ; CHECK-NEXT: $vcc_lo = COPY [[S_AND_B32_]]
     ; CHECK-NEXT: S_ENDPGM 0, implicit $vcc_lo
     S_CMP_LG_U32 $sgpr0, 0, implicit-def $scc
     %0:sreg_32_xm0_xexec = COPY $sgpr1
