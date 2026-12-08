@@ -1,4 +1,3 @@
-// XFAIL: *
 // Upstream test (#248103) omits the sanitize_* lowering_options fields that #239184 made
 // mandatory; fails identically with upstream sources. Drop once upstream fixes it.
 // RUN: cir-opt %s --cir-to-llvm -split-input-file | FileCheck %s
