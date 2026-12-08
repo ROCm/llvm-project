@@ -370,11 +370,11 @@ define amdgpu_kernel void @test_loop_with_if(ptr addrspace(1) %arg) #0 {
 ; GFX1032-NEXT:    ; in Loop: Header=BB10_2 Depth=1
 ; GFX1032-NEXT:    s_waitcnt_depctr depctr_vm_vsrc(0)
 ; GFX1032-NEXT:    s_or_b32 exec_lo, exec_lo, s4
-; GFX1032-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 0xff, v4
+; GFX1032-NEXT:    v_cmp_gt_i32_e64 s4, 0xff, v4
 ; GFX1032-NEXT:    v_add_nc_u32_e32 v1, 1, v4
-; GFX1032-NEXT:    s_xor_b32 s4, exec_lo, vcc_lo
-; GFX1032-NEXT:    s_or_b32 s2, s2, s4
-; GFX1032-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1032-NEXT:    s_xor_b32 s5, exec_lo, s4
+; GFX1032-NEXT:    s_or_b32 s2, s2, s5
+; GFX1032-NEXT:    s_mov_b32 exec_lo, s4
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execz .LBB10_8
 ; GFX1032-NEXT:  .LBB10_2: ; %bb2
@@ -382,7 +382,7 @@ define amdgpu_kernel void @test_loop_with_if(ptr addrspace(1) %arg) #0 {
 ; GFX1032-NEXT:    v_cmp_ge_i32_e64 s4, v1, v0
 ; GFX1032-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1032-NEXT:    s_xor_b32 s6, s4, exec_lo
-; GFX1032-NEXT:    s_xor_b32 s5, exec_lo, s6
+; GFX1032-NEXT:    s_mov_b32 s5, s4
 ; GFX1032-NEXT:    s_mov_b32 exec_lo, s6
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execz .LBB10_4
@@ -437,11 +437,11 @@ define amdgpu_kernel void @test_loop_with_if(ptr addrspace(1) %arg) #0 {
 ; GFX1064-NEXT:    ; in Loop: Header=BB10_2 Depth=1
 ; GFX1064-NEXT:    s_waitcnt_depctr depctr_vm_vsrc(0)
 ; GFX1064-NEXT:    s_or_b64 exec, exec, s[6:7]
-; GFX1064-NEXT:    v_cmp_gt_i32_e32 vcc, 0xff, v4
+; GFX1064-NEXT:    v_cmp_gt_i32_e64 s[6:7], 0xff, v4
 ; GFX1064-NEXT:    v_add_nc_u32_e32 v1, 1, v4
-; GFX1064-NEXT:    s_xor_b64 s[6:7], exec, vcc
-; GFX1064-NEXT:    s_or_b64 s[2:3], s[2:3], s[6:7]
-; GFX1064-NEXT:    s_mov_b64 exec, vcc
+; GFX1064-NEXT:    s_xor_b64 s[8:9], exec, s[6:7]
+; GFX1064-NEXT:    s_or_b64 s[2:3], s[2:3], s[8:9]
+; GFX1064-NEXT:    s_mov_b64 exec, s[6:7]
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execz .LBB10_8
 ; GFX1064-NEXT:  .LBB10_2: ; %bb2
@@ -449,7 +449,7 @@ define amdgpu_kernel void @test_loop_with_if(ptr addrspace(1) %arg) #0 {
 ; GFX1064-NEXT:    v_cmp_ge_i32_e64 s[6:7], v1, v0
 ; GFX1064-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1064-NEXT:    s_xor_b64 s[10:11], s[6:7], exec
-; GFX1064-NEXT:    s_xor_b64 s[8:9], exec, s[10:11]
+; GFX1064-NEXT:    s_mov_b64 s[8:9], s[6:7]
 ; GFX1064-NEXT:    s_mov_b64 exec, s[10:11]
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execz .LBB10_4
@@ -552,12 +552,12 @@ define amdgpu_kernel void @test_loop_with_if_else_break(ptr addrspace(1) %arg) #
 ; GFX1032-NEXT:    ; in Loop: Header=BB11_2 Depth=1
 ; GFX1032-NEXT:    s_add_i32 s3, s3, 1
 ; GFX1032-NEXT:    global_store_dword v2, v0, s[0:1]
-; GFX1032-NEXT:    v_cmp_lt_u32_e32 vcc_lo, s3, v1
+; GFX1032-NEXT:    v_cmp_lt_u32_e64 s4, s3, v1
 ; GFX1032-NEXT:    s_add_u32 s0, s0, 4
 ; GFX1032-NEXT:    s_addc_u32 s1, s1, 0
-; GFX1032-NEXT:    s_xor_b32 s4, exec_lo, vcc_lo
-; GFX1032-NEXT:    s_or_b32 s2, s2, s4
-; GFX1032-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1032-NEXT:    s_xor_b32 s5, exec_lo, s4
+; GFX1032-NEXT:    s_or_b32 s2, s2, s5
+; GFX1032-NEXT:    s_mov_b32 exec_lo, s4
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execnz .LBB11_2
 ; GFX1032-NEXT:  .LBB11_4: ; %.loopexit
@@ -586,12 +586,12 @@ define amdgpu_kernel void @test_loop_with_if_else_break(ptr addrspace(1) %arg) #
 ; GFX1064-NEXT:    ; in Loop: Header=BB11_2 Depth=1
 ; GFX1064-NEXT:    s_add_i32 s6, s6, 1
 ; GFX1064-NEXT:    global_store_dword v2, v0, s[2:3]
-; GFX1064-NEXT:    v_cmp_lt_u32_e32 vcc, s6, v1
+; GFX1064-NEXT:    v_cmp_lt_u32_e64 s[4:5], s6, v1
 ; GFX1064-NEXT:    s_add_u32 s2, s2, 4
 ; GFX1064-NEXT:    s_addc_u32 s3, s3, 0
-; GFX1064-NEXT:    s_xor_b64 s[4:5], exec, vcc
-; GFX1064-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
-; GFX1064-NEXT:    s_mov_b64 exec, vcc
+; GFX1064-NEXT:    s_xor_b64 s[8:9], exec, s[4:5]
+; GFX1064-NEXT:    s_or_b64 s[0:1], s[0:1], s[8:9]
+; GFX1064-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execnz .LBB11_2
 ; GFX1064-NEXT:  .LBB11_4: ; %.loopexit
@@ -1516,11 +1516,11 @@ define amdgpu_kernel void @test_invert_true_phi_cond_break_loop(i32 %arg) #0 {
 ; GFX1032-NEXT:    s_branch .LBB27_2
 ; GFX1032-NEXT:  .LBB27_1: ; %Flow
 ; GFX1032-NEXT:    ; in Loop: Header=BB27_2 Depth=1
-; GFX1032-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v2
+; GFX1032-NEXT:    v_cmp_ne_u32_e64 s2, 0, v2
 ; GFX1032-NEXT:    s_add_i32 s1, s1, 1
-; GFX1032-NEXT:    s_xor_b32 s2, exec_lo, vcc_lo
-; GFX1032-NEXT:    s_or_b32 s0, s0, s2
-; GFX1032-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1032-NEXT:    s_xor_b32 s3, exec_lo, s2
+; GFX1032-NEXT:    s_or_b32 s0, s0, s3
+; GFX1032-NEXT:    s_mov_b32 exec_lo, s2
 ; GFX1032-NEXT:    ; divergent control-flow edge
 ; GFX1032-NEXT:    s_cbranch_execz .LBB27_4
 ; GFX1032-NEXT:  .LBB27_2: ; %bb1
@@ -1554,11 +1554,11 @@ define amdgpu_kernel void @test_invert_true_phi_cond_break_loop(i32 %arg) #0 {
 ; GFX1064-NEXT:    s_branch .LBB27_2
 ; GFX1064-NEXT:  .LBB27_1: ; %Flow
 ; GFX1064-NEXT:    ; in Loop: Header=BB27_2 Depth=1
-; GFX1064-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v2
+; GFX1064-NEXT:    v_cmp_ne_u32_e64 s[4:5], 0, v2
 ; GFX1064-NEXT:    s_add_i32 s2, s2, 1
-; GFX1064-NEXT:    s_xor_b64 s[4:5], exec, vcc
-; GFX1064-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
-; GFX1064-NEXT:    s_mov_b64 exec, vcc
+; GFX1064-NEXT:    s_xor_b64 s[6:7], exec, s[4:5]
+; GFX1064-NEXT:    s_or_b64 s[0:1], s[0:1], s[6:7]
+; GFX1064-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX1064-NEXT:    ; divergent control-flow edge
 ; GFX1064-NEXT:    s_cbranch_execz .LBB27_4
 ; GFX1064-NEXT:  .LBB27_2: ; %bb1

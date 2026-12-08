@@ -243,10 +243,10 @@ define amdgpu_kernel void @uniform_conditional_min_long_forward_vcnd_branch(ptr 
 ; GCN-NEXT:  .LBB2_1: ; %bb2
 ; GCN-NEXT:    ;;#ASMSTART
 ; GCN-NEXT:    ; 32 bytes
-; GCN-NEXT:    v_nop
-; GCN-NEXT:    v_nop
-; GCN-NEXT:    v_nop
-; GCN-NEXT:    v_nop
+; GCN-NEXT:    v_nop_e64
+; GCN-NEXT:    v_nop_e64
+; GCN-NEXT:    v_nop_e64
+; GCN-NEXT:    v_nop_e64
 ; GCN-NEXT:    ;;#ASMEND
 ; GCN-NEXT:  .LBB2_2: ; %bb3
 ; GCN-NEXT:    s_load_dwordx2 s[4:5], s[4:5], 0x9
@@ -275,10 +275,10 @@ define amdgpu_kernel void @uniform_conditional_min_long_forward_vcnd_branch(ptr 
 ; GFX11-NEXT:  .LBB2_1: ; %bb2
 ; GFX11-NEXT:    ;;#ASMSTART
 ; GFX11-NEXT:    ; 32 bytes
-; GFX11-NEXT:    v_nop
-; GFX11-NEXT:    v_nop
-; GFX11-NEXT:    v_nop
-; GFX11-NEXT:    v_nop
+; GFX11-NEXT:    v_nop_e64
+; GFX11-NEXT:    v_nop_e64
+; GFX11-NEXT:    v_nop_e64
+; GFX11-NEXT:    v_nop_e64
 ; GFX11-NEXT:    ;;#ASMEND
 ; GFX11-NEXT:  .LBB2_2: ; %bb3
 ; GFX11-NEXT:    s_load_b64 s[2:3], s[4:5], 0x24
@@ -306,10 +306,10 @@ define amdgpu_kernel void @uniform_conditional_min_long_forward_vcnd_branch(ptr 
 ; GFX12-NEXT:  .LBB2_1: ; %bb2
 ; GFX12-NEXT:    ;;#ASMSTART
 ; GFX12-NEXT:    ; 32 bytes
-; GFX12-NEXT:    v_nop
-; GFX12-NEXT:    v_nop
-; GFX12-NEXT:    v_nop
-; GFX12-NEXT:    v_nop
+; GFX12-NEXT:    v_nop_e64
+; GFX12-NEXT:    v_nop_e64
+; GFX12-NEXT:    v_nop_e64
+; GFX12-NEXT:    v_nop_e64
 ; GFX12-NEXT:    ;;#ASMEND
 ; GFX12-NEXT:  .LBB2_2: ; %bb3
 ; GFX12-NEXT:    s_load_b64 s[2:3], s[4:5], 0x24
@@ -363,10 +363,10 @@ define amdgpu_kernel void @min_long_forward_vbranch(ptr addrspace(1) %arg) #0 {
 ; GCN-NEXT:  .LBB3_1: ; %bb2
 ; GCN-NEXT:    ;;#ASMSTART
 ; GCN-NEXT:    ; 32 bytes
-; GCN-NEXT:    v_nop
-; GCN-NEXT:    v_nop
-; GCN-NEXT:    v_nop
-; GCN-NEXT:    v_nop
+; GCN-NEXT:    v_nop_e64
+; GCN-NEXT:    v_nop_e64
+; GCN-NEXT:    v_nop_e64
+; GCN-NEXT:    v_nop_e64
 ; GCN-NEXT:    ;;#ASMEND
 ; GCN-NEXT:  .LBB3_2: ; %bb3
 ; GCN-NEXT:    s_or_b64 exec, exec, vcc
@@ -402,10 +402,10 @@ define amdgpu_kernel void @min_long_forward_vbranch(ptr addrspace(1) %arg) #0 {
 ; GFX11-NEXT:  .LBB3_1: ; %bb2
 ; GFX11-NEXT:    ;;#ASMSTART
 ; GFX11-NEXT:    ; 32 bytes
-; GFX11-NEXT:    v_nop
-; GFX11-NEXT:    v_nop
-; GFX11-NEXT:    v_nop
-; GFX11-NEXT:    v_nop
+; GFX11-NEXT:    v_nop_e64
+; GFX11-NEXT:    v_nop_e64
+; GFX11-NEXT:    v_nop_e64
+; GFX11-NEXT:    v_nop_e64
 ; GFX11-NEXT:    ;;#ASMEND
 ; GFX11-NEXT:  .LBB3_2: ; %bb3
 ; GFX11-NEXT:    s_or_b64 exec, exec, vcc
@@ -440,10 +440,10 @@ define amdgpu_kernel void @min_long_forward_vbranch(ptr addrspace(1) %arg) #0 {
 ; GFX12-NEXT:  .LBB3_1: ; %bb2
 ; GFX12-NEXT:    ;;#ASMSTART
 ; GFX12-NEXT:    ; 32 bytes
-; GFX12-NEXT:    v_nop
-; GFX12-NEXT:    v_nop
-; GFX12-NEXT:    v_nop
-; GFX12-NEXT:    v_nop
+; GFX12-NEXT:    v_nop_e64
+; GFX12-NEXT:    v_nop_e64
+; GFX12-NEXT:    v_nop_e64
+; GFX12-NEXT:    v_nop_e64
 ; GFX12-NEXT:    ;;#ASMEND
 ; GFX12-NEXT:  .LBB3_2: ; %bb3
 ; GFX12-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo

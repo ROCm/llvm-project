@@ -43,21 +43,23 @@ define amdgpu_kernel void @shared_sink(ptr addrspace(1) %out, i32 %guard_limit, 
 ; CHECK-NEXT:    ds_read_u16 v1, v2
 ; CHECK-NEXT:  .LBB0_3: ; %joinA
 ; CHECK-NEXT:    s_or_b64 exec, exec, s[2:3]
-; CHECK-NEXT:    v_cmp_gt_u32_e32 vcc, s4, v0
+; CHECK-NEXT:    v_cmp_gt_u32_e64 s[4:5], s4, v0
 ; CHECK-NEXT:    v_mov_b32_e32 v2, 0
-; CHECK-NEXT:    s_xor_b64 s[2:3], exec, vcc
-; CHECK-NEXT:    s_mov_b64 exec, vcc
+; CHECK-NEXT:    s_xor_b64 s[2:3], exec, s[4:5]
+; CHECK-NEXT:    s_mov_b64 exec, s[4:5]
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execnz .LBB0_6
 ; CHECK-NEXT:    s_branch .LBB0_7
 ; CHECK-NEXT:  .LBB0_4: ; %armB
+; CHECK-NEXT:    s_xor_b64 s[4:5], vcc, exec
 ; CHECK-NEXT:    v_mov_b32_e32 v1, 22
-; CHECK-NEXT:    s_xor_b64 s[0:1], vcc, exec
+; CHECK-NEXT:    s_mov_b64 s[0:1], s[4:5]
 ; CHECK-NEXT:    s_mov_b64 exec, vcc
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_6
 ; CHECK-NEXT:  .LBB0_5: ; %bodyB
 ; CHECK-NEXT:    ds_read_u16 v1, v2
+; CHECK-NEXT:    s_or_b64 s[4:5], s[4:5], exec
 ; CHECK-NEXT:  .LBB0_6: ; %sink
 ; CHECK-NEXT:    s_or_b64 exec, exec, s[0:1]
 ; CHECK-NEXT:    s_waitcnt lgkmcnt(0)

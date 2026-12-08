@@ -61,7 +61,7 @@ define bfloat @sitofp_i128_to_bf16(i128 %x) {
 ; SDAG-NEXT:  .LBB0_4: ; %LeafBlock
 ; SDAG-NEXT:    v_cmp_eq_u32_e64 s[4:5], 26, v8
 ; SDAG-NEXT:    s_xor_b64 s[6:7], s[4:5], exec
-; SDAG-NEXT:    s_or_b64 s[12:13], s[10:11], s[4:5]
+; SDAG-NEXT:    s_or_b64 s[12:13], s[12:13], s[4:5]
 ; SDAG-NEXT:    s_mov_b64 exec, s[6:7]
 ; SDAG-NEXT:    ; divergent control-flow edge
 ; SDAG-NEXT:    s_cbranch_execz .LBB0_6
@@ -210,7 +210,7 @@ define bfloat @sitofp_i128_to_bf16(i128 %x) {
 ; GISEL-NEXT:  .LBB0_4: ; %LeafBlock
 ; GISEL-NEXT:    v_cmp_eq_u32_e64 s[4:5], 26, v8
 ; GISEL-NEXT:    s_xor_b64 s[6:7], s[4:5], exec
-; GISEL-NEXT:    s_or_b64 s[12:13], s[10:11], s[4:5]
+; GISEL-NEXT:    s_or_b64 s[12:13], s[12:13], s[4:5]
 ; GISEL-NEXT:    s_mov_b64 exec, s[6:7]
 ; GISEL-NEXT:    ; divergent control-flow edge
 ; GISEL-NEXT:    s_cbranch_execz .LBB0_6
@@ -358,7 +358,7 @@ define bfloat @uitofp_i128_to_bf16(i128 %x) {
 ; SDAG-NEXT:    s_xor_b64 s[6:7], s[4:5], exec
 ; SDAG-NEXT:    v_mov_b32_e32 v5, v1
 ; SDAG-NEXT:    v_mov_b32_e32 v4, v0
-; SDAG-NEXT:    s_or_b64 s[12:13], s[10:11], s[4:5]
+; SDAG-NEXT:    s_or_b64 s[12:13], s[12:13], s[4:5]
 ; SDAG-NEXT:    s_mov_b64 exec, s[6:7]
 ; SDAG-NEXT:    ; divergent control-flow edge
 ; SDAG-NEXT:    s_cbranch_execz .LBB1_6
@@ -498,7 +498,7 @@ define bfloat @uitofp_i128_to_bf16(i128 %x) {
 ; GISEL-NEXT:    s_xor_b64 s[6:7], s[4:5], exec
 ; GISEL-NEXT:    v_mov_b32_e32 v5, v1
 ; GISEL-NEXT:    v_mov_b32_e32 v4, v0
-; GISEL-NEXT:    s_or_b64 s[12:13], s[10:11], s[4:5]
+; GISEL-NEXT:    s_or_b64 s[12:13], s[12:13], s[4:5]
 ; GISEL-NEXT:    v_mov_b32_e32 v7, v3
 ; GISEL-NEXT:    v_mov_b32_e32 v6, v2
 ; GISEL-NEXT:    s_mov_b64 exec, s[6:7]

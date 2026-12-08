@@ -13707,10 +13707,10 @@ define float @flat_atomic_fmax_f32_saddr_rtn(ptr inreg %ptr, float %data) {
 ; GFX950-GISEL-NEXT:    v_max_f32_e32 v4, v0, v1
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[4:5] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v5
-; GFX950-GISEL-NEXT:    s_xor_b64 s[2:3], exec, vcc
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[2:3]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[2:3], v0, v5
+; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, s[2:3]
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[2:3]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB118_1
 ; GFX950-GISEL-NEXT:  .LBB118_2: ; %atomicrmw.end
@@ -13771,11 +13771,11 @@ define void @flat_atomic_fmax_f32_saddr_nortn(ptr inreg %ptr, float %data) {
 ; GFX950-GISEL-NEXT:    v_max_f32_e32 v0, v0, v4
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[0:1] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v1
-; GFX950-GISEL-NEXT:    s_xor_b64 s[2:3], exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[2:3], v0, v1
+; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, s[2:3]
 ; GFX950-GISEL-NEXT:    v_mov_b32_e32 v1, v0
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[2:3]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[2:3]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB119_1
 ; GFX950-GISEL-NEXT:  .LBB119_2: ; %atomicrmw.end
@@ -13838,10 +13838,10 @@ define float @flat_atomic_fmin_f32_saddr_rtn(ptr inreg %ptr, float %data) {
 ; GFX950-GISEL-NEXT:    v_min_f32_e32 v4, v0, v1
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[4:5] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v5
-; GFX950-GISEL-NEXT:    s_xor_b64 s[2:3], exec, vcc
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[2:3]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[2:3], v0, v5
+; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, s[2:3]
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[2:3]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB120_1
 ; GFX950-GISEL-NEXT:  .LBB120_2: ; %atomicrmw.end
@@ -13902,11 +13902,11 @@ define void @flat_atomic_fmin_f32_saddr_nortn(ptr inreg %ptr, float %data) {
 ; GFX950-GISEL-NEXT:    v_min_f32_e32 v0, v0, v4
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[0:1] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v1
-; GFX950-GISEL-NEXT:    s_xor_b64 s[2:3], exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[2:3], v0, v1
+; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, s[2:3]
 ; GFX950-GISEL-NEXT:    v_mov_b32_e32 v1, v0
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[2:3]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[2:3]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB121_1
 ; GFX950-GISEL-NEXT:  .LBB121_2: ; %atomicrmw.end
@@ -14027,11 +14027,11 @@ define <2 x half> @flat_atomic_fmax_v2f16_saddr_rtn(ptr inreg %ptr, <2 x half> %
 ; GFX1250-GISEL-NEXT:    s_wait_xcnt 0x0
 ; GFX1250-GISEL-NEXT:    flat_atomic_cmpswap_b32 v1, v2, v[4:5], s[0:1] offset:40 th:TH_ATOMIC_RETURN
 ; GFX1250-GISEL-NEXT:    s_wait_loadcnt_dscnt 0x0
-; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v1, v5
-; GFX1250-GISEL-NEXT:    s_xor_b32 s3, exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e64 s3, v1, v5
+; GFX1250-GISEL-NEXT:    s_xor_b32 s4, exec_lo, s3
 ; GFX1250-GISEL-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s3
-; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s4
+; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, s3
 ; GFX1250-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX1250-GISEL-NEXT:    s_cbranch_execnz .LBB124_1
 ; GFX1250-GISEL-NEXT:  .LBB124_2: ; %atomicrmw.end
@@ -14081,10 +14081,10 @@ define <2 x half> @flat_atomic_fmax_v2f16_saddr_rtn(ptr inreg %ptr, <2 x half> %
 ; GFX950-GISEL-NEXT:    v_pk_max_f16 v4, v0, v1
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[4:5] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v5
-; GFX950-GISEL-NEXT:    s_xor_b64 s[2:3], exec, vcc
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[2:3]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[2:3], v0, v5
+; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, s[2:3]
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[2:3]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB124_1
 ; GFX950-GISEL-NEXT:  .LBB124_2: ; %atomicrmw.end
@@ -14137,12 +14137,12 @@ define void @flat_atomic_fmax_v2f16_saddr_nortn(ptr inreg %ptr, <2 x half> %data
 ; GFX1250-GISEL-NEXT:    s_wait_xcnt 0x0
 ; GFX1250-GISEL-NEXT:    flat_atomic_cmpswap_b32 v2, v1, v[2:3], s[0:1] offset:40 th:TH_ATOMIC_RETURN
 ; GFX1250-GISEL-NEXT:    s_wait_loadcnt_dscnt 0x0
-; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v2, v3
+; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e64 s3, v2, v3
 ; GFX1250-GISEL-NEXT:    v_mov_b32_e32 v3, v2
-; GFX1250-GISEL-NEXT:    s_xor_b32 s3, exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_xor_b32 s4, exec_lo, s3
 ; GFX1250-GISEL-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s3
-; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s4
+; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, s3
 ; GFX1250-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX1250-GISEL-NEXT:    s_cbranch_execnz .LBB125_1
 ; GFX1250-GISEL-NEXT:  .LBB125_2: ; %atomicrmw.end
@@ -14190,11 +14190,11 @@ define void @flat_atomic_fmax_v2f16_saddr_nortn(ptr inreg %ptr, <2 x half> %data
 ; GFX950-GISEL-NEXT:    v_pk_max_f16 v0, v0, v4
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[0:1] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v1
-; GFX950-GISEL-NEXT:    s_xor_b64 s[2:3], exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[2:3], v0, v1
+; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, s[2:3]
 ; GFX950-GISEL-NEXT:    v_mov_b32_e32 v1, v0
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[2:3]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[2:3]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB125_1
 ; GFX950-GISEL-NEXT:  .LBB125_2: ; %atomicrmw.end
@@ -14251,11 +14251,11 @@ define <2 x half> @flat_atomic_fmin_v2f16_saddr_rtn(ptr inreg %ptr, <2 x half> %
 ; GFX1250-GISEL-NEXT:    s_wait_xcnt 0x0
 ; GFX1250-GISEL-NEXT:    flat_atomic_cmpswap_b32 v1, v2, v[4:5], s[0:1] offset:40 th:TH_ATOMIC_RETURN
 ; GFX1250-GISEL-NEXT:    s_wait_loadcnt_dscnt 0x0
-; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v1, v5
-; GFX1250-GISEL-NEXT:    s_xor_b32 s3, exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e64 s3, v1, v5
+; GFX1250-GISEL-NEXT:    s_xor_b32 s4, exec_lo, s3
 ; GFX1250-GISEL-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s3
-; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s4
+; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, s3
 ; GFX1250-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX1250-GISEL-NEXT:    s_cbranch_execnz .LBB126_1
 ; GFX1250-GISEL-NEXT:  .LBB126_2: ; %atomicrmw.end
@@ -14305,10 +14305,10 @@ define <2 x half> @flat_atomic_fmin_v2f16_saddr_rtn(ptr inreg %ptr, <2 x half> %
 ; GFX950-GISEL-NEXT:    v_pk_min_f16 v4, v0, v1
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[4:5] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v5
-; GFX950-GISEL-NEXT:    s_xor_b64 s[2:3], exec, vcc
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[2:3]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[2:3], v0, v5
+; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, s[2:3]
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[2:3]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB126_1
 ; GFX950-GISEL-NEXT:  .LBB126_2: ; %atomicrmw.end
@@ -14361,12 +14361,12 @@ define void @flat_atomic_fmin_v2f16_saddr_nortn(ptr inreg %ptr, <2 x half> %data
 ; GFX1250-GISEL-NEXT:    s_wait_xcnt 0x0
 ; GFX1250-GISEL-NEXT:    flat_atomic_cmpswap_b32 v2, v1, v[2:3], s[0:1] offset:40 th:TH_ATOMIC_RETURN
 ; GFX1250-GISEL-NEXT:    s_wait_loadcnt_dscnt 0x0
-; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v2, v3
+; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e64 s3, v2, v3
 ; GFX1250-GISEL-NEXT:    v_mov_b32_e32 v3, v2
-; GFX1250-GISEL-NEXT:    s_xor_b32 s3, exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_xor_b32 s4, exec_lo, s3
 ; GFX1250-GISEL-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s3
-; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s4
+; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, s3
 ; GFX1250-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX1250-GISEL-NEXT:    s_cbranch_execnz .LBB127_1
 ; GFX1250-GISEL-NEXT:  .LBB127_2: ; %atomicrmw.end
@@ -14414,11 +14414,11 @@ define void @flat_atomic_fmin_v2f16_saddr_nortn(ptr inreg %ptr, <2 x half> %data
 ; GFX950-GISEL-NEXT:    v_pk_min_f16 v0, v0, v4
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[0:1] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v1
-; GFX950-GISEL-NEXT:    s_xor_b64 s[2:3], exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[2:3], v0, v1
+; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, s[2:3]
 ; GFX950-GISEL-NEXT:    v_mov_b32_e32 v1, v0
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[2:3]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[2:3]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB127_1
 ; GFX950-GISEL-NEXT:  .LBB127_2: ; %atomicrmw.end
@@ -14539,11 +14539,11 @@ define <2 x bfloat> @flat_atomic_fmax_v2bf16_saddr_rtn(ptr inreg %ptr, <2 x bflo
 ; GFX1250-GISEL-NEXT:    s_wait_xcnt 0x0
 ; GFX1250-GISEL-NEXT:    flat_atomic_cmpswap_b32 v1, v2, v[4:5], s[0:1] offset:40 th:TH_ATOMIC_RETURN
 ; GFX1250-GISEL-NEXT:    s_wait_loadcnt_dscnt 0x0
-; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v1, v5
-; GFX1250-GISEL-NEXT:    s_xor_b32 s3, exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e64 s3, v1, v5
+; GFX1250-GISEL-NEXT:    s_xor_b32 s4, exec_lo, s3
 ; GFX1250-GISEL-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s3
-; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s4
+; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, s3
 ; GFX1250-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX1250-GISEL-NEXT:    s_cbranch_execnz .LBB130_1
 ; GFX1250-GISEL-NEXT:  .LBB130_2: ; %atomicrmw.end
@@ -14617,10 +14617,10 @@ define <2 x bfloat> @flat_atomic_fmax_v2bf16_saddr_rtn(ptr inreg %ptr, <2 x bflo
 ; GFX950-GISEL-NEXT:    v_perm_b32 v6, v0, v6, s2
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[6:7] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v7
-; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, vcc
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[4:5], v0, v7
+; GFX950-GISEL-NEXT:    s_xor_b64 s[6:7], exec, s[4:5]
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[6:7]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB130_1
 ; GFX950-GISEL-NEXT:  .LBB130_2: ; %atomicrmw.end
@@ -14673,12 +14673,12 @@ define void @flat_atomic_fmax_v2bf16_saddr_nortn(ptr inreg %ptr, <2 x bfloat> %d
 ; GFX1250-GISEL-NEXT:    s_wait_xcnt 0x0
 ; GFX1250-GISEL-NEXT:    flat_atomic_cmpswap_b32 v2, v1, v[2:3], s[0:1] offset:40 th:TH_ATOMIC_RETURN
 ; GFX1250-GISEL-NEXT:    s_wait_loadcnt_dscnt 0x0
-; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v2, v3
+; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e64 s3, v2, v3
 ; GFX1250-GISEL-NEXT:    v_mov_b32_e32 v3, v2
-; GFX1250-GISEL-NEXT:    s_xor_b32 s3, exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_xor_b32 s4, exec_lo, s3
 ; GFX1250-GISEL-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s3
-; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s4
+; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, s3
 ; GFX1250-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX1250-GISEL-NEXT:    s_cbranch_execnz .LBB131_1
 ; GFX1250-GISEL-NEXT:  .LBB131_2: ; %atomicrmw.end
@@ -14749,11 +14749,11 @@ define void @flat_atomic_fmax_v2bf16_saddr_nortn(ptr inreg %ptr, <2 x bfloat> %d
 ; GFX950-GISEL-NEXT:    v_perm_b32 v0, v0, v7, s2
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[0:1] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v1
-; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[4:5], v0, v1
+; GFX950-GISEL-NEXT:    s_xor_b64 s[6:7], exec, s[4:5]
 ; GFX950-GISEL-NEXT:    v_mov_b32_e32 v1, v0
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[6:7]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB131_1
 ; GFX950-GISEL-NEXT:  .LBB131_2: ; %atomicrmw.end
@@ -14810,11 +14810,11 @@ define <2 x bfloat> @flat_atomic_fmin_v2bf16_saddr_rtn(ptr inreg %ptr, <2 x bflo
 ; GFX1250-GISEL-NEXT:    s_wait_xcnt 0x0
 ; GFX1250-GISEL-NEXT:    flat_atomic_cmpswap_b32 v1, v2, v[4:5], s[0:1] offset:40 th:TH_ATOMIC_RETURN
 ; GFX1250-GISEL-NEXT:    s_wait_loadcnt_dscnt 0x0
-; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v1, v5
-; GFX1250-GISEL-NEXT:    s_xor_b32 s3, exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e64 s3, v1, v5
+; GFX1250-GISEL-NEXT:    s_xor_b32 s4, exec_lo, s3
 ; GFX1250-GISEL-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s3
-; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s4
+; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, s3
 ; GFX1250-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX1250-GISEL-NEXT:    s_cbranch_execnz .LBB132_1
 ; GFX1250-GISEL-NEXT:  .LBB132_2: ; %atomicrmw.end
@@ -14888,10 +14888,10 @@ define <2 x bfloat> @flat_atomic_fmin_v2bf16_saddr_rtn(ptr inreg %ptr, <2 x bflo
 ; GFX950-GISEL-NEXT:    v_perm_b32 v6, v0, v6, s2
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[6:7] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v7
-; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, vcc
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[4:5], v0, v7
+; GFX950-GISEL-NEXT:    s_xor_b64 s[6:7], exec, s[4:5]
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[6:7]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB132_1
 ; GFX950-GISEL-NEXT:  .LBB132_2: ; %atomicrmw.end
@@ -14944,12 +14944,12 @@ define void @flat_atomic_fmin_v2bf16_saddr_nortn(ptr inreg %ptr, <2 x bfloat> %d
 ; GFX1250-GISEL-NEXT:    s_wait_xcnt 0x0
 ; GFX1250-GISEL-NEXT:    flat_atomic_cmpswap_b32 v2, v1, v[2:3], s[0:1] offset:40 th:TH_ATOMIC_RETURN
 ; GFX1250-GISEL-NEXT:    s_wait_loadcnt_dscnt 0x0
-; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v2, v3
+; GFX1250-GISEL-NEXT:    v_cmp_ne_u32_e64 s3, v2, v3
 ; GFX1250-GISEL-NEXT:    v_mov_b32_e32 v3, v2
-; GFX1250-GISEL-NEXT:    s_xor_b32 s3, exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_xor_b32 s4, exec_lo, s3
 ; GFX1250-GISEL-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s3
-; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX1250-GISEL-NEXT:    s_or_b32 s2, s2, s4
+; GFX1250-GISEL-NEXT:    s_mov_b32 exec_lo, s3
 ; GFX1250-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX1250-GISEL-NEXT:    s_cbranch_execnz .LBB133_1
 ; GFX1250-GISEL-NEXT:  .LBB133_2: ; %atomicrmw.end
@@ -15020,11 +15020,11 @@ define void @flat_atomic_fmin_v2bf16_saddr_nortn(ptr inreg %ptr, <2 x bfloat> %d
 ; GFX950-GISEL-NEXT:    v_perm_b32 v0, v0, v7, s2
 ; GFX950-GISEL-NEXT:    flat_atomic_cmpswap v0, v[2:3], v[0:1] offset:40 sc0
 ; GFX950-GISEL-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
-; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e32 vcc, v0, v1
-; GFX950-GISEL-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX950-GISEL-NEXT:    v_cmp_ne_u32_e64 s[4:5], v0, v1
+; GFX950-GISEL-NEXT:    s_xor_b64 s[6:7], exec, s[4:5]
 ; GFX950-GISEL-NEXT:    v_mov_b32_e32 v1, v0
-; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[4:5]
-; GFX950-GISEL-NEXT:    s_mov_b64 exec, vcc
+; GFX950-GISEL-NEXT:    s_or_b64 s[0:1], s[0:1], s[6:7]
+; GFX950-GISEL-NEXT:    s_mov_b64 exec, s[4:5]
 ; GFX950-GISEL-NEXT:    ; divergent control-flow edge
 ; GFX950-GISEL-NEXT:    s_cbranch_execnz .LBB133_1
 ; GFX950-GISEL-NEXT:  .LBB133_2: ; %atomicrmw.end

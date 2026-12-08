@@ -485,7 +485,7 @@ define void @f(ptr %p, <16 x i1> %m, <16 x i63> %pt, <16 x i1> %sc,
 ; CHECK-NEXT:  .LBB0_1: ; %LeafBlock46
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc, 3, v19
 ; CHECK-NEXT:    s_xor_b64 s[4:5], vcc, exec
-; CHECK-NEXT:    s_or_b64 s[10:11], s[8:9], s[4:5]
+; CHECK-NEXT:    s_or_b64 s[10:11], s[10:11], s[4:5]
 ; CHECK-NEXT:    s_mov_b64 exec, vcc
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_3

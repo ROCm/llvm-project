@@ -9382,8 +9382,8 @@ define void @flat_atomic_fadd_f32_ret_a_a(ptr %ptr) #0 {
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB115_5
 ; GFX90A-NEXT:  .LBB115_1: ; %atomicrmw.check.private
-; GFX90A-NEXT:    s_mov_b64 s[6:7], src_private_base
-; GFX90A-NEXT:    v_cmp_eq_u32_e32 vcc, s7, v1
+; GFX90A-NEXT:    s_mov_b64 s[8:9], src_private_base
+; GFX90A-NEXT:    v_cmp_eq_u32_e32 vcc, s9, v1
 ; GFX90A-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB115_3
@@ -9393,8 +9393,8 @@ define void @flat_atomic_fadd_f32_ret_a_a(ptr %ptr) #0 {
 ; GFX90A-NEXT:    v_accvgpr_write_b32 a0, v3
 ; GFX90A-NEXT:  .LBB115_3:
 ; GFX90A-NEXT:    s_or_b64 exec, exec, vcc
-; GFX90A-NEXT:    s_xor_b64 s[6:7], exec, vcc
-; GFX90A-NEXT:    s_or_b64 s[6:7], s[4:5], s[6:7]
+; GFX90A-NEXT:    s_xor_b64 s[8:9], exec, vcc
+; GFX90A-NEXT:    s_or_b64 s[6:7], s[6:7], s[8:9]
 ; GFX90A-NEXT:    s_mov_b64 exec, vcc
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB115_5
@@ -9466,8 +9466,8 @@ define void @flat_atomic_fadd_f32_ret_av_av(ptr %ptr) #0 {
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB116_5
 ; GFX90A-NEXT:  .LBB116_1: ; %atomicrmw.check.private
-; GFX90A-NEXT:    s_mov_b64 s[6:7], src_private_base
-; GFX90A-NEXT:    v_cmp_eq_u32_e32 vcc, s7, v1
+; GFX90A-NEXT:    s_mov_b64 s[8:9], src_private_base
+; GFX90A-NEXT:    v_cmp_eq_u32_e32 vcc, s9, v1
 ; GFX90A-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB116_3
@@ -9475,8 +9475,8 @@ define void @flat_atomic_fadd_f32_ret_av_av(ptr %ptr) #0 {
 ; GFX90A-NEXT:    global_atomic_add_f32 v3, v[0:1], v2, off glc
 ; GFX90A-NEXT:  .LBB116_3:
 ; GFX90A-NEXT:    s_or_b64 exec, exec, vcc
-; GFX90A-NEXT:    s_xor_b64 s[6:7], exec, vcc
-; GFX90A-NEXT:    s_or_b64 s[6:7], s[4:5], s[6:7]
+; GFX90A-NEXT:    s_xor_b64 s[8:9], exec, vcc
+; GFX90A-NEXT:    s_or_b64 s[6:7], s[6:7], s[8:9]
 ; GFX90A-NEXT:    s_mov_b64 exec, vcc
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB116_5
@@ -10237,8 +10237,8 @@ define void @flat_atomic_fadd_f64_ret_a_a(ptr %ptr) #0 {
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB127_5
 ; GFX90A-NEXT:  .LBB127_1: ; %atomicrmw.check.private
-; GFX90A-NEXT:    s_mov_b64 s[6:7], src_private_base
-; GFX90A-NEXT:    v_cmp_eq_u32_e32 vcc, s7, v1
+; GFX90A-NEXT:    s_mov_b64 s[8:9], src_private_base
+; GFX90A-NEXT:    v_cmp_eq_u32_e32 vcc, s9, v1
 ; GFX90A-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB127_3
@@ -10249,8 +10249,8 @@ define void @flat_atomic_fadd_f64_ret_a_a(ptr %ptr) #0 {
 ; GFX90A-NEXT:    v_accvgpr_write_b32 a1, v5
 ; GFX90A-NEXT:  .LBB127_3:
 ; GFX90A-NEXT:    s_or_b64 exec, exec, vcc
-; GFX90A-NEXT:    s_xor_b64 s[6:7], exec, vcc
-; GFX90A-NEXT:    s_or_b64 s[6:7], s[4:5], s[6:7]
+; GFX90A-NEXT:    s_xor_b64 s[8:9], exec, vcc
+; GFX90A-NEXT:    s_or_b64 s[6:7], s[6:7], s[8:9]
 ; GFX90A-NEXT:    s_mov_b64 exec, vcc
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB127_5
@@ -10305,8 +10305,8 @@ define void @flat_atomic_fadd_f64_ret_a_a(ptr %ptr) #0 {
 ; GFX950-NEXT:    ; divergent control-flow edge
 ; GFX950-NEXT:    s_cbranch_execz .LBB127_5
 ; GFX950-NEXT:  .LBB127_1: ; %atomicrmw.check.private
-; GFX950-NEXT:    s_mov_b64 s[2:3], src_private_base
-; GFX950-NEXT:    v_cmp_eq_u32_e32 vcc, s3, v1
+; GFX950-NEXT:    s_mov_b64 s[4:5], src_private_base
+; GFX950-NEXT:    v_cmp_eq_u32_e32 vcc, s5, v1
 ; GFX950-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX950-NEXT:    ; divergent control-flow edge
 ; GFX950-NEXT:    s_cbranch_execz .LBB127_3
@@ -10317,8 +10317,8 @@ define void @flat_atomic_fadd_f64_ret_a_a(ptr %ptr) #0 {
 ; GFX950-NEXT:    v_accvgpr_write_b32 a1, v5
 ; GFX950-NEXT:  .LBB127_3:
 ; GFX950-NEXT:    s_or_b64 exec, exec, vcc
-; GFX950-NEXT:    s_xor_b64 s[2:3], exec, vcc
-; GFX950-NEXT:    s_or_b64 s[2:3], s[0:1], s[2:3]
+; GFX950-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX950-NEXT:    s_or_b64 s[2:3], s[2:3], s[4:5]
 ; GFX950-NEXT:    s_mov_b64 exec, vcc
 ; GFX950-NEXT:    ; divergent control-flow edge
 ; GFX950-NEXT:    s_cbranch_execz .LBB127_5
@@ -10378,8 +10378,8 @@ define void @flat_atomic_fadd_f64_ret_av_av(ptr %ptr) #0 {
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB128_5
 ; GFX90A-NEXT:  .LBB128_1: ; %atomicrmw.check.private
-; GFX90A-NEXT:    s_mov_b64 s[6:7], src_private_base
-; GFX90A-NEXT:    v_cmp_eq_u32_e32 vcc, s7, v1
+; GFX90A-NEXT:    s_mov_b64 s[8:9], src_private_base
+; GFX90A-NEXT:    v_cmp_eq_u32_e32 vcc, s9, v1
 ; GFX90A-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB128_3
@@ -10387,8 +10387,8 @@ define void @flat_atomic_fadd_f64_ret_av_av(ptr %ptr) #0 {
 ; GFX90A-NEXT:    global_atomic_add_f64 v[4:5], v[0:1], v[2:3], off glc
 ; GFX90A-NEXT:  .LBB128_3:
 ; GFX90A-NEXT:    s_or_b64 exec, exec, vcc
-; GFX90A-NEXT:    s_xor_b64 s[6:7], exec, vcc
-; GFX90A-NEXT:    s_or_b64 s[6:7], s[4:5], s[6:7]
+; GFX90A-NEXT:    s_xor_b64 s[8:9], exec, vcc
+; GFX90A-NEXT:    s_or_b64 s[6:7], s[6:7], s[8:9]
 ; GFX90A-NEXT:    s_mov_b64 exec, vcc
 ; GFX90A-NEXT:    ; divergent control-flow edge
 ; GFX90A-NEXT:    s_cbranch_execz .LBB128_5
@@ -10438,8 +10438,8 @@ define void @flat_atomic_fadd_f64_ret_av_av(ptr %ptr) #0 {
 ; GFX950-NEXT:    ; divergent control-flow edge
 ; GFX950-NEXT:    s_cbranch_execz .LBB128_5
 ; GFX950-NEXT:  .LBB128_1: ; %atomicrmw.check.private
-; GFX950-NEXT:    s_mov_b64 s[2:3], src_private_base
-; GFX950-NEXT:    v_cmp_eq_u32_e32 vcc, s3, v3
+; GFX950-NEXT:    s_mov_b64 s[4:5], src_private_base
+; GFX950-NEXT:    v_cmp_eq_u32_e32 vcc, s5, v3
 ; GFX950-NEXT:    s_xor_b64 exec, vcc, exec
 ; GFX950-NEXT:    ; divergent control-flow edge
 ; GFX950-NEXT:    s_cbranch_execz .LBB128_3
@@ -10447,8 +10447,8 @@ define void @flat_atomic_fadd_f64_ret_av_av(ptr %ptr) #0 {
 ; GFX950-NEXT:    global_atomic_add_f64 v[4:5], v[2:3], v[0:1], off sc0
 ; GFX950-NEXT:  .LBB128_3:
 ; GFX950-NEXT:    s_or_b64 exec, exec, vcc
-; GFX950-NEXT:    s_xor_b64 s[2:3], exec, vcc
-; GFX950-NEXT:    s_or_b64 s[2:3], s[0:1], s[2:3]
+; GFX950-NEXT:    s_xor_b64 s[4:5], exec, vcc
+; GFX950-NEXT:    s_or_b64 s[2:3], s[2:3], s[4:5]
 ; GFX950-NEXT:    s_mov_b64 exec, vcc
 ; GFX950-NEXT:    ; divergent control-flow edge
 ; GFX950-NEXT:    s_cbranch_execz .LBB128_5

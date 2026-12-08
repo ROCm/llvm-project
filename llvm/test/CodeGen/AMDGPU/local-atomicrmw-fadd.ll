@@ -696,11 +696,11 @@ define double @local_atomic_fadd_ret_f64(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b64 v[0:1], v2, v[0:1], v[3:4]
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u64_e32 vcc_lo, v[0:1], v[3:4]
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u64_e64 s1, v[0:1], v[3:4]
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB4_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB4_2: ; %atomicrmw.end
@@ -729,11 +729,11 @@ define double @local_atomic_fadd_ret_f64(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b64 v[0:1], v2, v[0:1], v[3:4]
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u64_e32 vcc_lo, v[0:1], v[3:4]
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u64_e64 s1, v[0:1], v[3:4]
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB4_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB4_2: ; %atomicrmw.end
@@ -1055,11 +1055,11 @@ define double @local_atomic_fadd_ret_f64__offset(ptr addrspace(3) %ptr) nounwind
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b64 v[0:1], v2, v[0:1], v[3:4] offset:65528
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u64_e32 vcc_lo, v[0:1], v[3:4]
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u64_e64 s1, v[0:1], v[3:4]
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB5_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB5_2: ; %atomicrmw.end
@@ -1088,11 +1088,11 @@ define double @local_atomic_fadd_ret_f64__offset(ptr addrspace(3) %ptr) nounwind
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b64 v[0:1], v2, v[0:1], v[3:4] offset:65528
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u64_e32 vcc_lo, v[0:1], v[3:4]
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u64_e64 s1, v[0:1], v[3:4]
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB5_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB5_2: ; %atomicrmw.end
@@ -1404,12 +1404,12 @@ define void @local_atomic_fadd_noret_f64(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b64 v[3:4], v0, v[3:4], v[1:2]
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u64_e32 vcc_lo, v[3:4], v[1:2]
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u64_e64 s1, v[3:4], v[1:2]
 ; GFX12-GISEL-TRUE16-NEXT:    v_dual_mov_b32 v1, v3 :: v_dual_mov_b32 v2, v4
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB6_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB6_2: ; %atomicrmw.end
@@ -1435,12 +1435,12 @@ define void @local_atomic_fadd_noret_f64(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b64 v[3:4], v0, v[3:4], v[1:2]
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u64_e32 vcc_lo, v[3:4], v[1:2]
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u64_e64 s1, v[3:4], v[1:2]
 ; GFX12-GISEL-FAKE16-NEXT:    v_dual_mov_b32 v1, v3 :: v_dual_mov_b32 v2, v4
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB6_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB6_2: ; %atomicrmw.end
@@ -1744,12 +1744,12 @@ define void @local_atomic_fadd_noret_f64__offset(ptr addrspace(3) %ptr) nounwind
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b64 v[3:4], v0, v[3:4], v[1:2] offset:65528
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u64_e32 vcc_lo, v[3:4], v[1:2]
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u64_e64 s1, v[3:4], v[1:2]
 ; GFX12-GISEL-TRUE16-NEXT:    v_dual_mov_b32 v1, v3 :: v_dual_mov_b32 v2, v4
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB7_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB7_2: ; %atomicrmw.end
@@ -1775,12 +1775,12 @@ define void @local_atomic_fadd_noret_f64__offset(ptr addrspace(3) %ptr) nounwind
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b64 v[3:4], v0, v[3:4], v[1:2] offset:65528
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u64_e32 vcc_lo, v[3:4], v[1:2]
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u64_e64 s1, v[3:4], v[1:2]
 ; GFX12-GISEL-FAKE16-NEXT:    v_dual_mov_b32 v1, v3 :: v_dual_mov_b32 v2, v4
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB7_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB7_2: ; %atomicrmw.end
@@ -2247,11 +2247,11 @@ define half @local_atomic_fadd_ret_f16(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v3, v1, v3, v4
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v3, v4
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v3, v4
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB8_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB8_2: ; %atomicrmw.end
@@ -2292,11 +2292,11 @@ define half @local_atomic_fadd_ret_f16(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v3, v1, v3, v4
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v3, v4
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v3, v4
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB8_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB8_2: ; %atomicrmw.end
@@ -2950,11 +2950,11 @@ define half @local_atomic_fadd_ret_f16__offset(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v3, v0, v3, v4
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v3, v4
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v3, v4
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB9_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB9_2: ; %atomicrmw.end
@@ -2997,11 +2997,11 @@ define half @local_atomic_fadd_ret_f16__offset(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v3, v0, v3, v4
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v3, v4
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v3, v4
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB9_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB9_2: ; %atomicrmw.end
@@ -3644,12 +3644,12 @@ define void @local_atomic_fadd_noret_f16(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v4, v1, v4, v2
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v4, v2
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v4, v2
 ; GFX12-GISEL-TRUE16-NEXT:    v_mov_b32_e32 v2, v4
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB10_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB10_2: ; %atomicrmw.end
@@ -3687,12 +3687,12 @@ define void @local_atomic_fadd_noret_f16(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v4, v1, v4, v2
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v4, v2
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v4, v2
 ; GFX12-GISEL-FAKE16-NEXT:    v_mov_b32_e32 v2, v4
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB10_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB10_2: ; %atomicrmw.end
@@ -4321,12 +4321,12 @@ define void @local_atomic_fadd_noret_f16__offset(ptr addrspace(3) %ptr) nounwind
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v4, v0, v4, v2
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v4, v2
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v4, v2
 ; GFX12-GISEL-TRUE16-NEXT:    v_mov_b32_e32 v2, v4
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB11_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB11_2: ; %atomicrmw.end
@@ -4366,12 +4366,12 @@ define void @local_atomic_fadd_noret_f16__offset(ptr addrspace(3) %ptr) nounwind
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v4, v0, v4, v2
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v4, v2
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v4, v2
 ; GFX12-GISEL-FAKE16-NEXT:    v_mov_b32_e32 v2, v4
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB11_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB11_2: ; %atomicrmw.end
@@ -4948,11 +4948,11 @@ define half @local_atomic_fadd_ret_f16__offset__align4(ptr addrspace(3) %ptr) no
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v1, v0, v1, v2 offset:65534
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v1, v2
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v1, v2
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB12_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB12_2: ; %atomicrmw.end
@@ -4984,11 +4984,11 @@ define half @local_atomic_fadd_ret_f16__offset__align4(ptr addrspace(3) %ptr) no
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v1, v0, v1, v2 offset:65534
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v1, v2
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v1, v2
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB12_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB12_2: ; %atomicrmw.end
@@ -5478,12 +5478,12 @@ define void @local_atomic_fadd_noret_f16__offset__align4(ptr addrspace(3) %ptr) 
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v2, v0, v2, v1 offset:65534
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v2, v1
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v2, v1
 ; GFX12-GISEL-TRUE16-NEXT:    v_mov_b32_e32 v1, v2
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB13_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB13_2: ; %atomicrmw.end
@@ -5512,12 +5512,12 @@ define void @local_atomic_fadd_noret_f16__offset__align4(ptr addrspace(3) %ptr) 
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v2, v0, v2, v1 offset:65534
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v2, v1
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v2, v1
 ; GFX12-GISEL-FAKE16-NEXT:    v_mov_b32_e32 v1, v2
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB13_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB13_2: ; %atomicrmw.end
@@ -6010,11 +6010,11 @@ define bfloat @local_atomic_fadd_ret_bf16(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v3, v1, v3, v4
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v3, v4
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v3, v4
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB14_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB14_2: ; %atomicrmw.end
@@ -6064,11 +6064,11 @@ define bfloat @local_atomic_fadd_ret_bf16(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v3, v1, v3, v4
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v3, v4
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v3, v4
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB14_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB14_2: ; %atomicrmw.end
@@ -6662,11 +6662,11 @@ define bfloat @local_atomic_fadd_ret_bf16__offset(ptr addrspace(3) %ptr) nounwin
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v3, v0, v3, v4
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v3, v4
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v3, v4
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB15_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB15_2: ; %atomicrmw.end
@@ -6718,11 +6718,11 @@ define bfloat @local_atomic_fadd_ret_bf16__offset(ptr addrspace(3) %ptr) nounwin
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v3, v0, v3, v4
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v3, v4
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v3, v4
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB15_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB15_2: ; %atomicrmw.end
@@ -7309,12 +7309,12 @@ define void @local_atomic_fadd_noret_bf16(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v4, v1, v4, v2
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v4, v2
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v4, v2
 ; GFX12-GISEL-TRUE16-NEXT:    v_mov_b32_e32 v2, v4
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB16_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB16_2: ; %atomicrmw.end
@@ -7361,12 +7361,12 @@ define void @local_atomic_fadd_noret_bf16(ptr addrspace(3) %ptr) nounwind {
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v4, v1, v4, v2
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v4, v2
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v4, v2
 ; GFX12-GISEL-FAKE16-NEXT:    v_mov_b32_e32 v2, v4
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB16_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB16_2: ; %atomicrmw.end
@@ -7940,12 +7940,12 @@ define void @local_atomic_fadd_noret_bf16__offset(ptr addrspace(3) %ptr) nounwin
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v4, v0, v4, v2
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v4, v2
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v4, v2
 ; GFX12-GISEL-TRUE16-NEXT:    v_mov_b32_e32 v2, v4
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB17_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB17_2: ; %atomicrmw.end
@@ -7994,12 +7994,12 @@ define void @local_atomic_fadd_noret_bf16__offset(ptr addrspace(3) %ptr) nounwin
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v4, v0, v4, v2
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v4, v2
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v4, v2
 ; GFX12-GISEL-FAKE16-NEXT:    v_mov_b32_e32 v2, v4
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB17_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB17_2: ; %atomicrmw.end
@@ -8612,11 +8612,11 @@ define bfloat @local_atomic_fadd_ret_bf16__offset__align4(ptr addrspace(3) %ptr)
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v1, v0, v1, v2 offset:65534
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v1, v2
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v1, v2
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB18_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB18_2: ; %atomicrmw.end
@@ -8657,11 +8657,11 @@ define bfloat @local_atomic_fadd_ret_bf16__offset__align4(ptr addrspace(3) %ptr)
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v1, v0, v1, v2 offset:65534
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v1, v2
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v1, v2
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB18_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB18_2: ; %atomicrmw.end
@@ -9171,12 +9171,12 @@ define void @local_atomic_fadd_noret_bf16__offset__align4(ptr addrspace(3) %ptr)
 ; GFX12-GISEL-TRUE16-NEXT:    ds_cmpstore_rtn_b32 v2, v0, v2, v1 offset:65534
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-TRUE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v2, v1
+; GFX12-GISEL-TRUE16-NEXT:    v_cmp_ne_u32_e64 s1, v2, v1
 ; GFX12-GISEL-TRUE16-NEXT:    v_mov_b32_e32 v1, v2
-; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-TRUE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-TRUE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-TRUE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-TRUE16-NEXT:    s_cbranch_execnz .LBB19_1
 ; GFX12-GISEL-TRUE16-NEXT:  .LBB19_2: ; %atomicrmw.end
@@ -9214,12 +9214,12 @@ define void @local_atomic_fadd_noret_bf16__offset__align4(ptr addrspace(3) %ptr)
 ; GFX12-GISEL-FAKE16-NEXT:    ds_cmpstore_rtn_b32 v2, v0, v2, v1 offset:65534
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_dscnt 0x0
 ; GFX12-GISEL-FAKE16-NEXT:    global_inv scope:SCOPE_SE
-; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v2, v1
+; GFX12-GISEL-FAKE16-NEXT:    v_cmp_ne_u32_e64 s1, v2, v1
 ; GFX12-GISEL-FAKE16-NEXT:    v_mov_b32_e32 v1, v2
-; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s1, exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_xor_b32 s2, exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s1
-; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, vcc_lo
+; GFX12-GISEL-FAKE16-NEXT:    s_or_b32 s0, s0, s2
+; GFX12-GISEL-FAKE16-NEXT:    s_mov_b32 exec_lo, s1
 ; GFX12-GISEL-FAKE16-NEXT:    ; divergent control-flow edge
 ; GFX12-GISEL-FAKE16-NEXT:    s_cbranch_execnz .LBB19_1
 ; GFX12-GISEL-FAKE16-NEXT:  .LBB19_2: ; %atomicrmw.end

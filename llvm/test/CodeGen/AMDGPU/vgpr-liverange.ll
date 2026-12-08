@@ -106,9 +106,8 @@ define amdgpu_ps float @else3(i32 %z, float %v, i32 inreg %bound, i32 %x0) #0 {
 ; SI-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
 ; SI-NEXT:    ; implicit-def: $vgpr3
 ; SI-NEXT:    ; implicit-def: $vgpr4
-; SI-NEXT:    s_xor_b32 s3, vcc_lo, exec_lo
-; SI-NEXT:    s_xor_b32 s2, exec_lo, s3
-; SI-NEXT:    s_mov_b32 exec_lo, s3
+; SI-NEXT:    s_xor_b32 s2, vcc_lo, exec_lo
+; SI-NEXT:    s_mov_b32 exec_lo, s2
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB2_4
 ; SI-NEXT:  .LBB2_3: ; %else
@@ -116,7 +115,7 @@ define amdgpu_ps float @else3(i32 %z, float %v, i32 inreg %bound, i32 %x0) #0 {
 ; SI-NEXT:    v_mul_f32_e32 v3, v1, v2
 ; SI-NEXT:    v_lshl_add_u32 v4, v2, 1, v2
 ; SI-NEXT:  .LBB2_4: ; in Loop: Header=BB2_2 Depth=1
-; SI-NEXT:    s_or_b32 exec_lo, exec_lo, s2
+; SI-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; SI-NEXT:    s_xor_b32 s2, exec_lo, vcc_lo
 ; SI-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; SI-NEXT:    ; divergent control-flow edge

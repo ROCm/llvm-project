@@ -24,7 +24,7 @@ define amdgpu_kernel void @test_if(i32 %b, ptr addrspace(1) %src, ptr addrspace(
 ; SI-NEXT:  .LBB0_1: ; %LeafBlock3
 ; SI-NEXT:    v_cmp_eq_u32_e32 vcc, 2, v0
 ; SI-NEXT:    s_xor_b64 s[4:5], vcc, exec
-; SI-NEXT:    s_or_b64 s[10:11], s[6:7], s[4:5]
+; SI-NEXT:    s_or_b64 s[10:11], s[10:11], s[4:5]
 ; SI-NEXT:    s_mov_b64 exec, vcc
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execnz .LBB0_8
@@ -353,28 +353,27 @@ define amdgpu_kernel void @multi_vcond_loop(ptr addrspace(1) noalias nocapture %
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    v_cmp_eq_u32_e64 s[0:1], -1, v9
 ; SI-NEXT:    s_or_b64 s[0:1], vcc, s[0:1]
-; SI-NEXT:    s_xor_b64 s[0:1], s[0:1], exec
-; SI-NEXT:    s_xor_b64 s[4:5], exec, s[0:1]
-; SI-NEXT:    s_or_b64 s[6:7], s[6:7], s[4:5]
-; SI-NEXT:    s_mov_b64 exec, s[0:1]
+; SI-NEXT:    s_xor_b64 s[4:5], s[0:1], exec
+; SI-NEXT:    s_or_b64 s[6:7], s[6:7], s[0:1]
+; SI-NEXT:    s_mov_b64 exec, s[4:5]
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execz .LBB5_4
 ; SI-NEXT:  .LBB5_3: ; %bb20
 ; SI-NEXT:    ; in Loop: Header=BB5_2 Depth=1
 ; SI-NEXT:    v_add_i32_e32 v8, vcc, v9, v8
 ; SI-NEXT:    buffer_store_dword v8, v[2:3], s[8:11], 0 addr64
-; SI-NEXT:    v_add_i32_e32 v2, vcc, 4, v2
-; SI-NEXT:    v_addc_u32_e32 v3, vcc, 0, v3, vcc
 ; SI-NEXT:    s_add_u32 s2, s2, 1
-; SI-NEXT:    v_add_i32_e32 v4, vcc, 4, v4
+; SI-NEXT:    v_add_i32_e32 v2, vcc, 4, v2
 ; SI-NEXT:    s_addc_u32 s3, s3, 0
+; SI-NEXT:    v_addc_u32_e32 v3, vcc, 0, v3, vcc
+; SI-NEXT:    v_add_i32_e32 v4, vcc, 4, v4
+; SI-NEXT:    v_cmp_lt_i64_e64 s[0:1], s[2:3], v[0:1]
 ; SI-NEXT:    v_addc_u32_e32 v5, vcc, 0, v5, vcc
-; SI-NEXT:    v_cmp_lt_i64_e32 vcc, s[2:3], v[0:1]
-; SI-NEXT:    v_add_i32_e64 v6, s[0:1], 4, v6
-; SI-NEXT:    v_addc_u32_e64 v7, s[0:1], 0, v7, s[0:1]
-; SI-NEXT:    s_xor_b64 s[0:1], exec, vcc
-; SI-NEXT:    s_or_b64 s[6:7], s[6:7], s[0:1]
-; SI-NEXT:    s_mov_b64 exec, vcc
+; SI-NEXT:    v_add_i32_e32 v6, vcc, 4, v6
+; SI-NEXT:    s_xor_b64 s[4:5], exec, s[0:1]
+; SI-NEXT:    v_addc_u32_e32 v7, vcc, 0, v7, vcc
+; SI-NEXT:    s_or_b64 s[6:7], s[6:7], s[4:5]
+; SI-NEXT:    s_mov_b64 exec, s[0:1]
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execnz .LBB5_2
 ; SI-NEXT:  .LBB5_4: ; %bb26
