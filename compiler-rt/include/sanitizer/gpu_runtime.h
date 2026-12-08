@@ -9,9 +9,12 @@
 // Interface between a GPU runtime and the compiler-rt runtimes that track GPU
 // memory and code objects (AddressSanitizer, the UBSan offload runtime and the
 // ROCm profile runtime), for a GPU runtime that does not export the HSA API.
-// Linux only.
+// The struct and the op and event numbers below carry no OS-specific types;
+// Linux only is a limit of the three runtimes' current implementation
+// (dlsym(RTLD_DEFAULT, ...) discovery; SANITIZER_AMDHSA is defined only for
+// 64-bit Linux), not of this header.
 //
-// Each runtime exports one attach function:
+// Each compiler-rt runtime exports one attach function:
 //
 //   int __asan_gpu_attach(struct __gpu_attach *a);
 //   int __ubsan_gpu_attach(struct __gpu_attach *a);
@@ -19,10 +22,10 @@
 //
 // The GPU runtime looks them up with dlsym(RTLD_DEFAULT, ...) during its
 // initialization, before its first allocation or code-object load, and calls
-// each one it finds. Attach returns 0 to accept, after storing the tool's
-// event callback in the struct, and non-zero to decline; the GPU runtime then
-// never calls that tool. After __GPU_EVENT_SHUTDOWN a runtime that is
-// initialized again attaches again.
+// each one it finds. Attach returns __GPU_OK to accept, after storing the
+// tool's event callback in the struct, and __GPU_ERROR to decline. The GPU
+// runtime never calls a tool that declined the attach call. After
+// __GPU_EVENT_SHUTDOWN a runtime that is initialized again attaches again.
 //
 // A tool's only channel back into the GPU runtime is the ops of its `runtime`
 // callback, and only where an event documents one. Neither attach nor any
