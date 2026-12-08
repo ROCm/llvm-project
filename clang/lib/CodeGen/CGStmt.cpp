@@ -240,6 +240,9 @@ void CodeGenFunction::EmitOptKernel(
   assert((NestDirs.size() > 0 && NestDirs.size() < 4) &&
          "Unexpected number of nested directives for optimized kernel codegen");
 
+  auto &RT = static_cast<CGOpenMPRuntimeGPU &>(CGM.getOpenMPRuntime());
+  RT.emitSpecializedKernelEnvironment(D, *this, OptKernelMode);
+
   // No private scope must be destroyed before the kernel codegen is done.
   if (NestDirs.size() == 1) {
     OMPPrivateScope PrivateScope(*this);
@@ -288,8 +291,6 @@ void CodeGenFunction::EmitOptKernelCode(
           llvm::omp::OMPTgtExecModeFlags::OMP_TGT_EXEC_MODE_SPMD_NO_LOOP ||
       OptKernelMode ==
           llvm::omp::OMPTgtExecModeFlags::OMP_TGT_EXEC_MODE_SPMD_BIG_JUMP_LOOP);
-  auto &RT = static_cast<CGOpenMPRuntimeGPU &>(CGM.getOpenMPRuntime());
-  RT.emitSpecializedKernelEnvironment(*this, OptKernelMode);
   if (OptKernelMode ==
       llvm::omp::OMPTgtExecModeFlags::OMP_TGT_EXEC_MODE_SPMD_NO_LOOP)
     EmitNoLoopCode(D, CapturedForStmt, Loc);

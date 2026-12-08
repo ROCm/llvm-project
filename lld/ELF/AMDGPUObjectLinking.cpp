@@ -775,7 +775,7 @@ static StringRef getInfoString(StringRef strtab, uint32_t offset) {
 // may still contribute type IDs for address-taken declarations.
 static bool isPrevailingInfoFunction(ELFFileBase *obj, Symbol *sym) {
   auto *def = dyn_cast<Defined>(sym);
-  if (!def || !def->section || def->section == &InputSection::discarded)
+  if (!def || !def->section || def->section == obj->ctx.discardedSec)
     return false;
   return def->section->file == obj;
 }
@@ -1779,7 +1779,7 @@ static void patchHSAMetadata(Ctx &ctx, AMDGPUCallGraph &cg,
   for (ELFFileBase *file : ctx.objectFiles) {
     auto *obj = cast<ObjFile<ELFT>>(file);
     for (InputSectionBase *sec : obj->getSections()) {
-      if (!sec || sec == &InputSection::discarded)
+      if (!sec || sec == ctx.discardedSec)
         continue;
       auto *isec = dyn_cast<InputSection>(sec);
       if (!isec || isec->type != SHT_NOTE)
