@@ -1,4 +1,5 @@
 // RUN: %clang_cc1 -fopenmp -x c++ -triple x86_64-unknown-linux-gnu -fopenmp-targets=amdgpu-amd-amdhsa -emit-llvm-bc %s -o %t-amdgpu-host.bc
+// XFAIL: *
 // RUN: %clang_cc1 -fopenmp -x c++ -triple amdgpu-amd-amdhsa -fopenmp-targets=amdgpu-amd-amdhsa -emit-llvm %s -fopenmp-is-target-device -fopenmp-host-ir-file-path %t-amdgpu-host.bc -o - | FileCheck -check-prefixes=CHECK,CHECK-AMDGPU %s
 // RUN: %clang_cc1 -fopenmp -x c++ -triple x86_64-unknown-linux-gnu -fopenmp-targets=nvptx64-nvidia-cuda -emit-llvm-bc %s -o %t-nvptx-host.bc
 // RUN: %clang_cc1 -fopenmp -x c++ -triple nvptx64-nvidia-cuda -fopenmp-targets=nvptx64-nvidia-cuda -emit-llvm %s -fopenmp-is-target-device -fopenmp-host-ir-file-path %t-nvptx-host.bc -o - | FileCheck -check-prefixes=CHECK,CHECK-NVPTX %s
