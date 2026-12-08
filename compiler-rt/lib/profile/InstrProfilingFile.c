@@ -1362,6 +1362,7 @@ int __llvm_write_custom_profile(
   }
 
   /* Allocate new space for our target-specific PGO filename */
+  FilenameLength = strlen(Filename);
   TargetLength = strlen(Target);
   TargetFilename =
       (char *)COMPILER_RT_ALLOCA(FilenameLength + TargetLength + 2);
