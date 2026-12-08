@@ -18,7 +18,6 @@
 ...
 ---
 name:            _amdgpu_ps_main
-tracksRegLiveness: true
 registers:
   - { id: 4, class: sreg_64, preferred-register: '$vcc' }
 liveins:

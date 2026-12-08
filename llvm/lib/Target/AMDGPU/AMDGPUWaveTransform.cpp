@@ -86,6 +86,7 @@
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallBitVector.h"
 #include "llvm/CodeGen/LivePhysRegs.h"
+#include "llvm/CodeGen/MFPropsModifier.h"
 #include "llvm/CodeGen/MachineCycleAnalysis.h"
 #include "llvm/CodeGen/MachineDominators.h"
 #include "llvm/CodeGen/MachineFunctionPass.h"
@@ -1498,8 +1499,6 @@ void ResetUpdater::initDefs() {
     case DefKind::End:
       EndDefMask.set(I);
       break;
-    default:
-      llvm_unreachable("unknown DefKind");
     }
     ++I;
   }
@@ -1710,8 +1709,9 @@ private:
     Register Dst;
     bool Accumulate;
     LaneOriginInfo LOI;
+    // Filled in while the contribution sections are emitted.
     LaneMaskKind CondKind = LaneMaskKind::None;
-    Register CondReg;
+    Register CondReg = Register();
   };
 
   struct RejoinContrib {

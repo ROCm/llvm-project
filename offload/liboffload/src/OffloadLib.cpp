@@ -14,6 +14,8 @@
 #include "llvm/Support/raw_ostream.h"
 #include <OffloadAPI.h>
 #include <OffloadPrint.hpp>
+#include <chrono>
+#include <string>
 
 llvm::StringSet<> &errorStrs() {
   static llvm::StringSet<> ErrorStrs;

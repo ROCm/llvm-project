@@ -211,10 +211,10 @@ define void @ds_atomic_xchg_i32_ret_av_av_no_agprs(ptr addrspace(3) %ptr) #0 {
 ; CHECK-NEXT:    ; use v[6:37]
 ; CHECK-NEXT:    ;;#ASMEND
 ; CHECK-NEXT:    v_accvgpr_read_b32 v63, a15 ; Reload Reuse
+; CHECK-NEXT:    v_accvgpr_read_b32 v62, a14 ; Reload Reuse
 ; CHECK-NEXT:    ;;#ASMSTART
 ; CHECK-NEXT:    ; use v0
 ; CHECK-NEXT:    ;;#ASMEND
-; CHECK-NEXT:    v_accvgpr_read_b32 v62, a14 ; Reload Reuse
 ; CHECK-NEXT:    v_accvgpr_read_b32 v61, a13 ; Reload Reuse
 ; CHECK-NEXT:    v_accvgpr_read_b32 v60, a12 ; Reload Reuse
 ; CHECK-NEXT:    v_accvgpr_read_b32 v59, a11 ; Reload Reuse
@@ -702,10 +702,10 @@ define void @ds_atomic_xor_i32_ret_av_av_no_agprs(ptr addrspace(3) %ptr) #0 {
 ; CHECK-NEXT:    ; use v[6:37]
 ; CHECK-NEXT:    ;;#ASMEND
 ; CHECK-NEXT:    v_accvgpr_read_b32 v63, a15 ; Reload Reuse
+; CHECK-NEXT:    v_accvgpr_read_b32 v62, a14 ; Reload Reuse
 ; CHECK-NEXT:    ;;#ASMSTART
 ; CHECK-NEXT:    ; use v0
 ; CHECK-NEXT:    ;;#ASMEND
-; CHECK-NEXT:    v_accvgpr_read_b32 v62, a14 ; Reload Reuse
 ; CHECK-NEXT:    v_accvgpr_read_b32 v61, a13 ; Reload Reuse
 ; CHECK-NEXT:    v_accvgpr_read_b32 v60, a12 ; Reload Reuse
 ; CHECK-NEXT:    v_accvgpr_read_b32 v59, a11 ; Reload Reuse

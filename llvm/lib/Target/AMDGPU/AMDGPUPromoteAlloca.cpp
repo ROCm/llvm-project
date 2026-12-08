@@ -1643,13 +1643,18 @@ bool AMDGPUPromoteAllocaImpl::tryPromoteAllocaToLDS(
       Twine(F->getName()) + Twine('.') + AA.Alloca->getName(), nullptr,
       GlobalVariable::NotThreadLocal, AMDGPUAS::LOCAL_ADDRESS);
   GV->setUnnamedAddr(GlobalValue::UnnamedAddr::Global);
+  // With object linking, the linker allocates LDS. LDS lowering has already
+  // run, so convert the new variable to an external declaration and record its
+  // use here. Another object can have a local kernel with the same name, so
+  // add the unique module ID to the name, as LDS lowering does.
   if (AMDGPUTargetMachine::EnableObjectLinking) {
     if (F->hasLocalLinkage()) {
       std::string ModuleId = getUniqueModuleId(&Mod);
       assert(!ModuleId.empty() &&
              "modules with promoted LDS allocas should have a unique ID");
-      GV->setName(GV->getName() + ModuleId);
+      GV->setName(GV->getName() + "." + ModuleId);
     }
+    AMDGPU::externalizeLDSGlobalForObjectLinking(*GV);
     AMDGPU::recordLDSUseForObjectLinking(*F, *GV);
   }
   GV->setAlignment(AA.Alloca->getAlign());

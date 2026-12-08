@@ -818,7 +818,11 @@ static SmallString<128> getOutputFilePath(DataObject *Object, StringRef Dir) {
 // the underlying filesystem being used is virtual or real.
 static amd_comgr_status_t inputFromFile(DataObject *Object, StringRef Path) {
   ProfilePoint Point("FileIO");
-  auto BufOrError = MemoryBuffer::getFile(Path);
+  // Read rather than map: the buffer outlives the temporary directory, and on
+  // Windows a mapping keeps the file open, so the directory cannot be removed.
+  auto BufOrError = MemoryBuffer::getFile(Path, /*IsText=*/false,
+                                          /*RequiresNullTerminator=*/true,
+                                          /*IsVolatile=*/true);
   if (std::error_code EC = BufOrError.getError()) {
     return AMD_COMGR_STATUS_ERROR;
   }
@@ -2037,7 +2041,7 @@ amd_comgr_status_t AMDGPUCompiler::unpackage() {
       for (const std::pair<std::string, std::string> &Entry :
            ActionInfo->PackageEntryIDs) {
         llvm::object::OffloadFile::TargetID EntryTarget =
-            std::make_pair(StringRef(Entry.first), StringRef(Entry.second));
+            {StringRef(Entry.first), StringRef(Entry.second)};
         // Select files whose target matches the requested entry exactly, or is
         // compatible with it. areTargetsCompatible() reports false for an exact
         // match, so the equality check handles the common case.

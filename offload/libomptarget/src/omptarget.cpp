@@ -95,7 +95,7 @@ void handleTargetOutcome(bool Success, ident_t *Loc) {
     break;
   case OffloadPolicy::MANDATORY:
     if (!Success) {
-      if (getInfoLevel() & OMP_INFOTYPE_DUMP_TABLE) {
+      if (INFO_VERBOSITY(OMP_INFOTYPE_DUMP_TABLE)) {
         auto ExclusiveDevicesAccessor = PM->getExclusiveDevicesAccessor();
         for (auto &Device : PM->devices(ExclusiveDevicesAccessor))
           dumpTargetPointerMappings(Loc, Device);
@@ -117,7 +117,7 @@ void handleTargetOutcome(bool Success, ident_t *Loc) {
       FATAL_MESSAGE0(
           1, "failure of target construct while offloading is mandatory");
     } else {
-      if (getInfoLevel() & OMP_INFOTYPE_DUMP_TABLE) {
+      if (INFO_VERBOSITY(OMP_INFOTYPE_DUMP_TABLE)) {
         auto ExclusiveDevicesAccessor = PM->getExclusiveDevicesAccessor();
         for (auto &Device : PM->devices(ExclusiveDevicesAccessor))
           dumpTargetPointerMappings(Loc, Device);
@@ -695,12 +695,13 @@ int targetDataBegin(ident_t *Loc, DeviceTy &Device, int32_t ArgNum,
 
     // Check if variable can be used on the device:
     bool IsStructMember = ArgTypes[I] & OMP_TGT_MAPTYPE_MEMBER_OF;
-    if (getInfoLevel() & OMP_INFOTYPE_EMPTY_MAPPING && ArgTypes[I] != 0 &&
+    if (INFO_VERBOSITY(OMP_INFOTYPE_EMPTY_MAPPING) && ArgTypes[I] != 0 &&
         !IsStructMember && !IsImplicit && !TPR.isPresent() &&
         !TPR.isContained() && !TPR.isHostPointer())
-      INFO(OMP_INFOTYPE_EMPTY_MAPPING, Device.DeviceID,
-           "variable %s does not have a valid device counterpart\n",
-           (HstPtrName) ? getNameFromMapping(HstPtrName).c_str() : "unknown");
+      INFO(OMP_INFOTYPE_EMPTY_MAPPING, Device.DeviceID)
+          << "variable "
+          << (HstPtrName ? getNameFromMapping(HstPtrName) : "unknown")
+          << " does not have a valid device counterpart";
   }
 
   return OFFLOAD_SUCCESS;
@@ -1031,41 +1032,6 @@ postProcessingTargetDataEnd(DeviceTy *Device,
       DelEntry = false;
     }
 
-#if 0//<<<<<<< HEAD
-    // If we copied back to the host a struct/array containing pointers, or
-    // Fortran descriptors (which are larger than a "void *"), we need to
-    // restore the original host pointer/descriptor values from their shadow
-    // copies. If the struct is going to be deallocated, remove any remaining
-    // shadow pointer entries for this struct.
-    const bool HasFrom = ArgType & OMP_TGT_MAPTYPE_FROM;
-    if (HasFrom) {
-      Entry->foreachShadowPointerInfo([&](const ShadowPtrInfoTy &ShadowPtr) {
-        const bool isZeroCopy = PM->getRequirements() & OMPX_REQ_AUTO_ZERO_COPY;
-        const bool isUSMMode =
-            PM->getRequirements() & OMP_REQ_UNIFIED_SHARED_MEMORY;
-        if (isZeroCopy || isUSMMode)
-          return OFFLOAD_SUCCESS;
-        constexpr int64_t VoidPtrSize = sizeof(void *);
-        if (ShadowPtr.PtrSize > VoidPtrSize) {
-          ODBG(ODT_Mapping)
-              << "Restoring host descriptor " << (void *)ShadowPtr.HstPtrAddr
-              << " to its original content (" << ShadowPtr.PtrSize
-              << " bytes), containing pointee address "
-              << (void *)ShadowPtr.HstPtrContent.data();
-        } else {
-          ODBG(ODT_Mapping)
-              << "Restoring host pointer " << (void *)ShadowPtr.HstPtrAddr
-              << " to its original value "
-              << (void *)ShadowPtr.HstPtrContent.data();
-        }
-        std::memcpy(ShadowPtr.HstPtrAddr, ShadowPtr.HstPtrContent.data(),
-                    ShadowPtr.PtrSize);
-        return OFFLOAD_SUCCESS;
-      });
-    }
-
-=======
-#endif//>>>>>>> ecdde842e2d7c5243d3a411b53314982fac4ee6b
     // Give up the lock as we either don't need it anymore (e.g., done with
     // TPR), or erase TPR.
     TPR.setEntry(nullptr);
@@ -1498,9 +1464,10 @@ static int targetDataContiguous(ident_t *Loc, DeviceTy &Device, void *ArgsBase,
                   << " to its original value "
                   << static_cast<const void *>(ShadowPtr.TgtPtrContent.data());
             }
-            Ret = Device.submitData(ShadowPtr.TgtPtrAddr,
-                                    ShadowPtr.TgtPtrContent.data(),
-                                    ShadowPtr.PtrSize, AsyncInfo);
+            Ret = Device.submitData(
+                ShadowPtr.TgtPtrAddr, ShadowPtr.TgtPtrContent.data(),
+                ShadowPtr.PtrSize, AsyncInfo, TPR.getEntry(),
+                /*HDTTMapPtr=*/nullptr, Loc);
             if (Ret != OFFLOAD_SUCCESS) {
               REPORT() << "Copying data to device failed.";
               return OFFLOAD_FAIL;
@@ -1526,49 +1493,6 @@ static int targetDataContiguous(ident_t *Loc, DeviceTy &Device, void *ArgsBase,
       REPORT() << "Copying data from device failed.";
       return OFFLOAD_FAIL;
     }
-#if 0//<<<<<<< HEAD
-
-    // Wait for device-to-host memcopies for whole struct to complete,
-    // before restoring the correct host pointer/descriptor.
-    if (auto *Entry = TPR.getEntry()) {
-      AsyncInfo.addPostProcessingFunction([=]() -> int {
-        int Ret = Entry->foreachShadowPointerInfo(
-            [&](const ShadowPtrInfoTy &ShadowPtr) {
-              const bool isZeroCopy =
-                  PM->getRequirements() & OMPX_REQ_AUTO_ZERO_COPY;
-              const bool isUSMMode =
-                  PM->getRequirements() & OMP_REQ_UNIFIED_SHARED_MEMORY;
-              if (isZeroCopy || isUSMMode)
-                return OFFLOAD_SUCCESS;
-              constexpr int64_t VoidPtrSize = sizeof(void *);
-              if (ShadowPtr.PtrSize > VoidPtrSize) {
-                ODBG(ODT_Mapping)
-                    << "Restoring host descriptor " << ShadowPtr.HstPtrAddr
-                    << " to its original content (" << ShadowPtr.PtrSize
-                    << " bytes), containing pointee address "
-                    << static_cast<const void *>(
-                           ShadowPtr.HstPtrContent.data());
-              } else {
-                ODBG(ODT_Mapping)
-                    << "Restoring host pointer " << ShadowPtr.HstPtrAddr
-                    << " to its original value "
-                    << static_cast<const void *>(
-                           ShadowPtr.HstPtrContent.data());
-              }
-              std::memcpy(ShadowPtr.HstPtrAddr, ShadowPtr.HstPtrContent.data(),
-                          ShadowPtr.PtrSize);
-              return OFFLOAD_SUCCESS;
-            });
-        Entry->unlock();
-        if (Ret != OFFLOAD_SUCCESS) {
-          ODBG(ODT_Mapping) << "Updating shadow map failed";
-          return Ret;
-        }
-        return OFFLOAD_SUCCESS;
-      });
-    }
-=======
-#endif//>>>>>>> ecdde842e2d7c5243d3a411b53314982fac4ee6b
   }
 
   return OFFLOAD_SUCCESS;

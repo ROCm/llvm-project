@@ -20,6 +20,7 @@
 #include "llvm/Analysis/BasicAliasAnalysis.h"
 #include "llvm/Analysis/CGSCCPassManager.h"
 #include "llvm/Analysis/CallGraphSCCPass.h"
+#include "llvm/Analysis/CtxProfAnalysis.h"
 #include "llvm/Analysis/FunctionPropertiesAnalysis.h"
 #include "llvm/Analysis/GlobalsModRef.h"
 #include "llvm/Analysis/InlineAdvisor.h"
@@ -28,6 +29,7 @@
 #include "llvm/Analysis/ScopedNoAliasAA.h"
 #include "llvm/Analysis/TypeBasedAliasAnalysis.h"
 #include "llvm/IR/PassManager.h"
+#include "llvm/IR/ProfDataUtils.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/Pass.h"
 #include "llvm/Passes/OptimizationLevel.h"
@@ -161,18 +163,15 @@
 
 using namespace llvm;
 
-namespace llvm {
-extern cl::opt<std::string> UseCtxProfile;
-
 static cl::opt<bool> EnableEarlyOpenMPOpt(
     "enable-early-openmp-opt", cl::init(false), cl::Hidden,
     cl::desc("Enable early execution of the OpenMP optimization pass"
              " (default = off)"));
 
-extern cl::opt<bool> EnableMemProfContextDisambiguation;
-
-extern cl::opt<bool> EnableProfcheckInPipeline;
-} // namespace llvm
+static bool isCtxProfUse(const LLVMContext &Context) {
+  return !CtxProfAnalysis::getUseCtxProfile(Context.getLibraryOptions())
+              .empty();
+}
 
 PipelineTuningOptions PipelineTuningOptions::resolve(
     const cl::LibraryOptionsContext &LibraryOptions) const {
@@ -285,18 +284,18 @@ static void instructionCountersPass(ModulePassManager &MPM,
 // Add passes to run at the start of the pipeline. This includes things like
 // statistics passes.
 static void addPipelineStartPasses(ModulePassManager &MPM,
-                                   const PassesOptions &Opts) {
+                                   const LLVMContext &Context) {
   instructionCountersPass(MPM, /*IsPreOptimization=*/true);
-  if (EnableProfcheckInPipeline)
+  if (getProfcheckInPipeline(Context.getLibraryOptions()))
     MPM.addPass(createModuleToFunctionPassAdaptor(ProfileInjectorPass()));
 }
 
 // Add passes to run at the end of the pipeline. This includes things like
 // statistics passes.
 static void addPipelineEndPasses(ModulePassManager &MPM,
-                                 const PassesOptions &Opts) {
+                                 const LLVMContext &Context) {
   instructionCountersPass(MPM, /*IsPreOptimization=*/false);
-  if (EnableProfcheckInPipeline)
+  if (getProfcheckInPipeline(Context.getLibraryOptions()))
     MPM.addPass(ProfileVerifierPass());
 }
 
@@ -981,7 +980,7 @@ PassBuilder::buildModuleInlinerPipeline(OptimizationLevel Level,
   IP.EnableDeferral = false;
 
   MPM.addPass(ModuleInlinerPass(IP, Opts.enable_ml_inliner, Phase));
-  if (!UseCtxProfile.empty() && Phase == ThinOrFullLTOPhase::ThinLTOPostLink) {
+  if (isCtxProfUse(Context) && Phase == ThinOrFullLTOPhase::ThinLTOPostLink) {
     MPM.addPass(GlobalOptPass());
     MPM.addPass(GlobalDCEPass());
     MPM.addPass(AssignGUIDPass());
@@ -1160,7 +1159,7 @@ ModulePassManager PassBuilder::buildModuleSimplificationPipeline(
                                 Context.getLibraryOptions())) &&
          "Enabling both instrumented PGO and contextual instrumentation is not "
          "supported.");
-  const bool IsCtxProfUse = !UseCtxProfile.empty() && isThinLTOPreLink(Phase);
+  const bool IsCtxProfUse = isCtxProfUse(Context) && isThinLTOPreLink(Phase);
 
   assert((Opts.instrument_cold_function_only_path.empty() ||
           isPGOInstrumentColdFunctionOnly(Context.getLibraryOptions())) &&
@@ -1669,7 +1668,7 @@ PassBuilder::buildPerModuleDefaultPipeline(OptimizationLevel Level,
     return buildO0DefaultPipeline(Level, Phase);
 
   ModulePassManager MPM;
-  addPipelineStartPasses(MPM, Opts);
+  addPipelineStartPasses(MPM, Context);
   // Currently this pipeline is only invoked in an LTO pre link pass or when we
   // are not running LTO. If that changes the below checks may need updating.
   assert(isLTOPreLink(Phase) || Phase == ThinOrFullLTOPhase::None);
@@ -1711,7 +1710,7 @@ PassBuilder::buildPerModuleDefaultPipeline(OptimizationLevel Level,
   if (isLTOPreLink(Phase))
     addRequiredLTOPreLinkPasses(MPM);
 
-  addPipelineEndPasses(MPM, Opts);
+  addPipelineEndPasses(MPM, Context);
   return MPM;
 }
 
@@ -1720,7 +1719,7 @@ PassBuilder::buildFatLTODefaultPipeline(OptimizationLevel Level, bool ThinLTO,
                                         bool EmitSummary, bool Verify) {
   ModulePassManager MPM;
 
-  addPipelineStartPasses(MPM, Opts);
+  addPipelineStartPasses(MPM, Context);
 
   if (ThinLTO)
     MPM.addPass(buildThinLTOPreLinkDefaultPipeline(Level));
@@ -1772,7 +1771,7 @@ PassBuilder::buildFatLTODefaultPipeline(OptimizationLevel Level, bool ThinLTO,
     addAnnotationRemarksPass(MPM);
   }
 
-  addPipelineEndPasses(MPM, Opts);
+  addPipelineEndPasses(MPM, Context);
 
   return MPM;
 }
@@ -1784,7 +1783,7 @@ PassBuilder::buildThinLTOPreLinkDefaultPipeline(OptimizationLevel Level) {
 
   ModulePassManager MPM;
 
-  addPipelineStartPasses(MPM, Opts);
+  addPipelineStartPasses(MPM, Context);
 
   // Convert @llvm.global.annotations to !annotation metadata.
   MPM.addPass(Annotation2MetadataPass());
@@ -1806,7 +1805,7 @@ PassBuilder::buildThinLTOPreLinkDefaultPipeline(OptimizationLevel Level) {
   // In pre-link, for ctx prof use, we stop here with an instrumented IR. We let
   // thinlto use the contextual info to perform imports; then use the contextual
   // profile in the post-thinlink phase.
-  if (!UseCtxProfile.empty()) {
+  if (isCtxProfUse(Context)) {
     addRequiredLTOPreLinkPasses(MPM);
     return MPM;
   }
@@ -1841,7 +1840,7 @@ PassBuilder::buildThinLTOPreLinkDefaultPipeline(OptimizationLevel Level) {
 
   addRequiredLTOPreLinkPasses(MPM);
 
-  addPipelineEndPasses(MPM, Opts);
+  addPipelineEndPasses(MPM, Context);
 
   return MPM;
 }
@@ -1850,7 +1849,7 @@ ModulePassManager PassBuilder::buildThinLTODefaultPipeline(
     OptimizationLevel Level, const ModuleSummaryIndex *ImportSummary) {
   ModulePassManager MPM;
 
-  addPipelineStartPasses(MPM, Opts);
+  addPipelineStartPasses(MPM, Context);
 
   invokeThinLinkTimeOptimizationEarlyEPCallbacks(MPM, Level);
 
@@ -1863,7 +1862,7 @@ ModulePassManager PassBuilder::buildThinLTODefaultPipeline(
   if (ImportSummary) {
     // For ThinLTO we must apply the context disambiguation decisions early, to
     // ensure we can correctly match the callsites to summary data.
-    if (EnableMemProfContextDisambiguation)
+    if (MemProfContextDisambiguation::isEnabled(Context.getLibraryOptions()))
       MPM.addPass(MemProfContextDisambiguation(
           ImportSummary, PGOOpt && PGOOpt->Action == PGOOptions::SampleUse));
 
@@ -1909,7 +1908,7 @@ ModulePassManager PassBuilder::buildThinLTODefaultPipeline(
 
     return MPM;
   }
-  if (!UseCtxProfile.empty()) {
+  if (isCtxProfUse(Context)) {
     // FIXME: Move LowerTypeTestsPass (and DropTypeTestsPass) into
     // buildModuleInlinerPipeline after ModuleInlinerPass, which performs ICP.
     if (ImportSummary)
@@ -1930,7 +1929,7 @@ ModulePassManager PassBuilder::buildThinLTODefaultPipeline(
   // Emit annotation remarks.
   addAnnotationRemarksPass(MPM);
 
-  addPipelineEndPasses(MPM, Opts);
+  addPipelineEndPasses(MPM, Context);
 
   return MPM;
 }
@@ -1947,7 +1946,7 @@ PassBuilder::buildLTODefaultPipeline(OptimizationLevel Level,
                                      ModuleSummaryIndex *ExportSummary) {
   ModulePassManager MPM;
 
-  addPipelineStartPasses(MPM, Opts);
+  addPipelineStartPasses(MPM, Context);
 
   invokeFullLinkTimeOptimizationEarlyEPCallbacks(MPM, Level);
 
@@ -2053,6 +2052,9 @@ PassBuilder::buildLTODefaultPipeline(OptimizationLevel Level,
   // is fixed.
   MPM.addPass(WholeProgramDevirtPass(ExportSummary, nullptr));
 
+  if (Opts.attributor_enable & AttributorRunOption::MODULE)
+    MPM.addPass(AttributorPass());
+
   MPM.addPass(NoRecurseLTOInferencePass());
   // Stop here at -O1.
   if (Level == OptimizationLevel::O1) {
@@ -2078,7 +2080,7 @@ PassBuilder::buildLTODefaultPipeline(OptimizationLevel Level,
     // Emit annotation remarks.
     addAnnotationRemarksPass(MPM);
 
-    addPipelineEndPasses(MPM, Opts);
+    addPipelineEndPasses(MPM, Context);
 
     return MPM;
   }
@@ -2126,7 +2128,7 @@ PassBuilder::buildLTODefaultPipeline(OptimizationLevel Level,
   // Perform context disambiguation after inlining, since that would reduce the
   // amount of additional cloning required to distinguish the allocation
   // contexts.
-  if (EnableMemProfContextDisambiguation)
+  if (MemProfContextDisambiguation::isEnabled(Context.getLibraryOptions()))
     MPM.addPass(MemProfContextDisambiguation(
         /*Summary=*/nullptr,
         PGOOpt && PGOOpt->Action == PGOOptions::SampleUse));
@@ -2320,7 +2322,7 @@ PassBuilder::buildLTODefaultPipeline(OptimizationLevel Level,
   // Emit annotation remarks.
   addAnnotationRemarksPass(MPM);
 
-  addPipelineEndPasses(MPM, Opts);
+  addPipelineEndPasses(MPM, Context);
 
   return MPM;
 }
@@ -2333,7 +2335,7 @@ PassBuilder::buildO0DefaultPipeline(OptimizationLevel Level,
 
   ModulePassManager MPM;
 
-  addPipelineStartPasses(MPM, Opts);
+  addPipelineStartPasses(MPM, Context);
 
   // Perform pseudo probe instrumentation in O0 mode. This is for the
   // consistency between different build modes. For example, a LTO build can be
@@ -2454,7 +2456,7 @@ PassBuilder::buildO0DefaultPipeline(OptimizationLevel Level,
   // Emit annotation remarks.
   addAnnotationRemarksPass(MPM);
 
-  addPipelineEndPasses(MPM, Opts);
+  addPipelineEndPasses(MPM, Context);
 
   return MPM;
 }
@@ -2495,5 +2497,5 @@ AAManager PassBuilder::buildDefaultAAPipeline() {
 
 bool PassBuilder::isInstrumentedPGOUse() const {
   return (PGOOpt && PGOOpt->Action == PGOOptions::IRUse) ||
-         !UseCtxProfile.empty();
+         isCtxProfUse(Context);
 }

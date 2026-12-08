@@ -44,7 +44,7 @@ typedef __SIZE_TYPE__ __hip_size_t;
 extern "C" {
 #endif //__cplusplus
 
-#if __has_feature(device_address_sanitizer)
+#if __has_feature(region_encoded_address_sanitizer)
 // Defined by the device sanitizer runtime.
 __device__ void *malloc(__hip_size_t __size);
 __device__ void free(void *__ptr);

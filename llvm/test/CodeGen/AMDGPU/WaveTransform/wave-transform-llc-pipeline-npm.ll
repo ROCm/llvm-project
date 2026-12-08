@@ -166,6 +166,7 @@
 ; GCN-O3-NEXT:     amdgpu-unify-divergent-exit-nodes
 ; GCN-O3-NEXT:     fix-irreducible
 ; GCN-O3-NEXT:     unify-loop-exits
+; GCN-O3-NEXT:     hoist-zero-cost-conditional-values
 ; GCN-O3-NEXT:     amdgpu-annotate-uniform
 ; GCN-O3-NEXT:     lcssa
 ; GCN-O3-NEXT: amdgpu-perf-hint
@@ -242,6 +243,7 @@
 ; GCN-O3-NEXT:       amdgpu-nsa-reassign
 ; GCN-O3-NEXT:       amdgpu-rewrite-agpr-copy-mfma
 ; GCN-O3-NEXT:       virt-reg-rewriter
+; GCN-O3-NEXT:       regalloc-scoring
 ; GCN-O3-NEXT:       amdgpu-mark-last-scratch-load
 ; GCN-O3-NEXT:       stack-slot-coloring
 ; GCN-O3-NEXT:       machine-cp
