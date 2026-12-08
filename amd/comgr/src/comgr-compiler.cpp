@@ -566,6 +566,13 @@ amd_comgr_status_t executeSPIRVTranslator(ArrayRef<const char *> Args,
   }
   std::string Result = OSS.str();
   OS.write(Result.data(), Result.size());
+  OS.close();
+  if (OS.has_error()) {
+    LogS << "spirv-translator: failed to write output: " << OutputPath << ": "
+         << OS.error().message() << "\n";
+    OS.clear_error();
+    return AMD_COMGR_STATUS_ERROR;
+  }
   return AMD_COMGR_STATUS_SUCCESS;
 }
 #endif
@@ -779,6 +786,19 @@ executeAssemblerImpl(const cl::LibraryOptionsContext &LibraryOptions,
     Failed = Parser->Run(Opts.NoInitialTextSection);
   }
 
+  // Destroy the streamers first so all buffered output reaches FDOS.
+  TAP.reset();
+  Parser.reset();
+  Str.reset();
+  BOS.reset();
+  FDOS->flush();
+  if (FDOS->has_error()) {
+    LogS << "error: failed to write output: " << Opts.OutputPath << ": "
+         << FDOS->error().message() << "\n";
+    FDOS->clear_error();
+    Failed = true;
+  }
+
   return Failed;
 }
 
@@ -843,6 +863,9 @@ static amd_comgr_status_t outputToFile(StringRef Data, StringRef Path) {
   OS << Data;
   OS.close();
   if (OS.has_error()) {
+    // An uncleared error makes ~raw_fd_ostream abort the host process.
+    OS.clear_error();
+    fs::remove(Path);
     return AMD_COMGR_STATUS_ERROR;
   }
   return AMD_COMGR_STATUS_SUCCESS;
@@ -948,6 +971,13 @@ static amd_comgr_status_t executeLLVMLink(ArrayRef<const char *> Args,
     return AMD_COMGR_STATUS_ERROR;
   }
   WriteBitcodeToFile(*Composite, OS);
+  OS.close();
+  if (OS.has_error()) {
+    LogS << "llvm-link: failed to write output: " << OutputPath << ": "
+         << OS.error().message() << "\n";
+    OS.clear_error();
+    return AMD_COMGR_STATUS_ERROR;
+  }
   return AMD_COMGR_STATUS_SUCCESS;
 }
 
