@@ -3366,8 +3366,8 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
                                "failed to find `lld` on the PATH.");
 
     std::string LLDPath = ErrorOrPath.get();
-    INFO(OMP_INFOTYPE_PLUGIN_KERNEL, getDeviceId())
-        << "Using `" << LLDPath << "` to link JITed amdgcn output.";
+    INFO(OMP_INFOTYPE_PLUGIN_KERNEL, getDeviceId(),
+         "Using `%s` to link JITed amdgcn output.", LLDPath.c_str());
 
     std::string MCPU = "-plugin-opt=mcpu=" + getComputeUnitKind();
     StringRef Args[] = {LLDPath,
@@ -5902,7 +5902,7 @@ Error AMDGPUKernelTy::printLaunchInfoDetails(
                                NumBlocks);
 
   // Only do all this when the output is requested
-  if (!INFO_VERBOSITY(OMP_INFOTYPE_PLUGIN_KERNEL))
+  if (!(getInfoLevel() & OMP_INFOTYPE_PLUGIN_KERNEL))
     return Plugin::success();
 
   // General Info
@@ -5930,7 +5930,6 @@ Error AMDGPUKernelTy::printLaunchInfoDetails(
   // LDS Usage: Amount of bytes used in LDS storage
   // S/VGPR Count: the number of S/V GPRs occupied by the kernel
   // S/VGPR Spill Count: how many S/VGPRs are spilled by the kernel
-<<<<<<< HEAD
   INFO(OMP_INFOTYPE_PLUGIN_KERNEL, GenericDevice.getDeviceId(),
        "#Args: %d Teams x Thrds: %4ux%4u (MaxFlatWorkGroupSize: %u) LDS "
        "Usage: %uB Scratch: %uB #SGPRs/VGPRs: %u/%u #SGPR/VGPR Spills: %u/%u\n",
@@ -5938,17 +5937,6 @@ Error AMDGPUKernelTy::printLaunchInfoDetails(
        ThreadsPerGroup[0] * ThreadsPerGroup[1] * ThreadsPerGroup[2],
        MaxFlatWorkgroupSize, GroupSegmentSize, getPrivateSize(), SGPRCount,
        VGPRCount, SGPRSpillCount, VGPRSpillCount);
-=======
-  INFO(OMP_INFOTYPE_PLUGIN_KERNEL, GenericDevice.getDeviceId())
-      << "#Args: " << ArgNum << " Teams x Thrds: "
-      << format_decimal(NumGroups[0] * NumGroups[1] * NumGroups[2], 4) << "x"
-      << format_decimal(
-             ThreadsPerGroup[0] * ThreadsPerGroup[1] * ThreadsPerGroup[2], 4)
-      << " (MaxFlatWorkGroupSize: " << MaxFlatWorkgroupSize
-      << ") LDS Usage: " << GroupSegmentSize << "B #SGPRs/VGPRs: " << SGPRCount
-      << "/" << VGPRCount << " #SGPR/VGPR Spills: " << SGPRSpillCount << "/"
-      << VGPRSpillCount;
->>>>>>> 6b6472f5f52c
 
   return Plugin::success();
 }
