@@ -219,6 +219,7 @@ jobs:
            ${{ env.extra_cmake_options }}
 
       - name: Configure AWS credentials
+        id: aws_creds
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6.2.3
         with:
@@ -275,7 +276,7 @@ jobs:
           ccache --show-stats -v
 
       - name: Restore cred
-        if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        if: ${{ always() && steps.aws_creds.outcome != 'skipped' }}
         run: |
           # Restore the runner's default credentials
           if [ "$DEFAULT_AWS_ACCESS_KEY_ID" != "EMPTY" ]; then
