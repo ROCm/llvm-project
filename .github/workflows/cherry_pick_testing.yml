@@ -520,7 +520,7 @@ jobs:
     # job, loudly and with its diagnostics, so the reason stays visible; it
     # just stops short of failing the run. See the note in ci_summary.
     continue-on-error: true
-    runs-on: ubuntu-24.04
+    runs-on: aws-linux-scale-rocm-npi
     timeout-minutes: 10
     # continue-on-error makes needs.performance_preflight.result read 'success'
     # to every dependent job even when this one fails, so the result cannot be
@@ -690,7 +690,7 @@ jobs:
     # As with preflight: a refused bucket write or a dispatch that does not
     # land is an infrastructure fault, not a verdict on the patch.
     continue-on-error: true
-    runs-on: ubuntu-24.04
+    runs-on: aws-linux-scale-rocm-npi
     # The hard ceiling. The wait itself is bounded below this by
     # PERFORMANCE_INSTALL_WAIT_MINUTES, so the action reports a timeout and the
     # check step runs, rather than the job being killed mid-wait.
@@ -719,6 +719,40 @@ jobs:
       # exactly the semantics wanted here.
       ok: ${{ steps.done.outputs.ok }}
     steps:
+      # This job assumes a few binaries that the GitHub-hosted image happens to
+      # carry and a self-hosted runner image need not: python3 for the payload
+      # builder below, openssl for the token-minting loop in the wait step, and
+      # the AWS CLI for the bucket copy. Each is probed rather than installed
+      # outright, so this is a no-op wherever they are already present and the
+      # job does not depend on which pool it lands on.
+      - name: Make sure the tools this job uses are present
+        run: |
+          set -euo pipefail
+
+          MISSING=()
+          command -v python3 >/dev/null 2>&1 || MISSING+=(python3)
+          command -v openssl >/dev/null 2>&1 || MISSING+=(openssl)
+
+          if [[ ${#MISSING[@]} -gt 0 ]]; then
+            echo "Installing: ${MISSING[*]}"
+            sudo apt-get update -y
+            sudo apt-get install -y --no-install-recommends "${MISSING[@]}"
+          fi
+
+          if ! command -v aws >/dev/null 2>&1; then
+            echo "Installing: awscli"
+            curl -fsSL --max-time 300 \
+              "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" \
+              -o /tmp/awscliv2.zip
+            unzip -q /tmp/awscliv2.zip -d /tmp
+            sudo /tmp/aws/install
+            rm -rf /tmp/awscliv2.zip /tmp/aws
+          fi
+
+          for tool in python3 openssl aws curl jq git; do
+            printf '%-8s %s\n' "${tool}" "$(command -v "${tool}" || echo MISSING)"
+          done
+
       - name: Plan the performance run
         id: plan
         env:
@@ -1059,7 +1093,8 @@ jobs:
           ref: ${{ needs.setup.outputs.ref }}
 
       # The credentials script is stdlib-only, but it is invoked as `python`,
-      # which ubuntu-24.04 does not provide until this runs.
+      # which neither the hosted image nor the runner image provides under
+      # that name until this runs.
       - name: Set up Python for the credentials script
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
@@ -1352,7 +1387,7 @@ jobs:
       }}
     # As with the two jobs above.
     continue-on-error: true
-    runs-on: ubuntu-24.04
+    runs-on: aws-linux-scale-rocm-npi
     # This job dispatches and stops. Nothing downstream depends on the
     # measurement, so waiting out a run that can take five hours would hold a
     # concurrency slot for the whole time and buy only a line in this summary.
