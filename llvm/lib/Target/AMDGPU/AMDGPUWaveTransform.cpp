@@ -322,7 +322,7 @@ static bool cycleContains(const MachineCycleInfo &CI, CycleRef Outer,
 }
 
 /// True if C is reducible and not nested in or containing another cycle.
-static bool isFlatReducibleCycle(const MachineCycleInfo &CI, CycleRef C) {
+static bool isUnnestedReducibleCycle(const MachineCycleInfo &CI, CycleRef C) {
   return CI.isReducible(C) && !CI.getParentCycle(C) && CI.children(C).empty();
 }
 
@@ -1498,6 +1498,8 @@ void ResetUpdater::initDefs() {
     case DefKind::End:
       EndDefMask.set(I);
       break;
+    default:
+      llvm_unreachable("unknown DefKind");
     }
     ++I;
   }
@@ -2079,6 +2081,8 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
             }))
       continue;
 
+    // Bypass if the only origin is in no cycle and dominates every divergent
+    // origin branch.
     const bool HasSingleDomOrigin =
         LaneTargetInfo.origins.size() == 1 &&
         !LaneTargetInfo.origins[0].Node->Cycle &&
@@ -2195,11 +2199,11 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
     }
 
     // Bypass if the only divergent pred dominates the node, and both are
-    // in no cycle or in the same flat reducible cycle.
+    // in no cycle or in the same unnested reducible cycle.
     const bool HasSingleDivergentPred =
         DivPreds.size() == 1 && DivPreds[0] != Node &&
         DivPreds[0]->Cycle == Node->Cycle &&
-        (!Node->Cycle || isFlatReducibleCycle(CI, Node->Cycle)) &&
+        (!Node->Cycle || isUnnestedReducibleCycle(CI, Node->Cycle)) &&
         DomTree.dominates(DivPreds[0]->Block, Node->Block);
 
     Register RejoinAcc = LMU.createLaneMaskReg();
