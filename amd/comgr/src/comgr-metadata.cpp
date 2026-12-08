@@ -27,14 +27,18 @@
 #include "llvm/Object/ELFObjectFile.h"
 #include "llvm/Support/AMDGPUMetadata.h"
 #include "llvm/Support/BinaryStreamReader.h"
+#include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/MathExtras.h"
 #include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/TargetSelect.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/TargetParser/AMDGPUTargetParser.h"
+#include <array>
 #include <cstddef>
 #include <iostream>
+#include <limits>
 #include <optional>
+#include <type_traits>
 
 using namespace llvm;
 using namespace llvm::object;
@@ -283,30 +287,55 @@ amd_comgr_status_t getMetadataRoot(DataObject *DataP, DataMeta *MetaP) {
 }
 
 namespace {
+// At most one row per GPUKind, so its underlying type bounds the table.
+constexpr size_t MaxIsaCount =
+    std::numeric_limits<std::underlying_type_t<AMDGPU::GPUKind>>::max() + 1;
+
+// Fits every name and its NUL, e.g. "amdgcn-amd-amdhsa--gfx12-5-generic".
+constexpr size_t MaxIsaNameSize = 48;
+
 struct IsaInfo {
-  std::string IsaName;
+  char IsaName[MaxIsaNameSize];
   AMDGPU::GPUKind Kind;
 };
+
+struct IsaTable {
+  std::array<IsaInfo, MaxIsaCount> Infos;
+  size_t Size;
+};
+
+// Clients call Comgr from atexit handlers, by which time a static with a
+// destructor may already be destroyed.
+static_assert(std::is_trivially_destructible_v<IsaTable>);
 } // namespace
 
 static ArrayRef<IsaInfo> getIsaInfos() {
   // Own the names for the lifetime of the library: getIsaName returns pointers
   // into these strings to callers of amd_comgr_get_isa_name.
-  static const auto IsaInfos = [] {
+  static const IsaTable Table = [] {
     SmallVector<StringRef> Processors;
     AMDGPU::fillValidArchListAMDGCN(Processors);
-    SmallVector<IsaInfo> Infos;
+    IsaTable Result = {};
     for (StringRef Processor : Processors) {
       AMDGPU::GPUKind Kind = AMDGPU::parseArchAMDGCN(Processor);
       // TargetParser also lists aliases such as "tahiti". Enumerate only the
       // canonical names, including generic targets and target variants.
       if (Processor != AMDGPU::getArchNameAMDGCN(Kind))
         continue;
-      Infos.push_back({("amdgcn-amd-amdhsa--" + Processor).str(), Kind});
+
+      std::string Name = ("amdgcn-amd-amdhsa--" + Processor).str();
+      if (Name.size() >= MaxIsaNameSize) {
+        reportFatalInternalError("ISA name exceeds MaxIsaNameSize");
+      }
+
+      IsaInfo &Info = Result.Infos[Result.Size++];
+      llvm::copy(Name, Info.IsaName);
+      Info.IsaName[Name.size()] = '\0';
+      Info.Kind = Kind;
     }
-    return Infos;
+    return Result;
   }();
-  return IsaInfos;
+  return ArrayRef<IsaInfo>(Table.Infos.data(), Table.Size);
 }
 
 // Every AMDGCN target Comgr supports ships a trap handler. Kept as a query so
@@ -492,9 +521,7 @@ bool isSupportedFeature(size_t IsaIndex, StringRef Feature) {
           Features.test(AMDGPU::FEAT_SRAMECC_ON_OFF_MODES));
 }
 
-const char *getIsaName(size_t Index) {
-  return getIsaInfos()[Index].IsaName.c_str();
-}
+const char *getIsaName(size_t Index) { return getIsaInfos()[Index].IsaName; }
 
 // ISA metadata schema for amd_comgr_get_isa_metadata(). Keep this description
 // in sync with amd/comgr/docs/ISAMetadata.md, which provides examples and LLVM

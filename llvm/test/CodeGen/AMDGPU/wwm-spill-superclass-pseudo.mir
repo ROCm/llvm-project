@@ -9,7 +9,6 @@
 # testcase.
 
 name:            test_wwm_reg_superclass_spill
-tracksRegLiveness: true
 stack:
   - { id: 0, name: '', type: spill-slot, offset: 0, size: 8, alignment: 8,
       stack-id: sgpr-spill, callee-saved-register: '', callee-saved-restored: true}

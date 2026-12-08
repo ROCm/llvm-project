@@ -149,6 +149,13 @@ public:
   bool isDelayedVariableLengthDecl(CodeGenFunction &CGF,
                                    const VarDecl *VD) const override;
 
+  /// Check whether \a S is the loop the target kernel being emitted was
+  /// promoted for, to complete the promotion to a "no-loop" SPMD kernel,
+  /// mirroring Flang's MLIR promotion path.
+  bool canPromoteToNoLoop(const OMPLoopDirective &S) const override {
+    return &S == NoLoopDirective;
+  }
+
   /// Get call to __kmpc_alloc_shared
   std::pair<llvm::Value *, llvm::Value *>
   getKmpcAllocShared(CodeGenFunction &CGF, const VarDecl *VD) override;
@@ -172,6 +179,10 @@ public:
 
   /// Initialization for a specialized kernel.
   llvm::Value *initSpecializedKernel(CodeGenFunction &CGF);
+
+  /// Emit the kernel environment for a specialized kernel.
+  void emitSpecializedKernelEnvironment(CodeGenFunction &CGF,
+                                        llvm::omp::OMPTgtExecModeFlags Mode);
 
   // Returns whether the hint expressions for an architecture should be
   // evaluated to decide which kind of atomic ops should be generated.
@@ -393,11 +404,6 @@ public:
   /// space.
   bool hasAllocateAttributeForGlobalVar(const VarDecl *VD, LangAS &AS) override;
 
-  /// Emit flush of the variables specified in 'omp flush' directive.
-  /// \param Vars List of variables to flush.
-  void emitFlush(CodeGenFunction &CGF, ArrayRef<const Expr *> Vars,
-                 SourceLocation Loc, llvm::AtomicOrdering AO) override;
-
 private:
   /// Track the execution mode when codegening directives within a target
   /// region. The appropriate mode (SPMD/NON-SPMD) is set on entry to the
@@ -412,6 +418,10 @@ private:
   /// true if currently emitting code for target/teams/distribute region, false
   /// - otherwise.
   bool IsInTTDRegion = false;
+
+  /// The loop the target region being emitted was promoted to no-loop for, set
+  /// by the kernel prologue and read back while the region's body is emitted.
+  const OMPLoopDirective *NoLoopDirective = nullptr;
 
   /// Map between an outlined function and its wrapper.
   llvm::DenseMap<llvm::Function *, llvm::Function *> WrapperFunctionsMap;

@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <deque>
 #include <limits>
 #include <list>
@@ -1012,6 +1013,58 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   virtual Error dataMemcpyImpl(void *DstPtr, const void *SrcPtr, int64_t Size,
                                AsyncInfoWrapperTy &AsyncInfoWrapper) = 0;
 
+  /// Copy a 2D/3D region between pitched layouts. Offsets and pitches are in
+  /// bytes for x; y counts rows and z counts slices.
+  struct Copy3DDescTy {
+    void *DstPtr;
+    const void *SrcPtr;
+    size_t DstOffset[3];
+    size_t SrcOffset[3];
+    size_t DstPitch;
+    size_t DstSlicePitch;
+    size_t SrcPitch;
+    size_t SrcSlicePitch;
+    size_t Extent[3];
+    bool DstIsHost;
+    bool SrcIsHost;
+
+    /// The slice pitch of a layout only matters if the copy spans or starts
+    /// past the first slice of that layout. Otherwise it is zero.
+    bool dstUsesSlices() const { return Extent[2] > 1 || DstOffset[2] > 0; }
+    bool srcUsesSlices() const { return Extent[2] > 1 || SrcOffset[2] > 0; }
+
+    /// Whether all offsets, extents and pitches fit in 32 bits.
+    bool fitsIn32Bits() const {
+      constexpr size_t Max = std::numeric_limits<uint32_t>::max();
+      for (size_t I = 0; I < 3; ++I)
+        if (DstOffset[I] > Max || SrcOffset[I] > Max || Extent[I] > Max)
+          return false;
+      if (DstPitch > Max || SrcPitch > Max)
+        return false;
+      return (!dstUsesSlices() || DstSlicePitch <= Max) &&
+             (!srcUsesSlices() || SrcSlicePitch <= Max);
+    }
+
+    /// Perform the copy on the CPU. Both pointers must be host accessible.
+    void copyHost() const {
+      auto *Dst = static_cast<char *>(DstPtr);
+      auto *Src = static_cast<const char *>(SrcPtr);
+      for (size_t Z = 0; Z < Extent[2]; ++Z)
+        for (size_t Y = 0; Y < Extent[1]; ++Y)
+          std::memcpy(Dst + (DstOffset[2] + Z) * DstSlicePitch +
+                          (DstOffset[1] + Y) * DstPitch + DstOffset[0],
+                      Src + (SrcOffset[2] + Z) * SrcSlicePitch +
+                          (SrcOffset[1] + Y) * SrcPitch + SrcOffset[0],
+                      Extent[0]);
+    }
+  };
+  Error dataMemcpy3D(const Copy3DDescTy &Copy, __tgt_async_info *AsyncInfo);
+  virtual Error dataMemcpy3DImpl(const Copy3DDescTy &Copy,
+                                 AsyncInfoWrapperTy &AsyncInfoWrapper) {
+    return Plugin::error(error::ErrorCode::UNSUPPORTED,
+                         "3D copies are not supported by this plugin");
+  }
+
   /// Exchange data between devices (device to device transfer). Calling this
   /// function is only valid if GenericPlugin::isDataExchangable() passing the
   /// two devices returns true.
@@ -1068,10 +1121,6 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   // Returns true if the device is a gfx90a.
   bool hasGfx90aDevice();
   virtual bool hasGfx90aDeviceImpl() { return false; }
-
-  // Returns true if the system supports unified memory.
-  bool supportsUnifiedMemory();
-  virtual bool supportsUnifiedMemoryImpl() { return false; }
 
   // Returns true if coarse graining of mapped variables is
   // enabled on MI200 GPUs.
@@ -1523,9 +1572,6 @@ struct GenericPluginTy {
   /// __tgt_rtl_exists_valid_binary_for_RTL.
   virtual void checkInvalidImage(__tgt_device_image *TgtImage) {}
 
-  /// Indicate whether the plugin supports empty images.
-  virtual bool supportsEmptyImages() const { return false; }
-
   /// Indicate if an image is compatible with the plugin. This is called if
   /// the image is not recognized as compatible by the common layer. This gives
   /// the plugin a chance to inspect the image and decide if it is compatible.
@@ -1576,17 +1622,11 @@ public:
   /// Checks if the image is not supported.
   void check_invalid_image(__tgt_device_image *InvalidImage);
 
-  /// Unused in current implementation.
-  int32_t supports_empty_images();
-
   /// Returns if this device is an APU.
   bool has_apu_device(int32_t DeviceId);
 
   /// Returns if this discrete GPU is a gfx90a.
   bool is_gfx90a(int32_t DeviceId);
-
-  /// Returns if this device supports USM.
-  bool supports_unified_memory(int32_t DeviceId);
 
   /// Returns if GFX90A coarse graining of OpenMP mapped
   /// variables is enabled under unified shared memory.
@@ -1605,8 +1645,6 @@ public:
   /// Set coarse_grain memory for omp_register_coarse_grain_mem
   void set_coarse_grain_mem(int32_t DeviceId, const void *ptr, int64_t size,
                             bool set_attr);
-  /// Returns if the plugin can support automatic copy.
-  int32_t use_auto_zero_copy(int32_t DeviceId);
 
   /// Perform some checks when using automatic zero copy.
   int32_t zero_copy_sanity_checks_and_diag(int32_t DeviceId,

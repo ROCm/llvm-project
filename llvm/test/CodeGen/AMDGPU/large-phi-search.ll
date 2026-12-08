@@ -15,8 +15,7 @@ define amdgpu_kernel void @func(i1 %arg1, float %arg2) {
 ; CHECK-NEXT:    s_load_dwordx2 s[0:1], s[8:9], 0x0
 ; CHECK-NEXT:    s_waitcnt lgkmcnt(0)
 ; CHECK-NEXT:    s_bitcmp1_b32 s0, 0
-; CHECK-NEXT:    s_cselect_b64 s[0:1], -1, 0
-; CHECK-NEXT:    s_and_b64 vcc, exec, s[0:1]
+; CHECK-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CHECK-NEXT:    s_endpgm
 bb5:
   br i1 %arg1, label %bb1, label %bb9

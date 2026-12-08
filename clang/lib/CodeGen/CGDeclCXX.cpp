@@ -451,7 +451,7 @@ llvm::Function *CodeGenModule::CreateGlobalInitOrCleanUpFunction(
     SetInternalFunctionAttributes(GlobalDecl(), Fn, FI);
   else {
     SetLLVMFunctionAttributes(GlobalDecl(), FI, Fn, false);
-    SetLLVMFunctionAttributesForDefinition(nullptr, Fn);
+    SetLLVMFunctionAttributesForDefinition(GlobalDecl(), Fn);
     getTargetCodeGenInfo().setTargetAttributes(nullptr, Fn, *this);
   }
 
@@ -476,9 +476,9 @@ llvm::Function *CodeGenModule::CreateGlobalInitOrCleanUpFunction(
       !isInNoSanitizeList(SanitizerKind::KernelHWAddress, Fn, Loc))
     Fn->addFnAttr(llvm::Attribute::SanitizeHWAddress);
 
-  if (getLangOpts().Sanitize.has(SanitizerKind::DeviceAddress) &&
-      !isInNoSanitizeList(SanitizerKind::DeviceAddress, Fn, Loc))
-    Fn->addFnAttr(llvm::Attribute::SanitizeDeviceAddress);
+  if (getLangOpts().Sanitize.has(SanitizerKind::RegionEncodedAddress) &&
+      !isInNoSanitizeList(SanitizerKind::RegionEncodedAddress, Fn, Loc))
+    Fn->addFnAttr(llvm::Attribute::SanitizeRegionEncodedAddress);
 
   if (getLangOpts().Sanitize.has(SanitizerKind::MemtagStack) &&
       !isInNoSanitizeList(SanitizerKind::MemtagStack, Fn, Loc))

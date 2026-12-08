@@ -307,6 +307,7 @@
 ; GCN-O3-NEXT:      Convert irreducible control-flow into natural loops
 ; GCN-O3-NEXT:      Natural Loop Information
 ; GCN-O3-NEXT:      Fixup each natural loop to have a single exit block
+; GCN-O3-NEXT:      Hoist zero-cost conditional values
 ; GCN-O3-NEXT:      Cycle Info Analysis
 ; GCN-O3-NEXT:      Uniformity Analysis
 ; GCN-O3-NEXT:      Basic Alias Analysis (stateless AA impl)

@@ -895,6 +895,7 @@ Function *CodeExtractor::constructFunctionDeclaration(
       case Attribute::CoroDestroyOnlyWhenComplete:
       case Attribute::CoroElideSafe:
       case Attribute::NoDivergenceSource:
+      case Attribute::AlwaysUniform:
       case Attribute::NoCreateUndefOrPoison:
         continue;
       // Those attributes should be safe to propagate to the extracted function.
@@ -935,7 +936,7 @@ Function *CodeExtractor::constructFunctionDeclaration(
       case Attribute::SanitizeConcurrency:
       case Attribute::SanitizeType:
       case Attribute::SanitizeHWAddress:
-      case Attribute::SanitizeDeviceAddress:
+      case Attribute::SanitizeRegionEncodedAddress:
       case Attribute::SanitizeMemTag:
       case Attribute::SanitizeRealtime:
       case Attribute::SanitizeRealtimeBlocking:
@@ -991,8 +992,6 @@ Function *CodeExtractor::constructFunctionDeclaration(
       //  These are not really attributes.
       case Attribute::None:
       case Attribute::EndAttrKinds:
-      case Attribute::EmptyKey:
-      case Attribute::TombstoneKey:
       case Attribute::DeadOnReturn:
         llvm_unreachable("Not a function attribute");
       }

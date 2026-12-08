@@ -14,9 +14,7 @@ define amdgpu_kernel void @kernel1() #0 {
 ; GFX12-NEXT:    s_cmp_eq_u32 0, 0
 ; GFX12-NEXT:    s_barrier_signal_isfirst -1
 ; GFX12-NEXT:    s_barrier_wait -1
-; GFX12-NEXT:    s_cselect_b32 s0, -1, 0
-; GFX12-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX12-NEXT:    s_and_b32 vcc_lo, exec_lo, s0
+; GFX12-NEXT:    s_cselect_b32 vcc_lo, exec_lo, 0
 ; GFX12-NEXT:    s_cbranch_vccz .LBB0_2
 ; GFX12-NEXT:  ; %bb.1:
 ; GFX12-NEXT:    s_barrier_signal -3
@@ -30,9 +28,7 @@ define amdgpu_kernel void @kernel1() #0 {
 ; GFX13-SDAG-NEXT:    s_cmp_eq_u32 0, 0
 ; GFX13-SDAG-NEXT:    s_barrier_signal_isfirst -1
 ; GFX13-SDAG-NEXT:    s_barrier_wait -1
-; GFX13-SDAG-NEXT:    s_cselect_b32 s0, -1, 0
-; GFX13-SDAG-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX13-SDAG-NEXT:    s_and_b32 vcc_lo, exec_lo, s0
+; GFX13-SDAG-NEXT:    s_cselect_b32 vcc_lo, exec_lo, 0
 ; GFX13-SDAG-NEXT:    s_cbranch_vccz .LBB0_2
 ; GFX13-SDAG-NEXT:  ; %bb.1:
 ; GFX13-SDAG-NEXT:    s_barrier_signal -3
