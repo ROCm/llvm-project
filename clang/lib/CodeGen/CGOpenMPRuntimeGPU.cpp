@@ -1046,15 +1046,16 @@ void CGOpenMPRuntimeGPU::emitSPMDKernel(const OMPExecutableDirective &D,
 }
 
 void CGOpenMPRuntimeGPU::emitSpecializedKernelEnvironment(
-    CodeGenFunction &CGF, llvm::omp::OMPTgtExecModeFlags Mode) {
-  // Specialized kernels never call __kmpc_target_init. Zero bounds leave the
-  // launch configuration to the runtime.
+    const OMPExecutableDirective &D, CodeGenFunction &CGF,
+    llvm::omp::OMPTgtExecModeFlags Mode) {
+  // Specialized kernels never call __kmpc_target_init. Zero thread bounds leave
+  // the block size to the runtime. The teams bounds come from the directive, as
+  // for SPMD kernels.
   llvm::OpenMPIRBuilder::TargetKernelDefaultAttrs Attrs;
+  computeMinAndMaxThreadsAndTeams(D, CGF, Attrs);
   Attrs.ExecFlags = Mode;
   Attrs.MinThreads = {0};
   Attrs.MaxThreads = {0};
-  Attrs.MinTeams = {0};
-  Attrs.MaxTeams = {0};
   OMPBuilder.emitKernelEnvironment(CGF.Builder, Attrs);
 }
 
