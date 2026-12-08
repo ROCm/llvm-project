@@ -180,8 +180,10 @@ public:
   /// Initialization for a specialized kernel.
   llvm::Value *initSpecializedKernel(CodeGenFunction &CGF);
 
-  /// Emit the kernel environment for a specialized kernel.
-  void emitSpecializedKernelEnvironment(CodeGenFunction &CGF,
+  /// Emit the kernel environment for a specialized kernel of the target
+  /// directive \p D.
+  void emitSpecializedKernelEnvironment(const OMPExecutableDirective &D,
+                                        CodeGenFunction &CGF,
                                         llvm::omp::OMPTgtExecModeFlags Mode);
 
   // Returns whether the hint expressions for an architecture should be

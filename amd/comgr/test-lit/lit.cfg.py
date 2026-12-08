@@ -9,9 +9,7 @@ import lit.formats
 
 config.name = "Comgr"
 config.suffixes = {".hip", ".cl", ".c", ".cpp", ".test"}
-config.test_format = lit.formats.ShTest(
-    execute_external=True, force_execute_external=True
-)
+config.test_format = lit.formats.ShTest()
 
 config.excludes = ["comgr-sources", "Inputs"]
 
@@ -117,7 +115,7 @@ config.environment['AMD_COMGR_CACHE'] = "0"
 
 # Resolve tool paths at configure time with forward slashes.  On Windows,
 # os.path.join may return paths with backslashes, which break when written
-# into bash scripts (e.g. "bin\clang" -> "binclang").
+# into RUN lines (e.g. "bin\clang" -> "binclang").
 def _fwd(*parts):
     return os.path.join(*parts).replace("\\", "/")
 
