@@ -2304,8 +2304,8 @@ void ControlFlowRewriter::createSections() {
     TopInsertionPoint[Rec.Block] = Rec.Block->getFirstNonPHI();
   for (const AccReset &Rec : ResetRejoinAccSectionList)
     TopInsertionPoint[Rec.Block] = Rec.Block->getFirstNonPHI();
-  createResetAtStartSection();
   createRestoreExecSection();
+  createResetAtStartSection();
   createResetRejoinAccSection();
   createImplicitContribSection();
   createExplicitContribSection(LMA);

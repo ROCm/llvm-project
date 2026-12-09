@@ -90,8 +90,8 @@ define amdgpu_kernel void @phi_cond_outside_loop(i32 %b) {
 ; SI-NEXT:    s_cselect_b64 s[0:1], -1, 0
 ; SI-NEXT:    v_cndmask_b32_e64 v0, 0, -1, s[0:1]
 ; SI-NEXT:  .LBB1_2: ; %endif
-; SI-NEXT:    s_mov_b64 s[0:1], 0
 ; SI-NEXT:    s_or_b64 exec, exec, vcc
+; SI-NEXT:    s_mov_b64 s[0:1], 0
 ; SI-NEXT:  .LBB1_3: ; %loop
 ; SI-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; SI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
@@ -120,8 +120,8 @@ define amdgpu_kernel void @phi_cond_outside_loop(i32 %b) {
 ; FLAT-NEXT:    s_cselect_b64 s[0:1], -1, 0
 ; FLAT-NEXT:    v_cndmask_b32_e64 v0, 0, -1, s[0:1]
 ; FLAT-NEXT:  .LBB1_2: ; %endif
-; FLAT-NEXT:    s_mov_b64 s[0:1], 0
 ; FLAT-NEXT:    s_or_b64 exec, exec, vcc
+; FLAT-NEXT:    s_mov_b64 s[0:1], 0
 ; FLAT-NEXT:  .LBB1_3: ; %loop
 ; FLAT-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; FLAT-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
