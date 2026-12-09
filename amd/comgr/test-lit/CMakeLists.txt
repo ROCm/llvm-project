@@ -50,6 +50,12 @@ macro(add_comgr_lit_binary name lang)
       C_EXTENSIONS No)
   endif()
   target_link_libraries("${name}" amd_comgr)
+  if(WIN32 AND COMGR_BUILD_SHARED_LIBS)
+    add_custom_command(TARGET "${name}" POST_BUILD
+      COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "$<TARGET_FILE:amd_comgr>" "$<TARGET_FILE_DIR:${name}>"
+      VERBATIM)
+  endif()
   add_dependencies(test-lit "${name}")
 endmacro()
 

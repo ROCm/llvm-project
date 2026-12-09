@@ -104,6 +104,11 @@ libraries were also built. By default (`OFF`), Comgr respects
 To override this, pass `-DCOMGR_DLL_NAME=<name>.dll` during the Comgr `cmake`
 step (e.g., `-DCOMGR_DLL_NAME=amd_comgr_3.dll`).
 
+When tests are enabled on Windows, Comgr copies its DLL beside the test
+executables so they load the build's library ahead of an older driver-installed
+copy in System32. These copies refresh when the DLL or a test executable is
+rebuilt, including in standalone Comgr builds.
+
 **SPIRV Support:** To enable SPIRV support, checkout
 [SPIRV-LLVM-Translator](https://github.com/ROCm/SPIRV-LLVM-Translator) in
 `llvm/projects` or `llvm/tools` and build using the above instructions, with the
