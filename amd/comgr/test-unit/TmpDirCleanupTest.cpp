@@ -116,6 +116,8 @@ static unsigned countComgrDirs(StringRef Dir) {
   return Count;
 }
 
+namespace {
+
 // On Windows, a mapped output keeps its file open, which used to block removal
 // of the action's temporary directory. Consecutive pad sizes give consecutive
 // output sizes, so at least one is not a page multiple and gets mapped.
@@ -126,3 +128,5 @@ TEST_F(TmpDirCleanupTest, LargeOutput) {
 
   EXPECT_EQ(0u, countComgrDirs(TmpDir));
 }
+
+} // namespace
