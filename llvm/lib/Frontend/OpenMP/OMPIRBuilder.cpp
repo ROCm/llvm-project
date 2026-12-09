@@ -2185,7 +2185,6 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
   }
 
   OI->FixUpNonEntryAllocas = true;
-  OI->OuterAllocBB = OuterAllocaBlock;
   OI->EntryBB = PRegEntryBB;
   OI->ExitBB = PRegExitBB;
   OI->OuterDeallocBBs.reserve(OuterDeallocBlocks.size());
@@ -2196,24 +2195,44 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
   OI->collectBlocks(ParallelRegionBlockSet, Blocks);
 
   CodeExtractorAnalysisCache CEAC(*OuterFn);
-  CodeExtractor Extractor(Blocks, /* DominatorTree */ nullptr,
-                          /* AggregateArgs */ false,
-                          /* BlockFrequencyInfo */ nullptr,
-                          /* BranchProbabilityInfo */ nullptr,
-                          /* AssumptionCache */ nullptr,
-                          /* AllowVarArgs */ true,
-                          /* AllowAlloca */ true,
-                          /* AllocationBlock */ OuterAllocaBlock,
-                          /* DeallocationBlocks */ {},
-                          /* Suffix */ ".omp_par", ArgsInZeroAddressSpace);
-
+  std::optional<CodeExtractor> Extractor;
+  if (UsesDeviceSharedMemory) {
+    // Create calls for __kmpc_alloc/free_shared memory at the beginning
+    // and at the end of outter parallel region.
+    OI->OuterAllocBB = InsertBB;
+    Extractor.emplace(CodeExtractor(Blocks, /* DominatorTree */ nullptr,
+                                    /* AggregateArgs */ false,
+                                    /* BlockFrequencyInfo */ nullptr,
+                                    /* BranchProbabilityInfo */ nullptr,
+                                    /* AssumptionCache */ nullptr,
+                                    /* AllowVarArgs */ true,
+                                    /* AllowAlloca */ true,
+                                    /* AllocationBlock */ InsertBB,
+                                    /* DeallocationBlocks */ {PRegExitBB},
+                                    /* Suffix */ ".omp_par",
+                                    ArgsInZeroAddressSpace));
+  } else {
+    // Generate alloca instructions at the beginning of the outter function.
+    OI->OuterAllocBB = OuterAllocaBlock;
+    Extractor.emplace(CodeExtractor(Blocks, /* DominatorTree */ nullptr,
+                                    /* AggregateArgs */ false,
+                                    /* BlockFrequencyInfo */ nullptr,
+                                    /* BranchProbabilityInfo */ nullptr,
+                                    /* AssumptionCache */ nullptr,
+                                    /* AllowVarArgs */ true,
+                                    /* AllowAlloca */ true,
+                                    /* AllocationBlock */ OuterAllocaBlock,
+                                    /* DeallocationBlocks */ {},
+                                    /* Suffix */ ".omp_par",
+                                    ArgsInZeroAddressSpace));
+  }
   // Find inputs to, outputs from the code region.
   BasicBlock *CommonExit = nullptr;
   SetVector<Value *> Inputs, Outputs, SinkingCands, HoistingCands;
-  Extractor.findAllocas(CEAC, SinkingCands, HoistingCands, CommonExit);
+  Extractor->findAllocas(CEAC, SinkingCands, HoistingCands, CommonExit);
 
-  Extractor.findInputsOutputs(Inputs, Outputs, SinkingCands,
-                              /*CollectGlobalInputs=*/true);
+  Extractor->findInputsOutputs(Inputs, Outputs, SinkingCands,
+                               /*CollectGlobalInputs=*/true);
 
   Inputs.remove_if([&](Value *I) {
     if (auto *GV = dyn_cast_if_present<GlobalVariable>(I))
@@ -2250,22 +2269,20 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
       IRBuilder<>::InsertPointGuard Guard(Builder);
       LLVM_DEBUG(llvm::dbgs() << "Forwarding input as pointer: " << V << "\n");
 
-      Builder.restoreIP(OuterAllocIP);
       Value *Ptr;
       if (UsesDeviceSharedMemory) {
         // Use device shared memory instead, if needed.
+        // Create calls for __kmpc_alloc/free_shared memory at the beginning
+        // and at the end of outter parallel region.
+        Builder.restoreIP(OI->OuterAllocBB->getFirstInsertionPt());
         Ptr = createOMPAllocShared(Builder, V.getType(),
                                    V.getName() + ".reloaded");
-        for (BasicBlock *DeallocBlock : OuterDeallocBlocks) {
-          assert(DeallocBlock->getParent() ==
-                     OuterAllocIP.getNodeParent()->getParent() &&
-                 "Dealloc block must be in the allocation's function to reuse "
-                 "its debug location");
-          createOMPFreeShared({DeallocBlock->getFirstInsertionPt(),
-                               Builder.getCurrentDebugLocation()},
-                              Ptr, V.getType());
-        }
+        createOMPFreeShared({PRegExitBB->getFirstInsertionPt(),
+                             Builder.getCurrentDebugLocation()},
+                            Ptr, V.getType());
       } else {
+        // Generate alloca instructions at the beginning of the outter function.
+        Builder.restoreIP(OuterAllocIP);
         Ptr = Builder.CreateAlloca(V.getType(), nullptr,
                                    V.getName() + ".reloaded");
       }
