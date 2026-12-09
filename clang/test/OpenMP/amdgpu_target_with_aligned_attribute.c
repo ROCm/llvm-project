@@ -81,7 +81,7 @@ void write_to_aligned_array(int *a, int N) {
 // CHECK-AMD-NEXT:    [[TMP14:%.*]] = load ptr, ptr [[APTR_ADDR_ASCAST]], align 8
 // CHECK-AMD-NEXT:    [[TMP15:%.*]] = load i32, ptr [[I_ASCAST]], align 4
 // CHECK-AMD-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP15]] to i64
-// CHECK-AMD-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP14]], i64 [[IDXPROM]]
+// CHECK-AMD-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP14]], i64 [[IDXPROM]]
 // CHECK-AMD-NEXT:    store i32 [[TMP13]], ptr [[ARRAYIDX]], align 4
 // CHECK-AMD-NEXT:    br label [[FOR_INC:%.*]]
 // CHECK-AMD:       for.inc:
