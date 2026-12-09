@@ -2189,8 +2189,7 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
   OI->EntryBB = PRegEntryBB;
   OI->ExitBB = PRegExitBB;
   OI->OuterDeallocBBs.reserve(OuterDeallocBlocks.size());
-  OI->OuterDeallocBBs.append(OuterDeallocBlocks.begin(),
-                             OuterDeallocBlocks.end());
+  copy(OuterDeallocBlocks, OI->OuterDeallocBBs.end());
 
   SmallPtrSet<BasicBlock *, 32> ParallelRegionBlockSet;
   SmallVector<BasicBlock *, 32> Blocks;
