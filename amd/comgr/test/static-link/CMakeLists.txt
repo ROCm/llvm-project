@@ -37,6 +37,15 @@ add_library(late_alias ALIAS late)
 add_library(dependencies INTERFACE)
 target_link_libraries(dependencies INTERFACE "$<LINK_ONLY:late_alias>")
 target_link_libraries(first PRIVATE dependencies)
+# LLVM links each COMPILE_ONLY item through an INTERFACE helper wrapped in
+# BUILD_LOCAL_INTERFACE. In the build tree, a private edge nests it in
+# LINK_ONLY and a public edge leaves it bare. Exports drop both forms.
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.27)
+  add_library(compile-only-helper INTERFACE)
+  target_link_libraries(compile-only-helper INTERFACE "$<COMPILE_ONLY:LTO>")
+  target_link_libraries(first PRIVATE "$<BUILD_LOCAL_INTERFACE:compile-only-helper>")
+  target_link_libraries(late PUBLIC "$<BUILD_LOCAL_INTERFACE:compile-only-helper>")
+endif()
 comgr_collect_static_libraries(libraries first shared)
 add_executable(static-link "${CMAKE_CURRENT_BINARY_DIR}/main.c")
 target_link_libraries(static-link PRIVATE
