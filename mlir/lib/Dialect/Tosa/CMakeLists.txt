@@ -14,12 +14,9 @@ add_mlir_dialect_library(MLIRTosaDialect
   MLIRTosaOpsIncGen
   MLIRTosaInterfacesIncGen
   MLIRTosaEnumsIncGen
+  MLIRShardingInterfaceIncGen
 
-  LINK_LIBS
-  PRIVATE
-  "$<COMPILE_ONLY:MLIRShardingInterface>"
-  "$<COMPILE_ONLY:MLIRTransformUtils>"
-  PUBLIC
+  LINK_LIBS PUBLIC
   MLIRIR
   MLIRDialect
   MLIRCallInterfaces

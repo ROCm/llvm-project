@@ -44,10 +44,7 @@ add_mlir_dialect_library(MLIRSparseTensorDialect
   MLIRSparseTensorTypesIncGen
   MLIRSparseTensorInterfacesIncGen
 
-  LINK_LIBS
-  PRIVATE
-  "$<COMPILE_ONLY:MLIRBufferizationDialect>"
-  PUBLIC
+  LINK_LIBS PUBLIC
   MLIRArithDialect
   MLIRControlFlowInterfaces
   MLIRComplexDialect

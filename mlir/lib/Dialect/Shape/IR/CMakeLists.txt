@@ -11,11 +11,7 @@ add_mlir_dialect_library(MLIRShapeDialect
   DEPENDS
   MLIRShapeOpsIncGen
 
-  LINK_LIBS
-  PRIVATE
-  "$<COMPILE_ONLY:MLIRBufferizationDialect>"
-  "$<COMPILE_ONLY:MLIRTransformUtils>"
-  PUBLIC
+  LINK_LIBS PUBLIC
   MLIRArithDialect
   MLIRCallInterfaces
   MLIRCastInterfaces

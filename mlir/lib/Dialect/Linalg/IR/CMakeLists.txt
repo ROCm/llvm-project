@@ -14,12 +14,10 @@ add_mlir_dialect_library(MLIRLinalgDialect
   MLIRLinalgOpsIncGen
   MLIRLinalgStructuredOpsIncGen
   MLIRLinalgRelayoutOpsIncGen
+  MLIRShardingInterfaceIncGen
   MLIRRelayoutOpInterfaceIncGen
 
-  LINK_LIBS
-  PRIVATE
-  "$<COMPILE_ONLY:MLIRShardingInterface>"
-  PUBLIC
+  LINK_LIBS PUBLIC
   MLIRAffineDialect
   MLIRArithDialect
   MLIRArithUtils

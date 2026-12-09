@@ -7,11 +7,7 @@ add_mlir_dialect_library(MLIRFuncDialect
   DEPENDS
   MLIRFuncOpsIncGen
 
-  LINK_LIBS
-  PRIVATE
-  "$<COMPILE_ONLY:MLIRBufferizationDialect>"
-  "$<COMPILE_ONLY:MLIRConvertToEmitC>"
-  PUBLIC
+  LINK_LIBS PUBLIC
   MLIRCallInterfaces
   MLIRControlFlowInterfaces
   MLIRDLTIDialect

@@ -11,8 +11,6 @@ add_mlir_translation_library(MLIRSPIRVBinaryUtils
   SPIRVBinaryUtils.cpp
 
   LINK_LIBS PUBLIC
-  # SPIRVBinaryUtils.h includes SPIRVEnums.h.
-  "$<COMPILE_ONLY:MLIRSPIRVDialect>"
   MLIRIR
   MLIRSupport
   )

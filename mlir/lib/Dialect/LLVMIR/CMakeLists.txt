@@ -43,6 +43,7 @@ add_mlir_dialect_library(MLIRLLVMDialect
   MLIRLLVMOpsIncGen
   MLIRLLVMTranslationDialectInterfaceIncGen
   MLIRLLVMTypesIncGen
+  MLIROpenMPOpsIncGen
   intrinsics_gen
   MLIRLLVMConversionsIncGen
   MLIRLLVMIntrinsicConversionsIncGen
@@ -51,10 +52,7 @@ add_mlir_dialect_library(MLIRLLVMDialect
   BinaryFormat
   Core
 
-  LINK_LIBS
-  PRIVATE
-  "$<COMPILE_ONLY:MLIRPtrDialect>"
-  PUBLIC
+  LINK_LIBS PUBLIC
   MLIRCallInterfaces
   MLIRControlFlowInterfaces
   MLIRDataLayoutInterfaces
@@ -97,6 +95,7 @@ add_mlir_dialect_library(MLIRNVVMDialect
   [["mlir/Dialect/LLVMIR/NVVMDialect.h"]]
 
   DEPENDS
+  MLIRGPUCompilationAttrInterfacesIncGen
   MLIRNVVMOpsIncGen
   MLIRNVVMConversionsIncGen
   MLIRBasicPtxBuilderInterfaceIncGen
@@ -140,6 +139,7 @@ add_mlir_dialect_library(MLIRROCDLDialect
   [["mlir/Dialect/LLVMIR/pch.h"]]
 
   DEPENDS
+  MLIRGPUCompilationAttrInterfacesIncGen
   MLIRROCDLOpsIncGen
   MLIRROCDLConversionsIncGen
   intrinsics_gen
@@ -149,10 +149,7 @@ add_mlir_dialect_library(MLIRROCDLDialect
   Core
   TargetParser
 
-  LINK_LIBS
-  PRIVATE
-  "$<COMPILE_ONLY:MLIRGPUBase>"
-  PUBLIC
+  LINK_LIBS PUBLIC
   MLIRIR
   MLIRLLVMDialect
   MLIRSideEffectInterfaces
@@ -186,6 +183,7 @@ add_mlir_dialect_library(MLIRXeVMDialect
   ${MLIR_MAIN_INCLUDE_DIR}/mlir/Dialect/LLVMIR
 
   DEPENDS
+  MLIRGPUCompilationAttrInterfacesIncGen
   MLIRXeVMOpsIncGen
   MLIRXeVMConversionsIncGen
   intrinsics_gen
@@ -195,10 +193,7 @@ add_mlir_dialect_library(MLIRXeVMDialect
   Core
   TargetParser
 
-  LINK_LIBS
-  PRIVATE
-  "$<COMPILE_ONLY:MLIRGPUBase>"
-  PUBLIC
+  LINK_LIBS PUBLIC
   MLIRDialectUtils
   MLIRIR
   MLIRLLVMDialect

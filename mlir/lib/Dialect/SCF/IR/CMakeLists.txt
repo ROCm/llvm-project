@@ -11,11 +11,7 @@ add_mlir_dialect_library(MLIRSCFDialect
   MLIRSCFOpsIncGen
   MLIRDeviceMappingInterfacesIncGen
 
-  LINK_LIBS
-  PRIVATE
-  "$<COMPILE_ONLY:MLIRBufferizationDialect>"
-  "$<COMPILE_ONLY:MLIRConvertToEmitC>"
-  PUBLIC
+  LINK_LIBS PUBLIC
   MLIRArithDialect
   MLIRControlFlowDialect
   MLIRDialectUtils
