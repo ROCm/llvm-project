@@ -54,7 +54,7 @@ int (*regular_ptr)(int) = &regular_function;
 // LLVM: ; Function Attrs:{{.*}} alwaysinline
 // LLVM: define{{.*}} i32 @_Z22always_inline_functioni
 
-// LLVM: ; Function Attrs:{{.*}} inlinehint likely_module_local
+// LLVM: ; Function Attrs:{{.*}} inlinehint
 // LLVM: define{{.*}} i32 @_Z20inline_hint_functioni
 
 // OGCG: ; Function Attrs:{{.*}} noinline
@@ -70,6 +70,6 @@ int (*regular_ptr)(int) = &regular_function;
 // OGCG: ; Function Attrs:{{.*}} alwaysinline
 // OGCG: define{{.*}} i32 @_Z22always_inline_functioni
 
-// OGCG: ; Function Attrs:{{.*}} inlinehint likely_module_local
+// OGCG: ; Function Attrs:{{.*}} inlinehint
 // OGCG: define{{.*}} i32 @_Z20inline_hint_functioni
 

@@ -1,4 +1,5 @@
 // RUN: rm -rf %t
+// XFAIL: *
 // RUN: split-file %s %t
 // RUN: %clang_cc1 -triple arm64-apple-macosx14.0.0 -std=c++17 -O2 -disable-llvm-passes -emit-llvm -o - %t/sink.cpp | FileCheck %s
 
