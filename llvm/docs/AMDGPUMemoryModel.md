@@ -173,19 +173,42 @@ The two relations *subscope* and *subscope instance* are transitive.
 A scope instance `X` *contains* a scope instance `Y` if `Y` is a subset of
 `X`. In particular, every scope instance contains itself.
 
-A thread `T`'s scope instance for a scope `S` is the instance of `S` that
-contains the "singlethread" scope instance that corresponds to `T`.
+A compute thread `T`'s scope instance for a scope `S` is the instance of `S`
+that contains the "singlethread" scope instance that corresponds to `T`.
+
+(amdgpu-threads)=
+
+### Threads
+
+The memory model distinguishes between two kinds of threads:
+
+*Compute threads*
+: Workitems in a grid or threads running on the host. Each compute thread
+  corresponds to a "singlethread" scope instance.
+
+*Anonymous threads*
+: Abstract threads used to model operations that execute outside the compute
+  thread that initiated them (such as {ref}`asynchronous
+  operations<amdgpu-async-operations>`, or other operations defined in the
+  future). Each anonymous thread corresponds to a distinct *anonymous scope
+  instance* that contains only the operations performed by that anonymous
+  thread.
+
+  The smallest named scope instance that contains an anonymous scope instance is
+  specified by the operation that creates the anonymous thread. The anonymous
+  scope instance is not contained in any named subscope instance of that
+  enclosing scope instance.
 
 (amdgpu-execution-scope)=
 
 ### Execution Scope
 
-If an operation `X` is performed by a thread, then the *execution scope
-instance* of `X` is the corresponding "singlethread" instance. Otherwise, the
-execution scope instance of `X` is specified elsewhere. For example, an
-{ref}`async operation<amdgpu-async-operations>` executes outside the thread
-that initiated it. The execution scope instances of DMA operations are
-specified in {ref}`amdgpu-lds-dma-scope`.
+Every operation `X` is performed by a {ref}`thread<amdgpu-threads>`. The
+*execution scope instance* of `X` is the scope instance corresponding to that
+thread:
+
+- For a compute thread, this is its "singlethread" scope instance.
+- For an anonymous thread, this is its anonymous scope instance.
 
 `X` is not contained in any subscope instance of its execution scope instance.
 
@@ -197,7 +220,7 @@ The *availability/visibility scope* (or *A/V scope*) of an operation `X` is the
 scope at which `X` makes writes available or visible. The rules for each kind
 of operation in {ref}`amdgpu-availability-visibility` specify its A/V scope. It
 is not always the same as the `syncscope` argument of an atomic operation. For
-example, an atomic access to `addrspace(3)` has A/V scope "workgroup"
+example, an atomic access to `addrspace(3)` has A/V scope "lds-dma"
 regardless of its `syncscope`, and non-atomic operations such as `av.store`
 have an A/V scope but no `syncscope`.
 
@@ -312,16 +335,16 @@ operation whose A/V scope is its `syncscope`.
 ### addrspace(3) Accesses
 
 Any access to `addrspace(3)` (aka LDS or local) is always a *store-available* or
-*load-visible* operation with scope "workgroup".
+*load-visible* operation with scope "lds-dma".
 
 Any access to `addrspace(0)` (aka flat or generic) is always a
-*store-available* or *load-visible* operation with scope "workgroup" if the
+*store-available* or *load-visible* operation with scope "lds-dma" if the
 flat address resolves to `addrspace(3)`.
 
 :::{note}
 This is independent of the `syncscope` of an atomic access. For example, even if
 a `store atomic` to `addrspace(3)` specifies a smaller `syncscope` such as
-"wavefront", the effect of this write is made available at "workgroup" scope. In
+"wavefront", the effect of this write is made available at "lds-dma" scope. In
 other words, the scope for atomicity is not always the same as the scope for
 availability/visibility.
 :::
@@ -337,8 +360,7 @@ A non-atomic `volatile` access is a *store-available* or *load-visible*
 operation with the widest scope supported by its address space:
 
 - "system" scope for `addrspace(1)` (global) and `addrspace(0)` (generic), and
-- "workgroup" scope for `addrspace(3)` (local), since local memory is not
-  observable beyond its workgroup.
+- "lds-dma" scope for `addrspace(3)` (local).
 
 An `atomic volatile` access is not widened in this way. Its availability and
 visibility remain limited to its `syncscope`, as described for atomic accesses

@@ -9,8 +9,8 @@ DMA (or "Direct Memory Access") operations transfer data between different kinds
 of memory directly without occupying registers in the invoking wave. They are
 usually {ref}`asynchronous<amdgpu-async-operations>`, and require additional
 mechanisms to track completion such as
-{ref}`asyncmarks<amdgpu-async-operations>` or {ref}`LDS memory
-barriers<amdgpu-lds-memory-barriers>`.
+{ref}`asyncmarks<amdgpu-async-operations>` or {ref}`asynchronous LDS barrier
+arrive<amdgpu-lds-memory-barriers>`.
 
 All DMA operations support the same cache modifiers as ordinary load/store
 operations from registers. They cannot be performed atomically.
@@ -91,8 +91,9 @@ The intrinsics differ in two orthogonal ways:
 
 All GFX1250 DMA operations are asynchronous and can use
 {ref}`asyncmarks<amdgpu-asyncmarks>` to track completion. Some loads and tensor
-operations can also use {ref}`LDS memory barriers<amdgpu-lds-memory-barriers>`
-as described below. There are no synchronous variants.
+operations can also use {ref}`asynchronous LDS barrier
+arrive<amdgpu-lds-memory-barriers>` as described below. There are no synchronous
+variants.
 
 ### LDS DMA Operations
 
@@ -240,8 +241,10 @@ All arguments must be wave-uniform.
 
 ## The "lds-dma" Scope
 
-The execution scope of the global memory access of a DMA operation depends on
-the target. The symbolic string "lds-dma" refers to this scope.
+Each DMA operation is performed by an {ref}`anonymous thread<amdgpu-threads>`.
+Its {ref}`execution scope instance<amdgpu-execution-scope>` is an anonymous
+scope instance contained inside a target-dependent scope instance. The symbolic
+string "lds-dma" refers to this enclosing scope.
 
 ```{list-table}
 :header-rows: 1
@@ -273,11 +276,11 @@ DMA operations take different paths to access global memory on these architectur
 
 [This section is informational.]
 
-The execution scope instance of the global memory access performed by a DMA
-operation is its "lds-dma" scope instance `L`, and hence that access is not
-contained in the subscope instances of `L`. As a result, whether that global
-memory access and another operation have *inclusive A/V scopes* depends on the
-target-specific mapping of "lds-dma" scope.
+The execution scope instance of an access performed by a DMA operation is an
+anonymous scope instance contained in its "lds-dma" scope instance `L`, and not
+in any named subscope instance of `L`. As a result, whether that access and
+another operation have *inclusive A/V scopes* depends on the target-specific
+mapping of "lds-dma" scope.
 
 Let `X` be an operation performed by a thread and `Y` be a global access
 initiated by a DMA operation from a different thread in the same workgroup.
@@ -297,15 +300,17 @@ call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)      ; Y
 :align: left
 
    * - GFX9+ (before GFX1250)
-     - The execution scope instance of `Y` is the "workgroup" scope instance of
-       its initiating thread. The A/V scope instances of `X` ("workgroup") and
-       `Y` ("lds-dma") are both this same "workgroup" scope instance. Hence they
-       have inclusive A/V scopes.
+     - The execution scope instance of `Y` is an anonymous scope instance
+       contained in the "workgroup" scope instance of its initiating thread. The
+       A/V scope instances of `X` ("workgroup") and `Y` ("lds-dma") are both
+       this same "workgroup" scope instance, which contains both `X` and `Y`.
+       Hence they have inclusive A/V scopes.
    * - GFX1250+
-     - The execution scope instance of `Y` is the "cluster" scope instance of
-       its initiating thread. This also contains `X`, but the A/V scope instance
-       of `X` ("workgroup") does not contain `Y`. Hence they do not have
-       inclusive A/V scopes.
+     - The execution scope instance of `Y` is an anonymous scope instance
+       contained in the "cluster" scope instance of its initiating thread, and
+       not in any "workgroup" scope instance. The A/V scope instance of `Y`
+       ("cluster") contains `X`, but the A/V scope instance of `X` ("workgroup")
+       does not contain `Y`. Hence they do not have inclusive A/V scopes.
 ```
 
 When `X` specifies "lds-dma" scope:
@@ -485,24 +490,21 @@ A dynamic instance `D` of a DMA instruction performs a
 {ref}`load-visible<amdgpu-load-visible>` operation on each source location and
 a {ref}`store-available<amdgpu-store-available>` operation on each destination
 location, including locations specified through tensor descriptors:
-- The {ref}`execution scope instance<amdgpu-execution-scope>` of the global
-  memory access is the initiating thread's "lds-dma" scope instance. `D` may
-  specify an optional scope `S`, which defaults to "lds-dma". The
+- `D` may specify an optional scope `S`, which defaults to "lds-dma". The
   {ref}`A/V scope<amdgpu-av-scope>` of the global memory access is
   `M = max("lds-dma", S)`.
-- The execution scope instance of the LDS access is the initiating thread's
-  "workgroup" scope instance. Its A/V scope is "workgroup".
-- When a barrier is specified, the execution scope instance of the release fence
-  (`syncscope("workgroup")`) and the barrier arrival is the initiating thread's
-  "workgroup" scope instance.
+- The A/V scope of the LDS access is "lds-dma".
 
 ### DMA Expansion
 
-Each dynamic instance `D` of a DMA instruction executes a hypothetical sequence
-of instructions, as listed below:
+Each dynamic instance `D` of a DMA instruction is expanded to the hypothetical
+sequence of instructions listed below, which is performed by its own
+{ref}`anonymous thread<amdgpu-threads>`. The {ref}`execution scope
+instance<amdgpu-execution-scope>` of this anonymous thread is an anonymous scope
+instance contained in the initiating thread's "lds-dma" scope instance.
 
-`dma_start<D>`
-: A fictitious dynamic instance that represents the start of the sequence
+`dma_begin<D>`
+: A fictitious dynamic instance that represents the beginning of the sequence
   executed by `D`.
 
 `dma_end<D>`
@@ -517,12 +519,9 @@ of instructions, as listed below:
 global-to-lds(ptr %src, ptr %dst, scope S[, %barrier])               ; dynamic instance D
 M = max("lds-dma", S)
 
-dma_start<D>
+dma_begin<D>
 %tmp = load-visible ptr addrspace(1) %src, M                         ; non-atomic
-store-available ptr addrspace(3) %dst, %tmp, "workgroup"             ; non-atomic
-; Only when a barrier is specified:
-fence syncscope("workgroup") release, !mmra !{!"amdgcn-av", !"none"} ; non-av
-barrier-arrive %barrier
+store-available ptr addrspace(3) %dst, %tmp, "lds-dma"               ; non-atomic
 dma_end<D>
 ```
 
@@ -530,28 +529,22 @@ dma_end<D>
 lds-to-global(ptr %dst, ptr %src, scope S[, %barrier])               ; dynamic instance D
 M = max("lds-dma", S)
 
-dma_start<D>
-%tmp = load-visible ptr addrspace(3) %src, "workgroup"               ; non-atomic
+dma_begin<D>
+%tmp = load-visible ptr addrspace(3) %src, "lds-dma"                 ; non-atomic
 store-available ptr addrspace(1) %dst, %tmp, M                       ; non-atomic
-; Only when a barrier is specified:
-fence syncscope("workgroup") release, !mmra !{!"amdgcn-av", !"none"} ; non-av
-barrier-arrive %barrier
 dma_end<D>
 ```
 
-The release fence and associated barrier arrival are performed only when a
-barrier is specified.
-
-The candidate set for the release fence consists of only the source and
-destination bytes accessed by the DMA operation.
+When a barrier is specified, `D` additionally performs an {ref}`asynchronous LDS
+barrier arrive<amdgpu-lds-memory-barriers>` operation.
 
 ### Ordering
 
 In the sequence of instructions executed by `D`, the dynamic instances are
 related in *program-order* from top to bottom as listed, starting from
-`dma_start<D>` and ending at `dma_end<D>`.
+`dma_begin<D>` and ending at `dma_end<D>`.
 
-`D` *synchronizes-with\<B\>* `dma_start<D>` for each byte `B` accessed by `D`.
+`D` *synchronizes-with\<B\>* `dma_begin<D>` for each byte `B` accessed by `D`.
 
 - If `D` is a synchronous DMA instruction:
   - `D` performs a `dma_wait<D>` operation such that:
@@ -565,6 +558,7 @@ related in *program-order* from top to bottom as listed, starting from
 - Otherwise, `D` is an asynchronous operation:
   - If `dma_end<D>` is *completed-at* a `wait.asyncmark()` operation `Y`, then
     it *synchronizes-with\<B\>* `Y` for each byte `B` accessed by `D`.
-  - If a barrier argument is supplied to `D`, the release fence performed by `D`
-    *synchronizes-with* other fences through {ref}`barrier synchronization
-    <amdgpu-barrier-memory-model>`.
+  - If a barrier argument is supplied to `D`, `dma_end<D>`
+    *synchronizes-with\<B\>* `async_mbar_begin<D>` for each byte `B` accessed by
+    `D`, as specified in {ref}`Asynchronous LDS Barrier
+    Arrive<amdgpu-lds-memory-barriers>`.
