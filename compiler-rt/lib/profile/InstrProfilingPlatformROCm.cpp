@@ -301,6 +301,11 @@ static int hipMemcpy(void *dest, const void *src, size_t len,
 /* Device section symbols must be registered with CLR first; otherwise
  * hipMemcpy may take a CPU path and crash. */
 int __prof_rocm::memcpyDeviceToHost(void *Dst, const void *Src, size_t Size) {
+#if defined(__linux__) && !defined(_WIN32)
+  /* An attached GPU runtime copies through its COPY op; HIP stays unloaded. */
+  if (gpuRuntimeEverAttached())
+    return gpuRuntimeCopy(Dst, Src, Size);
+#endif
   return hipMemcpy(Dst, Src, Size, 2 /* DToH */);
 }
 
@@ -364,10 +369,6 @@ static const char *getDeviceArchName(int DeviceId) {
   if (DeviceId < 0 || DeviceId >= NumDevices || !DeviceArchNames[DeviceId][0])
     return "amdgpu";
   return DeviceArchNames[DeviceId];
-}
-
-const char *__prof_rocm::deviceArchName(int DeviceId) {
-  return getDeviceArchName(DeviceId);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -809,8 +810,8 @@ int __prof_rocm::processDeviceOffloadPrf(
     const OffloadSectionShadowGroup *Sections) {
   __llvm_profile_gpu_sections HostSections;
 
-  if (hipMemcpy(&HostSections, DeviceOffloadPrf, sizeof(HostSections),
-                2 /*DToH*/) != 0) {
+  if (memcpyDeviceToHost(&HostSections, DeviceOffloadPrf,
+                         sizeof(HostSections)) != 0) {
     PROF_ERR("%s\n", "failed to copy offload prf structure from device");
     return -1;
   }
@@ -859,7 +860,7 @@ int __prof_rocm::processDeviceOffloadPrf(
 #endif
   uint64_t Version;
   if (!VersionVar ||
-      hipMemcpy(&Version, VersionVar, sizeof(Version), 2 /*DToH*/) != 0) {
+      memcpyDeviceToHost(&Version, VersionVar, sizeof(Version)) != 0) {
     PROF_ERR("%s\n", "failed to copy profile version from device");
     return -1;
   }
@@ -1294,12 +1295,19 @@ static int collectHostShadowData(void) {
 extern "C" int __llvm_profile_hip_collect_device_data(void) {
   int Ret = 0;
 
-  if ((NumShadowVariables != 0 || NumDynamicModules != 0) && isHipAvailable() &&
-      collectHostShadowData() != 0)
+#if defined(__linux__) && !defined(_WIN32)
+  /* An attached GPU runtime is reached only through its ops: no host shadows
+   * (they need HIP), only the resident-image drain below. */
+  const bool HostShadows = !gpuRuntimeEverAttached();
+#else
+  constexpr bool HostShadows = true;
+#endif
+  if (HostShadows && (NumShadowVariables != 0 || NumDynamicModules != 0) &&
+      isHipAvailable() && collectHostShadowData() != 0)
     Ret = -1;
 
 #if defined(__linux__) && !defined(_WIN32)
-  /* Drain resident device images through HSA. */
+  /* Drain resident device images through HSA or the attached runtime. */
   if (drainDevicesViaHsa() != 0)
     Ret = -1;
 #endif
@@ -1341,8 +1349,10 @@ typedef void *HipFunction;
 typedef void *HipEvent;
 typedef void *HipGraphExec;
 
+/* With a GPU runtime attached the interceptors only pass through: launch and
+ * module tracking would call HIP, and CODE_OBJECT_UNLOAD drains instead. */
 static int recordHipLaunchResult(int Rc, HipStream Stream) {
-  if (Rc == 0)
+  if (Rc == 0 && !gpuRuntimeEverAttached())
     markLaunchStreamDeviceUsed(Stream);
   return Rc;
 }
@@ -1350,7 +1360,7 @@ static int recordHipLaunchResult(int Rc, HipStream Stream) {
 static int recordHipMultiDeviceLaunchResult(int Rc,
                                             HipLaunchParams *LaunchParams,
                                             int NumLaunches) {
-  if (Rc != 0 || !LaunchParams || NumLaunches <= 0)
+  if (Rc != 0 || !LaunchParams || NumLaunches <= 0 || gpuRuntimeEverAttached())
     return Rc;
   for (int I = 0; I < NumLaunches; ++I)
     markLaunchStreamDeviceUsed(LaunchParams[I].Stream);
@@ -1461,9 +1471,14 @@ INTERCEPTOR(int, hipGraphLaunch_spt, HipGraphExec GraphExec, HipStream Stream) {
                                Stream);
 }
 
+static void registerDynamicModule(int Rc, void **Module, const void *Image) {
+  if (!gpuRuntimeEverAttached())
+    __llvm_profile_offload_register_dynamic_module(Rc, Module, Image);
+}
+
 static void registerDynamicModuleFromFile(int Rc, void **Module,
                                           const char *Filename) {
-  if (Rc)
+  if (Rc || gpuRuntimeEverAttached())
     return;
 
   FILE *File = fopen(Filename, "rb");
@@ -1504,7 +1519,7 @@ INTERCEPTOR(int, hipModuleLoad, void **module, const char *fname) {
 
 INTERCEPTOR(int, hipModuleLoadData, void **module, const void *image) {
   int rc = REAL(hipModuleLoadData)(module, image);
-  __llvm_profile_offload_register_dynamic_module(rc, module, image);
+  registerDynamicModule(rc, module, image);
   return rc;
 }
 
@@ -1512,14 +1527,15 @@ INTERCEPTOR(int, hipModuleLoadDataEx, void **module, const void *image,
             unsigned numOptions, void **options, void **optionValues) {
   int rc = REAL(hipModuleLoadDataEx)(module, image, numOptions, options,
                                      optionValues);
-  __llvm_profile_offload_register_dynamic_module(rc, module, image);
+  registerDynamicModule(rc, module, image);
   return rc;
 }
 
 INTERCEPTOR(int, hipModuleUnload, void *module) {
   /* Drain counters before the module is destroyed; device addresses
    * captured at register time are invalid after unload. */
-  __llvm_profile_offload_unregister_dynamic_module(module);
+  if (!gpuRuntimeEverAttached())
+    __llvm_profile_offload_unregister_dynamic_module(module);
   return REAL(hipModuleUnload)(module);
 }
 // NOLINTEND(misc-use-internal-linkage)

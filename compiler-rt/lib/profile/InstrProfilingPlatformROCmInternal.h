@@ -101,6 +101,16 @@ struct ProfBoundsSet {
     ++Count;
     return true;
   }
+
+  // Forget a tuple, as when its code object is unloaded and a later one may
+  // reuse its addresses.
+  void erase(const void *D, const void *C, const void *N) {
+    for (int I = 0; I < Count; ++I)
+      if (Items[I].Data == D && Items[I].Counters == C && Items[I].Names == N) {
+        Items[I] = Items[--Count];
+        return;
+      }
+  }
 };
 
 // HIP/host-shadow helpers defined in InstrProfilingPlatformROCm.cpp and reused
@@ -112,8 +122,6 @@ int hipMemcpyAvailable();
 int memcpyDeviceToHost(void *Dst, const void *Src, size_t Size);
 int processDeviceOffloadPrf(void *DeviceOffloadPrf, const char *Target,
                             const ::OffloadSectionShadowGroup *Sections);
-// gcnArchName of HIP device DeviceId, "amdgpu" if unknown.
-const char *deviceArchName(int DeviceId);
 
 #if defined(__linux__)
 // Implemented in InstrProfilingPlatformROCmHSA.cpp.
@@ -126,6 +134,13 @@ void profRecordDrainedBounds(const void *Data, const void *Counters,
 // True when the HSA loader, or a GPU runtime attached through
 // <sanitizer/gpu_runtime.h>, can enumerate resident device images.
 int hsaRuntimeAvailable(void);
+
+// True once a GPU runtime attached through <sanitizer/gpu_runtime.h>, also
+// after its SHUTDOWN: from then on neither HIP nor ROCr is loaded or called.
+int gpuRuntimeEverAttached(void);
+// Device-to-host copy through the attached runtime's COPY op; -1 once it shut
+// down.
+int gpuRuntimeCopy(void *Dst, const void *Src, size_t Size);
 
 // Walk every GPU agent's loaded executables via HSA (or the attached GPU
 // runtime's code objects) and drain each __llvm_profile_sections table the

@@ -8,8 +8,9 @@
 //
 // HSA resident-image drain (Linux only). With a GPU runtime attached through
 // <sanitizer/gpu_runtime.h> (__llvm_profile_gpu_attach) the same drain walks
-// the runtime's code objects (ITERATE_CODE_OBJECTS, FIND_SYMBOL) instead, and
-// ROCr is never loaded.
+// the runtime's code objects (ITERATE_CODE_OBJECTS, FIND_SYMBOL), copies with
+// COPY and names devices with DEVICE_INFO instead; neither ROCr nor HIP is
+// loaded. CODE_OBJECT_UNLOAD drains the code object about to go away.
 //
 // This pass walks loaded executables on each GPU agent and drains their
 // __llvm_profile_sections tables. It covers static HIP images and device-linked
@@ -31,6 +32,7 @@ extern "C" {
 #include "sanitizer/gpu_runtime.h"
 #include "sanitizer_common/sanitizer_offload_hsa.h"
 // C (not C++) headers: clang_rt.profile is built -nostdinc++.
+#include <pthread.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -155,11 +157,27 @@ static int GpuRuntimeState = 0;
 static int (*GpuRuntimeCall)(void *, uint32_t, void *) = nullptr;
 static void *GpuRuntimeCtx = nullptr;
 
-static int gpuRuntimeEvent(void *, uint32_t Event, void *) {
-  if (Event != __GPU_EVENT_SHUTDOWN)
+static void drainGpuCodeObject(uint64_t Handle, int Device, bool Unloading,
+                               int *Found, int *Drained);
+
+static int gpuRuntimeEvent(void *, uint32_t Event, void *Args) {
+  switch (Event) {
+  case __GPU_EVENT_SHUTDOWN:
+    __atomic_store_n(&GpuRuntimeState, 2, __ATOMIC_RELEASE);
+    return __GPU_OK;
+  case __GPU_EVENT_CODE_OBJECT_UNLOAD: {
+    /* The counters go away with the code object: drain them now. */
+    const struct __gpu_code_object *Co = (const struct __gpu_code_object *)Args;
+    if (!Co || Co->size < offsetof(struct __gpu_code_object, load_base))
+      return __GPU_ERROR;
+    int Found = 0, Drained = 0;
+    drainGpuCodeObject(Co->handle, Co->device, /*Unloading=*/true, &Found,
+                       &Drained);
+    return __GPU_OK;
+  }
+  default:
     return __GPU_NOT_SUPPORTED;
-  __atomic_store_n(&GpuRuntimeState, 2, __ATOMIC_RELEASE);
-  return __GPU_OK;
+  }
 }
 
 /* Kept and exported by the driver (-u, --export-dynamic-symbol) when it links
@@ -188,8 +206,24 @@ __llvm_profile_gpu_attach(struct __gpu_attach *A) {
 
 int __prof_rocm::hsaRuntimeAvailable(void) {
   if (int State = __atomic_load_n(&GpuRuntimeState, __ATOMIC_ACQUIRE))
-    return State == 1 && (ensureHipLoaded(), hipMemcpyAvailable());
+    return State == 1;
   return bindHsaRuntime() == 0;
+}
+
+int __prof_rocm::gpuRuntimeEverAttached(void) {
+  return __atomic_load_n(&GpuRuntimeState, __ATOMIC_ACQUIRE) != 0;
+}
+
+int __prof_rocm::gpuRuntimeCopy(void *Dst, const void *Src, size_t Size) {
+  if (__atomic_load_n(&GpuRuntimeState, __ATOMIC_ACQUIRE) != 1)
+    return -1;
+  struct __gpu_copy_args A;
+  __builtin_memset(&A, 0, sizeof(A));
+  A.size = sizeof(A);
+  A.dst = Dst;
+  A.src = Src;
+  A.bytes = Size;
+  return GpuRuntimeCall(GpuRuntimeCtx, __GPU_OP_COPY, &A) == __GPU_OK ? 0 : -1;
 }
 
 /* The canonical device bounds-table symbol from InstrProfilingPlatformGPU.c. */
@@ -241,7 +275,8 @@ struct SymbolState {
 };
 } // namespace
 
-static void drainSectionsAt(uint64_t Addr, SymbolState *S);
+static void drainSectionsAt(uint64_t Addr, SymbolState *S,
+                            bool Unloading = false);
 
 /* HSA per-symbol callback: when it finds a __llvm_profile_sections variable,
  * drain it via processDeviceOffloadPrf() unless the host-shadow path (or an
@@ -285,8 +320,10 @@ static hsa_status_t onSymbol(hsa_executable_t, hsa_agent_t,
   return HSA_STATUS_SUCCESS;
 }
 
-/* Drains the __llvm_profile_sections table at device address Addr. */
-static void drainSectionsAt(uint64_t Addr, SymbolState *S) {
+/* Drains the __llvm_profile_sections table at device address Addr. Unloading:
+ * its code object is about to go away, so its bounds are forgotten afterwards
+ * and a later code object at the same addresses is drained again. */
+static void drainSectionsAt(uint64_t Addr, SymbolState *S, bool Unloading) {
   // Read the bounds table first to dedup (and detect empty sections) before
   // the full copy/relocate done by processDeviceOffloadPrf.
   __llvm_profile_gpu_sections Sec;
@@ -294,6 +331,14 @@ static void drainSectionsAt(uint64_t Addr, SymbolState *S) {
     PROF_WARN("%s", "failed to copy device bounds table\n");
     return;
   }
+  struct ForgetOnUnload {
+    const __llvm_profile_gpu_sections &Sec;
+    bool Unloading;
+    ~ForgetOnUnload() {
+      if (Unloading)
+        SeenBounds.erase(Sec.DataStart, Sec.CountersStart, Sec.NamesStart);
+    }
+  } Forget = {Sec, Unloading};
   if (profBoundsAlreadyDrained(Sec.DataStart, Sec.CountersStart,
                                Sec.NamesStart)) {
     if (isVerboseMode())
@@ -384,13 +429,52 @@ static int collectGpuCodeObject(void *Arg, const struct __gpu_code_object *Co) {
   return 0;
 }
 
+/* Serializes the drains through the attached runtime: the exit-time walk and
+ * CODE_OBJECT_UNLOAD on the runtime's threads share SeenBounds and the drain
+ * index. Held across ops, which the runtime allows. */
+static pthread_mutex_t GpuDrainMutex = PTHREAD_MUTEX_INITIALIZER;
+
+/* Drains the code object's __llvm_profile_sections, if it has one. */
+static void drainGpuCodeObject(uint64_t Handle, int Device, bool Unloading,
+                               int *Found, int *Drained) {
+  struct __gpu_symbol_args Sym;
+  __builtin_memset(&Sym, 0, sizeof(Sym));
+  Sym.size = sizeof(Sym);
+  Sym.code_object = Handle;
+  Sym.name = ProfileSectionsSymbol;
+  if (GpuRuntimeCall(GpuRuntimeCtx, __GPU_OP_FIND_SYMBOL, &Sym) != __GPU_OK ||
+      !Sym.addr)
+    return;
+
+  struct __gpu_device_args Dev;
+  __builtin_memset(&Dev, 0, sizeof(Dev));
+  Dev.size = sizeof(Dev);
+  Dev.device = Device;
+  char Arch[sizeof(Dev.arch)] = "amdgpu";
+  if (GpuRuntimeCall(GpuRuntimeCtx, __GPU_OP_DEVICE_INFO, &Dev) == __GPU_OK &&
+      Dev.arch[0]) {
+    size_t N = strnlen(Dev.arch, sizeof(Arch) - 1);
+    __builtin_memcpy(Arch, Dev.arch, N);
+    Arch[N] = '\0';
+  }
+
+  SymbolState S;
+  __builtin_memset(&S, 0, sizeof(S));
+  S.arch = Arch;
+  S.found = 1;
+  if (isVerboseMode())
+    PROF_NOTE("draining code object 0x%llx on %s%s\n",
+              (unsigned long long)Handle, Arch,
+              Unloading ? " (unload)" : "");
+  pthread_mutex_lock(&GpuDrainMutex);
+  drainSectionsAt(Sym.addr, &S, Unloading);
+  pthread_mutex_unlock(&GpuDrainMutex);
+  *Found += S.found;
+  *Drained += S.drained;
+}
+
 /* The resident-image drain through the attached GPU runtime. */
 static int drainDevicesViaGpuRuntime(void) {
-  ensureHipLoaded();
-  if (!hipMemcpyAvailable()) {
-    PROF_WARN("%s", "hipMemcpy unavailable - device profiling disabled\n");
-    return 0;
-  }
   GpuCodeObjects L;
   __builtin_memset(&L, 0, sizeof(L));
   struct __gpu_iterate_args It;
@@ -406,26 +490,9 @@ static int drainDevicesViaGpuRuntime(void) {
   }
 
   int Found = 0, Drained = 0;
-  for (int I = 0; I < L.Count; ++I) {
-    struct __gpu_symbol_args Sym;
-    __builtin_memset(&Sym, 0, sizeof(Sym));
-    Sym.size = sizeof(Sym);
-    Sym.code_object = L.Items[I].Handle;
-    Sym.name = ProfileSectionsSymbol;
-    if (GpuRuntimeCall(GpuRuntimeCtx, __GPU_OP_FIND_SYMBOL, &Sym) != __GPU_OK ||
-        !Sym.addr)
-      continue;
-    SymbolState S;
-    __builtin_memset(&S, 0, sizeof(S));
-    S.arch = deviceArchName(L.Items[I].Device);
-    S.found = 1;
-    if (isVerboseMode())
-      PROF_NOTE("draining code object 0x%llx on %s\n",
-                (unsigned long long)Sym.code_object, S.arch);
-    drainSectionsAt(Sym.addr, &S);
-    Found += S.found;
-    Drained += S.drained;
-  }
+  for (int I = 0; I < L.Count; ++I)
+    drainGpuCodeObject(L.Items[I].Handle, L.Items[I].Device,
+                       /*Unloading=*/false, &Found, &Drained);
 
   if (isVerboseMode())
     PROF_NOTE("GPU runtime walk complete: code objects=%d found=%d "

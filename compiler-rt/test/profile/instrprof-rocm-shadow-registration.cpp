@@ -51,6 +51,8 @@ namespace __prof_rocm {
 void profRecordDrainedBounds(const void *, const void *, const void *) {}
 int hsaRuntimeAvailable() { return 0; }
 int drainDevicesViaHsa() { return 0; }
+int gpuRuntimeEverAttached() { return 0; }
+int gpuRuntimeCopy(void *, const void *, size_t) { return -1; }
 } // namespace __prof_rocm
 
 struct Handles {
