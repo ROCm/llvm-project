@@ -195,4 +195,18 @@ static __gpu_ptr_args PtrInfo(const void *p) {
     a.owned = -2;
   return a;
 }
+
+// An application copy: the MEMCPY event, then the copy itself.
+static int Memcpy(void *dst, const void *src, size_t bytes) {
+  __gpu_copy_args a;
+  memset(&a, 0, sizeof(a));
+  a.size = sizeof(a);
+  a.dst = dst;
+  a.src = src;
+  a.bytes = bytes;
+  int status = Event(__GPU_EVENT_MEMCPY, &a);
+  if (status == __GPU_OK)
+    memmove(dst, src, bytes);
+  return status;
+}
 } // namespace fake

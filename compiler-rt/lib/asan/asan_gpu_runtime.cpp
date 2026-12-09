@@ -10,9 +10,9 @@
 //
 // __asan_gpu_attach and the AddressSanitizer events of
 // <sanitizer/gpu_runtime.h> (SANITIZER_AMDHSA). The events are the HSA
-// interceptors' wrappers in asan_hsa_allocator.cpp without the HSA types;
-// device memory comes from the attached runtime's ALLOC, RESERVE, FREE and
-// PTR_INFO ops (see AmdHsaDeviceAllocator).
+// interceptors' wrappers in asan_hsa_allocator.cpp and asan_hsa_linux.cpp
+// without the HSA types; device memory comes from the attached runtime's
+// ALLOC, RESERVE, FREE and PTR_INFO ops (see AmdHsaDeviceAllocator).
 //
 //===----------------------------------------------------------------------===//
 
@@ -21,9 +21,13 @@
 #if SANITIZER_AMDHSA
 
 #  include "asan_allocator.h"
+#  include "asan_flags.h"
 #  include "asan_hsa_allocator.h"
+#  include "asan_interceptors_memintrinsics.h"
 #  include "asan_internal.h"
+#  include "asan_report.h"
 #  include "asan_stack.h"
+#  include "asan_suppressions.h"
 #  include "sanitizer_common/sanitizer_gpu_runtime.h"
 
 namespace __asan {
@@ -177,6 +181,21 @@ static int OnIpcDetach(void* args) {
   return __GPU_OK;
 }
 
+// The checks of the intercepted HSA copies. A report aborts unless
+// halt_on_error=0, and then the copy goes ahead as an intercepted one would.
+static int OnMemcpy(void* args) {
+  __gpu_copy_args a;
+  if (!GpuArgsIn(args, SANITIZER_GPU_MIN_SIZE(__gpu_copy_args, bytes), &a))
+    return __GPU_ERROR;
+  if (flags()->replace_intrin) {
+    if (a.dst != a.src)
+      CHECK_RANGES_OVERLAP("gpu_memcpy", a.dst, a.bytes, a.src, a.bytes);
+    ASAN_READ_RANGE(nullptr, a.src, a.bytes);
+    ASAN_WRITE_RANGE(nullptr, a.dst, a.bytes);
+  }
+  return __GPU_OK;
+}
+
 // The tool callback handed to the GPU runtime. The allocation stacks are taken
 // here so that they start in the runtime's frames.
 static int AsanGpuTool(void* tool_ctx, u32 event, void* args) {
@@ -205,6 +224,8 @@ static int AsanGpuTool(void* tool_ctx, u32 event, void* args) {
       return OnIpcAttach(args);
     case __GPU_EVENT_IPC_DETACH:
       return OnIpcDetach(args);
+    case __GPU_EVENT_MEMCPY:
+      return OnMemcpy(args);
     default:
       return __GPU_NOT_SUPPORTED;
   }
