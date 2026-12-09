@@ -610,14 +610,6 @@ void Offload::DestroyDoorbell(const Doorbell& D) {
   Gpu.Call(__GPU_OP_DOORBELL_DESTROY, &A);
 }
 
-// hipDeviceAttribute_t values (HIP 6 and 7 ABI) and hipHostMallocCoherent.
-enum : int {
-  kHipDeviceAttributeMaxThreadsPerMultiProcessor = 57,
-  kHipDeviceAttributeMultiprocessorCount = 63,
-  kHipDeviceAttributeWarpSize = 87,
-};
-constexpr unsigned kHipHostMallocCoherent = 0x40000000;
-
 int Offload::AttachGpuRuntime(__gpu_attach* A, GpuRuntime::ToolFn Tool) {
   Lock Life(&LifetimeMtx);
   Lock L(&OffloadMtx);
@@ -626,32 +618,8 @@ int Offload::AttachGpuRuntime(__gpu_attach* A, GpuRuntime::ToolFn Tool) {
             SanitizerToolName);
     return __GPU_ERROR;
   }
-  if (!A || !A->runtime)
-    return __GPU_ERROR;
-  // Public HIP of the runtime's own library, which may sit in an RTLD_LOCAL
-  // group; else whatever the global scope offers. dlsym is not a HIP call.
-  void* Lib = nullptr;
-  Dl_info Info = {};
-  if (dladdr(reinterpret_cast<void*>(A->runtime), &Info) && Info.dli_fname)
-    Lib = dlopen(Info.dli_fname, RTLD_LAZY | RTLD_NOLOAD);
-  auto Sym = [&](const char* Name) {
-    void* S = Lib ? dlsym(Lib, Name) : nullptr;
-    return S ? S : dlsym(RTLD_DEFAULT, Name);
-  };
-  HipApi H;
-  H.DeviceGetAttribute = reinterpret_cast<decltype(H.DeviceGetAttribute)>(
-      Sym("hipDeviceGetAttribute"));
-  H.HostMalloc = reinterpret_cast<decltype(H.HostMalloc)>(Sym("hipHostMalloc"));
-  if (Lib)
-    dlclose(Lib);
-  if (!H.DeviceGetAttribute || !H.HostMalloc) {
-    VReport(1, "%s: HIP not found, GPU runtime attach declined\n",
-            SanitizerToolName);
-    return __GPU_ERROR;
-  }
   if (int Status = Gpu.Attach(A, Tool, nullptr))
     return Status;
-  Hip = H;
   DeviceList.clear();
   CpuList.clear();
   PoolList.clear();
@@ -677,9 +645,24 @@ void Offload::DetachGpuRuntime() {
   Gpu.Detach();
 }
 
-// Called from the first CODE_OBJECT_LOAD event of device D.
+// Called from the first CODE_OBJECT_LOAD event of device D. The op runs
+// without OffloadMtx held.
 bool Offload::GpuDevice(int D, u32* Lanes, u32* MaxWaves) {
   if (D < 0)
+    return false;
+  {
+    Lock L(&OffloadMtx);
+    if ((uptr)D < DeviceList.size() && DeviceList[D].Lanes) {
+      *Lanes = DeviceList[D].Lanes;
+      *MaxWaves = DeviceList[D].MaxWaves;
+      return true;
+    }
+  }
+  __gpu_device_args A = GpuArgs<__gpu_device_args>();
+  A.device = D;
+  if (Gpu.Call(__GPU_OP_DEVICE_INFO, &A) != __GPU_OK ||
+      A.wavefront_size == 0 || A.compute_units == 0 ||
+      A.max_threads_per_cu < A.wavefront_size)
     return false;
   Lock L(&OffloadMtx);
   while (DeviceList.size() <= (uptr)D) {
@@ -687,28 +670,24 @@ bool Offload::GpuDevice(int D, u32* Lanes, u32* MaxWaves) {
     DeviceList.push_back(Empty);
   }
   Device& Dev = DeviceList[D];
-  if (!Dev.Lanes) {
-    int Warp = 0, CUs = 0, ThreadsPerCU = 0;
-    if (Hip.DeviceGetAttribute(&Warp, kHipDeviceAttributeWarpSize, D) ||
-        Hip.DeviceGetAttribute(&CUs, kHipDeviceAttributeMultiprocessorCount,
-                               D) ||
-        Hip.DeviceGetAttribute(
-            &ThreadsPerCU, kHipDeviceAttributeMaxThreadsPerMultiProcessor, D) ||
-        Warp <= 0 || CUs <= 0 || ThreadsPerCU < Warp)
-      return false;
-    // The RPC interface is sized to the hardware parallel limits of the
-    // device to make deadlock impossible.
-    Dev.Lanes = Warp;
-    Dev.MaxWaves = CUs * (ThreadsPerCU / Warp);
-  }
+  // The RPC interface is sized to the hardware parallel limits of the
+  // device to make deadlock impossible.
+  Dev.Lanes = A.wavefront_size;
+  Dev.MaxWaves = A.compute_units * (A.max_threads_per_cu / A.wavefront_size);
   *Lanes = Dev.Lanes;
   *MaxWaves = Dev.MaxWaves;
   return true;
 }
 
+// The block is the GPU runtime's; it reclaims it after SHUTDOWN.
 bool Offload::AllocHost(uptr Bytes, void** Out) {
+  __gpu_alloc_args A = GpuArgs<__gpu_alloc_args>();
+  A.bytes = Bytes;
   *Out = nullptr;
-  return Hip.HostMalloc(Out, Bytes, kHipHostMallocCoherent) == 0 && *Out;
+  if (Gpu.Call(__GPU_OP_ALLOC_HOST, &A) != __GPU_OK || !A.p)
+    return false;
+  *Out = A.p;
+  return true;
 }
 
 bool Offload::FindSymbol(u64 CodeObject, const char* Name, u64* Addr,

@@ -38,8 +38,8 @@ class Offload {
   bool Ready() const;
 
   // A GPU runtime attaches; Tool is the caller's event callback. Returns
-  // __GPU_OK, or non-zero to decline (HSA path active, already attached, bad
-  // struct, or the HIP functions are missing).
+  // __GPU_OK, or non-zero to decline (HSA path active, already attached or
+  // bad struct).
   int AttachGpuRuntime(__gpu_attach* A, GpuRuntime::ToolFn Tool);
   // __GPU_EVENT_SHUTDOWN: stop the report server and forget the runtime.
   void DetachGpuRuntime();
@@ -198,8 +198,9 @@ class Offload {
   void RingDoorbell(const Doorbell& D);
   void DestroyDoorbell(const Doorbell& D);
 
-  // GPU runtime backend: device D (HIP ordinal) parameters, host memory
-  // visible to every GPU, and symbol lookup in a code object.
+  // GPU runtime backend: device D parameters, host memory visible to every
+  // GPU, and symbol lookup in a code object (DEVICE_INFO, ALLOC_HOST and
+  // FIND_SYMBOL ops).
   bool GpuDevice(int D, u32* Lanes, u32* MaxWaves);
   bool AllocHost(uptr Bytes, void** Out);
   bool FindSymbol(u64 CodeObject, const char* Name, u64* Addr, u64* Bytes);
@@ -241,13 +242,8 @@ class Offload {
   atomic_uint8_t Active{};
   LoaderApi Loader{};
 
-  // GPU runtime backend: the runtime and the public HIP calls it does not
-  // cover, resolved with dlsym (no link-time HIP dependency).
+  // GPU runtime backend.
   GpuRuntime Gpu{};
-  struct HipApi {
-    int (*DeviceGetAttribute)(int* Value, int Attr, int Device);
-    int (*HostMalloc)(void** Ptr, uptr Size, unsigned Flags);
-  } Hip{};
 };
 
 void WarnIfHsaNotInterposed();

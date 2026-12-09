@@ -2,13 +2,15 @@
 // <sanitizer/gpu_runtime.h>: the RPC client is planted through the code
 // object's host segment at CODE_OBJECT_LOAD, the report data is read through
 // it, the server thread sleeps in DOORBELL_WAIT, and SHUTDOWN stops it. The
-// test plays both the runtime (with fake HIP functions) and the device (an
-// rpc::Client on the host).
+// RPC buffer and the device limits come from the ALLOC_HOST and DEVICE_INFO
+// ops. The test plays both the runtime and the device (an rpc::Client on the
+// host). With -DHIP_TRAPS the process also defines the HIP functions the tool
+// used to call, and they abort: the tool calls no HIP.
 
 // RUN: %clangxx -fsanitize=undefined -shared-libsan -rdynamic -I%crt_src/lib -I%crt_src/../libc %s -ldl -lpthread -o %t
 // RUN: %run %t 2>&1 | FileCheck %s
-// RUN: %clangxx -fsanitize=undefined -shared-libsan -rdynamic -DNO_HIP -I%crt_src/lib -I%crt_src/../libc %s -ldl -lpthread -o %t-nohip
-// RUN: %run %t-nohip 2>&1 | FileCheck %s --check-prefix=NOHIP
+// RUN: %clangxx -fsanitize=undefined -shared-libsan -rdynamic -DHIP_TRAPS -I%crt_src/lib -I%crt_src/../libc %s -ldl -lpthread -o %t-hip
+// RUN: %run %t-hip 2>&1 | FileCheck %s
 
 // REQUIRES: target={{.*linux.*}}, ubsan-standalone, ubsan-offload
 
@@ -22,27 +24,14 @@
 #include <string.h>
 #include <unistd.h>
 
-#ifndef NO_HIP
-static int host_mallocs, host_frees;
-static unsigned host_malloc_flags;
-static void *host_buffer;
-extern "C" int hipDeviceGetAttribute(int *value, int attr, int device) {
-  // Warp size, CUs, threads per CU: one lane, like the host-side client.
-  *value = attr == 87 ? 1 : attr == 63 ? 2 : attr == 57 ? 2 : -1;
-  return device == 0 && *value > 0 ? 0 : 1;
-}
-extern "C" int hipHostMalloc(void **p, size_t n, unsigned flags) {
-  ++host_mallocs;
-  host_malloc_flags = flags;
-  *p = host_buffer = aligned_alloc(4096, (n + 4095) & ~size_t(4095));
-  return *p ? 0 : 1;
-}
-extern "C" int hipHostFree(void *p) {
-  ++host_frees;
-  free(p);
-  return 0;
-}
+#ifdef HIP_TRAPS
+extern "C" int hipDeviceGetAttribute(int *, int, int) { abort(); }
+extern "C" int hipHostMalloc(void **, size_t, unsigned) { abort(); }
+extern "C" int hipHostFree(void *) { abort(); }
 #endif
+
+static std::atomic<int> host_allocs, device_infos;
+static void *host_buffer;
 
 static std::atomic<int> reports;
 extern "C" void __ubsan_on_report() { ++reports; }
@@ -62,6 +51,26 @@ static std::atomic<int> waits, destroys, finds;
 
 static int Runtime(void *, uint32_t op, void *args) {
   switch (op) {
+  case __GPU_OP_ALLOC_HOST: {
+    __gpu_alloc_args *a = (__gpu_alloc_args *)args;
+    ++host_allocs;
+    // Owned by the runtime: the tool never frees it.
+    a->p = host_buffer = aligned_alloc(4096, (a->bytes + 4095) & ~size_t(4095));
+    return a->p ? __GPU_OK : __GPU_ERROR;
+  }
+  case __GPU_OP_DEVICE_INFO: {
+    __gpu_device_args *a = (__gpu_device_args *)args;
+    ++device_infos;
+    a->count = 1;
+    if (a->device != 0)
+      return __GPU_ERROR;
+    // One lane, like the host-side client.
+    a->wavefront_size = 1;
+    a->compute_units = 2;
+    a->max_threads_per_cu = 2;
+    strcpy(a->arch, "gfx950");
+    return __GPU_OK;
+  }
   case __GPU_OP_FIND_SYMBOL: {
     __gpu_symbol_args *a = (__gpu_symbol_args *)args;
     ++finds;
@@ -160,11 +169,6 @@ static bool WaitForReports(int n) {
 }
 
 int main() {
-#ifdef NO_HIP
-  // NOHIP: declined without HIP: 1
-  printf("declined without HIP: %d\n", Attach() > 0);
-  return 0;
-#else
   // CHECK: attach: 0
   printf("attach: %d\n", Attach());
   // CHECK: unknown event: 1, MALLOC: 1
@@ -174,9 +178,9 @@ int main() {
 
   // A code object without a client gets none.
   __gpu_code_object co = CodeObject(2);
-  // CHECK: no client: status 0, host mallocs 0
+  // CHECK: no client: status 0, host allocs 0
   int status = tool(tool_ctx, __GPU_EVENT_CODE_OBJECT_LOAD, &co);
-  printf("no client: status %d, host mallocs %d\n", status, host_mallocs);
+  printf("no client: status %d, host allocs %d\n", status, (int)host_allocs);
   co = CodeObject(1);
   co.size = offsetof(__gpu_code_object, storage);
   // CHECK: short code object: error 1
@@ -195,11 +199,11 @@ int main() {
     memcpy(&p, segment + kClientOff + i, sizeof(p));
     planted |= p == host_buffer && p;
   }
-  // CHECK: load: status 0, canary 1, host mallocs 1, coherent 1, client planted 1
-  printf("load: status %d, canary %d, host mallocs %d, coherent %d, client "
+  // CHECK: load: status 0, canary 1, host allocs 1, device info 1, client planted 1
+  printf("load: status %d, canary %d, host allocs %d, device info %d, client "
          "planted %d\n",
-         status, big.canary == 0xfeed, host_mallocs,
-         host_malloc_flags == 0x40000000, planted);
+         status, big.canary == 0xfeed, (int)host_allocs, device_infos > 0,
+         planted);
   fflush(stdout);
 
   DeviceReport();
@@ -213,13 +217,14 @@ int main() {
   // CHECK: unload: 0
   printf("unload: %d\n", status);
 
-  // SHUTDOWN joins the server thread; it makes no op or HIP call.
+  // SHUTDOWN joins the server thread; it makes no op call. The RPC buffer and
+  // the doorbell are the runtime's to reclaim.
   status = tool(tool_ctx, __GPU_EVENT_SHUTDOWN, nullptr);
   int w = waits;
   usleep(300000);
-  // CHECK: shutdown: 0, no waits after 1, destroys 0, host frees 0
-  printf("shutdown: %d, no waits after %d, destroys %d, host frees %d\n",
-         status, waits == w, (int)destroys, host_frees);
+  // CHECK: shutdown: 0, no waits after 1, destroys 0
+  printf("shutdown: %d, no waits after %d, destroys %d\n", status, waits == w,
+         (int)destroys);
 
   // Attach again, as after a re-initialization of the runtime.
   memset(segment + kClientOff, 0, sizeof(rpc::Client));
@@ -227,9 +232,9 @@ int main() {
   printf("re-attach: %d\n", Attach());
   co = CodeObject(1);
   status = tool(tool_ctx, __GPU_EVENT_CODE_OBJECT_LOAD, &co);
-  // CHECK: load after re-attach: status 0, host mallocs 2
-  printf("load after re-attach: status %d, host mallocs %d\n", status,
-         host_mallocs);
+  // CHECK: load after re-attach: status 0, host allocs 2
+  printf("load after re-attach: status %d, host allocs %d\n", status,
+         (int)host_allocs);
   fflush(stdout);
   DeviceReport();
   // CHECK: device.hip:12:3: runtime error: signed integer overflow
@@ -239,5 +244,4 @@ int main() {
   tool(tool_ctx, __GPU_EVENT_CODE_OBJECT_UNLOAD, &co);
   tool(tool_ctx, __GPU_EVENT_SHUTDOWN, nullptr);
   return 0;
-#endif
 }
