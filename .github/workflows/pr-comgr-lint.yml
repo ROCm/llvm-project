@@ -31,7 +31,7 @@ jobs:
     if: >-
       !contains(github.event.pull_request.head.ref, 'upstream_merge')
       && !contains(github.event.pull_request.labels.*.name, 'ci:skip')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     defaults:
       run:
         shell: bash
@@ -40,33 +40,17 @@ jobs:
     # decides which checks exist, so a version bump changes what is enforced
     # and should be a deliberate edit rather than drift.
     #
-    # That cuts both ways. The image carries clang-tidy 22.1.0 against a
-    # 24.0.0git tree, and the misc-*/llvm-* globs absorb the difference in
-    # silence: a check that does not exist yet is simply absent, with no
-    # diagnostic. 33 of the 40 checks the config resolves to are present
-    # here. Absent:
+    # The image's cmake must also satisfy llvm/CMakeLists.txt's
+    # cmake_minimum_required, which the ubuntu-24.04 image (cmake 3.28) stopped
+    # meeting when upstream raised it to 3.31. This is the digest upstream's
+    # pr-code-lint.yml uses: cmake 4.2.3 and clang-tidy 23.1.0.
     #
-    #   llvm-formatv-string             llvm-invalid-regex-pattern
-    #   llvm-redundant-casting          llvm-type-switch-case-types
-    #   llvm-use-vector-utils           misc-static-initialization-cycle
-    #   misc-explicit-constructor
-    #
-    # Of those only misc-explicit-constructor currently has anything to say
-    # about Comgr; it was migrated out of google-explicit-constructor in
-    # May 2026 and landed in release/23.x.
-    #
-    # This will not close by itself at the next merge from upstream.
-    # Upstream has moved on to ghcr.io/llvm/ci-ubuntu-26.04-lint, whose
-    # clang-tidy 23.1.0 resolves 39 of the 40 (everything above except
-    # llvm-invalid-regex-pattern). amd-staging stays on the ubuntu-24.04
-    # image because the tooling Dockerfile here is locally diverged from
-    # upstream's, carrying an LLVM_VERSION_MAJOR workaround whose FIXME
-    # says it can go "once we update runners to Ubuntu-26.04 with Buildah
-    # >= 1.37". The version is gated on that runner upgrade, not on merge
-    # lag. When it lands, move this digest along with pr-code-format.yml
-    # and pr-code-lint.yml.
+    # The image's clang-tidy trails the 24.0.0git tree, and the misc-*/llvm-*
+    # globs absorb the difference in silence: a check that does not exist yet
+    # is simply absent, with no diagnostic. Of the checks the config names,
+    # clang-tidy 23.1.0 lacks only llvm-invalid-regex-pattern.
     container:
-      image: 'ghcr.io/llvm/ci-ubuntu-24.04-lint:latest@sha256:416874e477b33c1cb66a30e77e0b9942b7333a7bd304c2f1d51743e7adaedd54'
+      image: 'ghcr.io/llvm/ci-ubuntu-26.04-lint:latest@sha256:f323567151f2e8983bbce3d4447d78a74623a475256651ac8c52fa43552a903d'
     timeout-minutes: 60
     concurrency:
       group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
