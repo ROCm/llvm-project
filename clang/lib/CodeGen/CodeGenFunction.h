@@ -3981,6 +3981,7 @@ public:
       LValue X, RValue E, BinaryOperatorKind BO, bool IsXLHSInRHSPart,
       llvm::AtomicOrdering AO, SourceLocation Loc,
       const llvm::function_ref<RValue(RValue)> CommonGen,
+      llvm::AtomicScope Scope = llvm::AtomicScope::Device,
       const Expr *Hint = nullptr);
   bool EmitOMPFirstprivateClause(const OMPExecutableDirective &D,
                                  OMPPrivateScope &PrivateScope);
