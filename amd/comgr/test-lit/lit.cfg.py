@@ -13,6 +13,12 @@ config.test_format = lit.formats.ShTest(
     execute_external=True, force_execute_external=True
 )
 
+if sys.platform == "win32" and not lit_config.getBashPath():
+    lit_config.fatal(
+        "Comgr tests require Bash from Git for Windows or MSYS2. "
+        "Set LLVM_LIT_TOOLS_DIR to its usr/bin directory when configuring Comgr."
+    )
+
 config.excludes = ["comgr-sources", "Inputs"]
 
 config.test_source_root = os.path.dirname(__file__)

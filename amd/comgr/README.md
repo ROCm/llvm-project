@@ -76,6 +76,15 @@ The equivalent on Windows in `cmd.exe` using Visual Studio project files is:
     > msbuild /p:Configuration=Release ALL_BUILD.vcxproj
     > msbuild /p:Configuration=Release RUN_TESTS.vcxproj
 
+The `test-lit` target runs the lit integration suite, and `check-comgr` runs all
+three test suites. On Windows, these integration tests require Bash and Unix
+tools from Git for Windows or MSYS2. LLVM lit discovers Git for Windows through
+`PATH` or its installation registry entry. To select tools explicitly, configure
+Comgr with `-DLLVM_LIT_TOOLS_DIR="C:/Program Files/Git/usr/bin"` (or MSYS2's
+`usr/bin`). This also works when Comgr is built as part of LLVM. When using an
+installed LLVM without lit, set `LLVM_EXTERNAL_LIT` to a `lit.py` script;
+checkouts containing both Comgr and LLVM use LLVM's source `lit.py` by default.
+
 **ASAN support:** Optionally,
 [AddressSanitizer](https://github.com/google/sanitizers/wiki/AddressSanitizer)
 may be enabled during development via `-DADDRESS_SANITIZER=On` during the Comgr

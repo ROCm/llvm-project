@@ -16,21 +16,22 @@ else()
 endif()
 canonicalize_cmake_boolean(COMGR_AMDGPU_TARGET_AVAILABLE)
 
-find_program(LLVM_LIT_PATH
-  NAMES llvm-lit llvm-lit.py llvm-lit.cmd
-  PATHS "${LLVM_TOOLS_BINARY_DIR}/../../bin" "${LLVM_TOOLS_BINARY_DIR}"
-  NO_DEFAULT_PATH
-)
-if (NOT LLVM_LIT_PATH)
-  set(LLVM_LIT_PATH "${LLVM_TOOLS_BINARY_DIR}/llvm-lit")
+if(WIN32)
+  set(LLVM_LIT_TOOLS_DIR "" CACHE PATH "Path to Unix tools for Windows")
 endif()
-get_filename_component(COMGR_LIT_LLVM_TOOLS_DIR "${LLVM_LIT_PATH}" DIRECTORY)
-message("-- LLVM_LIT_PATH: ${LLVM_LIT_PATH}")
+
+include(AddLLVM)
+set(COMGR_LIT_LLVM_TOOLS_DIR "${LLVM_TOOLS_BINARY_DIR}")
+set(_comgr_source_lit "${CMAKE_CURRENT_SOURCE_DIR}/../../../llvm/utils/lit/lit.py")
+if(NOT EXISTS "${LLVM_DEFAULT_EXTERNAL_LIT}" AND EXISTS "${_comgr_source_lit}")
+  set(LLVM_DEFAULT_EXTERNAL_LIT "${_comgr_source_lit}")
+endif()
 
 configure_file(lit.site.cfg.py.in lit.site.cfg.py @ONLY)
 
-add_custom_target(test-lit COMMAND "${LLVM_LIT_PATH}"
-                  "${CMAKE_CURRENT_BINARY_DIR}" -v)
+add_lit_testsuite(test-lit "Running Comgr lit tests"
+  "${CMAKE_CURRENT_BINARY_DIR}"
+  ARGS -v)
 
 foreach(tool FileCheck not clang lld llvm-as llvm-dis llvm-objcopy
              llvm-objdump llvm-offload-binary llvm-readobj llvm-readelf
