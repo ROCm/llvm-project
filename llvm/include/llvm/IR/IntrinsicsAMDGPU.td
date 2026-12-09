@@ -3056,11 +3056,18 @@ def int_amdgcn_ds_read_tr16_b64    : AMDGPULoadIntrinsic<local_ptr_ty>;
 
 // gfx12+ dispatch info builtins/intrinsics.
 let TargetFeatures = "architected-sgprs" in {
-// i32 @llvm.amdgcn.wave.id(). Returns the ID of the wave within the workgroup
-// such that, lane_id + waveSize * wave.id is equal to
+// i32 @llvm.amdgcn.wave.id(). Returns the ID of the wave within the workgroup.
+// In compute ABIs and shaders, it's guaranteed that lane_id + waveSize * wave.id
+// is equal to
 // workitem.id.x + workgroup.size.x * (workitem.id.y + workgroup.size.y * workitem.id.z).
 def int_amdgcn_wave_id :
   ClangBuiltin<"__builtin_amdgcn_wave_id">,
+  PureIntrinsic<[llvm_i32_ty], [], [NoUndef<RetIndex>]>;
+
+// i32 @llvm.amdgcn.dispatch.index(). Returns the hardware dispatch index
+// for this execution on architectures that provide it (gfx12 and newer).
+def int_amdgcn_dispatch_index :
+  ClangBuiltin<"__builtin_amdgcn_dispatch_index">,
   PureIntrinsic<[llvm_i32_ty], [], [NoUndef<RetIndex>]>;
 } // end TargetFeatures = "architected-sgprs"
 
