@@ -220,15 +220,47 @@ if(WIN32 AND COMGR_BUILD_SHARED_LIBS)
       $<TARGET_FILE:amd_comgr> $<TARGET_FILE_DIR:IncludeMaterializationTest>)
 endif()
 
+# -- TmpDirCleanupTest --------------------------------------------------------
+#
+# Each action's temporary directory must be gone once the caller releases the
+# outputs. Points the system temporary directory at a fresh one and counts what
+# is left behind there.
+
+add_executable(TmpDirCleanupTest
+  TmpDirCleanupTest.cpp)
+
+target_link_libraries(TmpDirCleanupTest PRIVATE
+  ${COMGR_GTEST_LIBS}
+  amd_comgr
+  ${COMGR_TEST_UNIT_SUPPORT_LIBS}
+  ${LLVM_PTHREAD_LIB})
+
+target_compile_definitions(TmpDirCleanupTest PRIVATE
+  GTEST_NO_LLVM_SUPPORT=true)
+
+target_include_directories(TmpDirCleanupTest PRIVATE
+  ${LLVM_INCLUDE_DIRS}
+  ${COMGR_GTEST_INCLUDE_DIRS}
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/../include>)
+
+comgr_configure_test_target(TmpDirCleanupTest)
+
+if(WIN32 AND COMGR_BUILD_SHARED_LIBS)
+  add_custom_command(TARGET TmpDirCleanupTest POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      $<TARGET_FILE:amd_comgr> $<TARGET_FILE_DIR:TmpDirCleanupTest>)
+endif()
+
 # Register every test binary with the test-unit / check-comgr plumbing.
 add_custom_target(test-unit
   COMMAND $<TARGET_FILE:DemangleSymbolNameTest>
   COMMAND $<TARGET_FILE:LoggerTests>
   COMMAND $<TARGET_FILE:MetadataCacheTest>
   COMMAND $<TARGET_FILE:SymbolIndexTest>
-  COMMAND $<TARGET_FILE:IncludeMaterializationTest>)
+  COMMAND $<TARGET_FILE:IncludeMaterializationTest>
+  COMMAND $<TARGET_FILE:TmpDirCleanupTest>)
 add_dependencies(test-unit
   DemangleSymbolNameTest LoggerTests MetadataCacheTest SymbolIndexTest
-  IncludeMaterializationTest)
+  IncludeMaterializationTest TmpDirCleanupTest)
 
 add_dependencies(check-comgr test-unit)

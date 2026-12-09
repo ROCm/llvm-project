@@ -818,7 +818,11 @@ static SmallString<128> getOutputFilePath(DataObject *Object, StringRef Dir) {
 // the underlying filesystem being used is virtual or real.
 static amd_comgr_status_t inputFromFile(DataObject *Object, StringRef Path) {
   ProfilePoint Point("FileIO");
-  auto BufOrError = MemoryBuffer::getFile(Path);
+  // Read rather than map: the buffer outlives the temporary directory, and on
+  // Windows a mapping keeps the file open, so the directory cannot be removed.
+  auto BufOrError = MemoryBuffer::getFile(Path, /*IsText=*/false,
+                                          /*RequiresNullTerminator=*/true,
+                                          /*IsVolatile=*/true);
   if (std::error_code EC = BufOrError.getError()) {
     return AMD_COMGR_STATUS_ERROR;
   }

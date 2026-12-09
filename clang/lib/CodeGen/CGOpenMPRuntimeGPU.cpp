@@ -1046,15 +1046,16 @@ void CGOpenMPRuntimeGPU::emitSPMDKernel(const OMPExecutableDirective &D,
 }
 
 void CGOpenMPRuntimeGPU::emitSpecializedKernelEnvironment(
-    CodeGenFunction &CGF, llvm::omp::OMPTgtExecModeFlags Mode) {
-  // Specialized kernels never call __kmpc_target_init. Zero bounds leave the
-  // launch configuration to the runtime.
+    const OMPExecutableDirective &D, CodeGenFunction &CGF,
+    llvm::omp::OMPTgtExecModeFlags Mode) {
+  // Specialized kernels never call __kmpc_target_init. Zero thread bounds leave
+  // the block size to the runtime. The teams bounds come from the directive, as
+  // for SPMD kernels.
   llvm::OpenMPIRBuilder::TargetKernelDefaultAttrs Attrs;
+  computeMinAndMaxThreadsAndTeams(D, CGF, Attrs);
   Attrs.ExecFlags = Mode;
   Attrs.MinThreads = {0};
   Attrs.MaxThreads = {0};
-  Attrs.MinTeams = {0};
-  Attrs.MaxTeams = {0};
   OMPBuilder.emitKernelEnvironment(CGF.Builder, Attrs);
 }
 
@@ -2435,7 +2436,10 @@ void CGOpenMPRuntimeGPU::emitFunctionProlog(CodeGenFunction &CGF,
 
 Address CGOpenMPRuntimeGPU::getAddressOfLocalVariable(CodeGenFunction &CGF,
                                                         const VarDecl *VD) {
-  if (VD && VD->hasAttr<OMPAllocateDeclAttr>()) {
+  if (!VD)
+    return Address::invalid();
+
+  if (VD->hasAttr<OMPAllocateDeclAttr>()) {
     const auto *A = VD->getAttr<OMPAllocateDeclAttr>();
     auto AS = LangAS::Default;
     switch (A->getAllocatorType()) {
@@ -2474,6 +2478,12 @@ Address CGOpenMPRuntimeGPU::getAddressOfLocalVariable(CodeGenFunction &CGF,
                     VD->getType().getAddressSpace()))),
         VarTy, Align);
   }
+
+  // A local variable of an untied task is kept in the task, so that it
+  // survives the task returning at a task scheduling point and being resumed.
+  if (Address UntiedAddr = CGOpenMPRuntime::getAddressOfLocalVariable(CGF, VD);
+      UntiedAddr.isValid())
+    return UntiedAddr;
 
   if (getDataSharingMode() != CGOpenMPRuntimeGPU::DS_Generic)
     return Address::invalid();

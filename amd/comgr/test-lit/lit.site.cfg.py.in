@@ -1,7 +1,7 @@
 import os
 
 def _fwd(p):
-    """Normalize path to forward slashes so it is safe in bash scripts."""
+    """Normalize path to forward slashes so it is safe in RUN lines."""
     return p.replace("\\", "/")
 
 config.my_src_root = _fwd(r'@CMAKE_CURRENT_SOURCE_DIR@')
