@@ -29,8 +29,8 @@ define amdgpu_kernel void @test_if(i32 %b, ptr addrspace(1) %src, ptr addrspace(
 ; SI-NEXT:    ; divergent control-flow edge
 ; SI-NEXT:    s_cbranch_execnz .LBB0_8
 ; SI-NEXT:  .LBB0_2:
-; SI-NEXT:    s_mov_b64 s[2:3], 0
 ; SI-NEXT:    s_or_b64 exec, exec, s[10:11]
+; SI-NEXT:    s_mov_b64 s[2:3], 0
 ; SI-NEXT:    s_xor_b64 s[10:11], exec, s[6:7]
 ; SI-NEXT:    s_mov_b64 exec, s[6:7]
 ; SI-NEXT:    ; divergent control-flow edge

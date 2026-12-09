@@ -374,8 +374,8 @@ define void @f(ptr %p, <16 x i1> %m, <16 x i63> %pt, <16 x i1> %sc,
 ; CHECK-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:456
 ; CHECK-NEXT:    v_cmp_gt_i32_e64 s[8:9], 3, v19
 ; CHECK-NEXT:    s_mov_b64 s[4:5], 0
-; CHECK-NEXT:    s_xor_b64 s[6:7], s[8:9], exec
-; CHECK-NEXT:    s_mov_b64 s[10:11], s[8:9]
+; CHECK-NEXT:    s_xor_b64 s[10:11], s[8:9], exec
+; CHECK-NEXT:    s_mov_b64 s[6:7], s[8:9]
 ; CHECK-NEXT:    s_waitcnt vmcnt(0)
 ; CHECK-NEXT:    buffer_store_dword v2, off, s[0:3], s32 offset:1244 ; 4-byte Folded Spill
 ; CHECK-NEXT:    buffer_load_dword v28, off, s[0:3], s32 offset:8
@@ -479,13 +479,13 @@ define void @f(ptr %p, <16 x i1> %m, <16 x i63> %pt, <16 x i1> %sc,
 ; CHECK-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:652
 ; CHECK-NEXT:    s_nop 0
 ; CHECK-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:396
-; CHECK-NEXT:    s_mov_b64 exec, s[6:7]
+; CHECK-NEXT:    s_mov_b64 exec, s[10:11]
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_3
 ; CHECK-NEXT:  .LBB0_1: ; %LeafBlock46
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc, 3, v19
 ; CHECK-NEXT:    s_xor_b64 s[4:5], vcc, exec
-; CHECK-NEXT:    s_or_b64 s[10:11], s[10:11], s[4:5]
+; CHECK-NEXT:    s_or_b64 s[6:7], s[6:7], s[4:5]
 ; CHECK-NEXT:    s_mov_b64 exec, vcc
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_3
@@ -505,7 +505,7 @@ define void @f(ptr %p, <16 x i1> %m, <16 x i63> %pt, <16 x i1> %sc,
 ; CHECK-NEXT:    v_and_b32_e32 v33, 0x7fffffff, v33
 ; CHECK-NEXT:    v_accvgpr_write_b32 a7, v60
 ; CHECK-NEXT:    v_xor_b32_e32 v60, v48, v47
-; CHECK-NEXT:    s_movk_i32 s6, 0x7c
+; CHECK-NEXT:    s_movk_i32 s10, 0x7c
 ; CHECK-NEXT:    s_waitcnt vmcnt(0)
 ; CHECK-NEXT:    v_xor_b32_e32 v11, v11, v43
 ; CHECK-NEXT:    v_lshlrev_b32_e32 v32, 17, v11
@@ -560,12 +560,12 @@ define void @f(ptr %p, <16 x i1> %m, <16 x i63> %pt, <16 x i1> %sc,
 ; CHECK-NEXT:    v_or_b32_e32 v37, v37, v7
 ; CHECK-NEXT:    flat_store_dwordx4 v[42:43], v[36:39] offset:16
 ; CHECK-NEXT:    v_xor_b32_e32 v7, v30, v30
-; CHECK-NEXT:    v_add_co_u32_e32 v36, vcc, s6, v34
+; CHECK-NEXT:    v_add_co_u32_e32 v36, vcc, s10, v34
 ; CHECK-NEXT:    v_addc_co_u32_e32 v37, vcc, 0, v35, vcc
 ; CHECK-NEXT:    v_lshrrev_b32_e32 v9, 15, v7
-; CHECK-NEXT:    s_movk_i32 s6, 0x78
+; CHECK-NEXT:    s_movk_i32 s10, 0x78
 ; CHECK-NEXT:    flat_store_short v[36:37], v9
-; CHECK-NEXT:    v_add_co_u32_e32 v36, vcc, s6, v34
+; CHECK-NEXT:    v_add_co_u32_e32 v36, vcc, s10, v34
 ; CHECK-NEXT:    v_alignbit_b32 v7, v7, v11, 15
 ; CHECK-NEXT:    v_addc_co_u32_e32 v37, vcc, 0, v35, vcc
 ; CHECK-NEXT:    flat_store_dword v[36:37], v7
@@ -637,8 +637,8 @@ define void @f(ptr %p, <16 x i1> %m, <16 x i63> %pt, <16 x i1> %sc,
 ; CHECK-NEXT:    v_accvgpr_read_b32 v36, a5
 ; CHECK-NEXT:    v_accvgpr_read_b32 v39, a2
 ; CHECK-NEXT:  .LBB0_3:
+; CHECK-NEXT:    s_or_b64 exec, exec, s[6:7]
 ; CHECK-NEXT:    s_mov_b64 s[6:7], 0
-; CHECK-NEXT:    s_or_b64 exec, exec, s[10:11]
 ; CHECK-NEXT:    s_xor_b64 s[10:11], exec, s[8:9]
 ; CHECK-NEXT:    s_mov_b64 exec, s[8:9]
 ; CHECK-NEXT:    ; divergent control-flow edge
