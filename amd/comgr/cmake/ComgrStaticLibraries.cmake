@@ -119,7 +119,9 @@ function(comgr_static_link_libraries consumer)
       # The payload can itself be a list. Inspect each entry so a wrapped
       # list cannot bypass target filtering or archive collection.
       set(unwrapped "${CMAKE_MATCH_1}${CMAKE_MATCH_2}")
-      list(INSERT pending 0 ${unwrapped})
+      if(unwrapped MATCHES "[^;]")
+        list(INSERT pending 0 ${unwrapped})
+      endif()
       continue()
     endif()
     if(TARGET "${dependency}")

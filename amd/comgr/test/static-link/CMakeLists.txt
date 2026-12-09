@@ -82,7 +82,8 @@ target_link_libraries(list-dependencies INTERFACE "$<LINK_ONLY:late_alias;LLVM>"
 add_library(imported_first STATIC IMPORTED)
 set_target_properties(imported_first PROPERTIES
   IMPORTED_LOCATION "${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_STATIC_LIBRARY_PREFIX}first${CMAKE_STATIC_LIBRARY_SUFFIX}"
-  INTERFACE_LINK_LIBRARIES "dependencies;list-dependencies;$<LINK_ONLY:LLVM>")
+  # A private build-local dependency leaves an empty LINK_ONLY in the export.
+  INTERFACE_LINK_LIBRARIES "$<LINK_ONLY:>;dependencies;list-dependencies;$<LINK_ONLY:LLVM>")
 foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES)
   string(TOUPPER "${config}" upper_config)
   set_property(TARGET imported_first PROPERTY "IMPORTED_LOCATION_${upper_config}"
