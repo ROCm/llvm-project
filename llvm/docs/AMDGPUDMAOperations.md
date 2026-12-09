@@ -250,7 +250,7 @@ the target. The symbolic string "lds-dma" refers to this scope.
    * - Target
      - "lds-dma" Scope
    * - GFX9+ (before GFX1250)
-     - "singlethread"
+     - "workgroup"
    * - GFX1250+
      - "cluster"
 ```
@@ -297,11 +297,10 @@ call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)      ; Y
 :align: left
 
    * - GFX9+ (before GFX1250)
-     - The execution scope instance of `Y` is the "singlethread" scope instance
-       of its initiating thread. The A/V scope instance of `X` ("workgroup")
-       contains `Y` through transitivity. But the A/V scope instance of `Y`
-       ("lds-dma") does not contain `X`. Hence they do not have inclusive A/V
-       scopes.
+     - The execution scope instance of `Y` is the "workgroup" scope instance of
+       its initiating thread. The A/V scope instances of `X` ("workgroup") and
+       `Y` ("lds-dma") are both this same "workgroup" scope instance. Hence they
+       have inclusive A/V scopes.
    * - GFX1250+
      - The execution scope instance of `Y` is the "cluster" scope instance of
        its initiating thread. This also contains `X`, but the A/V scope instance
@@ -323,44 +322,14 @@ call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)      ; Y
 :align: left
 
    * - GFX9+ (before GFX1250)
-     - The A/V scope instances of `X` and `Y` are their respective
-       "singlethread" scope instances, and hence they do not have inclusive A/V
-       scopes.
+     - The A/V scope instances of `X` and `Y` are the same "workgroup" scope
+       instance since they both originate from the same workgroup. Hence they
+       have inclusive A/V scopes.
    * - GFX1250+
      - The A/V scope instances of `X` and `Y` are the same "cluster" scope
        instance since they both originate from the same cluster. Hence they
        have inclusive A/V scopes.
 ```
-
-(amdgpu-multiple-scopes)=
-
-## Specifying Multiple Scopes
-
-Since the "lds-dma" scope is variable, writing a portable DMA transfer that
-works on every target can lose performance --- the user must choose a
-conservative scope that ensures *location-order* on all intended targets.
-Instead, the following "multiple scope" syntax allows an operation to specify
-the smallest sufficient scope on each target.
-
-Any scope parameter (whether a `syncscope` string on an LLVM instruction or a
-scope metadata argument on an intrinsic) may specify `"<scope>;lds-dma"`,
-combining a scope with `"lds-dma"`. This resolves to the larger of `<scope>`
-and the target-specific scope mapped to `"lds-dma"`. This is orthogonal to
-whether the specified scope is `-one-as`; adding the `";lds-dma"` component
-merely clamps the minimum scope. E.g., `"workgroup-one-as;lds-dma"` resolves to
-the `-one-as` version of the larger of "workgroup" and "lds-dma".
-
-```llvm
-call @llvm.amdgcn.av.store.b32(%global, %val, !{!"workgroup;lds-dma"})
-```
-
-This operation performs a *store-available* operation at the larger of
-"workgroup" or "lds-dma". E.g., this operates at "workgroup" scope on GFX9,
-but "cluster" scope on GFX1250.
-
-This is similar to how a DMA operation takes a scope argument, so that the
-availability or visibility of its global memory access is expanded to at least
-that scope.
 
 (amdgpu-dma-visibility)=
 
@@ -380,15 +349,6 @@ using a DMA operation, it may receive stale data. The thread can use a
 store-available at "lds-dma" scope to guarantee availability of its own global
 store to a subsequent DMA operation that it initiates. The DMA's load-visible
 can then observe that write.
-
-```{note}
-On GFX9+ (before GFX1250), "lds-dma" maps to "singlethread", and DMA
-operations use the same path as ordinary global memory operations. An
-`av.store` or `av.load` at "lds-dma" scope degenerates to an ordinary store or
-load, and a fence at "lds-dma" scope only constrains compiler reordering. Code
-written specifically for these targets can thus assume that DMA operations are
-coherent with their initiating thread.
-```
 
 ```llvm
 call @llvm.amdgcn.av.store.b32(%global, %val, !{!"lds-dma"})
@@ -433,66 +393,58 @@ or visible.
      - Store to DMA load
      - DMA store to load
    * - "workgroup"
-     - `av.store("workgroup;lds-dma")` → DMA load with scope "workgroup"
-     - DMA store with scope "workgroup" → `av.load("workgroup;lds-dma")`
+     - `av.store("lds-dma")` → DMA load (default scope)
+     - DMA store (default scope) → `av.load("lds-dma")`
    * - "agent"
-     - `av.store("agent;lds-dma")` → DMA load with scope "agent"
-     - DMA store with scope "agent" → `av.load("agent;lds-dma")`
-```
-
-```{note}
-On GFX9+ (before GFX1250), `"<scope>;lds-dma"` resolves to `<scope>` for every
-scope used in these examples. Code written specifically for these targets can
-thus use `<scope>` directly.
+     - `av.store("agent")` → DMA load with scope "agent"
+     - DMA store with scope "agent" → `av.load("agent")`
 ```
 
 #### Workgroup Synchronization
 
 The threads are in different waves from the same workgroup. A's `av.store`
-makes the data available at `max("workgroup", "lds-dma")`, and B's DMA load
-makes it visible.
+makes the data available at "lds-dma" scope, and B's DMA load makes it visible
+using its default "lds-dma" scope.
 
 ```llvm
 ; thread A
-call @llvm.amdgcn.av.store.b32(%global, %val, !{!"workgroup;lds-dma"})
+call @llvm.amdgcn.av.store.b32(%global, %val, !{!"lds-dma"})
 store atomic syncscope("workgroup") release %flag, !mmra !{!"amdgcn-av", !"none"}
 
 ; thread B
 load atomic syncscope("workgroup") acquire %flag, !mmra !{!"amdgcn-av", !"none"}
-call @llvm.amdgcn.global.load.async.to.lds(%global, %lds, scope "workgroup")
+call @llvm.amdgcn.global.load.async.to.lds(%global, %lds)
 call @llvm.amdgcn.asyncmark(0)
 call @llvm.amdgcn.wait.asyncmark(0, 0)
 %val_lds = load ptr addrspace(3) %lds
 ```
 
-Where DMA stores are supported, the scopes work the same way in reverse. A
-requests "workgroup" on its DMA write and waits for completion before setting
-the flag. After acquiring the flag, B uses `av.load` at "workgroup;lds-dma" scope
+Where DMA stores are supported, the scopes work the same way in reverse. A uses
+the default "lds-dma" scope on its DMA write and waits for completion before
+setting the flag. After acquiring the flag, B uses `av.load` at "lds-dma" scope
 to observe the write.
 
 ```llvm
 ; thread A
-call @llvm.amdgcn.global.store.async.from.lds(%global, %lds, scope "workgroup")
+call @llvm.amdgcn.global.store.async.from.lds(%global, %lds)
 call @llvm.amdgcn.asyncmark(0)
 call @llvm.amdgcn.wait.asyncmark(0, 0)
 store atomic syncscope("workgroup") release %flag, !mmra !{!"amdgcn-av", !"none"}
 
 ; thread B
 load atomic syncscope("workgroup") acquire %flag, !mmra !{!"amdgcn-av", !"none"}
-%val = call @llvm.amdgcn.av.load.b32(%global, !{!"workgroup;lds-dma"})
+%val = call @llvm.amdgcn.av.load.b32(%global, !{!"lds-dma"})
 ```
 
 #### Agent Synchronization
 
 The threads are in different workgroups on the same agent. A's `av.store` makes
-its write available at `max("agent", "lds-dma")`, and B's DMA load makes it
-visible. Although `"agent;lds-dma"` resolves to `"agent"` on current targets,
-using the combined scope keeps the pattern uniform and portable if a future
-target maps `"lds-dma"` to a wider scope.
+its write available at "agent" scope, and B's DMA load makes it visible at
+"agent" scope.
 
 ```llvm
 ; thread A
-call @llvm.amdgcn.av.store.b32(%global, %val, !{!"agent;lds-dma"})
+call @llvm.amdgcn.av.store.b32(%global, %val, !{!"agent"})
 store atomic syncscope("agent") release %flag, !mmra !{!"amdgcn-av", !"none"}
 
 ; thread B
@@ -504,8 +456,8 @@ call @llvm.amdgcn.wait.asyncmark(0, 0)
 ```
 
 In the reverse direction, A requests "agent" on its DMA write and waits for
-completion before setting the flag. B observes the write with an `av.load`
-at "agent;lds-dma" scope.
+completion before setting the flag. B observes the write with an `av.load` at
+"agent" scope.
 
 ```llvm
 ; thread A
@@ -516,7 +468,7 @@ store atomic syncscope("agent") release %flag, !mmra !{!"amdgcn-av", !"none"}
 
 ; thread B
 load atomic syncscope("agent") acquire %flag, !mmra !{!"amdgcn-av", !"none"}
-%val = call @llvm.amdgcn.av.load.b32(%global, !{!"agent;lds-dma"})
+%val = call @llvm.amdgcn.av.load.b32(%global, !{!"agent"})
 ```
 
 For the DMA load, a possible future alternative would be a byte-selective

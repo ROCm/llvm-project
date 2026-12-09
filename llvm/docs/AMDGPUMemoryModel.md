@@ -206,9 +206,7 @@ The *A/V scope instance* of `X` is the instance of its A/V scope that contains
 scope instance of `X` is its execution scope instance instead.
 
 The symbolic string {ref}`"lds-dma"<amdgpu-lds-dma-scope>` maps to
-"singlethread" or "cluster" scope, depending on the target. Any scope parameter
-may also combine a scope with "lds-dma" using the {ref}`";lds-dma"
-syntax<amdgpu-multiple-scopes>`, which resolves to the larger of the two scopes.
+"workgroup" or "cluster" scope, depending on the target.
 
 (amdgpu-inclusive-scopes)=
 
