@@ -37,13 +37,7 @@
 #include "lldb/lldb-private.h"
 #include "lldb/lldb-types.h"
 
-class PDBASTParser;
-
 namespace lldb_private {
-
-namespace npdb {
-  class PdbAstBuilder;
-} // namespace npdb
 
 /// Interface for representing a type system.
 ///
@@ -119,8 +113,6 @@ public:
   }
   /// \}
 
-  virtual PDBASTParser *GetPDBParser() { return nullptr; }
-  virtual npdb::PdbAstBuilder *GetNativePDBParser() { return nullptr; }
 
   // CompilerDecl functions
   virtual std::string DeclGetName(void *opaque_decl) = 0;
@@ -585,6 +577,9 @@ public:
   virtual CompilerType GetTypeForFormatters(void *type);
 
   virtual LazyBool ShouldPrintAsOneLiner(void *type, ValueObject *valobj);
+
+  /// Returns whether data formatters also match GetDisplayTypeName().
+  virtual bool MatchFormattersByDisplayTypeName() const { return false; }
 
   // Type systems can have types that are placeholder types, which are meant to
   // indicate the presence of a type, but offer no actual information about

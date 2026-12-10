@@ -3810,7 +3810,7 @@ defm module_local_hints : BoolFOption<"module-local-hints",
   PosFlag<SetTrue, [], [ClangOption, CC1Option],
           "Mark inline functions and template instantiations defined in the "
           "main source file as likely_module_local">,
-  NegFlag<SetFalse>>;
+  NegFlag<SetFalse, [], [ClangOption, CC1Option]>>;
 
 def fmodules_embed_all_files : Joined<["-"], "fmodules-embed-all-files">,
   Visibility<[ClangOption, CC1Option, CLOption]>,
