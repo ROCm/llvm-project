@@ -7,8 +7,8 @@
 //===----------------------------------------------------------------------===//
 
 _CLC_DEF _CLC_OVERLOAD __CLC_GENTYPE __clc_sign(__CLC_GENTYPE x) {
-  __CLC_S_GENTYPE ret_zero = __clc_isnan(x) || x == __CLC_FP_LIT(0.0);
   __CLC_GENTYPE ret_val =
-      __clc_select(__CLC_FP_LIT(1.0), __CLC_FP_LIT(0.0), ret_zero);
-  return __clc_copysign(ret_val, x);
+      __clc_select(__CLC_FP_LIT(1.0), __CLC_FP_LIT(0.0), x == __CLC_FP_LIT(0.0));
+  ret_val = __clc_copysign(ret_val, x);
+  return __clc_select(ret_val, __CLC_FP_LIT(0.0), __clc_isnan(x));
 }
