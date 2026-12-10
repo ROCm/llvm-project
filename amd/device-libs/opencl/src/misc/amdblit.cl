@@ -812,11 +812,11 @@ __amd_streamOpsWrite(
 
   // 32-bit write
   if (ptrUint) {
-    atomic_store_explicit(ptrUint, (uint)value, memory_order_relaxed, memory_scope_all_svm_devices);
+    atomic_store_explicit(ptrUint, (uint)value, memory_order_release, memory_scope_all_svm_devices);
   }
   // 64-bit write
   else {
-    atomic_store_explicit(ptrUlong, value, memory_order_relaxed, memory_scope_all_svm_devices);
+    atomic_store_explicit(ptrUlong, value, memory_order_release, memory_scope_all_svm_devices);
   }
 }
 
