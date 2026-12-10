@@ -3339,8 +3339,8 @@ mlir::LogicalResult CIRToLLVMFuncOpLowering::matchAndRewriteAlias(
   // replace erases the root op immediately. The driver does not
   // invalidate the cached symbol table either, so build it before the
   // replacement exists and maintain it explicitly below.
-  mlir::ModuleOp modOp = op->getParentOfType<mlir::ModuleOp>();
-  symbolTables.getSymbolTable(modOp);
+  mlir::Operation *symTabOp = mlir::SymbolTable::getNearestSymbolTable(op);
+  symbolTables.getSymbolTable(symTabOp);
   auto aliasOp = mlir::LLVM::AliasOp::create(
       rewriter, loc, ty, convertLinkage(op.getLinkage()), op.getName(),
       op.getDsoLocal(), mlir::LLVM::ThreadLocalMode::NotThreadLocal,
@@ -3360,9 +3360,9 @@ mlir::LogicalResult CIRToLLVMFuncOpLowering::matchAndRewriteAlias(
         mlir::LLVM::AddressOfOp::create(rewriter, loc, ptrTy, aliasee);
     mlir::LLVM::ReturnOp::create(rewriter, loc, addrOp);
   }
-  symbolTables.getSymbolTable(modOp).remove(op);
+  symbolTables.getSymbolTable(symTabOp).remove(op);
   rewriter.replaceOp(op, aliasOp);
-  symbolTables.getSymbolTable(modOp).insert(aliasOp);
+  symbolTables.getSymbolTable(symTabOp).insert(aliasOp);
 
   return mlir::success();
 }
@@ -3424,8 +3424,8 @@ mlir::LogicalResult CIRToLLVMFuncOpLowering::matchAndRewrite(
 
   // The driver does not invalidate the cached symbol table, so build it
   // before the replacement exists and maintain it explicitly below.
-  mlir::ModuleOp modOp = op->getParentOfType<mlir::ModuleOp>();
-  symbolTables.getSymbolTable(modOp);
+  mlir::Operation *symTabOp = mlir::SymbolTable::getNearestSymbolTable(op);
+  symbolTables.getSymbolTable(symTabOp);
   mlir::LLVM::LLVMFuncOp fn = mlir::LLVM::LLVMFuncOp::create(
       rewriter, loc, op.getName(), llvmFnTy, linkage, isDsoLocal, cconv,
       comdatAttr, attributes);
@@ -3523,11 +3523,11 @@ mlir::LogicalResult CIRToLLVMFuncOpLowering::matchAndRewrite(
   fn.setAlignment(op.getAlignment());
   assert(!MissingFeatures::opFuncPreferredAlignment());
 
-  symbolTables.getSymbolTable(modOp).remove(op);
+  symbolTables.getSymbolTable(symTabOp).remove(op);
   rewriter.inlineRegionBefore(op.getBody(), fn.getBody(), fn.end());
 
   rewriter.eraseOp(op);
-  symbolTables.getSymbolTable(modOp).insert(fn);
+  symbolTables.getSymbolTable(symTabOp).insert(fn);
 
   return mlir::LogicalResult::success();
 }
@@ -3847,6 +3847,18 @@ static void createRTTIProxy(mlir::ConversionPatternRewriter &rewriter,
   proxy.setUnnamedAddr(mlir::LLVM::UnnamedAddr::Global);
   if (!vtableIsLocal)
     proxy.setVisibility_(mlir::LLVM::Visibility::Hidden);
+
+  // Do not instrument the proxies with hwasan: the aliases it generates for
+  // them keep the name, but can have different tags in each linkage unit,
+  // which is a duplicate symbol error. This is the same as classic codegen's
+  // addRelativeComponent.
+  auto loweringOpts = mod->getAttrOfType<cir::LoweringOptionsAttr>(
+      cir::CIRDialect::getLoweringOptionsAttrName());
+  if (loweringOpts && loweringOpts.getSanitizeHwaddress())
+    proxy->setAttr(cir::CIRDialect::getSanitizerMetadataAttrName(),
+                   cir::SanitizerMetadataAttr::get(ctx, /*no_address=*/false,
+                                                   /*no_hw_address=*/true));
+
   {
     mlir::OpBuilder::InsertionGuard guard(rewriter);
     rewriter.createBlock(&proxy.getRegion());
@@ -8079,6 +8091,12 @@ mlir::LogicalResult CIRToLLVMClearPaddingOpLowering::matchAndRewrite(
 
 std::unique_ptr<mlir::Pass> createConvertCIRToLLVMPass() {
   return std::make_unique<ConvertCIRToLLVMPass>();
+}
+
+void registerCIRToLLVMPasses() {
+  mlir::registerPass(createConvertCIRToLLVMPass);
+  mlir::LLVM::registerLLVMSimplifyCFGPass();
+  mlir::omp::registerOpenMPPasses();
 }
 
 void populateCIRToLLVMPasses(mlir::OpPassManager &pm, bool enableOpenMP,
