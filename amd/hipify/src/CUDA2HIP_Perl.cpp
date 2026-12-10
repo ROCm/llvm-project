@@ -433,7 +433,10 @@ namespace perl {
     out << tab_2 << "my (@a, $cur);" << endl;
     out << tab_2 << "my ($d, $prev) = (0, '');" << endl;
     out << tab_2 << "foreach my $s (split //, $args_inner) {" << endl;
-    out << tab_3 << "if ($s =~ /[\\(\\[\\<\\{]/) { $d++ } elsif ($s =~ /[\\)\\]\\>\\}]/ && !($s eq '>' && $prev eq '-') && $d > 0) { $d-- }" << endl;
+    out << tab_3
+        << "if ($s =~ /[\\(\\[\\<\\{]/) { $d++ } elsif ($s =~ /[\\)\\]\\>\\}]/ "
+           "&& !($s eq '>' && $prev eq '-') && $d > 0) { $d-- }"
+        << endl;
     out << tab_3 << "if ($s eq ',' && $d == 0) { push @a, $cur; $cur = '' } else { $cur .= $s }" << endl;
     out << tab_3 << "$prev = $s;" << endl;
     out << tab_2 << "} push @a, $cur;" << endl;
