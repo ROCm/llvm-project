@@ -407,6 +407,7 @@ set(_ROCM_TOOLS_COMPONENTS
   clang-move
   clang-query
   clang-reorder-fields
+  clang-scan-deps
   clang-tidy
   clang-tidy-headers
   clang-tools-cmake-exports
@@ -414,10 +415,6 @@ set(_ROCM_TOOLS_COMPONENTS
   hmaptool
   modularize
   pp-trace)
-if(CMAKE_HOST_WIN32)
-  list(APPEND _ROCM_TOOLS_COMPONENTS
-    clang-scan-deps)
-endif()
 set(LLVM_tools_DISTRIBUTION_COMPONENTS ${_ROCM_TOOLS_COMPONENTS} CACHE STRING "")
 
 set(LLVM_utils_DISTRIBUTION_COMPONENTS
