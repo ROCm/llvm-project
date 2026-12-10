@@ -18466,7 +18466,9 @@ while (@ARGV) {
                 my $line_num = 0;
                 foreach (@lines) {
                     $line_num++;
-                    if (m/^\s*#\s*include\s*[<"]([^>"]+)[>"]/ && exists $hash_UnsupportedLibcudacxxIncludes{$1}) {
+                    my $uncommented = $_;
+                    $uncommented =~ s/__HIPIFY_COMMENT_\d+__/ /g;
+                    if ($uncommented =~ m/^\s*#\s*include\s*[<"]([^>"]+)[>"]/ && exists $hash_UnsupportedLibcudacxxIncludes{$1}) {
                         print STDERR "  $fileName:$line_num: warning: unsupported " . ($roc ? "ROC" : "HIP") . " header: $1\n";
                         $warnings++;
                     }

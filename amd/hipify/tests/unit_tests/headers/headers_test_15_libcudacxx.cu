@@ -24,6 +24,16 @@
 // CHECK: #include <cuda/std/semaphore>
 // WARN: warning: 'cuda/std/semaphore' is unsupported header in 'HIP'.
 #include <cuda/std/semaphore>
+// CHECK: #include /* note */ <cuda/barrier>
+// WARN: warning: 'cuda/barrier' is unsupported header in 'HIP'.
+#include /* note */ <cuda/barrier>
+// CHECK: /* note */ #include <cuda/barrier>
+// WARN: warning: 'cuda/barrier' is unsupported header in 'HIP'.
+/* note */ #include <cuda/barrier>
+// WARN-NOT: 'cuda/barrier' is unsupported header
+// #include <cuda/barrier>
+// WARN-NOT: 'cuda/barrier' is unsupported header
+/* #include <cuda/barrier> */
 #endif
 
 #if CUDA_VERSION >= 11010

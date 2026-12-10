@@ -569,7 +569,8 @@ namespace perl {
   void generateUnsupportedLibcudacxxIncludes(raw_ostream &out) {
     out << "my %hash_" << sUnsupportedLibcudacxxIncludes << " = (" << endl;
     for (const auto &ma : CUDA_INCLUDE_MAP) {
-      if (ma.first.str().rfind("cuda/", 0) == 0 && Statistics::isUnsupported(ma.second)) {
+      if (ma.first.str().rfind("cuda/", 0) == 0 &&
+          Statistics::isUnsupported(ma.second)) {
         out << tab << "'" << ma.first.str() << "' => 1," << endl;
       }
     }
@@ -780,8 +781,15 @@ my $master_regex = qr/\b([a-zA-Z_]\w*)\b/;
     out << tab_4 << my << "$line_num = 0;" << endl;
     out << tab_4 << foreach << "(@lines) {" << endl;
     out << tab_5 << "$line_num++;" << endl;
-    out << tab_5 << "if (m/^\\s*#\\s*include\\s*[<\"]([^>\"]+)[>\"]/ && exists $hash_" << sUnsupportedLibcudacxxIncludes << "{$1}) {" << endl;
-    out << tab_6 << "print STDERR \"  " << warning << "unsupported \" . ($roc ? \"ROC\" : \"HIP\") . \" header: $1\\n\";" << endl;
+    out << tab_5 << "my $uncommented = $_;" << endl;
+    out << tab_5 << "$uncommented =~ s/__HIPIFY_COMMENT_\\d+__/ /g;" << endl;
+    out << tab_5
+        << "if ($uncommented =~ m/^\\s*#\\s*include\\s*[<\"]([^>\"]+)[>\"]/ && "
+           "exists $hash_"
+        << sUnsupportedLibcudacxxIncludes << "{$1}) {" << endl;
+    out << tab_6 << "print STDERR \"  " << warning
+        << "unsupported \" . ($roc ? \"ROC\" : \"HIP\") . \" header: $1\\n\";"
+        << endl;
     out << tab_6 << "$warnings++;" << endl;
     out << tab_5 << "}" << endl;
 
