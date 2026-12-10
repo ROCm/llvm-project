@@ -105,7 +105,7 @@ __global__ void Test_Kern_StructEmpty(StructEmpty) {}
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR0]] !dbg [[DBG38:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTSINGLEELEMENT:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTSINGLEELEMENT]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META45:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTSINGLEELEMENT]])), [[META46:![0-9]+]])
@@ -116,7 +116,7 @@ __device__ void Test_Func_StructSingleElement(StructSingleElement) {}
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR1]] !dbg [[DBG48:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTSINGLEELEMENT:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTSINGLEELEMENT]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META50:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTSINGLEELEMENT]])), [[META51:![0-9]+]])
@@ -127,8 +127,8 @@ __global__ void Test_Kern_StructSingleElement(StructSingleElement) {}
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR0]] !dbg [[DBG53:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTSINGLEELEMENTRECURSIVE:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTSINGLEELEMENTRECURSIVE]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
-// CHECK-NEXT:    [[COERCE_DIVE1:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTSINGLEELEMENT:%.*]], ptr addrspace(5) [[COERCE_DIVE]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
+// CHECK-NEXT:    [[COERCE_DIVE1:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[COERCE_DIVE]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE1]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META60:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTSINGLEELEMENTRECURSIVE]])), [[META61:![0-9]+]])
@@ -139,8 +139,8 @@ __device__ void Test_Func_StructSingleElementRecursive(StructSingleElementRecurs
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR1]] !dbg [[DBG63:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTSINGLEELEMENTRECURSIVE:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTSINGLEELEMENTRECURSIVE]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
-// CHECK-NEXT:    [[COERCE_DIVE1:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTSINGLEELEMENT:%.*]], ptr addrspace(5) [[COERCE_DIVE]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
+// CHECK-NEXT:    [[COERCE_DIVE1:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[COERCE_DIVE]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE1]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META65:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTSINGLEELEMENTRECURSIVE]])), [[META66:![0-9]+]])
@@ -151,7 +151,7 @@ __global__ void Test_Kern_StructSingleElementRecursive(StructSingleElementRecurs
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR0]] !dbg [[DBG68:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTTRIVIALCOPYTRIVIALMOVE:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTTRIVIALCOPYTRIVIALMOVE]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META85:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTTRIVIALCOPYTRIVIALMOVE]])), [[META86:![0-9]+]])
@@ -162,7 +162,7 @@ __device__ void Test_Func_StructTrivialCopyTrivialMove(StructTrivialCopyTrivialM
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR1]] !dbg [[DBG88:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTTRIVIALCOPYTRIVIALMOVE:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTTRIVIALCOPYTRIVIALMOVE]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META90:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTTRIVIALCOPYTRIVIALMOVE]])), [[META91:![0-9]+]])
@@ -173,7 +173,7 @@ __global__ void Test_Kern_StructTrivialCopyTrivialMove(StructTrivialCopyTrivialM
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR0]] !dbg [[DBG93:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTNOCOPYTRIVIALMOVE:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTNOCOPYTRIVIALMOVE]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META110:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTNOCOPYTRIVIALMOVE]])), [[META111:![0-9]+]])
@@ -184,7 +184,7 @@ __device__ void Test_Func_StructNoCopyTrivialMove(StructNoCopyTrivialMove) {}
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR1]] !dbg [[DBG113:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTNOCOPYTRIVIALMOVE:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTNOCOPYTRIVIALMOVE]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META115:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTNOCOPYTRIVIALMOVE]])), [[META116:![0-9]+]])
@@ -195,7 +195,7 @@ __global__ void Test_Kern_StructNoCopyTrivialMove(StructNoCopyTrivialMove) {}
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR0]] !dbg [[DBG118:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTTRIVIALCOPYNOMOVE:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTTRIVIALCOPYNOMOVE]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META135:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTTRIVIALCOPYNOMOVE]])), [[META136:![0-9]+]])
@@ -206,7 +206,7 @@ __device__ void Test_Func_StructTrivialCopyNoMove(StructTrivialCopyNoMove) {}
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR1]] !dbg [[DBG138:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTTRIVIALCOPYNOMOVE:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTTRIVIALCOPYNOMOVE]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META140:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTTRIVIALCOPYNOMOVE]])), [[META141:![0-9]+]])
@@ -227,7 +227,7 @@ __device__ void Test_Func_StructNoCopyNoMove(StructNoCopyNoMove) {}
 // CHECK-SAME: i8 [[DOTCOERCE:%.*]]) #[[ATTR1]] !dbg [[DBG163:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTNOCOPYNOMOVE:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTNOCOPYNOMOVE]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 1
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META165:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTNOCOPYNOMOVE]])), [[META166:![0-9]+]])
@@ -388,9 +388,9 @@ __global__ void Test_Kern_Struct8Bytes(StructNBytes<8>) {}
 // CHECK-SAME: i8 [[DOTCOERCE0:%.*]], [8 x i8] [[DOTCOERCE1:%.*]]) #[[ATTR0]] !dbg [[DBG315:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTNBYTES_6:%.*]], align 1, addrspace(5)
-// CHECK-NEXT:    [[TMP1:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTNBYTES_6]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[TMP1:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store i8 [[DOTCOERCE0]], ptr addrspace(5) [[TMP1]], align 1
-// CHECK-NEXT:    [[TMP2:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTNBYTES_6]], ptr addrspace(5) [[TMP0]], i32 0, i32 1
+// CHECK-NEXT:    [[TMP2:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 1
 // CHECK-NEXT:    store [8 x i8] [[DOTCOERCE1]], ptr addrspace(5) [[TMP2]], align 1
 // CHECK-NEXT:    [[TMP3:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META328:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTNBYTES_6]])), [[META329:![0-9]+]])
@@ -823,7 +823,7 @@ __global__ void Test_Kern_Reference(int32_t &) {}
 // CHECK-SAME: ptr [[DOTCOERCE:%.*]]) #[[ATTR0]] !dbg [[DBG588:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTSINGLEPOINTERELEMENT:%.*]], align 8, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTSINGLEPOINTERELEMENT]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store ptr [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 8
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META595:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTSINGLEPOINTERELEMENT]])), [[META596:![0-9]+]])
@@ -834,7 +834,7 @@ __device__ void Test_Func_StructSinglePointerElement(StructSinglePointerElement)
 // CHECK-SAME: ptr addrspace(1) [[DOTCOERCE:%.*]]) #[[ATTR1]] !dbg [[DBG598:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTSINGLEPOINTERELEMENT:%.*]], align 8, addrspace(5)
-// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTSINGLEPOINTERELEMENT]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[COERCE_DIVE:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store ptr addrspace(1) [[DOTCOERCE]], ptr addrspace(5) [[COERCE_DIVE]], align 8
 // CHECK-NEXT:    [[TMP1:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META600:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTSINGLEPOINTERELEMENT]])), [[META601:![0-9]+]])
@@ -845,9 +845,9 @@ __global__ void Test_Kern_StructSinglePointerElement(StructSinglePointerElement)
 // CHECK-SAME: ptr [[DOTCOERCE0:%.*]], ptr [[DOTCOERCE1:%.*]]) #[[ATTR0]] !dbg [[DBG603:![0-9]+]] {
 // CHECK-NEXT:  [[ENTRY:.*:]]
 // CHECK-NEXT:    [[TMP0:%.*]] = alloca [[STRUCT_STRUCTPOINTERELEMENTS:%.*]], align 8, addrspace(5)
-// CHECK-NEXT:    [[TMP1:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTPOINTERELEMENTS]], ptr addrspace(5) [[TMP0]], i32 0, i32 0
+// CHECK-NEXT:    [[TMP1:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 0
 // CHECK-NEXT:    store ptr [[DOTCOERCE0]], ptr addrspace(5) [[TMP1]], align 8
-// CHECK-NEXT:    [[TMP2:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTPOINTERELEMENTS]], ptr addrspace(5) [[TMP0]], i32 0, i32 1
+// CHECK-NEXT:    [[TMP2:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP0]], i32 8
 // CHECK-NEXT:    store ptr [[DOTCOERCE1]], ptr addrspace(5) [[TMP2]], align 8
 // CHECK-NEXT:    [[TMP3:%.*]] = addrspacecast ptr addrspace(5) [[TMP0]] to ptr
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[TMP0]], [[META613:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref([[STRUCT_STRUCTPOINTERELEMENTS]])), [[META614:![0-9]+]])
@@ -882,9 +882,9 @@ __global__ void Test_Kern_StructPointerElements(StructPointerElements) {}
 // CHECK-NEXT:    [[DOTADDR4_ASCAST:%.*]] = addrspacecast ptr addrspace(5) [[DOTADDR4]] to ptr
 // CHECK-NEXT:    [[DOTADDR5_ASCAST:%.*]] = addrspacecast ptr addrspace(5) [[DOTADDR5]] to ptr
 // CHECK-NEXT:    [[DOTADDR6_ASCAST:%.*]] = addrspacecast ptr addrspace(5) [[DOTADDR6]] to ptr
-// CHECK-NEXT:    [[TMP8:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTMULTIPLEELEMENTS]], ptr addrspace(5) [[TMP7]], i32 0, i32 0
+// CHECK-NEXT:    [[TMP8:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP7]], i32 0
 // CHECK-NEXT:    store i32 [[DOTCOERCE0]], ptr addrspace(5) [[TMP8]], align 8
-// CHECK-NEXT:    [[TMP9:%.*]] = getelementptr inbounds nuw [[STRUCT_STRUCTMULTIPLEELEMENTS]], ptr addrspace(5) [[TMP7]], i32 0, i32 1
+// CHECK-NEXT:    [[TMP9:%.*]] = getelementptr inbounds nuw i8, ptr addrspace(5) [[TMP7]], i32 8
 // CHECK-NEXT:    store i64 [[DOTCOERCE1]], ptr addrspace(5) [[TMP9]], align 8
 // CHECK-NEXT:    store i64 [[TMP0]], ptr [[DOTADDR_ASCAST]], align 8
 // CHECK-NEXT:      #dbg_declare(ptr addrspace(5) [[DOTADDR]], [[META629:![0-9]+]], !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref(i64)), [[META637:![0-9]+]])

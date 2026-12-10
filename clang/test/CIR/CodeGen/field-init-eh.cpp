@@ -46,7 +46,7 @@ void test_field_initializer() {
 
 // LLVM: define {{.*}} void @_ZN9ContainerC2Ev
 // LLVM:   %[[THIS:.*]] = load ptr, ptr %{{.*}}
-// LLVM:   %[[X_ADDR:.*]] = getelementptr inbounds nuw %class.Container, ptr %[[THIS]], i32 0, i32 0
+// LLVM:   %[[X_ADDR:.*]] = getelementptr inbounds nuw i8, ptr %[[THIS]], i64 0
 // LLVM:   store i32 0, ptr %[[X_ADDR]]
 // LLVM:   %[[CONTAINED_ADDR:.*]] = getelementptr inbounds i8, ptr %[[THIS]], i64 4
 // LLVM:   call void @_ZN9ContainedC1Ei(ptr {{.*}} %[[CONTAINED_ADDR]], i32 {{.*}} 1)
@@ -66,9 +66,9 @@ void test_field_initializer() {
 
 // OGCG: define {{.*}} void @_ZN9ContainerC2Ev
 // OGCG:   %[[THIS:.*]] = load ptr, ptr %{{.*}}
-// OGCG:   %[[X_ADDR:.*]] = getelementptr inbounds nuw %class.Container, ptr %[[THIS]], i32 0, i32 0
+// OGCG:   %[[X_ADDR:.*]] = getelementptr inbounds nuw i8, ptr %[[THIS]], i64 0
 // OGCG:   store i32 0, ptr %[[X_ADDR]]
-// OGCG:   %[[CONTAINED_ADDR:.*]] = getelementptr inbounds nuw %class.Container, ptr %[[THIS]], i32 0, i32 1
+// OGCG:   %[[CONTAINED_ADDR:.*]] = getelementptr inbounds nuw i8, ptr %[[THIS]], i64 4
 // OGCG:   call void @_ZN9ContainedC1Ei(ptr {{.*}} %[[CONTAINED_ADDR]], i32 {{.*}} 1)
 // OGCG:   invoke void @_Z8mayThrowv()
 // OGCG:           to label %[[INVOKE_CONT:.*]] unwind label %[[LPAD:.*]]

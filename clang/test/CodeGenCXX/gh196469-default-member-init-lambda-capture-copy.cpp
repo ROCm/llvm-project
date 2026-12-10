@@ -28,7 +28,7 @@ struct CopyInitCapture {
 CopyInitCapture kCopyInitCapture{};
 
 // CHECK-LABEL: define internal void @__cxx_global_var_init(
-// CHECK: [[CAP:%.*]] = getelementptr inbounds nuw %class.anon{{.*}}, ptr %ref.tmp, i32 0, i32 0
+// CHECK: [[CAP:%.*]] = getelementptr inbounds nuw i8, ptr %ref.tmp, i64 0
 // CHECK: call void @_ZN14NonTrivialCopyC1ERKS_(ptr {{.*}} [[CAP]], ptr {{.*}} @kCopyInitCapture)
 
 // Direct-init capture: TransformInitializer reverts this to a ParenListExpr, so
@@ -41,7 +41,7 @@ struct DirectInitCapture {
 DirectInitCapture kDirectInitCapture{};
 
 // CHECK-LABEL: define internal void @__cxx_global_var_init.1(
-// CHECK: [[CAP:%.*]] = getelementptr inbounds nuw %class.anon{{.*}}, ptr %ref.tmp, i32 0, i32 0
+// CHECK: [[CAP:%.*]] = getelementptr inbounds nuw i8, ptr %ref.tmp, i64 0
 // CHECK: call void @_ZN14NonTrivialCopyC1ERKS_(ptr {{.*}} [[CAP]], ptr {{.*}} @kDirectInitCapture)
 
 // List-init capture: TransformInitializer reverts this to an InitListExpr.
@@ -53,7 +53,7 @@ struct ListInitCapture {
 ListInitCapture kListInitCapture{};
 
 // CHECK-LABEL: define internal void @__cxx_global_var_init.2(
-// CHECK: [[CAP:%.*]] = getelementptr inbounds nuw %class.anon{{.*}}, ptr %ref.tmp, i32 0, i32 0
+// CHECK: [[CAP:%.*]] = getelementptr inbounds nuw i8, ptr %ref.tmp, i64 0
 // CHECK: call void @_ZN14NonTrivialCopyC1ERKS_(ptr {{.*}} [[CAP]], ptr {{.*}} @kListInitCapture)
 
 struct NonTrivialWithDtor {
@@ -72,10 +72,10 @@ struct NonTriviallyDestructibleClosure {
 NonTriviallyDestructibleClosure kNonTriviallyDestructibleClosure{};
 
 // CHECK-LABEL: define internal void @__cxx_global_var_init.3(
-// CHECK: [[CAP:%.*]] = getelementptr inbounds nuw %class.anon{{.*}}, ptr %ref.tmp, i32 0, i32 0
+// CHECK: [[CAP:%.*]] = getelementptr inbounds nuw i8, ptr %ref.tmp, i64 0
 // CHECK: call void @_ZN18NonTrivialWithDtorC1ERKS_(ptr {{.*}} [[CAP]], ptr {{.*}} @kNonTriviallyDestructibleClosure)
 // CHECK: call void @_ZN31NonTriviallyDestructibleClosure5valueMUlvE_D1Ev(ptr {{.*}} %ref.tmp)
 
 // CHECK-LABEL: define linkonce_odr void @_ZN31NonTriviallyDestructibleClosure5valueMUlvE_D2Ev(
-// CHECK: [[CAP:%.*]] = getelementptr inbounds nuw %class.anon{{.*}}, ptr %this1, i32 0, i32 0
+// CHECK: [[CAP:%.*]] = getelementptr inbounds nuw i8, ptr %this1, i64 0
 // CHECK: call void @_ZN18NonTrivialWithDtorD1Ev(ptr {{.*}} [[CAP]])
