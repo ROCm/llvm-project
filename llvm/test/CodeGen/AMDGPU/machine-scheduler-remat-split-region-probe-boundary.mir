@@ -1,0 +1,55 @@
+# REQUIRES: asserts
+# RUN: llc -mtriple=amdgpu9.08 -run-pass=machine-scheduler -misched-cutoff=0 -debug-only=gcn-rematerialization-strategy %s -o /dev/null 2>&1 | FileCheck %s
+
+# The region is split after the first INLINEASM. The rematerialization of %n
+# deletes the first instruction of the second half, so the boundary between
+# the halves moves to a pseudo probe. The verified pressure of the first half
+# must still end at that boundary.
+
+# CHECK: in function @deleted_boundary_probe
+# CHECK: INLINEASM &"; first peak"
+# CHECK-NEXT: %n:vgpr_32 = V_MOV_B32_e32 200
+# CHECK-NEXT: PSEUDO_PROBE
+# CHECK: ** REMAT (5/%n)[2] [2 - 0 -> 3]
+# CHECK-NOT: Incorrect RP estimation
+
+--- |
+  define amdgpu_kernel void @deleted_boundary_probe() #0 { ret void }
+  attributes #0 = { "amdgpu-waves-per-eu"="8,8" }
+...
+---
+name:            deleted_boundary_probe
+tracksRegLiveness: true
+machineFunctionInfo:
+  isEntryFunction: true
+body:             |
+  bb.0:
+    successors: %bb.1
+    %r:vgpr_32 = V_MOV_B32_e32 100, implicit $exec
+    %0:vreg_256 = IMPLICIT_DEF
+    %1:vreg_256 = IMPLICIT_DEF
+    %2:vreg_256 = IMPLICIT_DEF
+    S_NOP 0, implicit %r, implicit-def $m0
+    %3:vreg_256 = IMPLICIT_DEF
+    INLINEASM &"; first peak", 1, implicit %0, implicit %1, implicit %2, implicit %3, implicit $m0
+    %n:vgpr_32 = V_MOV_B32_e32 200, implicit $exec
+    PSEUDO_PROBE 1, 1, 0, 0
+    S_NOP 0, implicit %r
+    %4:vreg_256 = IMPLICIT_DEF
+    %5:vreg_256 = IMPLICIT_DEF
+    %6:vreg_256 = IMPLICIT_DEF
+    %7:vreg_256 = IMPLICIT_DEF
+    INLINEASM &"; second peak", 1, implicit %4, implicit %5, implicit %6, implicit %7
+    SCHED_BARRIER 0
+    %8:vreg_256 = IMPLICIT_DEF
+    %9:vreg_256 = IMPLICIT_DEF
+    %10:vreg_256 = IMPLICIT_DEF
+    %11:vreg_256 = IMPLICIT_DEF
+    %extra:vgpr_32 = IMPLICIT_DEF
+    INLINEASM &"; other region peak", 1, implicit %8, implicit %9, implicit %10, implicit %11, implicit %extra
+    S_BRANCH %bb.1
+
+  bb.1:
+    S_NOP 0, implicit %n
+    S_ENDPGM 0
+...
