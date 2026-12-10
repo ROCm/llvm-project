@@ -76,6 +76,17 @@ The equivalent on Windows in `cmd.exe` using Visual Studio project files is:
     > msbuild /p:Configuration=Release ALL_BUILD.vcxproj
     > msbuild /p:Configuration=Release RUN_TESTS.vcxproj
 
+The `test-lit` target runs the lit integration suite, and `check-comgr` runs all
+three test suites. Lit runs these tests with its internal shell, but on Windows
+their RUN lines still need Unix tools such as `grep`, `cmp`, and `ls` from Git
+for Windows or MSYS2. LLVM lit discovers Git for Windows through `PATH` or its
+installation registry entry. To select tools explicitly, configure
+Comgr with `-DLLVM_LIT_TOOLS_DIR="C:/Program Files/Git/usr/bin"` (or MSYS2's
+`usr/bin`). This also works when Comgr is built as part of LLVM. When using an
+installed LLVM without lit, set `LLVM_EXTERNAL_LIT` to a `lit.py` script.
+Standalone builds from a checkout that also contains LLVM use its source
+`lit.py` by default.
+
 **ASAN support:** Optionally,
 [AddressSanitizer](https://github.com/google/sanitizers/wiki/AddressSanitizer)
 may be enabled during development via `-DADDRESS_SANITIZER=On` during the Comgr
@@ -94,6 +105,11 @@ libraries were also built. By default (`OFF`), Comgr respects
 **Windows DLL Name:** On Windows, the DLL is named `amd_comgr.dll` by default.
 To override this, pass `-DCOMGR_DLL_NAME=<name>.dll` during the Comgr `cmake`
 step (e.g., `-DCOMGR_DLL_NAME=amd_comgr_3.dll`).
+
+When tests are enabled on Windows, Comgr copies its DLL beside the test
+executables so they load the build's library ahead of an older driver-installed
+copy in System32. These copies refresh when the DLL or a test executable is
+rebuilt, including in standalone Comgr builds.
 
 **SPIRV Support:** To enable SPIRV support, checkout
 [SPIRV-LLVM-Translator](https://github.com/ROCm/SPIRV-LLVM-Translator) in

@@ -16,21 +16,25 @@ else()
 endif()
 canonicalize_cmake_boolean(COMGR_AMDGPU_TARGET_AVAILABLE)
 
-find_program(LLVM_LIT_PATH
-  NAMES llvm-lit llvm-lit.py llvm-lit.cmd
-  PATHS "${LLVM_TOOLS_BINARY_DIR}/../../bin" "${LLVM_TOOLS_BINARY_DIR}"
-  NO_DEFAULT_PATH
-)
-if (NOT LLVM_LIT_PATH)
-  set(LLVM_LIT_PATH "${LLVM_TOOLS_BINARY_DIR}/llvm-lit")
+if(WIN32)
+  set(LLVM_LIT_TOOLS_DIR "" CACHE PATH "Path to Unix tools for Windows")
 endif()
-get_filename_component(COMGR_LIT_LLVM_TOOLS_DIR "${LLVM_LIT_PATH}" DIRECTORY)
-message("-- LLVM_LIT_PATH: ${LLVM_LIT_PATH}")
+
+include(AddLLVM)
+set(COMGR_LIT_LLVM_TOOLS_DIR "${LLVM_TOOLS_BINARY_DIR}")
+set(_comgr_source_lit "${CMAKE_CURRENT_SOURCE_DIR}/../../../llvm/utils/lit/lit.py")
+# In-tree builds use LLVM's llvm-lit; standalone builds may lack an installed lit.
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR AND
+   NOT EXISTS "${LLVM_DEFAULT_EXTERNAL_LIT}" AND EXISTS "${_comgr_source_lit}")
+  set(LLVM_DEFAULT_EXTERNAL_LIT "${_comgr_source_lit}")
+endif()
 
 configure_file(lit.site.cfg.py.in lit.site.cfg.py @ONLY)
 
-add_custom_target(test-lit COMMAND "${LLVM_LIT_PATH}"
-                  "${CMAKE_CURRENT_BINARY_DIR}" -v)
+add_lit_testsuite(test-lit "Running Comgr lit tests"
+  "${CMAKE_CURRENT_BINARY_DIR}"
+  ARGS -v
+  EXCLUDE_FROM_CHECK_ALL)
 
 foreach(tool FileCheck count not clang lld llvm-as llvm-dis llvm-objcopy
              llvm-objdump llvm-offload-binary llvm-readobj llvm-readelf
@@ -49,6 +53,12 @@ macro(add_comgr_lit_binary name lang)
       C_EXTENSIONS No)
   endif()
   target_link_libraries("${name}" amd_comgr)
+  if(WIN32 AND COMGR_BUILD_SHARED_LIBS)
+    add_custom_command(TARGET "${name}" POST_BUILD
+      COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "$<TARGET_FILE:amd_comgr>" "$<TARGET_FILE_DIR:${name}>"
+      VERBATIM)
+  endif()
   add_dependencies(test-lit "${name}")
 endmacro()
 
