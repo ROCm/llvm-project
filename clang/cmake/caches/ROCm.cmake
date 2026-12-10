@@ -86,6 +86,7 @@ endif()
 #
 # Clang and LLVM tools required by the toolchain.
 set(_ROCM_LLVM_TOOLS
+  llc
   llvm-ar                # llvm-ar, llvm-ranlib, llvm-lib, llvm-dlltool
   llvm-as
   llvm-config
@@ -241,7 +242,7 @@ endif()
 if(LLVM_INSTALL_UTILS)
   list(APPEND _ROCM_DISTRIBUTIONS utils)
 endif()
-set(LLVM_DISTRIBUTIONS "${_ROCM_DISTRIBUTIONS}" CACHE STRING "")
+set(LLVM_DISTRIBUTIONS "${_ROCM_DISTRIBUTIONS}" CACHE STRING "" FORCE)
 
 # The tools the HIP driver runs and the libraries they link. Linux links with
 # compiler-rt by default.
@@ -372,6 +373,7 @@ set(LLVM_dev_DISTRIBUTION_COMPONENTS
 set(_ROCM_TOOLS_COMPONENTS
   clang-offload-packager
   hlsl-resource-headers
+  llc
   llvm-addr2line
   llvm-ar
   llvm-as
@@ -407,6 +409,7 @@ set(_ROCM_TOOLS_COMPONENTS
   clang-move
   clang-query
   clang-reorder-fields
+  clang-scan-deps
   clang-tidy
   clang-tidy-headers
   clang-tools-cmake-exports
@@ -414,10 +417,6 @@ set(_ROCM_TOOLS_COMPONENTS
   hmaptool
   modularize
   pp-trace)
-if(CMAKE_HOST_WIN32)
-  list(APPEND _ROCM_TOOLS_COMPONENTS
-    clang-scan-deps)
-endif()
 set(LLVM_tools_DISTRIBUTION_COMPONENTS ${_ROCM_TOOLS_COMPONENTS} CACHE STRING "")
 
 set(LLVM_utils_DISTRIBUTION_COMPONENTS
