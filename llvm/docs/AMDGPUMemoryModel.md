@@ -78,8 +78,9 @@ The LLVM Language Reference defines the following {ref}`scopes<syncscope>`:
 
 "singlethread" scope
 
-: Each thread corresponds to a "singlethread" scope instance that contains the
-  memory accesses and synchronizing operations performed by that thread.
+: Each compute thread corresponds to a "singlethread" scope instance that
+  contains the memory accesses and synchronizing operations performed by that
+  thread.
 
 ### AMDGPU scopes
 
@@ -111,6 +112,32 @@ The two relations *subscope* and *subscope instance* are transitive.
 
 A scope instance `X` *contains* a scope instance `Y` if `Y` is a subset of
 `X`. In particular, every scope instance contains itself.
+
+(amdgpu-threads)=
+
+### Threads
+
+The memory model distinguishes between two kinds of threads:
+
+*Compute threads*
+: Workitems in a grid. Each compute thread corresponds to a "singlethread"
+  scope instance.
+
+*Anonymous threads*
+: Abstract threads used to model operations that execute outside the compute
+  thread that initiated them (such as {ref}`asynchronous
+  operations<amdgpu-async-operations>`, or other operations defined in the
+  future). Each anonymous thread corresponds to a distinct *anonymous scope
+  instance* that contains only the operations performed by that anonymous
+  thread.
+
+  The smallest named scope instance that contains an anonymous scope instance is
+  specified by the operation that creates the anonymous thread. The anonymous
+  scope instance is a *subscope instance* of that enclosing scope instance, and
+  is not contained in any named subscope instance of it.
+
+Unless specified otherwise, the unadorned term "thread" in AMDGPU documentation
+usually refers to a compute thread.
 
 (amdgpu-inclusive-scopes)=
 
