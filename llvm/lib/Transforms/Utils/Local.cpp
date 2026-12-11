@@ -1738,7 +1738,6 @@ static bool getNewDIConversionOps(const DataLayout &DL, Type *SourceTy,
   return true;
 }
 
-
 // \p In is an expression that takes a pointer argument. Attempt to create an
 // equivalent expression that takes a value by replacing the type field to the
 // DIOpArg and adding a DIOpAddrOf after it.
@@ -1766,7 +1765,8 @@ static DIExpression *tryRemoveNewDIExpressionIndirection(const DataLayout &DL,
       return nullptr;
 
     auto Deref = std::next(Iter);
-    if (Deref != Elements->end() && std::holds_alternative<DIOp::Deref>(*Deref)) {
+    if (Deref != Elements->end() &&
+        std::holds_alternative<DIOp::Deref>(*Deref)) {
       Type *DerefTy = std::get<DIOp::Deref>(*Deref).getResultType();
       auto Next = std::next(Deref);
       bool NextIsEnd = Next == Elements->end() ||
