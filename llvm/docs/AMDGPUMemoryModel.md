@@ -144,8 +144,7 @@ The LLVM Language Reference defines the following {ref}`scopes<syncscope>`:
 "singlethread" scope
 
 : Each compute thread corresponds to a "singlethread" scope instance that
-  contains the memory accesses and synchronizing operations performed by that
-  thread.
+  contains the operations performed by that thread.
 
 ### AMDGPU scopes
 
@@ -174,8 +173,8 @@ The two relations *subscope* and *subscope instance* are transitive.
 A scope instance `X` *contains* a scope instance `Y` if `Y` is a subset of
 `X`. In particular, every scope instance contains itself.
 
-When an instance `I` of scope `S` contains the "singlethread" scope instance for
-a compute thread `T`, `I` is called `T`'s scope instance of `S`.
+When an instance `I` of scope `S` contains the scope instance corresponding to a
+thread `T`, `I` is called `T`'s scope instance of `S`.
 
 (amdgpu-threads)=
 
@@ -183,17 +182,16 @@ a compute thread `T`, `I` is called `T`'s scope instance of `S`.
 
 The memory model distinguishes between two kinds of threads:
 
-*Compute threads*
-: Workitems in a grid. Each compute thread corresponds to a "singlethread"
-  scope instance.
+*Compute thread*
+: The thread that executes each workitem in a grid. Each compute thread
+  corresponds to a distinct "singlethread" scope instance.
 
-*Anonymous threads*
-: Abstract threads used to model operations that execute outside the compute
-  thread that initiated them (such as {ref}`asynchronous
-  operations<amdgpu-async-operations>`, or other operations defined in the
-  future). Each anonymous thread corresponds to a distinct *anonymous scope
-  instance* that contains only the operations performed by that anonymous
-  thread.
+*Anonymous thread*
+: An abstract thread used to model an operation that executes outside the
+  compute thread that initiated it (such as {ref}`asynchronous
+  operations<amdgpu-async-operations>`. Each anonymous thread corresponds to a
+  distinct *anonymous scope instance* that contains only the operations
+  performed by that anonymous thread.
 
   The smallest named scope instance that contains an anonymous scope instance is
   specified by the operation that creates the anonymous thread. The anonymous
