@@ -2654,7 +2654,6 @@ void ControlFlowRewriter::rewrite() {
       continue;
 
     assert(!Info.OrigExit);
-    const DebugLoc &DL = Node->BranchDL;
 
     // INLINEASM_BR is not a terminator and was preserved during terminator
     // removal. After reconvergence the original indirect target may no
@@ -2690,7 +2689,8 @@ void ControlFlowRewriter::rewrite() {
 
     if (Node->Successors.size() == 1) {
       if (Node->Block->empty() || !isArtificialTerminator(Node->Block->back()))
-        BuildMI(*Node->Block, MBBINodeEnd, DL, TII.get(AMDGPU::S_BRANCH))
+        BuildMI(*Node->Block, MBBINodeEnd, Node->BranchDL,
+                TII.get(AMDGPU::S_BRANCH))
             .addMBB(Node->Successors[0]->Block);
       continue;
     }
@@ -2727,13 +2727,15 @@ void ControlFlowRewriter::rewrite() {
       // removal and already retargeted.
       if (Info.ImplicitBranchOpc != TargetOpcode::INLINEASM_BR) {
         assert(Info.ImplicitBranchOpc && "Implicit Branch Opcode not set");
-        MachineInstr *CondBrMI = BuildMI(*Node->Block, MBBINodeEnd, DL,
-                                         TII.get(Info.ImplicitBranchOpc))
-                                     .addMBB(LaneSucc->Wave->Block);
+        MachineInstr *CondBrMI =
+            BuildMI(*Node->Block, MBBINodeEnd, Node->BranchDL,
+                    TII.get(Info.ImplicitBranchOpc))
+                .addMBB(LaneSucc->Wave->Block);
         TII.fixImplicitOperands(*CondBrMI);
       }
 
-      BuildMI(*Node->Block, MBBINodeEnd, DL, TII.get(AMDGPU::S_BRANCH))
+      BuildMI(*Node->Block, MBBINodeEnd, Node->BranchDL,
+              TII.get(AMDGPU::S_BRANCH))
           .addMBB(Other->Block);
     }
   }
