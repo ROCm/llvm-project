@@ -49,6 +49,7 @@ syn keyword llvmKeyword
       \ alignstack
       \ allocsize
       \ alwaysinline
+      \ alwaysuniform
       \ appending
       \ argmemonly
       \ arm_aapcs_vfpcc
@@ -129,6 +130,7 @@ syn keyword llvmKeyword
       \ nocapture
       \ nocf_check
       \ no_cfi
+      \ nodivergencesource
       \ noduplicate
       \ nofree
       \ noimplicitfloat
@@ -167,7 +169,7 @@ syn keyword llvmKeyword
       \ safestack
       \ sanitize_address
       \ sanitize_alloc_token
-      \ sanitize_device_address
+      \ sanitize_region_encoded_address
       \ sanitize_hwaddress
       \ sanitize_memory
       \ sanitize_memtag

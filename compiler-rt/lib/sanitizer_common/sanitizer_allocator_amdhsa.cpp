@@ -133,7 +133,10 @@ void* GetHsaRuntimeHandle() {
     hsa_runtime_handle = dlopen(path, RTLD_LAZY | RTLD_NOLOAD);
 
   if (!hsa_runtime_handle) {
-    char loaded_path[kMaxPathLength] = {};
+    // Static to keep this function's stack frame small. It is only used while
+    // hsa_runtime_handle_mu is held.
+    static char loaded_path[kMaxPathLength];
+    internal_memset(loaded_path, 0, sizeof(loaded_path));
     if (dl_iterate_phdr(FindLoadedHsaRuntime, loaded_path)) {
       hsa_runtime_handle = dlopen(loaded_path, RTLD_LAZY | RTLD_NOLOAD);
       VReport(2, "AmdHsa: loaded ROCr %s, handle %p\n", loaded_path,
@@ -240,7 +243,7 @@ void* AmdHsaDeviceAllocator::Allocate(uptr size, uptr alignment,
   return aa_info->ptr;
 }
 
-void AmdHsaDeviceAllocator::Deallocate(void* p) {
+void AmdHsaDeviceAllocator::Deallocate(void* p, const DevicePointerInfo& info) {
   // Deallocate does nothing after AMDGPU runtime shutdown
   if (UNLIKELY(IsRuntimeShutdown())) {
     VReport(
@@ -250,16 +253,18 @@ void AmdHsaDeviceAllocator::Deallocate(void* p) {
     return;
   }
 
-  DevicePointerInfo DevPtrInfo;
-  if (AmdHsaDeviceAllocator::GetPointerInfo(reinterpret_cast<uptr>(p),
-                                            &DevPtrInfo)) {
-    if (DevPtrInfo.type == HSA_EXT_POINTER_TYPE_HSA) {
-      UNUSED hsa_status_t status = hsa_amd.memory_pool_free(p);
-    } else if (DevPtrInfo.type == HSA_EXT_POINTER_TYPE_RESERVED_ADDR ||
-               DevPtrInfo.type == kHsaExtPointerTypeSvm) {
-      UNUSED hsa_status_t status =
-          hsa_amd.vmem_address_free(p, DevPtrInfo.map_size);
-    }
+  // info was recorded at allocation time. Re-query only if that failed.
+  DevicePointerInfo DevPtrInfo = info;
+  if (DevPtrInfo.type == HSA_EXT_POINTER_TYPE_UNKNOWN &&
+      !AmdHsaDeviceAllocator::GetPointerInfo(reinterpret_cast<uptr>(p),
+                                             &DevPtrInfo))
+    return;
+  if (DevPtrInfo.type == HSA_EXT_POINTER_TYPE_HSA) {
+    UNUSED hsa_status_t status = hsa_amd.memory_pool_free(p);
+  } else if (DevPtrInfo.type == HSA_EXT_POINTER_TYPE_RESERVED_ADDR ||
+             DevPtrInfo.type == kHsaExtPointerTypeSvm) {
+    UNUSED hsa_status_t status =
+        hsa_amd.vmem_address_free(p, DevPtrInfo.map_size);
   }
 }
 

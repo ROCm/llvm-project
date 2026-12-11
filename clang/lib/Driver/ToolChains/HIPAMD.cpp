@@ -19,7 +19,6 @@
 #include "clang/Options/Options.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/Path.h"
-#include "llvm/TargetParser/TargetParser.h"
 
 using namespace clang::driver;
 using namespace clang::driver::toolchains;
@@ -137,9 +136,9 @@ void AMDGCN::Linker::constructLldCommand(Compilation &C, const JobAction &JA,
 
   // Link the sanitizer runtimes for the standalone LLD invocation.
   const SanitizerArgs &SanArgs = TC.getSanitizerArgs(Args);
-  if (SanArgs.needsDasanRt() && SanArgs.linkRuntimes())
+  if (SanArgs.needsReasanRt() && SanArgs.linkRuntimes())
     LldArgs.push_back(
-        TC.getCompilerRTArgString(Args, "dasan", ToolChain::FT_Static));
+        TC.getCompilerRTArgString(Args, "reasan", ToolChain::FT_Static));
 
   LldArgs.push_back("--no-whole-archive");
 

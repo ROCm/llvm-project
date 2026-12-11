@@ -17,6 +17,7 @@
 #include <cstring>
 #include <deque>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -414,6 +415,46 @@ static Error asyncMemCopy(bool UseMultipleSdmaEngines, void *Dst,
       Dst, DstAgent, Src, SrcAgent, Size, NumDepSignals, DepSignals,
       CompletionSignal, *SdmaEngine, /*force_copy_on_sdma=*/true);
   return Plugin::check(S, "error in hsa_amd_memory_async_copy_on_engine: %s");
+}
+
+/// Dispatches an asynchronous 3D memory copy.
+static Error asyncMemCopy3D(const GenericDeviceTy::Copy3DDescTy &Copy,
+                            hsa_agent_t CopyAgent, uint32_t NumDepSignals,
+                            const hsa_signal_t *DepSignals,
+                            hsa_signal_t CompletionSignal) {
+  hsa_pitched_ptr_t Dst = {Copy.DstPtr, Copy.DstPitch, Copy.DstSlicePitch};
+  hsa_pitched_ptr_t Src = {const_cast<void *>(Copy.SrcPtr), Copy.SrcPitch,
+                           Copy.SrcSlicePitch};
+  hsa_dim3_t DstOffset = {static_cast<uint32_t>(Copy.DstOffset[0]),
+                          static_cast<uint32_t>(Copy.DstOffset[1]),
+                          static_cast<uint32_t>(Copy.DstOffset[2])};
+  hsa_dim3_t SrcOffset = {static_cast<uint32_t>(Copy.SrcOffset[0]),
+                          static_cast<uint32_t>(Copy.SrcOffset[1]),
+                          static_cast<uint32_t>(Copy.SrcOffset[2])};
+  hsa_dim3_t Range = {static_cast<uint32_t>(Copy.Extent[0]),
+                      static_cast<uint32_t>(Copy.Extent[1]),
+                      static_cast<uint32_t>(Copy.Extent[2])};
+
+  hsa_amd_copy_direction_t Dir =
+      Copy.SrcIsHost ? (Copy.DstIsHost ? hsaHostToHost : hsaHostToDevice)
+                     : (Copy.DstIsHost ? hsaDeviceToHost : hsaDeviceToDevice);
+
+  hsa_status_t S = hsa_amd_memory_async_copy_rect(
+      &Dst, &DstOffset, &Src, &SrcOffset, &Range, CopyAgent, Dir, NumDepSignals,
+      DepSignals, CompletionSignal);
+  // The runtime rejects configurations it cannot do natively with an invalid
+  // argument. Report those as unsupported so liboffload falls back to row
+  // copies, and pass any other failure through.
+  if (S == HSA_STATUS_ERROR_INVALID_ARGUMENT) {
+    ODBG(OLDT_Tool) << "hsa_amd_memory_async_copy_rect rejected the copy, "
+                       "requesting fallback";
+    return Plugin::error(ErrorCode::UNSUPPORTED,
+                         "hsa_amd_memory_async_copy_rect rejected the copy");
+  }
+  if (auto Err =
+          Plugin::check(S, "error in hsa_amd_memory_async_copy_rect: %s"))
+    return Err;
+  return Error::success();
 }
 
 static Error getTargetTripleAndFeatures(hsa_agent_t Agent,
@@ -2252,6 +2293,35 @@ public:
                                    OutputSignal->get());
   }
 
+  Error pushMemoryCopy3DAsync(const GenericDeviceTy::Copy3DDescTy &Copy,
+                              hsa_agent_t CopyAgent) {
+    AMDGPUSignalTy *OutputSignal;
+    if (auto Err = SignalManager.getResources(/*Num=*/1, &OutputSignal))
+      return Err;
+    OutputSignal->reset();
+    OutputSignal->increaseUseCount();
+
+    std::lock_guard<std::mutex> Lock(Mutex);
+
+    auto [Curr, InputSignal] = consume(OutputSignal);
+
+    hsa_signal_t InputSignalRaw{};
+    bool HasInput = InputSignal && InputSignal->load();
+    if (HasInput)
+      InputSignalRaw = InputSignal->get();
+
+    if (auto Err = hsa_utils::asyncMemCopy3D(
+            Copy, CopyAgent, HasInput ? 1 : 0,
+            HasInput ? &InputSignalRaw : nullptr, OutputSignal->get())) {
+      rollbackConsumedSlot(Curr);
+      if (OutputSignal->decreaseUseCount())
+        if (auto ReturnErr = SignalManager.returnResource(OutputSignal))
+          return joinErrors(std::move(Err), std::move(ReturnErr));
+      return Err;
+    }
+    return Plugin::success();
+  }
+
   Error pushHostCallback(HostFnType Callback, void *UserData) {
     // Retrieve an available signal for the operation's output.
     AMDGPUSignalTy *OutputSignal = nullptr;
@@ -3119,11 +3189,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     // detect special cases for MI200
     specialBehaviorHandling();
 
-    // detect ROCm-specific environment variables
-    // for map and zero-copy control
-    // TODO: put them back in constructor
-    //    readEnvVars();
-
     // Retrieve the size of the group memory.
     for (const auto *Pool : AllMemoryPools) {
       if (Pool->isGroup()) {
@@ -3301,8 +3366,8 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
                                "failed to find `lld` on the PATH.");
 
     std::string LLDPath = ErrorOrPath.get();
-    INFO(OMP_INFOTYPE_PLUGIN_KERNEL, getDeviceId(),
-         "Using `%s` to link JITed amdgcn output.", LLDPath.c_str());
+    INFO(OMP_INFOTYPE_PLUGIN_KERNEL, getDeviceId())
+        << "Using `" << LLDPath << "` to link JITed amdgcn output.";
 
     std::string MCPU = "-plugin-opt=mcpu=" + getComputeUnitKind();
     StringRef Args[] = {LLDPath,
@@ -3787,6 +3852,88 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
 
     Args.release();
     return Plugin::success();
+  }
+
+  Error dataMemcpy3DImpl(const Copy3DDescTy &Copy,
+                         AsyncInfoWrapperTy &AsyncInfoWrapper) override {
+    if (!Copy.fitsIn32Bits())
+      return Plugin::error(ErrorCode::INVALID_SIZE,
+                           "3D copy offset, extent or pitch exceeds 32 bits");
+
+    Copy3DDescTy Local = Copy;
+    void *Locked[2] = {nullptr, nullptr};
+    const void *Unpinned[2] = {nullptr, nullptr};
+
+    auto Span = [&](size_t Pitch, size_t SlicePitch, const size_t *Off) {
+      return (Off[2] + Copy.Extent[2] - 1) * SlicePitch +
+             (Off[1] + Copy.Extent[1] - 1) * Pitch + Off[0] + Copy.Extent[0];
+    };
+    size_t Spans[2] = {Span(Copy.DstPitch, Copy.DstSlicePitch, Copy.DstOffset),
+                       Span(Copy.SrcPitch, Copy.SrcSlicePitch, Copy.SrcOffset)};
+
+    if (Copy.DstIsHost) {
+      if (void *P =
+              PinnedAllocs.getDeviceAccessiblePtrFromPinnedBuffer(Copy.DstPtr))
+        Local.DstPtr = P;
+      else
+        Unpinned[0] = Copy.DstPtr;
+    }
+    if (Copy.SrcIsHost) {
+      if (void *P =
+              PinnedAllocs.getDeviceAccessiblePtrFromPinnedBuffer(Copy.SrcPtr))
+        Local.SrcPtr = P;
+      else
+        Unpinned[1] = Copy.SrcPtr;
+    }
+
+    if (!Unpinned[0] && !Unpinned[1]) {
+      AMDGPUStreamTy *Stream = nullptr;
+      if (auto Err = getStream(AsyncInfoWrapper, Stream))
+        return Err;
+      return Stream->pushMemoryCopy3DAsync(Local, getAgent());
+    }
+
+    // Pageable host memory has to be locked for the duration of the copy.
+    if (AsyncInfoWrapper.hasQueue())
+      if (auto Err = synchronize(AsyncInfoWrapper))
+        return Err;
+
+    Error Err = Error::success();
+    for (int I = 0; I < 2 && !Err; ++I) {
+      if (!Unpinned[I])
+        continue;
+      hsa_status_t Status = hsa_amd_memory_lock(
+          const_cast<void *>(Unpinned[I]), Spans[I], nullptr, 0, &Locked[I]);
+      Err = Plugin::check(Status, "error in hsa_amd_memory_lock: %s\n");
+    }
+
+    if (!Err) {
+      if (Unpinned[0])
+        Local.DstPtr = Locked[0];
+      if (Unpinned[1])
+        Local.SrcPtr = Locked[1];
+
+      AMDGPUSignalTy Signal;
+      Err = Signal.init();
+      if (!Err) {
+        Err = hsa_utils::asyncMemCopy3D(Local, getAgent(), 0, nullptr,
+                                        Signal.get());
+        if (!Err)
+          Err = Signal.wait(getStreamBusyWaitMicroseconds());
+        Err = joinErrors(std::move(Err), Signal.deinit());
+      }
+    }
+
+    for (int I = 0; I < 2; ++I) {
+      if (!Locked[I])
+        continue;
+      hsa_status_t Status =
+          hsa_amd_memory_unlock(const_cast<void *>(Unpinned[I]));
+      Err = joinErrors(
+          std::move(Err),
+          Plugin::check(Status, "error in hsa_amd_memory_unlock: %s\n"));
+    }
+    return Err;
   }
 
   /// Exchange data between two devices within the plugin.
@@ -4362,20 +4509,20 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     // The following IsXnackEnable variables comes from compiler flags so it
     // might be true even when we run with HSA_XNACK=0.
     if (IsXnackEnabled)
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId(), "XNACK is enabled.\n");
+      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId()) << "XNACK is enabled.";
     else
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId(), "XNACK is disabled.\n");
+      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId()) << "XNACK is disabled.";
     if (isUnifiedSharedMemory)
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId(),
-           "Application configured to run in zero-copy using "
-           "unified_shared_memory.\n");
+      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId())
+          << "Application configured to run in zero-copy using "
+             "unified_shared_memory.";
     else if (isAutoZeroCopy)
-      INFO(
-          OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId(),
-          "Application configured to run in zero-copy using auto zero-copy.\n");
+      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId())
+          << "Application configured to run in zero-copy using auto "
+             "zero-copy.";
     if (isEagerMaps)
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId(),
-           "Requested pre-faulting of GPU page tables.\n");
+      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId())
+          << "Requested pre-faulting of GPU page tables.";
 
     // Sanity checks: selecting unified_shared_memory with XNACK-Disabled
     // triggers a warning that can be turned into a fatal error using an
@@ -4557,8 +4704,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     return DeviceOptions.UseMultipleSdmaEngines;
   }
 
-  bool useStrictSanityChecks() const { return OMPX_StrictSanityChecks; }
-
 private:
   using AMDGPUEventRef = AMDGPUResourceRef<AMDGPUEventTy>;
   using AMDGPUEventManagerTy = GenericDeviceResourceManagerTy<AMDGPUEventRef>;
@@ -4667,30 +4812,6 @@ private:
 
   /// Returns whether the device is a gfx90a.
   bool hasGfx90aDeviceImpl() override final { return IsEquippedWithGFX90A; }
-
-  /// Returns whether AMD GPU supports unified memory in
-  /// the current configuration.
-  bool supportsUnifiedMemoryImpl() override final { return IsXnackEnabled; }
-
-  /// Get the normalized marketing name of the device.
-  /// It only targets Instinct MI series for now.
-  /// e.g AMD Instinct MI210 => MI210
-  std::string getNormMarketingName() const {
-    char MarketingName[64];
-    hsa_status_t Status = hsa_agent_get_info(
-        Agent, static_cast<hsa_agent_info_t>(HSA_AMD_AGENT_INFO_PRODUCT_NAME),
-        MarketingName);
-
-    if (Status != HSA_STATUS_SUCCESS)
-      return "UNKNOWN";
-
-    // Normalize
-    const char *MIPos = strstr(MarketingName, "MI");
-    if (MIPos)
-      return std::string(MIPos);
-
-    return "UNKNOWN";
-  }
 
   /// Runtime options of the device.
   AMDGPUDeviceOptionsTy DeviceOptions;
@@ -5226,30 +5347,6 @@ struct AMDGPUPluginContextTy final : public PluginContextTy {
     // TODO: Implement this function.
     return Plugin::success();
   }
-
-  void trackAllocation(GenericDeviceTy &Device, void *Ptr, int64_t Size,
-                       ol_alloc_type_t Kind) override {
-    std::lock_guard<std::mutex> Lock(AllocationsMutex);
-    Allocations[Ptr] = {Kind, &Device};
-  }
-
-  void untrackAllocation(void *Ptr) override {
-    std::lock_guard<std::mutex> Lock(AllocationsMutex);
-    Allocations.erase(Ptr);
-  }
-
-  Expected<PluginAllocInfoTy> getAllocInfo(const void *Ptr) override;
-
-private:
-  // Track each allocation's Kind so we can tell HOST from SHARED — HSA
-  // backs both with the same host fine-grained pool.
-  // TODO: drop once OL_ALLOC_TYPE_MANAGED has its own backing pool.
-  struct AllocInfo {
-    ol_alloc_type_t Kind;
-    GenericDeviceTy *Device;
-  };
-  llvm::DenseMap<const void *, AllocInfo> Allocations;
-  std::mutex AllocationsMutex;
 };
 
 /// Class implementing the AMDGPU-specific functionalities of the plugin.
@@ -5597,32 +5694,6 @@ private:
   llvm::SmallVector<AMDHostDeviceTy *> HostDevices;
 };
 
-Expected<PluginAllocInfoTy>
-AMDGPUPluginContextTy::getAllocInfo(const void *Ptr) {
-  // HSA gives the base of the region containing Ptr, so interior pointers
-  // resolve to the same tracker entry.
-  hsa_amd_pointer_info_t HsaInfo{};
-  HsaInfo.size = sizeof(hsa_amd_pointer_info_t);
-  hsa_status_t Status = hsa_amd_pointer_info(
-      const_cast<void *>(Ptr), &HsaInfo, /*Allocator=*/nullptr,
-      /*num_agents_accessible=*/nullptr, /*accessible=*/nullptr);
-  if (auto Err = Plugin::check(Status, "error in hsa_amd_pointer_info: %s"))
-    return std::move(Err);
-
-  AllocInfo Info;
-  {
-    std::lock_guard<std::mutex> Lock(AllocationsMutex);
-    auto It = Allocations.find(HsaInfo.agentBaseAddress);
-    if (It == Allocations.end())
-      return Plugin::error(ErrorCode::NOT_FOUND,
-                           "pointer is not a known allocation in this context");
-    Info = It->second;
-  }
-
-  return PluginAllocInfoTy{Info.Device, Info.Kind, HsaInfo.agentBaseAddress,
-                           HsaInfo.sizeInBytes};
-}
-
 Error AMDGPUKernelTy::launchImpl(GenericDeviceTy &GenericDevice,
                                  uint32_t NumThreads[3], uint32_t NumBlocks[3],
                                  uint32_t DynBlockMemSize,
@@ -5781,7 +5852,7 @@ Error AMDGPUKernelTy::printLaunchInfoDetails(
                                NumBlocks);
 
   // Only do all this when the output is requested
-  if (!(getInfoLevel() & OMP_INFOTYPE_PLUGIN_KERNEL))
+  if (!INFO_VERBOSITY(OMP_INFOTYPE_PLUGIN_KERNEL))
     return Plugin::success();
 
   // General Info
@@ -5809,13 +5880,16 @@ Error AMDGPUKernelTy::printLaunchInfoDetails(
   // LDS Usage: Amount of bytes used in LDS storage
   // S/VGPR Count: the number of S/V GPRs occupied by the kernel
   // S/VGPR Spill Count: how many S/VGPRs are spilled by the kernel
-  INFO(OMP_INFOTYPE_PLUGIN_KERNEL, GenericDevice.getDeviceId(),
-       "#Args: %d Teams x Thrds: %4ux%4u (MaxFlatWorkGroupSize: %u) LDS "
-       "Usage: %uB Scratch: %uB #SGPRs/VGPRs: %u/%u #SGPR/VGPR Spills: %u/%u\n",
-       ArgNum, NumGroups[0] * NumGroups[1] * NumGroups[2],
-       ThreadsPerGroup[0] * ThreadsPerGroup[1] * ThreadsPerGroup[2],
-       MaxFlatWorkgroupSize, GroupSegmentSize, getPrivateSize(), SGPRCount,
-       VGPRCount, SGPRSpillCount, VGPRSpillCount);
+  INFO(OMP_INFOTYPE_PLUGIN_KERNEL, GenericDevice.getDeviceId())
+      << "#Args: " << ArgNum << " Teams x Thrds: "
+      << format_decimal(NumGroups[0] * NumGroups[1] * NumGroups[2], 4) << "x"
+      << format_decimal(
+             ThreadsPerGroup[0] * ThreadsPerGroup[1] * ThreadsPerGroup[2], 4)
+      << " (MaxFlatWorkGroupSize: " << MaxFlatWorkgroupSize
+      << ") LDS Usage: " << GroupSegmentSize
+      << "B Scratch: " << getPrivateSize() << "B #SGPRs/VGPRs: " << SGPRCount
+      << "/" << VGPRCount << " #SGPR/VGPR Spills: " << SGPRSpillCount << "/"
+      << VGPRSpillCount;
 
   return Plugin::success();
 }
@@ -5972,15 +6046,8 @@ getKernelStartAndEndTime(const ProfilingInfoTy *Args) {
   hsa_status_t Status = hsa_amd_profiling_get_dispatch_time(
       Args->Agent, Args->Signal->get(), &TimeRec);
   if (auto Err = Plugin::check(
-          Status,
-          "WARNING Could not retrieve kernel dispatch timestamps: %s")) {
+          Status, "WARNING Could not retrieve kernel dispatch timestamps: %s"))
     MESSAGE0(toString(std::move(Err)).data());
-
-    // XXX Is this important enough to keep it?
-    // auto *AMDGPUDevice = reinterpret_cast<AMDGPUDeviceTy *>(Args->Device);
-    // if (AMDGPUDevice->useStrictSanityChecks())
-    //   llvm_unreachable("User-requested hard stop on sanity check errors.");
-  }
 
   uint64_t StartTime = TimeRec.start * Args->TicksToTime;
   uint64_t EndTime = TimeRec.end * Args->TicksToTime;
@@ -5996,14 +6063,8 @@ getCopyStartAndEndTime(const ProfilingInfoTy *Args) {
   hsa_status_t Status =
       hsa_amd_profiling_get_async_copy_time(Args->Signal->get(), &TimeRec);
   if (auto Err = Plugin::check(
-          Status, "WARNING Could not retrieve data-copy timestamps: %s")) {
+          Status, "WARNING Could not retrieve data-copy timestamps: %s"))
     MESSAGE0(toString(std::move(Err)).data());
-
-    // XXX Is this important enough to keep it?
-    // auto *AMDGPUDevice = reinterpret_cast<AMDGPUDeviceTy *>(Args->Device);
-    // if (AMDGPUDevice->useStrictSanityChecks())
-    //   llvm_unreachable("User-requested hard stop on sanity check errors.");
-  }
 
   uint64_t StartTime = TimeRec.start * Args->TicksToTime;
   uint64_t EndTime = TimeRec.end * Args->TicksToTime;

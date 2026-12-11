@@ -160,11 +160,11 @@ int main()
 // CHECK:       omp.kernel.body:
 // CHECK-NEXT:    [[TMP17:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP17]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP3]], i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP3]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP18:%.*]] = load i32, ptr [[ARRAYIDX]], align 4
 // CHECK-NEXT:    [[TMP19:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM5:%.*]] = sext i32 [[TMP19]] to i64
-// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds i32, ptr [[TMP1]], i64 [[IDXPROM5]]
+// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP1]], i64 [[IDXPROM5]]
 // CHECK-NEXT:    store i32 [[TMP18]], ptr [[ARRAYIDX6]], align 4
 // CHECK-NEXT:    br label [[OMP_KERNEL_DONE]]
 // CHECK:       omp.kernel.done:
@@ -243,11 +243,11 @@ int main()
 // CHECK:       omp.kernel.body:
 // CHECK-NEXT:    [[TMP17:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP17]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP3]], i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP3]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP18:%.*]] = load i32, ptr [[ARRAYIDX]], align 4
 // CHECK-NEXT:    [[TMP19:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM5:%.*]] = sext i32 [[TMP19]] to i64
-// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds i32, ptr [[TMP1]], i64 [[IDXPROM5]]
+// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP1]], i64 [[IDXPROM5]]
 // CHECK-NEXT:    store i32 [[TMP18]], ptr [[ARRAYIDX6]], align 4
 // CHECK-NEXT:    br label [[OMP_KERNEL_DONE]]
 // CHECK:       omp.kernel.done:
@@ -326,11 +326,11 @@ int main()
 // CHECK:       omp.kernel.body:
 // CHECK-NEXT:    [[TMP17:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP17]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP3]], i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP3]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP18:%.*]] = load i32, ptr [[ARRAYIDX]], align 4
 // CHECK-NEXT:    [[TMP19:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM5:%.*]] = sext i32 [[TMP19]] to i64
-// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds i32, ptr [[TMP1]], i64 [[IDXPROM5]]
+// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP1]], i64 [[IDXPROM5]]
 // CHECK-NEXT:    store i32 [[TMP18]], ptr [[ARRAYIDX6]], align 4
 // CHECK-NEXT:    br label [[OMP_KERNEL_DONE]]
 // CHECK:       omp.kernel.done:
@@ -409,11 +409,11 @@ int main()
 // CHECK:       omp.kernel.body:
 // CHECK-NEXT:    [[TMP17:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP17]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP3]], i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP3]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP18:%.*]] = load i32, ptr [[ARRAYIDX]], align 4
 // CHECK-NEXT:    [[TMP19:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM5:%.*]] = sext i32 [[TMP19]] to i64
-// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds i32, ptr [[TMP1]], i64 [[IDXPROM5]]
+// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP1]], i64 [[IDXPROM5]]
 // CHECK-NEXT:    store i32 [[TMP18]], ptr [[ARRAYIDX6]], align 4
 // CHECK-NEXT:    br label [[OMP_KERNEL_DONE]]
 // CHECK:       omp.kernel.done:
@@ -492,11 +492,11 @@ int main()
 // CHECK:       omp.kernel.body:
 // CHECK-NEXT:    [[TMP17:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP17]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP3]], i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP3]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP18:%.*]] = load i32, ptr [[ARRAYIDX]], align 4
 // CHECK-NEXT:    [[TMP19:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM5:%.*]] = sext i32 [[TMP19]] to i64
-// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds i32, ptr [[TMP1]], i64 [[IDXPROM5]]
+// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP1]], i64 [[IDXPROM5]]
 // CHECK-NEXT:    store i32 [[TMP18]], ptr [[ARRAYIDX6]], align 4
 // CHECK-NEXT:    br label [[OMP_KERNEL_DONE]]
 // CHECK:       omp.kernel.done:
@@ -685,23 +685,23 @@ int main()
 // CHECK-NEXT:    [[TMP21:%.*]] = zext i32 [[TMP20]] to i64
 // CHECK-NEXT:    [[TMP22:%.*]] = load i32, ptr [[DOTOMP_COMB_UB_ASCAST]], align 4
 // CHECK-NEXT:    [[TMP23:%.*]] = zext i32 [[TMP22]] to i64
-// CHECK-NEXT:    [[TMP24:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 0, i64 0
+// CHECK-NEXT:    [[TMP24:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 0
 // CHECK-NEXT:    [[TMP25:%.*]] = inttoptr i64 [[TMP21]] to ptr
 // CHECK-NEXT:    store ptr [[TMP25]], ptr [[TMP24]], align 8
-// CHECK-NEXT:    [[TMP26:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 0, i64 1
+// CHECK-NEXT:    [[TMP26:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 8
 // CHECK-NEXT:    [[TMP27:%.*]] = inttoptr i64 [[TMP23]] to ptr
 // CHECK-NEXT:    store ptr [[TMP27]], ptr [[TMP26]], align 8
-// CHECK-NEXT:    [[TMP28:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 0, i64 2
+// CHECK-NEXT:    [[TMP28:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 16
 // CHECK-NEXT:    store ptr [[TMP0]], ptr [[TMP28]], align 8
-// CHECK-NEXT:    [[TMP29:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 0, i64 3
+// CHECK-NEXT:    [[TMP29:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 24
 // CHECK-NEXT:    [[TMP30:%.*]] = inttoptr i64 [[TMP1]] to ptr
 // CHECK-NEXT:    store ptr [[TMP30]], ptr [[TMP29]], align 8
-// CHECK-NEXT:    [[TMP31:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 0, i64 4
+// CHECK-NEXT:    [[TMP31:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 32
 // CHECK-NEXT:    store ptr [[TMP2]], ptr [[TMP31]], align 8
-// CHECK-NEXT:    [[TMP32:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 0, i64 5
+// CHECK-NEXT:    [[TMP32:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 40
 // CHECK-NEXT:    [[TMP33:%.*]] = inttoptr i64 [[TMP3]] to ptr
 // CHECK-NEXT:    store ptr [[TMP33]], ptr [[TMP32]], align 8
-// CHECK-NEXT:    [[TMP34:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 0, i64 6
+// CHECK-NEXT:    [[TMP34:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS_ASCAST]], i64 48
 // CHECK-NEXT:    store ptr [[TMP4]], ptr [[TMP34]], align 8
 // CHECK-NEXT:    [[TMP35:%.*]] = load ptr, ptr [[DOTGLOBAL_TID__ADDR_ASCAST]], align 8
 // CHECK-NEXT:    [[TMP36:%.*]] = load i32, ptr [[TMP35]], align 4
@@ -768,23 +768,23 @@ int main()
 // CHECK-NEXT:    [[TMP55:%.*]] = zext i32 [[TMP54]] to i64
 // CHECK-NEXT:    [[TMP56:%.*]] = load i32, ptr [[DOTOMP_COMB_UB21_ASCAST]], align 4
 // CHECK-NEXT:    [[TMP57:%.*]] = zext i32 [[TMP56]] to i64
-// CHECK-NEXT:    [[TMP58:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 0, i64 0
+// CHECK-NEXT:    [[TMP58:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 0
 // CHECK-NEXT:    [[TMP59:%.*]] = inttoptr i64 [[TMP55]] to ptr
 // CHECK-NEXT:    store ptr [[TMP59]], ptr [[TMP58]], align 8
-// CHECK-NEXT:    [[TMP60:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 0, i64 1
+// CHECK-NEXT:    [[TMP60:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 8
 // CHECK-NEXT:    [[TMP61:%.*]] = inttoptr i64 [[TMP57]] to ptr
 // CHECK-NEXT:    store ptr [[TMP61]], ptr [[TMP60]], align 8
-// CHECK-NEXT:    [[TMP62:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 0, i64 2
+// CHECK-NEXT:    [[TMP62:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 16
 // CHECK-NEXT:    store ptr [[TMP0]], ptr [[TMP62]], align 8
-// CHECK-NEXT:    [[TMP63:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 0, i64 3
+// CHECK-NEXT:    [[TMP63:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 24
 // CHECK-NEXT:    [[TMP64:%.*]] = inttoptr i64 [[TMP5]] to ptr
 // CHECK-NEXT:    store ptr [[TMP64]], ptr [[TMP63]], align 8
-// CHECK-NEXT:    [[TMP65:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 0, i64 4
+// CHECK-NEXT:    [[TMP65:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 32
 // CHECK-NEXT:    store ptr [[TMP6]], ptr [[TMP65]], align 8
-// CHECK-NEXT:    [[TMP66:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 0, i64 5
+// CHECK-NEXT:    [[TMP66:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 40
 // CHECK-NEXT:    [[TMP67:%.*]] = inttoptr i64 [[TMP3]] to ptr
 // CHECK-NEXT:    store ptr [[TMP67]], ptr [[TMP66]], align 8
-// CHECK-NEXT:    [[TMP68:%.*]] = getelementptr inbounds [7 x ptr], ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 0, i64 6
+// CHECK-NEXT:    [[TMP68:%.*]] = getelementptr inbounds i8, ptr [[CAPTURED_VARS_ADDRS34_ASCAST]], i64 48
 // CHECK-NEXT:    store ptr [[TMP4]], ptr [[TMP68]], align 8
 // CHECK-NEXT:    [[TMP69:%.*]] = load ptr, ptr [[DOTGLOBAL_TID__ADDR_ASCAST]], align 8
 // CHECK-NEXT:    [[TMP70:%.*]] = load i32, ptr [[TMP69]], align 4
@@ -893,9 +893,9 @@ int main()
 // CHECK-NEXT:    br label [[OMP_INNER_FOR_COND:%.*]]
 // CHECK:       omp.inner.for.cond:
 // CHECK-NEXT:    [[TMP14:%.*]] = load i32, ptr [[DOTOMP_IV_ASCAST]], align 4
-// CHECK-NEXT:    [[CONV7:%.*]] = sext i32 [[TMP14]] to i64
 // CHECK-NEXT:    [[TMP15:%.*]] = load i64, ptr [[DOTPREVIOUS_UB__ADDR_ASCAST]], align 8
-// CHECK-NEXT:    [[CMP8:%.*]] = icmp ule i64 [[CONV7]], [[TMP15]]
+// CHECK-NEXT:    [[CONV7:%.*]] = trunc i64 [[TMP15]] to i32
+// CHECK-NEXT:    [[CMP8:%.*]] = icmp sle i32 [[TMP14]], [[CONV7]]
 // CHECK-NEXT:    br i1 [[CMP8]], label [[OMP_INNER_FOR_BODY:%.*]], label [[OMP_INNER_FOR_END:%.*]]
 // CHECK:       omp.inner.for.body:
 // CHECK-NEXT:    [[TMP16:%.*]] = load i32, ptr [[DOTOMP_IV_ASCAST]], align 4
@@ -904,11 +904,11 @@ int main()
 // CHECK-NEXT:    store i32 [[ADD]], ptr [[K6_ASCAST]], align 4
 // CHECK-NEXT:    [[TMP17:%.*]] = load i32, ptr [[K6_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP17]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP4]], i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP4]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP18:%.*]] = load i32, ptr [[ARRAYIDX]], align 4
 // CHECK-NEXT:    [[TMP19:%.*]] = load i32, ptr [[K6_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM9:%.*]] = sext i32 [[TMP19]] to i64
-// CHECK-NEXT:    [[ARRAYIDX10:%.*]] = getelementptr inbounds i32, ptr [[TMP2]], i64 [[IDXPROM9]]
+// CHECK-NEXT:    [[ARRAYIDX10:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP2]], i64 [[IDXPROM9]]
 // CHECK-NEXT:    store i32 [[TMP18]], ptr [[ARRAYIDX10]], align 4
 // CHECK-NEXT:    br label [[OMP_BODY_CONTINUE:%.*]]
 // CHECK:       omp.body.continue:
@@ -946,19 +946,19 @@ int main()
 // CHECK-NEXT:    store i32 0, ptr [[DOTZERO_ADDR_ASCAST]], align 4
 // CHECK-NEXT:    call void @__kmpc_get_shared_variables(ptr [[GLOBAL_ARGS_ASCAST]])
 // CHECK-NEXT:    [[TMP2:%.*]] = load ptr, ptr [[GLOBAL_ARGS_ASCAST]], align 8
-// CHECK-NEXT:    [[TMP3:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 0
+// CHECK-NEXT:    [[TMP3:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 0
 // CHECK-NEXT:    [[TMP4:%.*]] = load i64, ptr [[TMP3]], align 8
-// CHECK-NEXT:    [[TMP5:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 1
+// CHECK-NEXT:    [[TMP5:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 8
 // CHECK-NEXT:    [[TMP6:%.*]] = load i64, ptr [[TMP5]], align 8
-// CHECK-NEXT:    [[TMP7:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 2
+// CHECK-NEXT:    [[TMP7:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 16
 // CHECK-NEXT:    [[TMP8:%.*]] = load ptr, ptr [[TMP7]], align 8
-// CHECK-NEXT:    [[TMP9:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 3
+// CHECK-NEXT:    [[TMP9:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 24
 // CHECK-NEXT:    [[TMP10:%.*]] = load i64, ptr [[TMP9]], align 8
-// CHECK-NEXT:    [[TMP11:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 4
+// CHECK-NEXT:    [[TMP11:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 32
 // CHECK-NEXT:    [[TMP12:%.*]] = load ptr, ptr [[TMP11]], align 8
-// CHECK-NEXT:    [[TMP13:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 5
+// CHECK-NEXT:    [[TMP13:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 40
 // CHECK-NEXT:    [[TMP14:%.*]] = load i64, ptr [[TMP13]], align 8
-// CHECK-NEXT:    [[TMP15:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 6
+// CHECK-NEXT:    [[TMP15:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 48
 // CHECK-NEXT:    [[TMP16:%.*]] = load ptr, ptr [[TMP15]], align 8
 // CHECK-NEXT:    call void @{{__omp_offloading_[0-9a-z]+_[0-9a-z]+}}_main_l61_omp_outlined_omp_outlined(ptr [[DOTADDR1_ASCAST]], ptr [[DOTZERO_ADDR_ASCAST]], i64 [[TMP4]], i64 [[TMP6]], ptr [[TMP8]], i64 [[TMP10]], ptr [[TMP12]], i64 [[TMP14]], ptr [[TMP16]]) #[[ATTR1]]
 // CHECK-NEXT:    ret void
@@ -1050,10 +1050,10 @@ int main()
 // CHECK-NEXT:    br label [[OMP_INNER_FOR_COND:%.*]]
 // CHECK:       omp.inner.for.cond:
 // CHECK-NEXT:    [[TMP14:%.*]] = load i32, ptr [[DOTOMP_IV_ASCAST]], align 4
-// CHECK-NEXT:    [[CONV7:%.*]] = zext i32 [[TMP14]] to i64
 // CHECK-NEXT:    [[TMP15:%.*]] = load i64, ptr [[DOTPREVIOUS_UB__ADDR_ASCAST]], align 8
-// CHECK-NEXT:    [[ADD:%.*]] = add i64 [[TMP15]], 1
-// CHECK-NEXT:    [[CMP8:%.*]] = icmp ult i64 [[CONV7]], [[ADD]]
+// CHECK-NEXT:    [[CONV7:%.*]] = trunc i64 [[TMP15]] to i32
+// CHECK-NEXT:    [[ADD:%.*]] = add i32 [[CONV7]], 1
+// CHECK-NEXT:    [[CMP8:%.*]] = icmp ult i32 [[TMP14]], [[ADD]]
 // CHECK-NEXT:    br i1 [[CMP8]], label [[OMP_INNER_FOR_BODY:%.*]], label [[OMP_INNER_FOR_END:%.*]]
 // CHECK:       omp.inner.for.body:
 // CHECK-NEXT:    [[TMP16:%.*]] = load i32, ptr [[DOTOMP_IV_ASCAST]], align 4
@@ -1062,11 +1062,11 @@ int main()
 // CHECK-NEXT:    store i32 [[ADD9]], ptr [[K6_ASCAST]], align 4
 // CHECK-NEXT:    [[TMP17:%.*]] = load i32, ptr [[K6_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP17]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP4]], i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP4]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP18:%.*]] = load i32, ptr [[ARRAYIDX]], align 4
 // CHECK-NEXT:    [[TMP19:%.*]] = load i32, ptr [[K6_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM10:%.*]] = sext i32 [[TMP19]] to i64
-// CHECK-NEXT:    [[ARRAYIDX11:%.*]] = getelementptr inbounds i32, ptr [[TMP2]], i64 [[IDXPROM10]]
+// CHECK-NEXT:    [[ARRAYIDX11:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP2]], i64 [[IDXPROM10]]
 // CHECK-NEXT:    store i32 [[TMP18]], ptr [[ARRAYIDX11]], align 4
 // CHECK-NEXT:    br label [[OMP_BODY_CONTINUE:%.*]]
 // CHECK:       omp.body.continue:
@@ -1104,19 +1104,19 @@ int main()
 // CHECK-NEXT:    store i32 0, ptr [[DOTZERO_ADDR_ASCAST]], align 4
 // CHECK-NEXT:    call void @__kmpc_get_shared_variables(ptr [[GLOBAL_ARGS_ASCAST]])
 // CHECK-NEXT:    [[TMP2:%.*]] = load ptr, ptr [[GLOBAL_ARGS_ASCAST]], align 8
-// CHECK-NEXT:    [[TMP3:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 0
+// CHECK-NEXT:    [[TMP3:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 0
 // CHECK-NEXT:    [[TMP4:%.*]] = load i64, ptr [[TMP3]], align 8
-// CHECK-NEXT:    [[TMP5:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 1
+// CHECK-NEXT:    [[TMP5:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 8
 // CHECK-NEXT:    [[TMP6:%.*]] = load i64, ptr [[TMP5]], align 8
-// CHECK-NEXT:    [[TMP7:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 2
+// CHECK-NEXT:    [[TMP7:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 16
 // CHECK-NEXT:    [[TMP8:%.*]] = load ptr, ptr [[TMP7]], align 8
-// CHECK-NEXT:    [[TMP9:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 3
+// CHECK-NEXT:    [[TMP9:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 24
 // CHECK-NEXT:    [[TMP10:%.*]] = load i64, ptr [[TMP9]], align 8
-// CHECK-NEXT:    [[TMP11:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 4
+// CHECK-NEXT:    [[TMP11:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 32
 // CHECK-NEXT:    [[TMP12:%.*]] = load ptr, ptr [[TMP11]], align 8
-// CHECK-NEXT:    [[TMP13:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 5
+// CHECK-NEXT:    [[TMP13:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 40
 // CHECK-NEXT:    [[TMP14:%.*]] = load i64, ptr [[TMP13]], align 8
-// CHECK-NEXT:    [[TMP15:%.*]] = getelementptr inbounds ptr, ptr [[TMP2]], i64 6
+// CHECK-NEXT:    [[TMP15:%.*]] = getelementptr inbounds i8, ptr [[TMP2]], i64 48
 // CHECK-NEXT:    [[TMP16:%.*]] = load ptr, ptr [[TMP15]], align 8
 // CHECK-NEXT:    call void @{{__omp_offloading_[0-9a-z]+_[0-9a-z]+}}_main_l61_omp_outlined_omp_outlined.1(ptr [[DOTADDR1_ASCAST]], ptr [[DOTZERO_ADDR_ASCAST]], i64 [[TMP4]], i64 [[TMP6]], ptr [[TMP8]], i64 [[TMP10]], ptr [[TMP12]], i64 [[TMP14]], ptr [[TMP16]]) #[[ATTR1]]
 // CHECK-NEXT:    ret void
@@ -1194,11 +1194,11 @@ int main()
 // CHECK:       omp.kernel.body:
 // CHECK-NEXT:    [[TMP17:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP17]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP3]], i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP3]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP18:%.*]] = load i32, ptr [[ARRAYIDX]], align 4
 // CHECK-NEXT:    [[TMP19:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM5:%.*]] = sext i32 [[TMP19]] to i64
-// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds i32, ptr [[TMP1]], i64 [[IDXPROM5]]
+// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP1]], i64 [[IDXPROM5]]
 // CHECK-NEXT:    store i32 [[TMP18]], ptr [[ARRAYIDX6]], align 4
 // CHECK-NEXT:    br label [[OMP_KERNEL_DONE]]
 // CHECK:       omp.kernel.done:
@@ -1277,11 +1277,11 @@ int main()
 // CHECK:       omp.kernel.body:
 // CHECK-NEXT:    [[TMP17:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP17]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP3]], i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP3]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP18:%.*]] = load i32, ptr [[ARRAYIDX]], align 4
 // CHECK-NEXT:    [[TMP19:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM5:%.*]] = sext i32 [[TMP19]] to i64
-// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds i32, ptr [[TMP1]], i64 [[IDXPROM5]]
+// CHECK-NEXT:    [[ARRAYIDX6:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP1]], i64 [[IDXPROM5]]
 // CHECK-NEXT:    store i32 [[TMP18]], ptr [[ARRAYIDX6]], align 4
 // CHECK-NEXT:    br label [[OMP_KERNEL_DONE]]
 // CHECK:       omp.kernel.done:
@@ -1362,11 +1362,11 @@ int main()
 // CHECK:       omp.kernel.body:
 // CHECK-NEXT:    [[TMP17:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[TMP17]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds i32, ptr [[TMP3]], i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP3]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP18:%.*]] = load i32, ptr [[ARRAYIDX]], align 4
 // CHECK-NEXT:    [[TMP19:%.*]] = load i32, ptr [[K_ASCAST]], align 4
 // CHECK-NEXT:    [[IDXPROM7:%.*]] = sext i32 [[TMP19]] to i64
-// CHECK-NEXT:    [[ARRAYIDX8:%.*]] = getelementptr inbounds i32, ptr [[TMP1]], i64 [[IDXPROM7]]
+// CHECK-NEXT:    [[ARRAYIDX8:%.*]] = getelementptr inbounds [4 x i8], ptr [[TMP1]], i64 [[IDXPROM7]]
 // CHECK-NEXT:    store i32 [[TMP18]], ptr [[ARRAYIDX8]], align 4
 // CHECK-NEXT:    br label [[OMP_KERNEL_DONE]]
 // CHECK:       omp.kernel.done:

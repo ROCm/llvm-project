@@ -654,6 +654,7 @@ void CodeGenAction::lowerHLFIRToFIR() {
   if (ci.getInvocation().getLangOpts().OpenMPSimd)
     enableOpenMP = fir::EnableOpenMP::Simd;
   MLIRToLLVMPassPipelineConfig config(level);
+  config.CompensatedSum = opts.CompensatedSum;
   config.fpMaxminBehavior =
       ci.getInvocation().getLoweringOpts().getFPMaxminBehavior();
   // Give plugins a chance to register passes at the extension points.
@@ -842,6 +843,11 @@ void CodeGenAction::generateLLVMIR() {
     ci.getDiagnostics().Report(diagID);
     return;
   }
+
+  // Use the input file as the module's source file name instead of the
+  // generic "FIRModule".
+  if (!getCurrentInput().isEmpty())
+    llvmModule->setSourceFileName(getCurrentFile());
 
   // Set PIC/PIE level LLVM module flags.
   if (opts.PICLevel > 0) {

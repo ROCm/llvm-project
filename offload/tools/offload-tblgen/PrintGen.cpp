@@ -158,6 +158,54 @@ inline llvm::raw_ostream &operator<<(llvm::raw_ostream &os, const struct {0} *pa
   OS << TAB_1 "return os;\n}\n";
 }
 
+// Downstream: positional parameter printer for the compact API trace
+// (LIBOMPTARGET_KERNEL_TRACE=2/3). Prints only the values, separated by commas,
+// with integers right-aligned like the former plugin API trace.
+static void EmitFunctionParamStructCompactPrint(const FunctionRec &Func,
+                                                raw_ostream &OS) {
+  if (Func.getParams().size() == 0) {
+    return;
+  }
+
+  OS << formatv(R"(
+inline void printCompactParams(llvm::raw_ostream &os, const struct {0} *params) {{
+)",
+                Func.getParamStructName());
+
+  for (const auto &Param : Func.getParams()) {
+    if (auto Range = Param.getRange()) {
+      OS << formatv(TAB_1 "os << \"{{\";\n");
+      OS << formatv(TAB_1 "for (size_t i = {0}; i < *params->p{1}; i++) {{\n",
+                    Range->first, Range->second);
+      OS << TAB_2 "if (i > 0) {\n";
+      OS << TAB_3 " os << \", \";\n";
+      OS << TAB_2 "}\n";
+      OS << formatv(TAB_2 "printPtr(os, (*params->p{0})[i]);\n",
+                    Param.getName());
+      OS << formatv(TAB_1 "}\n");
+      OS << formatv(TAB_1 "os << \"}\";\n");
+    } else if (auto TypeInfo = Param.getTypeInfo()) {
+      OS << formatv(
+          TAB_1
+          "printTagged(os, *params->p{0}, *params->p{1}, *params->p{2});\n",
+          Param.getName(), TypeInfo->first, TypeInfo->second);
+    } else if (Param.isPointerType() || Param.isHandleType()) {
+      OS << formatv(TAB_1 "printPtr(os, *params->p{0});\n", Param.getName());
+    } else if (Param.isFptrType()) {
+      OS << formatv(TAB_1 "os << reinterpret_cast<void*>(*params->p{0});\n",
+                    Param.getName());
+    } else {
+      OS << formatv(TAB_1 "printCompactValue(os, *params->p{0});\n",
+                    Param.getName());
+    }
+    if (Param != Func.getParams().back()) {
+      OS << TAB_1 "os << \", \";\n";
+    }
+  }
+
+  OS << "}\n";
+}
+
 void ProcessStruct(const StructRec &Struct, raw_ostream &OS) {
   if (Struct.getName() == "ol_error_struct_t") {
     return;
@@ -192,7 +240,11 @@ void EmitOffloadPrintHeader(const RecordKeeper &Records, raw_ostream &OS) {
 #pragma once
 
 #include <OffloadAPI.h>
+#include <llvm/Support/Format.h>
 #include <llvm/Support/raw_ostream.h>
+
+#include <cinttypes>
+#include <type_traits>
 
 
 template <typename T> inline ol_result_t printPtr(llvm::raw_ostream &os, const T *ptr);
@@ -240,6 +292,28 @@ template <typename T> inline void printTagged(llvm::raw_ostream &os, const void 
   // Emit print functions for the function param structs
   for (auto *R : Records.getAllDerivedDefinitions("Function")) {
     EmitFunctionParamStructPrint(FunctionRec{R}, OS);
+  }
+
+  // Downstream: compact (positional) printers for the
+  // LIBOMPTARGET_KERNEL_TRACE=2/3 API trace.
+  OS << R"""(
+// Downstream: print a by-value parameter for the compact API trace. Integers
+// are right-aligned to 14 characters like the former plugin API trace.
+template <typename T>
+inline void printCompactValue(llvm::raw_ostream &os, const T &value) {
+  if constexpr (std::is_same_v<T, bool>) {
+    os << llvm::format("%14d", value ? 1 : 0);
+  } else if constexpr (std::is_integral_v<T> && std::is_unsigned_v<T>) {
+    os << llvm::format("%14" PRIu64, static_cast<uint64_t>(value));
+  } else if constexpr (std::is_integral_v<T>) {
+    os << llvm::format("%14" PRId64, static_cast<int64_t>(value));
+  } else {
+    os << value;
+  }
+}
+)""";
+  for (auto *R : Records.getAllDerivedDefinitions("Function")) {
+    EmitFunctionParamStructCompactPrint(FunctionRec{R}, OS);
   }
 
   OS << R"""(

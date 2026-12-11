@@ -1155,8 +1155,8 @@ private:
       // broadcast their values to them.
       for (Instruction &I : *SeqStartBB) {
         SmallPtrSet<Instruction *, 4> OutsideUsers;
-        for (User *Usr : I.users()) {
-          Instruction &UsrI = *cast<Instruction>(Usr);
+        for (Instruction *Usr : I.users()) {
+          Instruction &UsrI = *Usr;
           // Ignore outputs to LT intrinsics, code extraction for the merged
           // parallel region will fix them.
           if (UsrI.isLifetimeStartOrEnd())
@@ -2085,7 +2085,7 @@ private:
                       << " functions, result: " << Changed << ".\n");
 
     if (Changed == ChangeStatus::CHANGED)
-      OMPInfoCache.invalidateAnalyses();
+      OMPInfoCache.invalidateAnalyses(M);
 
     return Changed == ChangeStatus::CHANGED;
   }
@@ -4389,32 +4389,13 @@ struct AAKernelInfoFunction : AAKernelInfo {
           ConstantInt::get(Type::getInt32Ty(Kernel->getContext()), 1));
     }
 
-    // The mode is recorded in two places that have to agree: the kernel
-    // environment, which the device runtime reads in __kmpc_target_init, and
-    // the per-kernel exec mode global, which the plugin reads out of the image
-    // to pick the launch configuration. Update both here so that the two can
-    // never be left disagreeing about how this kernel runs. Kernels built by
-    // clang and by OpenMPIRBuilder always carry the global, but hand-written IR
-    // need not, so only write it if it is there.
+    // Adjust the global exec mode flag that tells the runtime what mode this
+    // kernel is executed in.
     assert(ExecModeVal == OMP_TGT_EXEC_MODE_GENERIC &&
            "Initially non-SPMD kernel has SPMD exec mode!");
     setExecModeOfKernelEnvironment(
         ConstantInt::get(ExecModeC->getIntegerType(),
                          ExecModeVal | OMP_TGT_EXEC_MODE_GENERIC_SPMD));
-
-    if (GlobalVariable *ExecMode = Kernel->getParent()->getGlobalVariable(
-            (Kernel->getName() + "_exec_mode").str())) {
-      assert(ExecMode->getInitializer() &&
-             "ExecMode doesn't have initializer!");
-      assert(isa<ConstantInt>(ExecMode->getInitializer()) &&
-             "ExecMode is not an integer!");
-      assert(cast<ConstantInt>(ExecMode->getInitializer())->getSExtValue() ==
-                 OMP_TGT_EXEC_MODE_GENERIC &&
-             "Initially non-SPMD kernel has SPMD exec mode!");
-      ExecMode->setInitializer(
-          ConstantInt::get(ExecMode->getInitializer()->getType(),
-                           ExecModeVal | OMP_TGT_EXEC_MODE_GENERIC_SPMD));
-    }
 
     ++NumOpenMPTargetRegionKernelsSPMD;
 
@@ -5671,8 +5652,8 @@ void OpenMPOpt::registerAAs(bool IsModulePass) {
   if (IsModulePass) {
     // Ensure we create the AAKernelInfo AAs first and without triggering an
     // update. This will make sure we register all value simplification
-    // callbacks before any other AA has the chance to create an AAValueSimplify
-    // or similar.
+    // callbacks before any other AA has the chance to create an
+    // AAPotentialValues or similar.
     auto CreateKernelInfoCB = [&](Use &, Function &Kernel) {
       A.getOrCreateAAFor<AAKernelInfo>(
           IRPosition::function(Kernel), /* QueryingAA */ nullptr,
@@ -5753,7 +5734,6 @@ void OpenMPOpt::registerAAsForFunction(Attributor &A, const Function &F) {
     FunctionUsesSharedAlloc = SharedAllocUses && !SharedAllocUses->empty();
   }
   bool HasHeapToStackCandidate = false;
-  const TargetLibraryInfo *TLI = nullptr;
 
   for (auto &I : instructions(F)) {
     if (auto *LI = dyn_cast<LoadInst>(&I)) {
@@ -5766,10 +5746,7 @@ void OpenMPOpt::registerAAsForFunction(Attributor &A, const Function &F) {
     }
     if (auto *CI = dyn_cast<CallBase>(&I)) {
       if (A.Opts.openmp_opt_deglobalization && !HasHeapToStackCandidate) {
-        if (!TLI)
-          TLI = A.getInfoCache().getTargetLibraryInfoForFunction(F);
-        HasHeapToStackCandidate =
-            isRemovableAlloc(CI, TLI) || getFreedOperand(CI, TLI);
+        HasHeapToStackCandidate = isRemovableAlloc(CI) || getFreedOperand(CI);
       }
       if (CI->isIndirectCall())
         A.getOrCreateAAFor<AAIndirectCallInfo>(
@@ -5944,6 +5921,11 @@ PreservedAnalyses OpenMPOptPass::run(Module &M, ModuleAnalysisManager &AM) {
       AM.getResult<FunctionAnalysisManagerModuleProxy>(M).getManager();
   KernelSet Kernels = getDeviceKernels(M);
 
+  // Preserving the proxy invalidates each function individually, which keeps
+  // analyses like TargetLibraryInfo.
+  PreservedAnalyses ChangedPA;
+  ChangedPA.preserve<FunctionAnalysisManagerModuleProxy>();
+
   if (Opts.openmp_opt_print_module_before)
     LLVM_DEBUG(dbgs() << TAG << "Module before OpenMPOpt Module Pass:\n" << M);
 
@@ -5993,7 +5975,7 @@ PreservedAnalyses OpenMPOptPass::run(Module &M, ModuleAnalysisManager &AM) {
     }
 
   if (SCC.empty())
-    return Changed ? PreservedAnalyses::none() : PreservedAnalyses::all();
+    return Changed ? ChangedPA : PreservedAnalyses::all();
 
   AnalysisGetter AG(FAM);
 
@@ -6003,6 +5985,8 @@ PreservedAnalyses OpenMPOptPass::run(Module &M, ModuleAnalysisManager &AM) {
 
   BumpPtrAllocator Allocator;
   CallGraphUpdater CGUpdater;
+  // Clear the analyses of functions the Attributor deletes.
+  CGUpdater.initialize(FAM);
 
   bool PostLink = LTOPhase == ThinOrFullLTOPhase::FullLTOPostLink ||
                   LTOPhase == ThinOrFullLTOPhase::ThinLTOPostLink ||
@@ -6040,7 +6024,7 @@ PreservedAnalyses OpenMPOptPass::run(Module &M, ModuleAnalysisManager &AM) {
     LLVM_DEBUG(dbgs() << TAG << "Module after OpenMPOpt Module Pass:\n" << M);
 
   if (Changed)
-    return PreservedAnalyses::none();
+    return ChangedPA;
 
   return PreservedAnalyses::all();
 }

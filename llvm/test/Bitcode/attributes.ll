@@ -531,8 +531,8 @@ define void @hybrid_patchable() hybrid_patchable {
   ret void
 }
 
-; CHECK: define void @f_sanitize_device_address() #58
-define void @f_sanitize_device_address() sanitize_device_address {
+; CHECK: define void @f_sanitize_region_encoded_address() #58
+define void @f_sanitize_region_encoded_address() sanitize_region_encoded_address {
         ret void;
 }
 
@@ -564,6 +564,11 @@ define void @f91(ptr dead_on_unwind %p) {
 
 ; CHECK: define void @f94() [[NODIVERGENCESOURCE:#[0-9]+]]
 define void @f94() nodivergencesource {
+  ret void;
+}
+
+; CHECK: define void @f95() [[ALWAYSUNIFORM:#[0-9]+]]
+define void @f95() alwaysuniform {
   ret void;
 }
 
@@ -680,12 +685,13 @@ define linkonce_odr void @likely_module_local() likely_module_local {
 ; CHECK: attributes #55 = { sanitize_alloc_token }
 ; CHECK: attributes #56 = { nocreateundeforpoison }
 ; CHECK: attributes #57 = { hybrid_patchable }
-; CHECK: attributes #58 = { sanitize_device_address }
+; CHECK: attributes #58 = { sanitize_region_encoded_address }
 ; CHECK: attributes [[FLATTEN]] = { flatten }
 ; CHECK: attributes [[FNRETTHUNKEXTERN]] = { fn_ret_thunk_extern }
 ; CHECK: attributes [[SKIPPROFILE]] = { skipprofile }
 ; CHECK: attributes [[OPTDEBUG]] = { optdebug }
 ; CHECK: attributes [[NODIVERGENCESOURCE]] = { nodivergencesource }
+; CHECK: attributes [[ALWAYSUNIFORM]] = { alwaysuniform }
 ; CHECK: attributes [[NOIPA]] = { noipa }
 ; CHECK: attributes [[SANITIZE_CONCURRENCY]] = { sanitize_concurrency }
 ; CHECK: attributes [[LIKELYMODULELOCAL]] = { likely_module_local }

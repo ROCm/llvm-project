@@ -27,6 +27,7 @@
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/TypeSwitch.h"
+#include "llvm/Analysis/TargetLibraryInfo.h"
 #include "llvm/Frontend/OpenMP/OMPConstants.h"
 #include "llvm/Frontend/OpenMP/OMPDeviceConstants.h"
 #include "llvm/Frontend/OpenMP/OMPIRBuilder.h"
@@ -950,7 +951,7 @@ static llvm::Expected<llvm::BasicBlock *> convertOmpOpRegions(
   for (Block &bb : region) {
     llvm::BasicBlock *llvmBB = llvm::BasicBlock::Create(
         llvmContext, blockName, builder.GetInsertBlock()->getParent(),
-        builder.GetInsertBlock()->getNextNode());
+        continuationBlock);
     moduleTranslation.mapBlock(&bb, llvmBB);
   }
 
@@ -1843,16 +1844,12 @@ initReductionVars(Operation &op, llvm::IRBuilderBase &builder,
     // map block argument to initializer region
     mapInitializationArgs(moduleTranslation, builder, var);
 
-#if 0//<<<<<<< HEAD
-    if (failed(inlineConvertOmpRegions(reductionDecls[i].getInitializerRegion(),
-#else//=======
     // TODO In some cases (specially on the GPU), the init regions may
     // contains stack alloctaions. If the region is inlined in a loop, this is
     // problematic. Instead of just inlining the region, handle allocations by
     // hoisting fixed length allocations to the function entry and using
     // stacksave and restore for variable length ones.
     if (failed(inlineConvertOmpRegions(var.decl.getInitializerRegion(),
-#endif//>>>>>>> 7bf5e2a4d36411e75cb345fd0145a4ddacc52286
                                        "omp.reduction.neutral", builder,
                                        moduleTranslation, &phis)))
       return failure();
@@ -3859,7 +3856,7 @@ convertOmpTaskOp(omp::TaskOp taskOp, llvm::IRBuilderBase &builder,
                 llvm::dyn_cast<llvm::PointerType>(lookupPtr->getType());
             origPtrTy && origPtrTy->getAddressSpace() != 0)
           lookupPtr = builder.CreateAddrSpaceCast(lookupPtr, ptrTy);
-        llvm::Value *priv = builder.CreateCall(
+        llvm::Value *priv = ompB.createRuntimeFunctionCall(
             getThData, {bodyGtid, nullDesc, lookupPtr}, "omp.inred.priv");
         if (auto *argPtrTy = llvm::dyn_cast<llvm::PointerType>(
                 moduleTranslation.convertType(blockArg.getType()));
@@ -4255,7 +4252,7 @@ convertOmpTaskloopContextOp(omp::TaskloopContextOp contextOp,
     llvm::Value *outerGtid = ompBuilderRef.getOrCreateThreadID(ident);
     llvm::FunctionCallee taskgroupFn = ompBuilderRef.getOrCreateRuntimeFunction(
         *module, llvm::omp::OMPRTL___kmpc_taskgroup);
-    builder.CreateCall(taskgroupFn, {ident, outerGtid});
+    ompBuilderRef.createRuntimeFunctionCall(taskgroupFn, {ident, outerGtid});
 
     redDesc = emitTaskReductionInitCall(redDecls, redOrigPtrs,
                                         "__omp_taskloop_taskred_", builder,
@@ -4375,8 +4372,8 @@ convertOmpTaskloopContextOp(omp::TaskloopContextOp contextOp,
                 llvm::dyn_cast<llvm::PointerType>(origPtr->getType());
             origPtrTy && origPtrTy->getAddressSpace() != 0)
           origPtr = builder.CreateAddrSpaceCast(origPtr, ptrTy);
-        llvm::Value *priv =
-            builder.CreateCall(getThData, {bodyGtid, desc, origPtr}, name);
+        llvm::Value *priv = ompB.createRuntimeFunctionCall(
+            getThData, {bodyGtid, desc, origPtr}, name);
         if (auto *argPtrTy = llvm::dyn_cast<llvm::PointerType>(
                 moduleTranslation.convertType(blockArg.getType()));
             argPtrTy && argPtrTy->getAddressSpace() != 0)
@@ -4569,7 +4566,7 @@ convertOmpTaskloopContextOp(omp::TaskloopContextOp contextOp,
     llvm::FunctionCallee endTgFn = ompBuilder.getOrCreateRuntimeFunction(
         *moduleTranslation.getLLVMModule(),
         llvm::omp::OMPRTL___kmpc_end_taskgroup);
-    builder.CreateCall(endTgFn, {ident, outerGtid});
+    ompBuilder.createRuntimeFunctionCall(endTgFn, {ident, outerGtid});
   }
   return success();
 }
@@ -4777,17 +4774,17 @@ static llvm::Value *emitTaskReductionInitCall(
     // task-reduction scope for the enclosing parallel/worksharing region.
     llvm::FunctionCallee modInit = ompBuilder->getOrCreateRuntimeFunction(
         *llvmModule, llvm::omp::OMPRTL___kmpc_taskred_modifier_init);
-    return builder.CreateCall(modInit,
-                              {ident, gtid,
-                               builder.getInt32(isWorksharing ? 1 : 0),
-                               builder.getInt32(n), arrAlloca},
-                              ".taskred.desc");
+    return ompBuilder->createRuntimeFunctionCall(
+        modInit,
+        {ident, gtid, builder.getInt32(isWorksharing ? 1 : 0),
+         builder.getInt32(n), arrAlloca},
+        ".taskred.desc");
   }
   // __kmpc_taskred_init(gtid, num, &arr).
   llvm::FunctionCallee taskredInit = ompBuilder->getOrCreateRuntimeFunction(
       *llvmModule, llvm::omp::OMPRTL___kmpc_taskred_init);
-  return builder.CreateCall(taskredInit, {gtid, builder.getInt32(n), arrAlloca},
-                            ".taskred.desc");
+  return ompBuilder->createRuntimeFunctionCall(
+      taskredInit, {gtid, builder.getInt32(n), arrAlloca}, ".taskred.desc");
 }
 
 /// Emits `__kmpc_task_reduction_modifier_fini(loc, gtid, is_ws)` at the current
@@ -4807,8 +4804,8 @@ emitTaskReductionModifierFini(bool isWorksharing, llvm::IRBuilderBase &builder,
   llvm::Value *gtid = ompBuilder->getOrCreateThreadID(ident);
   llvm::FunctionCallee fini = ompBuilder->getOrCreateRuntimeFunction(
       *llvmModule, llvm::omp::OMPRTL___kmpc_task_reduction_modifier_fini);
-  builder.CreateCall(fini,
-                     {ident, gtid, builder.getInt32(isWorksharing ? 1 : 0)});
+  ompBuilder->createRuntimeFunctionCall(
+      fini, {ident, gtid, builder.getInt32(isWorksharing ? 1 : 0)});
 }
 
 /// Converts an OpenMP taskgroup construct into LLVM IR using OpenMPIRBuilder.
@@ -5629,10 +5626,9 @@ convertOmpSimd(Operation &opInst, llvm::IRBuilderBase &builder,
                             privateVarsInfo);
 }
 
-/// Select Virtual only for two constant-count host worksharing loops.
+/// Select Virtual only for two host worksharing loops.
 static llvm::OpenMPIRBuilder::CollapseIVMapping
-selectCollapseIVMapping(omp::LoopNestOp loopOp, bool isTargetDevice,
-                        ArrayRef<llvm::CanonicalLoopInfo *> loops) {
+selectCollapseIVMapping(omp::LoopNestOp loopOp, bool isTargetDevice) {
   using Mapping = llvm::OpenMPIRBuilder::CollapseIVMapping;
   if (isTargetDevice || loopOp.getCollapseNumLoops() != 2 ||
       disableVirtualCollapse)
@@ -5643,13 +5639,6 @@ selectCollapseIVMapping(omp::LoopNestOp loopOp, bool isTargetDevice,
           omp::ClauseScheduleKind::Static ||
       wsloop.getScheduleChunk() || wsloop.getOrdered().has_value() ||
       !wsloop.getLinearVars().empty())
-    return Mapping::DivMod;
-  // Use the existing normalized counts; the builder also validates direct
-  // API callers.
-  if (llvm::any_of(loops, [](llvm::CanonicalLoopInfo *loop) {
-        auto *count = llvm::dyn_cast<llvm::ConstantInt>(loop->getTripCount());
-        return !count;
-      }))
     return Mapping::DivMod;
   return Mapping::Virtual;
 }
@@ -5681,26 +5670,6 @@ convertOmpLoopNest(Operation &opInst, llvm::IRBuilderBase &builder,
     // Make sure further conversions know about the induction variable.
     moduleTranslation.mapValue(
         loopOp.getRegion().front().getArgument(loopInfos.size()), iv);
-
-    // For the outermost loop when parent is distribute, set up allocation frame
-    // so nested parallel regions don't end up using allocate frame of the
-    // distribute operation.
-    bool isOutermostLoop = loopInfos.empty();
-    bool needsAllocationFrame = isOutermostLoop && parentIsDistribute;
-
-    if (needsAllocationFrame) {
-      // Use the loop body entry for allocations and deallocations.
-      // Add new block at the end of the loop body for the deallocations.
-      SmallVector<llvm::BasicBlock *> deallocBlocks;
-      llvm::BasicBlock *allocBlock = ip.getNodeParent();
-      deallocBlocks.push_back(allocBlock->splitBasicBlock(
-          allocBlock->getTerminator(), "omp.loop_nest.dealloc"));
-      llvm::OpenMPIRBuilder::InsertPointTy allocaIP(
-          allocBlock->getFirstInsertionPt());
-      allocFrame.emplace(moduleTranslation, allocaIP.getNodeParent(), deallocBlocks);
-      // The insertion point should point to the loop body block.
-      ip = allocBlock->getTerminator()->getIterator();
-    }
 
     // Capture the body insertion point for use in nested loops. BodyIP of the
     // CanonicalLoopInfo always points to the beginning of the entry block of
@@ -5790,8 +5759,7 @@ convertOmpLoopNest(Operation &opInst, llvm::IRBuilderBase &builder,
 
   llvm::SaveAndRestore<llvm::OpenMPIRBuilder::CollapseIVMapping> mappingGuard(
       ompBuilder->Config.CollapseMapping,
-      selectCollapseIVMapping(loopOp, ompBuilder->Config.isTargetDevice(),
-                              collapseLoopInfos));
+      selectCollapseIVMapping(loopOp, ompBuilder->Config.isTargetDevice()));
   auto newTopLoopInfo =
       ompBuilder->collapseLoops(ompLoc.DL, collapseLoopInfos, {});
 
@@ -6106,20 +6074,20 @@ static llvm::AtomicRMWInst::BinOp convertBinOpToAtomic(Operation &op) {
       .Default(llvm::AtomicRMWInst::BinOp::BAD_BINOP);
 }
 
-static void extractAtomicControlFlags(omp::AtomicUpdateOp atomicUpdateOp,
-                                      bool &isIgnoreDenormalMode,
-                                      bool &isFineGrainedMemory,
-                                      bool &isRemoteMemory) {
-  isIgnoreDenormalMode = false;
-  isFineGrainedMemory = false;
-  isRemoteMemory = false;
+static llvm::omp::AtomicControl
+extractAtomicControlFlags(omp::AtomicUpdateOp atomicUpdateOp) {
+  llvm::omp::AtomicControl ac;
+  ac.IgnoreDenormalMode = false;
+  ac.FineGrainedMemory = false;
+  ac.RemoteMemory = false;
   if (atomicUpdateOp && atomicUpdateOp.getAtomicControlAttr()) {
     mlir::omp::AtomicControlAttr atomicControlAttr =
         atomicUpdateOp.getAtomicControlAttr();
-    isIgnoreDenormalMode = atomicControlAttr.getIgnoreDenormalMode();
-    isFineGrainedMemory = atomicControlAttr.getFineGrainedMemory();
-    isRemoteMemory = atomicControlAttr.getRemoteMemory();
+    ac.IgnoreDenormalMode = atomicControlAttr.getIgnoreDenormalMode();
+    ac.FineGrainedMemory = atomicControlAttr.getFineGrainedMemory();
+    ac.RemoteMemory = atomicControlAttr.getRemoteMemory();
   }
+  return ac;
 }
 
 /// Converts an OpenMP atomic update operation using OpenMPIRBuilder.
@@ -6186,19 +6154,14 @@ convertOmpAtomicUpdate(omp::AtomicUpdateOp &opInst,
     return moduleTranslation.lookupValue(yieldop.getResults()[0]);
   };
 
-  bool isIgnoreDenormalMode;
-  bool isFineGrainedMemory;
-  bool isRemoteMemory;
-  extractAtomicControlFlags(opInst, isIgnoreDenormalMode, isFineGrainedMemory,
-                            isRemoteMemory);
+  llvm::omp::AtomicControl atomicControl = extractAtomicControlFlags(opInst);
   // Handle ambiguous alloca, if any.
   auto allocaIP = findAllocInsertPoints(builder, moduleTranslation);
   llvm::OpenMPIRBuilder::LocationDescription ompLoc(builder);
   llvm::OpenMPIRBuilder::InsertPointOrErrorTy afterIP =
       ompBuilder->createAtomicUpdate(ompLoc, allocaIP, llvmAtomicX, llvmExpr,
                                      atomicOrdering, binop, updateFn,
-                                     isXBinopExpr, isIgnoreDenormalMode,
-                                     isFineGrainedMemory, isRemoteMemory);
+                                     isXBinopExpr, atomicControl);
 
   if (failed(handleError(afterIP, *opInst)))
     return failure();
@@ -6650,13 +6613,6 @@ convertOmpAtomicCapture(omp::AtomicCaptureOp atomicCaptureOp,
                             llvmAtomicV.IsVolatile);
       }
 
-      // Emit flush after atomic compare if needed (release/acq_rel/seq_cst).
-      if (atomicOrdering == llvm::AtomicOrdering::Release ||
-          atomicOrdering == llvm::AtomicOrdering::AcquireRelease ||
-          atomicOrdering == llvm::AtomicOrdering::SequentiallyConsistent) {
-        llvm::OpenMPIRBuilder::LocationDescription flushLoc(builder);
-        ompBuilder->createFlush(flushLoc);
-      }
       return success();
     }
 
@@ -6913,11 +6869,8 @@ convertOmpAtomicCapture(omp::AtomicCaptureOp atomicCaptureOp,
     return moduleTranslation.lookupValue(yieldop.getResults()[0]);
   };
 
-  bool isIgnoreDenormalMode;
-  bool isFineGrainedMemory;
-  bool isRemoteMemory;
-  extractAtomicControlFlags(atomicUpdateOp, isIgnoreDenormalMode,
-                            isFineGrainedMemory, isRemoteMemory);
+  llvm::omp::AtomicControl atomicControl =
+      extractAtomicControlFlags(atomicUpdateOp);
   // Handle ambiguous alloca, if any.
   auto allocaIP = findAllocInsertPoints(builder, moduleTranslation);
   llvm::OpenMPIRBuilder::LocationDescription ompLoc(builder);
@@ -6925,7 +6878,7 @@ convertOmpAtomicCapture(omp::AtomicCaptureOp atomicCaptureOp,
       ompBuilder->createAtomicCapture(
           ompLoc, allocaIP, llvmAtomicX, llvmAtomicV, llvmExpr, atomicOrdering,
           binop, updateFn, atomicUpdateOp, isPostfixUpdate, isXBinopExpr,
-          isIgnoreDenormalMode, isFineGrainedMemory, isRemoteMemory);
+          atomicControl);
 
   if (failed(handleError(afterIP, *atomicCaptureOp)))
     return failure();
@@ -7090,14 +7043,6 @@ convertOmpAtomicCompare(omp::AtomicCompareOp atomicCompareOp,
     (void)oldComplex;
     (void)cmpOk;
 
-    // Emit flush after atomic compare if needed (for release, acq_rel,
-    // seq_cst orderings).
-    if (atomicOrdering == llvm::AtomicOrdering::Release ||
-        atomicOrdering == llvm::AtomicOrdering::AcquireRelease ||
-        atomicOrdering == llvm::AtomicOrdering::SequentiallyConsistent) {
-      llvm::OpenMPIRBuilder::LocationDescription ompLoc(builder);
-      ompBuilder->createFlush(ompLoc);
-    }
     return success();
   } else {
     AtomicComparePatternInfo patternInfo;
@@ -8243,6 +8188,10 @@ static void addNonContiguousUpdate(LLVM::ModuleTranslation &moduleTranslation,
   // Unknown descriptor strides conservatively use a descriptor. The runtime
   // merges contiguous dimensions from their actual values.
   bool isContiguous = true;
+  // Set when a single-element dimension has a stride that would otherwise
+  // make the item non-contiguous. If the item stays contiguous, its size then
+  // needs the null-base guard that the non-contiguous path applies below.
+  bool skippedStridedElement = false;
   for (auto [dim, bound] : llvm::enumerate(mapOp.getBounds())) {
     auto bounds = cast<omp::MapBoundsOp>(bound.getDefiningOp());
     auto getInt64 = [&](Value value) {
@@ -8252,12 +8201,19 @@ static void addNonContiguousUpdate(LLVM::ModuleTranslation &moduleTranslation,
     llvm::Value *lower = bounds.getLowerBound()
                              ? getInt64(bounds.getLowerBound())
                              : builder.getInt64(0);
-    llvm::Value *count = builder.CreateAdd(
-        builder.CreateSub(getInt64(bounds.getUpperBound()), lower),
-        builder.getInt64(1));
-    count =
-        builder.CreateSelect(builder.CreateICmpSGT(count, builder.getInt64(0)),
-                             count, builder.getInt64(0));
+    // A dimension selecting one element, such as a scalar subscript, only
+    // offsets the data, so it never breaks contiguity whatever its stride.
+    bool isSingleElement = bounds.getLowerBound() &&
+                           bounds.getLowerBound() == bounds.getUpperBound();
+    llvm::Value *count = builder.getInt64(1);
+    if (!isSingleElement) {
+      count = builder.CreateAdd(
+          builder.CreateSub(getInt64(bounds.getUpperBound()), lower),
+          builder.getInt64(1));
+      count = builder.CreateSelect(
+          builder.CreateICmpSGT(count, builder.getInt64(0)), count,
+          builder.getInt64(0));
+    }
     llvm::Value *stride = sourceStride;
     if (bounds.getStrideInBytes() && bounds.getStride())
       stride = getInt64(bounds.getStride());
@@ -8266,8 +8222,12 @@ static void addNonContiguousUpdate(LLVM::ModuleTranslation &moduleTranslation,
     offsets.push_back(builder.CreateMul(lower, stride));
     counts.push_back(count);
     strides.push_back(stride);
-    isContiguous &= stride == contiguousSize;
-    contiguousSize = builder.CreateMul(contiguousSize, count);
+    if (isSingleElement) {
+      skippedStridedElement |= stride != contiguousSize;
+    } else {
+      isContiguous &= stride == contiguousSize;
+      contiguousSize = builder.CreateMul(contiguousSize, count);
+    }
 
     // Static array types carry the full source shape, including dimensions
     // selected with scalar subscripts. Otherwise the frontend supplies the
@@ -8280,12 +8240,20 @@ static void addNonContiguousUpdate(LLVM::ModuleTranslation &moduleTranslation,
       sourceStride =
           builder.CreateMul(sourceStride, getInt64(bounds.getExtent()));
   }
-  if (isContiguous)
+  if (isContiguous && !skippedStridedElement)
     return;
 
   llvm::Value *base = mapData.OriginalValue[mapDataIdx];
   if (mapOp.getVarPtrPtr())
     base = builder.CreateLoad(builder.getPtrTy(), base);
+  if (isContiguous) {
+    // Keep the guard that the descriptor would apply below.
+    combinedInfo.Sizes.back() =
+        builder.CreateSelect(builder.CreateIsNull(base), builder.getInt64(0),
+                             combinedInfo.Sizes.back());
+    return;
+  }
+
   // Absent optional arrays and unallocated descriptors must not issue
   // transfers, including sections with explicit nonempty bounds.
   counts[1] = builder.CreateSelect(builder.CreateIsNull(base),
@@ -11197,6 +11165,9 @@ static llvm::Function *getOmpTargetAlloc(llvm::IRBuilderBase &builder,
       llvm::FunctionType::get(returnType, {i64Ty, i32Ty}, false);
   llvm::Function *func = cast<llvm::Function>(
       llvmModule->getOrInsertFunction("omp_target_alloc", fnType).getCallee());
+  if (auto ak = llvm::TargetLibraryInfo::getExtAttrForI32Param(
+          llvmModule->getTargetTriple()))
+    func->addParamAttr(1, ak);
   return func;
 }
 
@@ -11398,6 +11369,9 @@ static llvm::Function *getOmpTargetFree(llvm::IRBuilderBase &builder,
       llvm::FunctionType::get(voidTy, {ptrTy, i32Ty}, false);
   llvm::Function *func = dyn_cast<llvm::Function>(
       llvmModule->getOrInsertFunction("omp_target_free", fnType).getCallee());
+  if (auto ak = llvm::TargetLibraryInfo::getExtAttrForI32Param(
+          llvmModule->getTargetTriple()))
+    func->addParamAttr(1, ak);
   return func;
 }
 
