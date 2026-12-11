@@ -7,19 +7,21 @@
 
 DMA (or "Direct Memory Access") operations transfer data between different kinds
 of memory directly without occupying registers in the invoking wave. They are
-usually {ref}`asynchronous<amdgpu-async-operations>` asynchronous, and require
-the user to explicitly track completion using
-{ref}`asyncmarks<amdgpu-async-operations>`.
+usually {ref}`asynchronous<amdgpu-async-operations>`, and require additional
+mechanisms to track completion such as
+{ref}`asyncmarks<amdgpu-async-operations>` or {ref}`asynchronous LDS barrier
+arrive<amdgpu-lds-memory-barriers>`.
 
 All DMA operations support the same cache modifiers as ordinary load/store
 operations from registers. They cannot be performed atomically.
 
-### GFX9 DMA
+## GFX9 LDS DMA Operations
 
 Each GFX9 DMA instruction has a synchronous counterpart (e.g.,
 `@llvm.amdgcn.load.to.lds` for `@llvm.amdgcn.load.async.to.lds`). The
 synchronous variants perform the same operation, but the compiler automatically
-ensures completion before their side-effects are used.
+ensures completion before their effects are used. The asynchronous variants use
+{ref}`asyncmarks<amdgpu-asyncmarks>` to track completion.
 
 GFX9 DMA instructions implement volatile (via `aux/cpol` bit 31) and
 nontemporal (via metadata) as if they were loads from the global address space.
@@ -85,7 +87,15 @@ The intrinsics differ in two orthogonal ways:
 - **ptr** vs non-ptr: The `ptr` variants use `ptr addrspace(8)` for the
   buffer resource descriptor; the non-ptr variants use `<4 x i32>`.
 
-### GFX1250
+## GFX1250 DMA Operations
+
+All GFX1250 DMA operations are asynchronous and can use
+{ref}`asyncmarks<amdgpu-asyncmarks>` to track completion. Some loads and tensor
+operations can also use {ref}`asynchronous LDS barrier
+arrive<amdgpu-lds-memory-barriers>` as described below. There are no synchronous
+variants.
+
+### LDS DMA Operations
 
 GFX1250 LDS DMA instructions implement nontemporal (via metadata) as if they
 were loads from the global address space. Tensor DMA instructions do not support
@@ -220,6 +230,11 @@ pointer arguments or inaccessible memory.
 Despite the absence of `.async` in their names, these intrinsics are
 asynchronous.
 
+The tensor descriptor can encode an optional LDS barrier. A tensor load or
+store using such a descriptor performs one {ref}`barrier
+arrive<amdgpu-barrier-operations>` when it completes. The barrier is encoded in
+the descriptor arguments rather than passed separately to these intrinsics.
+
 All arguments must be wave-uniform.
 
 (amdgpu-lds-dma-scope)=
@@ -256,17 +271,6 @@ DMA operations take different paths to access global memory on these architectur
 - On GFX1250+, DMA operations may perform a direct copy
   between global memory and LDS without staging the data in the WGP cache.
 ```
-
-### Memory Accesses
-
-A DMA operation performs a {ref}`load-visible<amdgpu-load-visible>` operation
-on each source location and a
-{ref}`store-available<amdgpu-store-available>` operation on each destination
-location, including locations specified through tensor descriptors:
-- The DMA operation may specify an optional scope `S`, which defaults to
-  "lds-dma". The {ref}`A/V scope<amdgpu-av-scope>` of the global memory access
-  is `M = max("lds-dma", S)`.
-- The A/V scope of the LDS access is "lds-dma".
 
 ### Effect on Inclusive A/V Scopes
 
@@ -477,3 +481,88 @@ For the DMA load, a possible future alternative would be a byte-selective
 instance and makes them visible in B's "lds-dma" scope instance, allowing B to
 use the default DMA scope. A visibility operation scoped only to B's "lds-dma"
 scope instance cannot retrieve a write that is available only at a wider scope.
+
+(amdgpu-dma-memmodel)=
+
+## AMDGPU DMA Memory Model
+
+A dynamic instance `D` of a DMA instruction performs a
+{ref}`load-visible<amdgpu-load-visible>` operation on each source location and
+a {ref}`store-available<amdgpu-store-available>` operation on each destination
+location, including locations specified through tensor descriptors:
+- `D` may specify an optional scope `S`, which defaults to "lds-dma". The
+  {ref}`A/V scope<amdgpu-av-scope>` of the global memory access is
+  `M = max("lds-dma", S)`.
+- The A/V scope of the LDS access is "lds-dma".
+
+### DMA Expansion
+
+Each dynamic instance `D` of a DMA instruction is expanded to the hypothetical
+sequence of instructions listed below, which is performed by its own
+{ref}`anonymous thread<amdgpu-threads>`. The {ref}`execution scope
+instance<amdgpu-execution-scope>` of this anonymous thread is an anonymous scope
+instance contained in the initiating thread's "lds-dma" scope instance.
+
+`dma_begin<D>`
+: A fictitious dynamic instance that represents the beginning of the sequence
+  executed by `D`.
+
+`dma_end<D>`
+: A fictitious dynamic instance that represents the end of the sequence
+  executed by `D`.
+
+`dma_wait<D>`
+: A fictitious dynamic instance that marks the point in *program-order* just after
+  `D`.
+
+```{code-block} llvm
+global-to-lds(ptr %src, ptr %dst, scope S[, %barrier])               ; dynamic instance D
+M = max("lds-dma", S)
+
+dma_begin<D>
+%tmp = load-visible ptr addrspace(1) %src, M                         ; non-atomic
+store-available ptr addrspace(3) %dst, %tmp, "lds-dma"               ; non-atomic
+dma_end<D>
+```
+
+```{code-block} llvm
+lds-to-global(ptr %dst, ptr %src, scope S)                           ; dynamic instance D
+M = max("lds-dma", S)
+
+dma_begin<D>
+%tmp = load-visible ptr addrspace(3) %src, "lds-dma"                 ; non-atomic
+store-available ptr addrspace(1) %dst, %tmp, M                       ; non-atomic
+dma_end<D>
+```
+
+When a barrier is specified, `D` additionally performs an {ref}`asynchronous LDS
+barrier arrive<amdgpu-lds-memory-barriers>` operation.
+
+### Ordering
+
+In the sequence of instructions executed by `D`, the dynamic instances are
+related in *program-order* from top to bottom as listed, starting from
+`dma_begin<D>` and ending at `dma_end<D>`.
+
+`D` *synchronizes-with\<B\>* `dma_begin<D>` for each byte `B` accessed by `D`.
+
+- If `D` is a synchronous DMA instruction:
+  - `D` performs a `dma_wait<D>` operation such that:
+     - `D` is *program-ordered* before `dma_wait<D>`, and,
+     - `dma_wait<D>` is *program-ordered* before any other operation `X` that is
+       *program-ordered* after `D`.
+     [Informational note --- Thus, `dma_wait<D>` exists *between* `D` and
+     anything else performed by the same thread.]
+  - `dma_end<D>` *synchronizes-with\<B\>* `dma_wait<D>` for each byte `B`
+    accessed by `D`.
+- Otherwise, `D` is an asynchronous operation:
+  - If `dma_end<D>` is *completed-at* a `wait.asyncmark()` operation `Y`, then
+    it *synchronizes-with\<B\>* `Y` for each byte `B` accessed by `D`.
+  - If a barrier argument is supplied to `D`, `dma_end<D>`
+    *synchronizes-with\<B\>* `async_mbar_begin<D>` for each byte `B` accessed by
+    `D`, as specified in {ref}`Asynchronous LDS Barrier
+    Arrive<amdgpu-lds-memory-barriers>`.
+  - If `D` is an async global load to LDS and is *program-ordered* before a
+    dynamic instance `M` of `@llvm.amdgcn.ds.atomic.async.barrier.arrive.b64` in
+    the initiating thread, then `dma_end<D>` *synchronizes-with\<B\>*
+    `async_mbar_begin<M>` for each byte `B` accessed by `D`.
