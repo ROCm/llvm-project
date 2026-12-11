@@ -1,5 +1,8 @@
 @LLVM_SHLIB_SYMBOL_VERSION@ {
   global: *;
+          # Keep MLIR TypeIDResolver symbols visible so the dynamic linker can
+          # merge them with libMLIR.so when both are loaded (e.g. by flang).
+          *14TypeIDResolver*;
 
   # ClangIR components are kept as an internal implementation detail, as
   # otherwise the cost of loading/dynamically linking these symbols is onerous.
