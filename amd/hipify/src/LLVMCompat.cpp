@@ -28,6 +28,10 @@ THE SOFTWARE.
 #include "clang/Lex/PreprocessorOptions.h"
 #include "clang/Frontend/CompilerInstance.h"
 
+#if LLVM_VERSION_MAJOR > 23
+#include <clang/Lex/Preprocessor.h>
+#endif
+
 using namespace llvm;
 
 const std::string sHipify = "[HIPIFY] ", sConflict = "conflict: ", sError = "error: ", sWarning = "warning: ", sInformation = "info: ";
@@ -70,6 +74,8 @@ void EnterPreprocessorTokenStream(clang::Preprocessor &_pp, const clang::Token *
 #else
   #if (LLVM_VERSION_MAJOR < 9)
     _pp.EnterTokenStream(clang::ArrayRef<clang::Token>{start, len}, DisableMacroExpansion);
+  #elif (LLVM_VERSION_MAJOR > 23)
+    _pp.EnterTokenStream(clang::ArrayRef<clang::Token>{start, len}, clang::TokenStreamMode::DisableMacroExpansion);
   #else
     _pp.EnterTokenStream(clang::ArrayRef<clang::Token>{start, len}, DisableMacroExpansion, false);
   #endif
