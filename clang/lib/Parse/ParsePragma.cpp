@@ -126,7 +126,8 @@ struct PragmaSTDC_FENV_ACCESSHandler : public PragmaHandler {
     Toks[0] = Token::createAnnotation(
         tok::annot_pragma_fenv_access, Tok.getLocation(),
         reinterpret_cast<void *>(static_cast<uintptr_t>(OOS)));
-    PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+    PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                        /*IsReinject=*/false);
   }
 };
 
@@ -146,7 +147,8 @@ struct PragmaSTDC_CX_LIMITED_RANGEHandler : public PragmaHandler {
     Toks[0] = Token::createAnnotation(
         tok::annot_pragma_cx_limited_range, Tok.getLocation(),
         reinterpret_cast<void *>(static_cast<uintptr_t>(OOS)));
-    PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+    PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                        /*IsReinject=*/false);
   }
 };
 
@@ -349,7 +351,8 @@ struct PragmaMSFenvAccessHandler : public PragmaHandler {
         tok::annot_pragma_fenv_access_ms,
         SourceRange(FirstToken.getLocation(), Tok.getLocation()),
         reinterpret_cast<void *>(static_cast<uintptr_t>(OOS)));
-    PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+    PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                        /*IsReinject=*/false);
   }
 };
 
@@ -1028,8 +1031,8 @@ void Parser::HandlePragmaMSPragma() {
   // Grab the tokens out of the annotation and enter them into the stream.
   auto TheTokens =
       (std::pair<std::unique_ptr<Token[]>, size_t> *)Tok.getAnnotationValue();
-  PP.EnterTokenStream(std::move(TheTokens->first), TheTokens->second,
-                      TokenStreamMode::Reinject);
+  PP.EnterTokenStream(std::move(TheTokens->first), TheTokens->second, true,
+                      /*IsReinject=*/true);
   SourceLocation PragmaLocation = ConsumeAnnotationToken();
   assert(Tok.isAnyIdentifier());
   StringRef PragmaName = Tok.getIdentifierInfo()->getName();
@@ -1414,8 +1417,8 @@ void Parser::zOSHandlePragmaHelper(tok::TokenKind PragmaKind) {
   using namespace clang::charinfo;
   auto *TheTokens = static_cast<std::pair<std::unique_ptr<Token[]>, size_t> *>(
       Tok.getAnnotationValue());
-  PP.EnterTokenStream(std::move(TheTokens->first), TheTokens->second,
-                      TokenStreamMode::Reinject);
+  PP.EnterTokenStream(std::move(TheTokens->first), TheTokens->second, true,
+                      /*IsReinject=*/true);
   Tok.setAnnotationValue(nullptr);
   ConsumeAnnotationToken();
 
@@ -1588,7 +1591,8 @@ bool Parser::HandlePragmaLoopHint(LoopHint &Hint) {
           << PragmaLoopHintString(Info->PragmaName, Info->Option);
     Hint.StateLoc = new (Actions.Context) IdentifierLoc(StateLoc, StateInfo);
   } else if (OptionInfo && OptionInfo->getName() == "vectorize_width") {
-    PP.EnterTokenStream(Toks, TokenStreamMode::AllowMacroExpansion);
+    PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/false,
+                        /*IsReinject=*/false);
     ConsumeAnnotationToken();
 
     SourceLocation StateLoc = Toks[0].getLocation();
@@ -1657,7 +1661,8 @@ bool Parser::HandlePragmaLoopHint(LoopHint &Hint) {
     }
   } else {
     // Enter constant expression including eof terminator into token stream.
-    PP.EnterTokenStream(Toks, TokenStreamMode::AllowMacroExpansion);
+    PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/false,
+                        /*IsReinject=*/false);
     ConsumeAnnotationToken();
     ExprResult R = ParseConstantExpression();
 
@@ -1973,7 +1978,8 @@ void Parser::HandlePragmaAttribute() {
     return;
   }
 
-  PP.EnterTokenStream(Info->Tokens, TokenStreamMode::AllowMacroExpansion);
+  PP.EnterTokenStream(Info->Tokens, /*DisableMacroExpansion=*/false,
+                      /*IsReinject=*/false);
   ConsumeAnnotationToken();
 
   ParsedAttributes &Attrs = Info->Attributes;
@@ -2191,8 +2197,8 @@ void PragmaGCCVisibilityHandler::HandlePragma(Preprocessor &PP,
   Toks[0] = Token::createAnnotation(
       tok::annot_pragma_vis, SourceRange(VisLoc, EndLoc),
       const_cast<void *>(static_cast<const void *>(VisType)));
-  PP.EnterTokenStream(std::move(Toks), 1,
-                      TokenStreamMode::DisableMacroExpansion);
+  PP.EnterTokenStream(std::move(Toks), 1, /*DisableMacroExpansion=*/true,
+                      /*IsReinject=*/false);
 }
 
 // #pragma pack(...) comes in the following delicious flavors:
@@ -2332,7 +2338,8 @@ void PragmaPackHandler::HandlePragma(Preprocessor &PP,
   Toks[0] = Token::createAnnotation(tok::annot_pragma_pack,
                                     SourceRange(PackLoc, RParenLoc),
                                     static_cast<void *>(Info));
-  PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+  PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                      /*IsReinject=*/false);
 }
 
 // #pragma ms_struct on
@@ -2373,7 +2380,8 @@ void PragmaMSStructHandler::HandlePragma(Preprocessor &PP,
       tok::annot_pragma_msstruct,
       SourceRange(MSStructTok.getLocation(), EndLoc),
       reinterpret_cast<void *>(static_cast<uintptr_t>(Kind)));
-  PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+  PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                      /*IsReinject=*/false);
 }
 
 // #pragma clang section bss="abc" data="" rodata="def" text="" relro=""
@@ -2503,7 +2511,8 @@ static void ParseAlignPragma(Preprocessor &PP, Token &FirstTok,
   Toks[0] = Token::createAnnotation(
       tok::annot_pragma_align, SourceRange(FirstTok.getLocation(), EndLoc),
       reinterpret_cast<void *>(static_cast<uintptr_t>(Kind)));
-  PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+  PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                      /*IsReinject=*/false);
 }
 
 void PragmaAlignHandler::HandlePragma(Preprocessor &PP,
@@ -2594,7 +2603,8 @@ void PragmaUnusedHandler::HandlePragma(Preprocessor &PP,
         Token::createAnnotation(tok::annot_pragma_unused, UnusedLoc);
     idTok = Identifiers[i];
   }
-  PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+  PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                      /*IsReinject=*/false);
 }
 
 // #pragma weak identifier
@@ -2642,14 +2652,16 @@ void PragmaWeakHandler::HandlePragma(Preprocessor &PP,
                                 SourceRange(WeakLoc, AliasName.getLocation()));
     Toks[1] = WeakName;
     Toks[2] = AliasName;
-    PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+    PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                        /*IsReinject=*/false);
   } else {
     MutableArrayRef<Token> Toks(
         PP.getPreprocessorAllocator().Allocate<Token>(2), 2);
     Token &pragmaUnusedTok = Toks[0];
     pragmaUnusedTok = Token::createAnnotation(tok::annot_pragma_weak, WeakLoc);
     Toks[1] = WeakName;
-    PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+    PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                        /*IsReinject=*/false);
   }
 }
 
@@ -2693,7 +2705,8 @@ void PragmaRedefineExtnameHandler::HandlePragma(Preprocessor &PP,
                               SourceRange(RedefLoc, AliasName.getLocation()));
   Toks[1] = RedefName;
   Toks[2] = AliasName;
-  PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+  PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                      /*IsReinject=*/false);
 }
 
 void PragmaFPContractHandler::HandlePragma(Preprocessor &PP,
@@ -2708,7 +2721,8 @@ void PragmaFPContractHandler::HandlePragma(Preprocessor &PP,
   Toks[0] = Token::createAnnotation(
       tok::annot_pragma_fp_contract, Tok.getLocation(),
       reinterpret_cast<void *>(static_cast<uintptr_t>(OOS)));
-  PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+  PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                      /*IsReinject=*/false);
 }
 
 void PragmaOpenCLExtensionHandler::HandlePragma(Preprocessor &PP,
@@ -2767,7 +2781,8 @@ void PragmaOpenCLExtensionHandler::HandlePragma(Preprocessor &PP,
   Toks[0] = Token::createAnnotation(tok::annot_pragma_opencl_extension,
                                     SourceRange(NameLoc, StateLoc),
                                     static_cast<void *>(Info));
-  PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+  PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                      /*IsReinject=*/false);
 
   if (PP.getPPCallbacks())
     PP.getPPCallbacks()->PragmaOpenCLExtension(NameLoc, Ext,
@@ -2819,7 +2834,7 @@ void PragmaSupportHandler<StartTok, EndTok, UnexpectedDiag>::HandlePragma(
   auto Toks = std::make_unique<Token[]>(Pragma.size());
   std::copy(Pragma.begin(), Pragma.end(), Toks.get());
   PP.EnterTokenStream(std::move(Toks), Pragma.size(),
-                      TokenStreamMode::AllowMacroExpansion);
+                      /*DisableMacroExpansion=*/false, /*IsReinject=*/false);
 }
 
 /// Handle '#pragma pointers_to_members'
@@ -3157,7 +3172,7 @@ void PragmaFloatControlHandler::HandlePragma(Preprocessor &PP,
       reinterpret_cast<void *>(
           static_cast<uintptr_t>((Action << 16) | (Kind & 0xFFFF))));
   PP.EnterTokenStream(std::move(TokenArray), 1,
-                      TokenStreamMode::AllowMacroExpansion);
+                      /*DisableMacroExpansion=*/false, /*IsReinject=*/false);
 }
 
 /// Handle the Microsoft \#pragma detect_mismatch extension.
@@ -3502,7 +3517,7 @@ void PragmaFPHandler::HandlePragma(Preprocessor &PP,
   std::copy(TokenList.begin(), TokenList.end(), TokenArray.get());
 
   PP.EnterTokenStream(std::move(TokenArray), TokenList.size(),
-                      TokenStreamMode::AllowMacroExpansion);
+                      /*DisableMacroExpansion=*/false, /*IsReinject=*/false);
 }
 
 void PragmaSTDC_FENV_ROUNDHandler::HandlePragma(Preprocessor &PP,
@@ -3552,7 +3567,8 @@ void PragmaSTDC_FENV_ROUNDHandler::HandlePragma(Preprocessor &PP,
   Toks[0] = Token::createAnnotation(
       tok::annot_pragma_fenv_round, Tok.getLocation(),
       reinterpret_cast<void *>(static_cast<uintptr_t>(RM)));
-  PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+  PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                      /*IsReinject=*/false);
 }
 
 void Parser::HandlePragmaFP() {
@@ -3739,7 +3755,7 @@ void PragmaLoopHintHandler::HandlePragma(Preprocessor &PP,
   std::copy(TokenList.begin(), TokenList.end(), TokenArray.get());
 
   PP.EnterTokenStream(std::move(TokenArray), TokenList.size(),
-                      TokenStreamMode::AllowMacroExpansion);
+                      /*DisableMacroExpansion=*/false, /*IsReinject=*/false);
 }
 
 /// Handle the loop unroll optimization pragmas.
@@ -3807,7 +3823,7 @@ void PragmaUnrollHintHandler::HandlePragma(Preprocessor &PP,
       SourceRange(Introducer.Loc, PragmaName.getLocation()),
       static_cast<void *>(Info));
   PP.EnterTokenStream(std::move(TokenArray), 1,
-                      TokenStreamMode::AllowMacroExpansion);
+                      /*DisableMacroExpansion=*/false, /*IsReinject=*/false);
 }
 
 bool Parser::HandlePragmaMSFunction(StringRef PragmaName,
@@ -4116,7 +4132,7 @@ void PragmaAttributeHandler::HandlePragma(Preprocessor &PP,
                                           FirstToken.getLocation(),
                                           static_cast<void *>(Info));
   PP.EnterTokenStream(std::move(TokenArray), 1,
-                      TokenStreamMode::AllowMacroExpansion);
+                      /*DisableMacroExpansion=*/false, /*IsReinject=*/false);
 }
 
 // Handle '#pragma clang max_tokens 12345'.

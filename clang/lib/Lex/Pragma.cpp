@@ -149,7 +149,8 @@ struct TokenCollector {
     std::copy(Tokens.begin() + 1, Tokens.end(), Toks.get());
     Toks[Tokens.size() - 1] = Tok;
     Self.EnterTokenStream(std::move(Toks), Tokens.size(),
-                          TokenStreamMode::Reinject);
+                          /*DisableMacroExpansion*/ true,
+                          /*IsReinject*/ true);
 
     // ... and return the pragma token unchanged.
     Tok = *Tokens.begin();
@@ -398,8 +399,8 @@ void Preprocessor::HandleMicrosoft__pragma(Token &Tok) {
   std::copy(PragmaToks.begin(), PragmaToks.end(), TokArray);
 
   // Push the tokens onto the stack.
-  EnterTokenStream(TokArray, PragmaToks.size(),
-                   TokenStreamMode::DisableMacroExpansion, /*OwnsTokens=*/true);
+  EnterTokenStream(TokArray, PragmaToks.size(), true, true,
+                   /*IsReinject*/ false);
 
   // With everything set up, lex this as a #pragma directive.
   HandlePragmaDirective({PIK___pragma, PragmaLoc});
@@ -1292,7 +1293,8 @@ struct PragmaDebugHandler : public PragmaHandler {
         PP.getPreprocessorAllocator().Allocate<Token>(1), 1);
     Toks[0] = Token::createAnnotation(tok::annot_pragma_captured, NameLoc);
 
-    PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+    PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                        /*IsReinject=*/false);
   }
 
 // Disable MSVC warning about runtime stack overflow.
