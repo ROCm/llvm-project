@@ -4312,6 +4312,30 @@ bool SIRegisterInfo::getRegAllocationHints(Register VirtReg,
 
   std::pair<unsigned, Register> Hint = MRI.getRegAllocationHint(VirtReg);
 
+  // Append AMDGPUVGPRMSBAffinity's same-MSB-group candidates after any
+  // case-specific hints, so the bias applies for every hint kind. These are
+  // soft preferences only; they never remove candidates from Order.
+  auto AppendMSBHints = [&]() {
+    const SIMachineFunctionInfo *MFI = MF.getInfo<SIMachineFunctionInfo>();
+    if (!MFI->hasVGPRMSBAffinities())
+      return;
+    int MSB = MFI->getVGPRMSBAffinity(VirtReg);
+    if (MSB < 0)
+      return;
+    // Hints must be a subset of Order, and a group is not contiguous there, so
+    // filter it. Stop at a few regs: this is only a bias.
+    constexpr unsigned SoftHintCap = 8;
+    unsigned Added = 0;
+    for (MCPhysReg PhysReg : Order) {
+      if (Added >= SoftHintCap)
+        break;
+      if (getHWRegIndex(PhysReg) >> 8 != static_cast<unsigned>(MSB))
+        continue;
+      if (Hints.insert(PhysReg))
+        ++Added;
+    }
+  };
+
   switch (Hint.first) {
   case AMDGPURI::Size32: {
     Register Paired = Hint.second;
@@ -4330,6 +4354,7 @@ bool SIRegisterInfo::getRegAllocationHints(Register VirtReg,
       // isLo(Paired) is implicitly true here from the API of
       // getMatchingSuperReg.
       Hints.insert(PairedPhys);
+    AppendMSBHints();
     return false;
   }
   case AMDGPURI::Size16: {
@@ -4359,6 +4384,7 @@ bool SIRegisterInfo::getRegAllocationHints(Register VirtReg,
           Hints.insert(PhysReg);
       }
     }
+    AppendMSBHints();
     return false;
   }
   case AMDGPURI::SameBank: {
@@ -4477,9 +4503,14 @@ bool SIRegisterInfo::getRegAllocationHints(Register VirtReg,
     // of silently using the other file.
     return Strict;
   }
-  default:
-    return TargetRegisterInfo::getRegAllocationHints(VirtReg, Order, Hints, MF,
-                                                     VRM);
+  default: {
+    // Keep the base hook's copy hints first, then append the MSB-group
+    // candidates.
+    bool Ret = TargetRegisterInfo::getRegAllocationHints(VirtReg, Order, Hints,
+                                                         MF, VRM);
+    AppendMSBHints();
+    return Ret;
+  }
   }
 }
 
