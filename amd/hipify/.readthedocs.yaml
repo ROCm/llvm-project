@@ -4,15 +4,22 @@
 version: 2
 
 sphinx:
-   configuration: docs/conf.py
+   configuration: amd/hipify/docs/conf.py
 
 formats: [htmlzip, pdf, epub]
 
 python:
    install:
-   - requirements: docs/sphinx/requirements.txt
+   - requirements: amd/hipify/docs/sphinx/requirements.txt
 
 build:
    os: ubuntu-22.04
    tools:
       python: "3.10"
+   jobs:
+      post_checkout:
+      # Cancel pull-request builds that change nothing under amd/hipify/docs (exit code 183 cancels).
+      - |
+         if [ "$READTHEDOCS_VERSION_TYPE" = "external" ] && git diff --quiet origin/amd-staging -- amd/hipify/docs/ amd/hipify/.readthedocs.yaml; then
+           exit 183
+         fi
