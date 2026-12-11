@@ -2653,6 +2653,36 @@ bool SIInstrInfo::expandPostRAPseudo(MachineInstr &MI) const {
     break;
   }
 
+  case AMDGPU::A_SCHEDULE_AGPR_B32:
+  case AMDGPU::A_SCHEDULE_AGPR_B64:
+  case AMDGPU::A_SCHEDULE_AGPR_B128:
+  case AMDGPU::A_SCHEDULE_AGPR_B256:
+  case AMDGPU::A_SCHEDULE_AGPR_B512:
+  case AMDGPU::V_SCHEDULE_VGPR_B32:
+  case AMDGPU::V_SCHEDULE_VGPR_B64:
+  case AMDGPU::V_SCHEDULE_VGPR_B128:
+  case AMDGPU::V_SCHEDULE_VGPR_B256:
+  case AMDGPU::V_SCHEDULE_VGPR_B512:
+  case AMDGPU::S_SCHEDULE_SGPR_B32:
+  case AMDGPU::S_SCHEDULE_SGPR_B64:
+  case AMDGPU::S_SCHEDULE_SGPR_B128:
+  case AMDGPU::S_SCHEDULE_SGPR_B256:
+  case AMDGPU::S_SCHEDULE_SGPR_B512: {
+    // Strict exact-register pins are kept through RA so the pinned value keeps
+    // its own def and hint (and, for AGPR, its operand class). If src was tied
+    // to dst, the physical registers match and this emits no copy.
+    // The immediates have already been consumed as allocation hints.
+    Register Dst = MI.getOperand(0).getReg();
+    Register Src = MI.getOperand(1).getReg();
+    if (unsigned DstSub = MI.getOperand(0).getSubReg())
+      Dst = RI.getSubReg(Dst, DstSub);
+    if (unsigned SrcSub = MI.getOperand(1).getSubReg())
+      Src = RI.getSubReg(Src, SrcSub);
+    if (Dst != Src)
+      copyPhysReg(MBB, MI, DL, Dst, Src, MI.getOperand(1).isKill());
+    MI.eraseFromParent();
+    break;
+  }
   case AMDGPU::GET_STACK_BASE:
     // The stack starts at offset 0 unless we need to reserve some space at the
     // bottom.
