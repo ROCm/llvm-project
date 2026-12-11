@@ -2274,12 +2274,11 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
         // Use device shared memory instead, if needed.
         // Create calls for __kmpc_alloc/free_shared memory at the beginning
         // and at the end of outter parallel region.
-        Builder.restoreIP(OI->OuterAllocBB->getFirstInsertionPt());
-        Ptr = createOMPAllocShared(Builder, V.getType(),
-                                   V.getName() + ".reloaded");
-        createOMPFreeShared({PRegExitBB->getFirstInsertionPt(),
-                             Builder.getCurrentDebugLocation()},
-                            Ptr, V.getType());
+        Ptr = createOMPAllocShared(
+            {OI->OuterAllocBB->getFirstInsertionPt(), Loc.DL}, V.getType(),
+            V.getName() + ".reloaded");
+        createOMPFreeShared({PRegExitBB->getFirstInsertionPt(), Loc.DL}, Ptr,
+                            V.getType());
       } else {
         // Generate alloca instructions at the beginning of the outter function.
         Builder.restoreIP(OuterAllocIP);
