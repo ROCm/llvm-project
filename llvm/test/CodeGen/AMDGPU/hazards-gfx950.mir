@@ -1223,3 +1223,69 @@ body:             |
     early-clobber renamable $vgpr2 = V_CVT_SCALEF32_SR_PK_FP4_F16_e64 8, $vgpr0, 0, killed $vgpr3, 4, killed $vgpr1, killed $vgpr1, 0, implicit $mode, implicit $exec
     S_SETPC_B64_return undef $sgpr30_sgpr31, implicit killed $vgpr0
 ...
+
+---
+# V_ADDC_U32_e64 reads VCC as explicit carry-in (src2) — 0 wait states.
+name:            valu_write_vcc_addc_e64_carry_in_no_hazard
+tracksRegLiveness: false
+body:             |
+  bb.0:
+    liveins: $vgpr14, $vgpr17
+    ; GCN-LABEL: name: valu_write_vcc_addc_e64_carry_in_no_hazard
+    ; GCN: liveins: $vgpr14, $vgpr17
+    ; GCN-NEXT: {{  $}}
+    ; GCN-NEXT: $vcc = V_CMP_NE_U32_e64 $vgpr17, 0, implicit $exec
+    ; GCN-NEXT: $vgpr14, $vcc = V_ADDC_U32_e64 $vgpr14, 0, $vcc, 0, implicit $exec
+    $vcc = V_CMP_NE_U32_e64 $vgpr17, 0, implicit $exec
+    $vgpr14, $vcc = V_ADDC_U32_e64 $vgpr14, 0, $vcc, 0, implicit $exec
+...
+
+---
+# V_SUBB_U32_e64 reads VCC as explicit carry-in (src2) — 0 wait states.
+name:            valu_write_vcc_subb_e64_carry_in_no_hazard
+tracksRegLiveness: false
+body:             |
+  bb.0:
+    liveins: $vgpr0, $vgpr1, $vgpr2
+    ; GCN-LABEL: name: valu_write_vcc_subb_e64_carry_in_no_hazard
+    ; GCN: liveins: $vgpr0, $vgpr1, $vgpr2
+    ; GCN-NEXT: {{  $}}
+    ; GCN-NEXT: $vcc = V_CMP_NE_U32_e64 $vgpr0, 0, implicit $exec
+    ; GCN-NEXT: $vgpr1, $vcc = V_SUBB_U32_e64 $vgpr2, 0, $vcc, 0, implicit $exec
+    $vcc = V_CMP_NE_U32_e64 $vgpr0, 0, implicit $exec
+    $vgpr1, $vcc = V_SUBB_U32_e64 $vgpr2, 0, $vcc, 0, implicit $exec
+...
+
+---
+# V_ADDC_U32_e32 reads VCC as implicit carry-in — wait states still needed.
+name:            valu_write_vcc_addc_e32_carry_in_hazard
+tracksRegLiveness: false
+body:             |
+  bb.0:
+    liveins: $vgpr1, $vgpr2, $vgpr4, $vgpr5
+    ; GCN-LABEL: name: valu_write_vcc_addc_e32_carry_in_hazard
+    ; GCN: liveins: $vgpr1, $vgpr2, $vgpr4, $vgpr5
+    ; GCN-NEXT: {{  $}}
+    ; GCN-NEXT: $vgpr0 = V_ADD_CO_U32_e32 $vgpr1, $vgpr2, implicit-def $vcc, implicit $exec
+    ; GCN-NEXT: S_NOP 1
+    ; GCN-NEXT: $vgpr3 = V_ADDC_U32_e32 $vgpr4, $vgpr5, implicit-def $vcc, implicit $vcc, implicit $exec
+    $vgpr0 = V_ADD_CO_U32_e32 $vgpr1, $vgpr2, implicit-def $vcc, implicit $exec
+    $vgpr3 = V_ADDC_U32_e32 $vgpr4, $vgpr5, implicit-def $vcc, implicit $vcc, implicit $exec
+...
+
+---
+# V_CNDMASK_B32_e64 reads VCC as plain mask (not carry-in) — wait states needed.
+name:            valu_write_vcc_cndmask_e64_hazard
+tracksRegLiveness: false
+body:             |
+  bb.0:
+    liveins: $vgpr0, $vgpr2, $vgpr3
+    ; GCN-LABEL: name: valu_write_vcc_cndmask_e64_hazard
+    ; GCN: liveins: $vgpr0, $vgpr2, $vgpr3
+    ; GCN-NEXT: {{  $}}
+    ; GCN-NEXT: $vcc = V_CMP_NE_U32_e64 $vgpr0, 0, implicit $exec
+    ; GCN-NEXT: S_NOP 1
+    ; GCN-NEXT: $vgpr1 = V_CNDMASK_B32_e64 0, $vgpr2, 0, $vgpr3, $vcc, implicit $exec
+    $vcc = V_CMP_NE_U32_e64 $vgpr0, 0, implicit $exec
+    $vgpr1 = V_CNDMASK_B32_e64 0, $vgpr2, 0, $vgpr3, $vcc, implicit $exec
+...
