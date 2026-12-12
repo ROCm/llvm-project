@@ -562,9 +562,10 @@ void RocmInstallationDetector::AddHIPIncludeArgs(const ArgList &DriverArgs,
   const auto AddAfter = [&](StringRef Path) {
     CC1Args.append({"-idirafter", DriverArgs.MakeArgStringRef(Path)});
   };
-  SmallString<128> HipcclInc(getIncludePath());
-  llvm::sys::path::append(HipcclInc, "hipccl");
+  SmallString<128> HipcclInc;
   if (HasHipStdPar) {
+    HipcclInc = getIncludePath();
+    llvm::sys::path::append(HipcclInc, "hipccl");
     if (HasRocThrustLibrary)
       AddAfter(HIPRocThrustPathArg);
     if (HasRocPrimLibrary)
@@ -639,12 +640,11 @@ void RocmInstallationDetector::AddHIPIncludeArgs(const ArgList &DriverArgs,
   // beat distro-installed HIP headers in /usr/include without breaking
   // C++ #include_next chains.
 
-  // Ordinary HIP searches the unified layout after the existing SDK paths.
-  if (!HasHipStdPar) {
-    auto HipcclStatus = D.getVFS().status(HipcclInc);
-    if (HipcclStatus && HipcclStatus->isDirectory())
-      AddAfter(HipcclInc);
-  }
+  AddAfter(getIncludePath());
+  SmallString<128> LibHipCxxPath(getIncludePath());
+  llvm::sys::path::append(LibHipCxxPath, "libhipcxx");
+  if (D.getVFS().exists(LibHipCxxPath))
+    AddAfter(LibHipCxxPath);
   if (UsesRuntimeWrapper)
     CC1Args.append({"-include", "__clang_hip_runtime_wrapper.h"});
   if (HasHipStdPar)
