@@ -17,4 +17,5 @@ add_flang_library(HLFIRDialect
   MLIR_LIBS
   MLIRIR
   MLIRArithDialect
+  MLIRSideEffectInterfaces
 )
