@@ -609,6 +609,9 @@ private:
   // Desired VGPR MSB group per virtual register (see setVGPRMSBAffinity).
   DenseMap<Register, uint8_t> VGPRMSBAffinity;
 
+  // Physical VGPR planned per virtual register (see setVGPRPlannedReg).
+  DenseMap<Register, MCRegister> VGPRPlannedReg;
+
   // AGPRs used for VGPR spills.
   SmallVector<MCPhysReg, 32> SpillAGPR;
 
@@ -674,6 +677,18 @@ public:
   }
 
   bool hasVGPRMSBAffinities() const { return !VGPRMSBAffinity.empty(); }
+
+  // Sets the physical register the MSB-affinity plan picked for \p Reg. It
+  // is offered as the first allocation hint; unlike an MRI simple hint it is
+  // not replaced by the copy hints computed when the allocator starts.
+  void setVGPRPlannedReg(Register Reg, MCRegister PhysReg) {
+    VGPRPlannedReg[Reg] = PhysReg;
+  }
+
+  // Returns the planned physical register for \p Reg, or an invalid one.
+  MCRegister getVGPRPlannedReg(Register Reg) const {
+    return VGPRPlannedReg.lookup(Reg);
+  }
 
 public:
   SIMachineFunctionInfo(const SIMachineFunctionInfo &MFI) = default;

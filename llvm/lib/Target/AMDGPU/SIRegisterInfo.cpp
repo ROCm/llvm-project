@@ -4516,8 +4516,17 @@ bool SIRegisterInfo::getRegAllocationHints(Register VirtReg,
     return Strict;
   }
   default: {
-    // Keep the base hook's copy hints first, then append the MSB-group
-    // candidates.
+    // The MSB-affinity plan's register first, then the base hook's copy
+    // hints, then the MSB-group candidates. A live range split off by the
+    // allocator inherits its original's planned register.
+    const SIMachineFunctionInfo *MFI = MF.getInfo<SIMachineFunctionInfo>();
+    if (MFI->hasVGPRMSBAffinities()) {
+      MCRegister Planned = MFI->getVGPRPlannedReg(VirtReg);
+      if (!Planned && VRM)
+        Planned = MFI->getVGPRPlannedReg(VRM->getOriginal(VirtReg));
+      if (Planned && !MRI.isReserved(Planned) && is_contained(Order, Planned))
+        Hints.insert(Planned);
+    }
     bool Ret = TargetRegisterInfo::getRegAllocationHints(VirtReg, Order, Hints,
                                                          MF, VRM);
     AppendMSBHints();

@@ -97,6 +97,11 @@ static cl::opt<unsigned> LongPct(
     cl::desc("Register assignment places values live over more than this "
              "percent of the function first"));
 
+static cl::opt<unsigned> RegRefinePasses(
+    "amdgpu-vgpr-msb-affinity-reg-refine-passes", cl::Hidden, cl::init(8),
+    cl::desc("Maximum passes moving single vregs between MSB groups on the "
+             "switch model after register assignment"));
+
 namespace {
 
 // Number of operand slots an S_SET_VGPR_MSB covers: src0, src1, src2, dst.
@@ -222,6 +227,78 @@ private:
   FootprintFn ComputeFootprint;
 };
 
+// Exact form of the switch simulation for local search: per instruction, the
+// (current, previous) occupant of every constrained operand slot, so the
+// s_set_vgpr_msb weight of an MSB-group assignment and the change from moving
+// one vreg are cheap to evaluate. An occupant reference is a vreg index (>= 0)
+// or a fixed group G encoded as -(G + 1) (a physical VGPR, or the group 0 the
+// mode resets to).
+class SwitchModel {
+public:
+  using GroupFn = function_ref<int(int)>;
+
+  void addInsn(uint64_t Freq, ArrayRef<std::pair<int, int>> Slots) {
+    unsigned Id = Insns.size();
+    Insns.push_back({Freq, SmallVector<std::pair<int, int>, 4>(Slots)});
+    for (auto [Cur, Prev] : Slots)
+      for (int Ref : {Cur, Prev}) {
+        if (Ref < 0)
+          continue;
+        SmallVector<unsigned, 4> &O = Occ[Ref];
+        if (O.empty() || O.back() != Id) {
+          O.push_back(Id);
+          Weight[Ref] += Freq;
+        }
+      }
+  }
+
+  uint64_t weightOf(unsigned V) const { return Weight.lookup(V); }
+
+  uint64_t cost(GroupFn GroupOf) const {
+    uint64_t C = 0;
+    for (const Insn &I : Insns)
+      if (switches(I, GroupOf, -1, 0))
+        C += I.Freq;
+    return C;
+  }
+
+  // Cost change if vreg V moved to group G.
+  int64_t moveDelta(unsigned V, int G, GroupFn GroupOf) const {
+    int64_t D = 0;
+    auto It = Occ.find(V);
+    if (It == Occ.end())
+      return 0;
+    for (unsigned Id : It->second) {
+      const Insn &I = Insns[Id];
+      bool Old = switches(I, GroupOf, -1, 0);
+      bool New = switches(I, GroupOf, static_cast<int>(V), G);
+      D += (static_cast<int64_t>(New) - static_cast<int64_t>(Old)) *
+           static_cast<int64_t>(I.Freq);
+    }
+    return D;
+  }
+
+private:
+  struct Insn {
+    uint64_t Freq;
+    SmallVector<std::pair<int, int>, 4> Slots;
+  };
+
+  static bool switches(const Insn &I, GroupFn GroupOf, int OverV, int OverG) {
+    auto G = [&](int Ref) {
+      return Ref >= 0 && Ref == OverV ? OverG : GroupOf(Ref);
+    };
+    for (auto [Cur, Prev] : I.Slots)
+      if (G(Cur) != G(Prev))
+        return true;
+    return false;
+  }
+
+  SmallVector<Insn, 0> Insns;
+  DenseMap<unsigned, SmallVector<unsigned, 4>> Occ;
+  DenseMap<unsigned, uint64_t> Weight;
+};
+
 class AMDGPUVGPRMSBAffinity {
 public:
   bool run(MachineFunction &MF, LiveIntervals *LIS, MachineLoopInfo *MLI);
@@ -275,6 +352,9 @@ private:
                           const DenseMap<unsigned, unsigned> &Plan,
                           DenseSet<unsigned> &Assigned,
                           SIMachineFunctionInfo &MFI);
+
+  // The switch model of the whole function, mirroring simSwitchWeight.
+  SwitchModel buildSwitchModel() const;
 
   // Per-group register cap. For power-of-two occupancy VGPRBudget is a whole
   // number of 256-groups so every cap is 256; at a fractional occupancy the
@@ -1195,6 +1275,49 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
   return Plan;
 }
 
+SwitchModel AMDGPUVGPRMSBAffinity::buildSwitchModel() const {
+  SwitchModel Model;
+  constexpr int Group0 = -1; // fixed group 0
+  for (MachineBasicBlock &MBB : *CurMF) {
+    uint64_t Freq = blockFreq(MBB);
+    int Prev[NumMSBSlots] = {Group0, Group0, Group0, Group0};
+    for (MachineInstr &MI : MBB) {
+      if (MI.isMetaInstruction())
+        continue;
+      if (MI.isTerminator() || MI.isCall() ||
+          (MI.isInlineAsm() && TII->hasVGPRUses(MI))) {
+        std::fill(std::begin(Prev), std::end(Prev), Group0);
+        continue;
+      }
+      auto Ops = AMDGPU::getVGPRLoweringOperandTables(MI.getDesc());
+      if (!Ops.first)
+        continue;
+      SmallVector<std::pair<int, int>, 4> Slots;
+      for (unsigned S = 0; S < NumMSBSlots; ++S) {
+        const MachineOperand *MO = TII->getNamedOperand(MI, Ops.first[S]);
+        if ((!MO || !MO->isReg() || !MO->getReg()) && Ops.second)
+          MO = TII->getNamedOperand(MI, Ops.second[S]);
+        if (!MO || !MO->isReg() || !MO->getReg())
+          continue;
+        Register R = MO->getReg();
+        int Cur;
+        if (isVGPRVirtReg(R))
+          Cur = static_cast<int>(R.virtRegIndex());
+        else if (R.isPhysical() && TRI->isVGPR(*MRI, R))
+          Cur = -static_cast<int>(TRI->getHWRegIndex(R) >> 8) - 1;
+        else
+          continue;
+        if (Cur != Prev[S] && (Cur >= 0 || Prev[S] >= 0))
+          Slots.emplace_back(Cur, Prev[S]);
+        Prev[S] = Cur;
+      }
+      if (!Slots.empty())
+        Model.addInsn(Freq, Slots);
+    }
+  }
+  return Model;
+}
+
 unsigned AMDGPUVGPRMSBAffinity::assignPhysRegs(
     ArrayRef<Register> AllVGPRs, const DenseMap<unsigned, unsigned> &Plan,
     DenseSet<unsigned> &Assigned, SIMachineFunctionInfo &MFI) {
@@ -1323,108 +1446,175 @@ unsigned AMDGPUVGPRMSBAffinity::assignPhysRegs(
     return FP < FQ + CQ && FQ < FP + CP;
   };
 
-  unsigned NumHinted = 0, InGroup = 0, OtherGroup = 0, Failed = 0,
-           CopyReuse = 0;
+  // Can vreg R take physreg P (in MSB group Group, or any if Group < 0)?
+  auto Usable = [&](Register R, MCPhysReg P, int Group) {
+    const TargetRegisterClass *RC = MRI->getRegClass(R);
+    if (MRI->isReserved(P) || !RC->contains(P))
+      return false;
+    unsigned First, Count;
+    ColsOf(P, First, Count);
+    // Keep a tuple inside one MSB group.
+    if ((First >> 8) != ((First + Count - 1) >> 8))
+      return false;
+    if (Group >= 0 && static_cast<int>(First >> 8) != Group)
+      return false;
+    for (Register A : Anti.lookup(R.virtRegIndex())) {
+      auto It = Chosen.find(A.virtRegIndex());
+      if (It != Chosen.end() && Overlaps(It->second, P))
+        return false;
+    }
+    return IsFree(P, RangesOf[R.virtRegIndex()]);
+  };
+  // First fit, trying naturally aligned positions (start a multiple of the
+  // width) first so narrow values do not fragment the slots wide tuples need.
+  // A COPY partner's register comes first so the copy can be removed.
+  auto FirstFit = [&](Register R, int Group) -> MCPhysReg {
+    for (Register Q : Partners.lookup(R.virtRegIndex())) {
+      auto It = Chosen.find(Q.virtRegIndex());
+      if (It != Chosen.end() && Usable(R, It->second, Group))
+        return It->second;
+    }
+    unsigned Width = std::max(1u, dwords(R));
+    for (unsigned Pass = 0; Pass < 2; ++Pass)
+      for (MCPhysReg P : *MRI->getRegClass(R)) {
+        bool Aligned = TRI->getHWRegIndex(P) % Width == 0;
+        if (Aligned == (Pass == 0) && Usable(R, P, Group))
+          return P;
+      }
+    return 0;
+  };
+  auto Mark = [&](Register R, MCPhysReg P, bool Set) {
+    unsigned First, Count;
+    ColsOf(P, First, Count);
+    for (unsigned C = First; C < First + Count; ++C)
+      for (auto [A, B] : RangesOf[R.virtRegIndex()]) {
+        if (Set)
+          Busy[C].set(A, B);
+        else
+          Busy[C].reset(A, B);
+      }
+  };
+
+  unsigned InGroup = 0, OtherGroup = 0, Failed = 0;
+  SmallVector<Register, 0> Placed;
   for (Register R : Regs) {
     if (Assigned.count(R.virtRegIndex()))
       continue;
-    auto [HintType, HintReg] = MRI->getRegAllocationHint(R);
-    if (HintType != 0)
+    if (MRI->getRegAllocationHint(R).first != 0)
       continue; // Leave target-specific (sched pin, 16-bit pair) hints alone.
-    const RangeVec &RV = RangesOf[R.virtRegIndex()];
-    const TargetRegisterClass *RC = MRI->getRegClass(R);
     auto PlanIt = Plan.find(R.virtRegIndex());
     int Want = PlanIt == Plan.end() ? -1 : static_cast<int>(PlanIt->second);
-
-    auto Usable = [&](MCPhysReg P, int Group) {
-      if (MRI->isReserved(P) || !RC->contains(P))
-        return false;
-      unsigned First, Count;
-      ColsOf(P, First, Count);
-      // Keep a tuple inside one MSB group.
-      if ((First >> 8) != ((First + Count - 1) >> 8))
-        return false;
-      if (Group >= 0 && static_cast<int>(First >> 8) != Group)
-        return false;
-      for (Register A : Anti.lookup(R.virtRegIndex())) {
-        auto It = Chosen.find(A.virtRegIndex());
-        if (It != Chosen.end() && Overlaps(It->second, P))
-          return false;
-      }
-      return IsFree(P, RV);
-    };
-
-    MCPhysReg Pick = 0;
-    bool Reused = false;
-    for (Register Q : Partners.lookup(R.virtRegIndex())) {
-      auto It = Chosen.find(Q.virtRegIndex());
-      if (It != Chosen.end() && Usable(It->second, Want)) {
-        Pick = It->second;
-        Reused = true;
-        break;
-      }
-    }
-    // First fit, trying naturally aligned positions (start a multiple of the
-    // width) first so narrow values do not fragment the slots wide tuples
-    // need.
-    unsigned Width = std::max(1u, dwords(R));
-    auto FirstFit = [&](int Group) -> MCPhysReg {
-      for (unsigned Pass = 0; Pass < 2; ++Pass)
-        for (MCPhysReg P : *RC) {
-          bool Aligned = TRI->getHWRegIndex(P) % Width == 0;
-          if (Aligned == (Pass == 0) && Usable(P, Group))
-            return P;
-        }
-      return 0;
-    };
-    if (!Pick && Want >= 0)
-      Pick = FirstFit(Want);
+    MCPhysReg Pick = Want >= 0 ? FirstFit(R, Want) : 0;
     bool Fallback = false;
     if (!Pick) {
-      Pick = FirstFit(-1);
+      Pick = FirstFit(R, -1);
       Fallback = Pick && Want >= 0;
     }
     if (!Pick) {
       ++Failed;
       LLVM_DEBUG({
+        const RangeVec &RV = RangesOf[R.virtRegIndex()];
         unsigned A = RV.front().first, B = RV.back().second;
         unsigned FreeAtStart = 0;
         for (unsigned C = 0; C < NumCols; ++C)
           FreeAtStart += !Busy[C].test(A);
         dbgs() << "    failed " << printReg(R, TRI) << " "
-               << TRI->getRegClassName(RC) << " want=" << Want
+               << TRI->getRegClassName(MRI->getRegClass(R)) << " want=" << Want
                << " points=[" << A << "," << B << ") segs=" << RV.size()
                << " freeColsAtStart=" << FreeAtStart << "\n";
       });
       continue;
     }
-    unsigned First, Count;
-    ColsOf(Pick, First, Count);
-    for (unsigned C = First; C < First + Count; ++C)
-      for (auto [A, B] : RV)
-        Busy[C].set(A, B);
+    Mark(R, Pick, true);
     Chosen[R.virtRegIndex()] = Pick;
-    CopyReuse += Reused;
+    Placed.push_back(R);
     if (Fallback)
       ++OtherGroup;
     else if (Want >= 0)
       ++InGroup;
+  }
 
-    SmallVector<Register, 4> OldHints;
-    if (const auto *H = MRI->getRegAllocationHints(R))
-      OldHints.assign(H->second.begin(), H->second.end());
-    MRI->setRegAllocationHint(R, 0, Pick);
-    for (Register O : OldHints)
-      if (O != Pick)
-        MRI->addRegAllocationHint(R, O);
-    MFI.setVGPRMSBAffinity(R, First >> 8);
+  // Refine on the switch model: move single vregs to a free register in the
+  // MSB group that lowers the simulated s_set_vgpr_msb weight most.
+  SwitchModel Model = buildSwitchModel();
+  auto GroupOf = [&](int Ref) -> int {
+    if (Ref < 0)
+      return -Ref - 1;
+    auto It = Chosen.find(static_cast<unsigned>(Ref));
+    return It == Chosen.end() ? 0 : TRI->getHWRegIndex(It->second) >> 8;
+  };
+  uint64_t Before = Model.cost(GroupOf);
+  unsigned Passes = 0, Moves = 0;
+  if (RegRefinePasses) {
+    SmallVector<Register, 0> Order(Placed.begin(), Placed.end());
+    llvm::stable_sort(Order, [&](Register A, Register B) {
+      return Model.weightOf(A.virtRegIndex()) >
+             Model.weightOf(B.virtRegIndex());
+    });
+    for (; Passes < RegRefinePasses; ++Passes) {
+      unsigned Moved = 0;
+      for (Register R : Order) {
+        unsigned VI = R.virtRegIndex();
+        if (!Model.weightOf(VI))
+          continue;
+        MCPhysReg Cur = Chosen[VI];
+        int CurGroup = TRI->getHWRegIndex(Cur) >> 8;
+        // Delta of every candidate group.
+        SmallVector<std::pair<int64_t, int>, 4> Cands;
+        for (int G = 0; G < static_cast<int>(NumMSBGroups); ++G) {
+          if (G == CurGroup)
+            continue;
+          int64_t D = Model.moveDelta(VI, G, GroupOf);
+          if (D < 0)
+            Cands.emplace_back(D, G);
+        }
+        if (Cands.empty())
+          continue;
+        llvm::sort(Cands);
+        Mark(R, Cur, false);
+        Chosen.erase(VI);
+        MCPhysReg Pick = 0;
+        for (auto [D, G] : Cands)
+          if ((Pick = FirstFit(R, G)))
+            break;
+        if (!Pick)
+          Pick = Cur;
+        else
+          ++Moved;
+        Mark(R, Pick, true);
+        Chosen[VI] = Pick;
+      }
+      Moves += Moved;
+      if (!Moved)
+        break;
+    }
+  }
+  uint64_t After = Model.cost(GroupOf);
+
+  unsigned NumHinted = 0, CopyReuse = 0;
+  for (Register R : Placed) {
+    MCPhysReg Pick = Chosen[R.virtRegIndex()];
+    for (Register Q : Partners.lookup(R.virtRegIndex())) {
+      auto It = Chosen.find(Q.virtRegIndex());
+      if (It != Chosen.end() && It->second == Pick) {
+        ++CopyReuse;
+        break;
+      }
+    }
+    MFI.setVGPRPlannedReg(R, Pick);
+    MFI.setVGPRMSBAffinity(R, TRI->getHWRegIndex(Pick) >> 8);
+    LLVM_DEBUG(dbgs() << "    pick " << printReg(R, TRI) << " -> "
+                      << printReg(Pick, TRI) << " " << LIS->getInterval(R)
+                      << "\n");
     Assigned.insert(R.virtRegIndex());
     ++NumHinted;
   }
   LLVM_DEBUG(dbgs() << "  assign regs: points=" << NumPoints << " hinted="
                     << NumHinted << " inPlannedGroup=" << InGroup
                     << " otherGroup=" << OtherGroup << " failed=" << Failed
-                    << " copyReuse=" << CopyReuse << "\n");
+                    << " copyReuse=" << CopyReuse << "\n  reg refine: passes="
+                    << Passes << " moves=" << Moves << " model loop cost "
+                    << Before << " -> " << After << "\n");
   return NumHinted;
 }
 
