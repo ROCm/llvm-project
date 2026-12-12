@@ -260,32 +260,59 @@ define amdgpu_kernel void @shl_v_imm_v2i64(ptr addrspace(1) %out, ptr addrspace(
 }
 
 define amdgpu_kernel void @v_shl_v4i64(ptr addrspace(1) %out, ptr addrspace(1) %in) #0 {
-; GCN-LABEL: v_shl_v4i64:
-; GCN:       ; %bb.0:
-; GCN-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_WAVE_MODE, 25, 1), 1 ; msbs: dst=0 src0=0 src1=0 src2=0
-; GCN-NEXT:    s_mov_b64 s[64:65], 0
-; GCN-NEXT:    v_nop
-; GCN-NEXT:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
-; GCN-NEXT:    s_load_b128 s[0:3], s[4:5], 0x24 nv
-; GCN-NEXT:    v_and_b32_e32 v0, 0x3ff, v0
-; GCN-NEXT:    s_delay_alu instid0(VALU_DEP_1)
-; GCN-NEXT:    v_lshlrev_b32_e32 v16, 5, v0
-; GCN-NEXT:    s_wait_kmcnt 0x0
-; GCN-NEXT:    s_clause 0x3
-; GCN-NEXT:    global_load_b128 v[0:3], v16, s[2:3] offset:48
-; GCN-NEXT:    global_load_b128 v[4:7], v16, s[2:3] offset:32
-; GCN-NEXT:    global_load_b128 v[8:11], v16, s[2:3]
-; GCN-NEXT:    global_load_b128 v[12:15], v16, s[2:3] offset:16
-; GCN-NEXT:    s_wait_loadcnt 0x1
-; GCN-NEXT:    v_lshlrev_b64_e32 v[6:7], v6, v[10:11]
-; GCN-NEXT:    s_wait_loadcnt 0x0
-; GCN-NEXT:    v_lshlrev_b64_e32 v[2:3], v2, v[14:15]
-; GCN-NEXT:    v_lshlrev_b64_e32 v[0:1], v0, v[12:13]
-; GCN-NEXT:    v_lshlrev_b64_e32 v[4:5], v4, v[8:9]
-; GCN-NEXT:    s_clause 0x1
-; GCN-NEXT:    global_store_b128 v16, v[0:3], s[0:1] offset:16
-; GCN-NEXT:    global_store_b128 v16, v[4:7], s[0:1]
-; GCN-NEXT:    s_endpgm
+; GFX1250-LABEL: v_shl_v4i64:
+; GFX1250:       ; %bb.0:
+; GFX1250-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_WAVE_MODE, 25, 1), 1 ; msbs: dst=0 src0=0 src1=0 src2=0
+; GFX1250-NEXT:    s_mov_b64 s[64:65], 0
+; GFX1250-NEXT:    v_nop
+; GFX1250-NEXT:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
+; GFX1250-NEXT:    s_load_b128 s[0:3], s[4:5], 0x24 nv
+; GFX1250-NEXT:    v_and_b32_e32 v0, 0x3ff, v0
+; GFX1250-NEXT:    s_delay_alu instid0(VALU_DEP_1)
+; GFX1250-NEXT:    v_lshlrev_b32_e32 v16, 5, v0
+; GFX1250-NEXT:    s_wait_kmcnt 0x0
+; GFX1250-NEXT:    s_clause 0x3
+; GFX1250-NEXT:    global_load_b128 v[4:7], v16, s[2:3] offset:32
+; GFX1250-NEXT:    global_load_b128 v[8:11], v16, s[2:3]
+; GFX1250-NEXT:    global_load_b128 v[0:3], v16, s[2:3] offset:48
+; GFX1250-NEXT:    global_load_b128 v[12:15], v16, s[2:3] offset:16
+; GFX1250-NEXT:    s_wait_loadcnt 0x2
+; GFX1250-NEXT:    v_lshlrev_b64_e32 v[6:7], v6, v[10:11]
+; GFX1250-NEXT:    s_wait_loadcnt 0x0
+; GFX1250-NEXT:    v_lshlrev_b64_e32 v[2:3], v2, v[14:15]
+; GFX1250-NEXT:    v_lshlrev_b64_e32 v[0:1], v0, v[12:13]
+; GFX1250-NEXT:    v_lshlrev_b64_e32 v[4:5], v4, v[8:9]
+; GFX1250-NEXT:    s_clause 0x1
+; GFX1250-NEXT:    global_store_b128 v16, v[0:3], s[0:1] offset:16
+; GFX1250-NEXT:    global_store_b128 v16, v[4:7], s[0:1]
+; GFX1250-NEXT:    s_endpgm
+;
+; GFX1251-LABEL: v_shl_v4i64:
+; GFX1251:       ; %bb.0:
+; GFX1251-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_WAVE_MODE, 25, 1), 1 ; msbs: dst=0 src0=0 src1=0 src2=0
+; GFX1251-NEXT:    s_mov_b64 s[64:65], 0
+; GFX1251-NEXT:    v_nop
+; GFX1251-NEXT:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
+; GFX1251-NEXT:    s_load_b128 s[0:3], s[4:5], 0x24 nv
+; GFX1251-NEXT:    v_and_b32_e32 v0, 0x3ff, v0
+; GFX1251-NEXT:    s_delay_alu instid0(VALU_DEP_1)
+; GFX1251-NEXT:    v_lshlrev_b32_e32 v16, 5, v0
+; GFX1251-NEXT:    s_wait_kmcnt 0x0
+; GFX1251-NEXT:    s_clause 0x3
+; GFX1251-NEXT:    global_load_b128 v[4:7], v16, s[2:3] offset:32
+; GFX1251-NEXT:    global_load_b128 v[8:11], v16, s[2:3]
+; GFX1251-NEXT:    global_load_b128 v[0:3], v16, s[2:3] offset:48
+; GFX1251-NEXT:    global_load_b128 v[12:15], v16, s[2:3] offset:16
+; GFX1251-NEXT:    s_wait_loadcnt 0x2
+; GFX1251-NEXT:    v_lshlrev_b64_e32 v[6:7], v6, v[10:11]
+; GFX1251-NEXT:    v_lshlrev_b64_e32 v[4:5], v4, v[8:9]
+; GFX1251-NEXT:    s_wait_loadcnt 0x0
+; GFX1251-NEXT:    v_lshlrev_b64_e32 v[2:3], v2, v[14:15]
+; GFX1251-NEXT:    v_lshlrev_b64_e32 v[0:1], v0, v[12:13]
+; GFX1251-NEXT:    s_clause 0x1
+; GFX1251-NEXT:    global_store_b128 v16, v[0:3], s[0:1] offset:16
+; GFX1251-NEXT:    global_store_b128 v16, v[4:7], s[0:1]
+; GFX1251-NEXT:    s_endpgm
   %tid = call i32 @llvm.amdgcn.workitem.id.x()
   %tid.ext = sext i32 %tid to i64
   %in.gep = getelementptr inbounds <4 x i64>, ptr addrspace(1) %in, i64 %tid.ext
@@ -346,24 +373,25 @@ define amdgpu_kernel void @v_shl_v8i64(ptr addrspace(1) %out, ptr addrspace(1) %
 ; GFX1250-NEXT:    v_lshlrev_b32_e32 v32, 6, v0
 ; GFX1250-NEXT:    s_wait_kmcnt 0x0
 ; GFX1250-NEXT:    s_clause 0x7
-; GFX1250-NEXT:    global_load_b128 v[0:3], v32, s[2:3]
 ; GFX1250-NEXT:    global_load_b128 v[4:7], v32, s[2:3] offset:16
-; GFX1250-NEXT:    global_load_b128 v[8:11], v32, s[2:3] offset:64
 ; GFX1250-NEXT:    global_load_b128 v[12:15], v32, s[2:3] offset:80
-; GFX1250-NEXT:    global_load_b128 v[16:19], v32, s[2:3] offset:32
+; GFX1250-NEXT:    global_load_b128 v[0:3], v32, s[2:3]
+; GFX1250-NEXT:    global_load_b128 v[8:11], v32, s[2:3] offset:64
 ; GFX1250-NEXT:    global_load_b128 v[20:23], v32, s[2:3] offset:48
 ; GFX1250-NEXT:    global_load_b128 v[24:27], v32, s[2:3] offset:112
+; GFX1250-NEXT:    global_load_b128 v[16:19], v32, s[2:3] offset:32
 ; GFX1250-NEXT:    global_load_b128 v[28:31], v32, s[2:3] offset:96
-; GFX1250-NEXT:    s_wait_loadcnt 0x5
+; GFX1250-NEXT:    s_wait_loadcnt 0x6
+; GFX1250-NEXT:    v_lshlrev_b64_e32 v[6:7], v14, v[6:7]
+; GFX1250-NEXT:    s_wait_loadcnt 0x4
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[2:3], v10, v[2:3]
-; GFX1250-NEXT:    v_lshlrev_b64_e32 v[0:1], v8, v[0:1]
-; GFX1250-NEXT:    s_wait_loadcnt 0x1
+; GFX1250-NEXT:    s_wait_loadcnt 0x2
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[22:23], v26, v[22:23]
 ; GFX1250-NEXT:    s_wait_loadcnt 0x0
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[18:19], v30, v[18:19]
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[16:17], v28, v[16:17]
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[20:21], v24, v[20:21]
-; GFX1250-NEXT:    v_lshlrev_b64_e32 v[6:7], v14, v[6:7]
+; GFX1250-NEXT:    v_lshlrev_b64_e32 v[0:1], v8, v[0:1]
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[4:5], v12, v[4:5]
 ; GFX1250-NEXT:    s_clause 0x3
 ; GFX1250-NEXT:    global_store_b128 v32, v[16:19], s[0:1] offset:32
@@ -384,26 +412,26 @@ define amdgpu_kernel void @v_shl_v8i64(ptr addrspace(1) %out, ptr addrspace(1) %
 ; GFX1251-NEXT:    v_lshlrev_b32_e32 v32, 6, v0
 ; GFX1251-NEXT:    s_wait_kmcnt 0x0
 ; GFX1251-NEXT:    s_clause 0x7
-; GFX1251-NEXT:    global_load_b128 v[0:3], v32, s[2:3]
 ; GFX1251-NEXT:    global_load_b128 v[4:7], v32, s[2:3] offset:16
-; GFX1251-NEXT:    global_load_b128 v[8:11], v32, s[2:3] offset:64
 ; GFX1251-NEXT:    global_load_b128 v[12:15], v32, s[2:3] offset:80
-; GFX1251-NEXT:    global_load_b128 v[16:19], v32, s[2:3] offset:32
+; GFX1251-NEXT:    global_load_b128 v[0:3], v32, s[2:3]
+; GFX1251-NEXT:    global_load_b128 v[8:11], v32, s[2:3] offset:64
 ; GFX1251-NEXT:    global_load_b128 v[20:23], v32, s[2:3] offset:48
 ; GFX1251-NEXT:    global_load_b128 v[24:27], v32, s[2:3] offset:112
+; GFX1251-NEXT:    global_load_b128 v[16:19], v32, s[2:3] offset:32
 ; GFX1251-NEXT:    global_load_b128 v[28:31], v32, s[2:3] offset:96
-; GFX1251-NEXT:    s_wait_loadcnt 0x5
-; GFX1251-NEXT:    v_lshlrev_b64_e32 v[2:3], v10, v[2:3]
-; GFX1251-NEXT:    v_lshlrev_b64_e32 v[0:1], v8, v[0:1]
-; GFX1251-NEXT:    s_wait_loadcnt 0x4
+; GFX1251-NEXT:    s_wait_loadcnt 0x6
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[6:7], v14, v[6:7]
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[4:5], v12, v[4:5]
-; GFX1251-NEXT:    s_wait_loadcnt 0x1
+; GFX1251-NEXT:    s_wait_loadcnt 0x4
+; GFX1251-NEXT:    v_lshlrev_b64_e32 v[2:3], v10, v[2:3]
+; GFX1251-NEXT:    v_lshlrev_b64_e32 v[0:1], v8, v[0:1]
+; GFX1251-NEXT:    s_wait_loadcnt 0x2
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[22:23], v26, v[22:23]
+; GFX1251-NEXT:    v_lshlrev_b64_e32 v[20:21], v24, v[20:21]
 ; GFX1251-NEXT:    s_wait_loadcnt 0x0
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[18:19], v30, v[18:19]
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[16:17], v28, v[16:17]
-; GFX1251-NEXT:    v_lshlrev_b64_e32 v[20:21], v24, v[20:21]
 ; GFX1251-NEXT:    s_clause 0x3
 ; GFX1251-NEXT:    global_store_b128 v32, v[16:19], s[0:1] offset:32
 ; GFX1251-NEXT:    global_store_b128 v32, v[20:23], s[0:1] offset:48
@@ -441,13 +469,13 @@ define amdgpu_kernel void @v_shl_v16i64(ptr addrspace(1) %out, ptr addrspace(1) 
 ; GFX1250-NEXT:    global_load_b128 v[12:15], v52, s[2:3] offset:128
 ; GFX1250-NEXT:    global_load_b128 v[16:19], v52, s[2:3] offset:64
 ; GFX1250-NEXT:    global_load_b128 v[20:23], v52, s[2:3] offset:192
-; GFX1250-NEXT:    global_load_b128 v[24:27], v52, s[2:3] offset:96
 ; GFX1250-NEXT:    global_load_b128 v[28:31], v52, s[2:3] offset:112
-; GFX1250-NEXT:    global_load_b128 v[32:35], v52, s[2:3] offset:80
-; GFX1250-NEXT:    global_load_b128 v[36:39], v52, s[2:3] offset:32
-; GFX1250-NEXT:    global_load_b128 v[40:43], v52, s[2:3] offset:48
-; GFX1250-NEXT:    global_load_b128 v[44:47], v52, s[2:3] offset:224
 ; GFX1250-NEXT:    global_load_b128 v[48:51], v52, s[2:3] offset:240
+; GFX1250-NEXT:    global_load_b128 v[40:43], v52, s[2:3] offset:48
+; GFX1250-NEXT:    global_load_b128 v[24:27], v52, s[2:3] offset:96
+; GFX1250-NEXT:    global_load_b128 v[44:47], v52, s[2:3] offset:224
+; GFX1250-NEXT:    global_load_b128 v[36:39], v52, s[2:3] offset:32
+; GFX1250-NEXT:    global_load_b128 v[32:35], v52, s[2:3] offset:80
 ; GFX1250-NEXT:    s_wait_loadcnt 0xb
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[2:3], v2, v[6:7]
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[0:1], v0, v[4:5]
@@ -460,10 +488,9 @@ define amdgpu_kernel void @v_shl_v16i64(ptr addrspace(1) %out, ptr addrspace(1) 
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[18:19], v22, v[18:19]
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[16:17], v20, v[16:17]
 ; GFX1250-NEXT:    global_load_b128 v[20:23], v52, s[2:3] offset:160
-; GFX1250-NEXT:    s_wait_loadcnt 0x4
+; GFX1250-NEXT:    s_wait_loadcnt 0x5
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[26:27], v46, v[26:27]
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[24:25], v44, v[24:25]
-; GFX1250-NEXT:    s_wait_loadcnt 0x3
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[30:31], v50, v[30:31]
 ; GFX1250-NEXT:    v_lshlrev_b64_e32 v[28:29], v48, v[28:29]
 ; GFX1250-NEXT:    s_wait_loadcnt 0x2
@@ -504,18 +531,18 @@ define amdgpu_kernel void @v_shl_v16i64(ptr addrspace(1) %out, ptr addrspace(1) 
 ; GFX1251-NEXT:    global_load_b128 v[12:15], v52, s[2:3] offset:128
 ; GFX1251-NEXT:    global_load_b128 v[16:19], v52, s[2:3] offset:176
 ; GFX1251-NEXT:    global_load_b128 v[20:23], v52, s[2:3] offset:48
+; GFX1251-NEXT:    global_load_b128 v[36:39], v52, s[2:3] offset:112
 ; GFX1251-NEXT:    global_load_b128 v[24:27], v52, s[2:3] offset:32
 ; GFX1251-NEXT:    global_load_b128 v[28:31], v52, s[2:3] offset:160
 ; GFX1251-NEXT:    global_load_b128 v[32:35], v52, s[2:3] offset:96
-; GFX1251-NEXT:    global_load_b128 v[36:39], v52, s[2:3] offset:112
-; GFX1251-NEXT:    global_load_b128 v[40:43], v52, s[2:3] offset:64
 ; GFX1251-NEXT:    global_load_b128 v[44:47], v52, s[2:3] offset:80
+; GFX1251-NEXT:    global_load_b128 v[40:43], v52, s[2:3] offset:64
 ; GFX1251-NEXT:    s_wait_loadcnt 0xa
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[2:3], v2, v[6:7]
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[0:1], v0, v[4:5]
 ; GFX1251-NEXT:    s_clause 0x1
-; GFX1251-NEXT:    global_load_b128 v[4:7], v52, s[2:3] offset:224
 ; GFX1251-NEXT:    global_load_b128 v[48:51], v52, s[2:3] offset:240
+; GFX1251-NEXT:    global_load_b128 v[4:7], v52, s[2:3] offset:224
 ; GFX1251-NEXT:    s_wait_loadcnt 0xa
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[10:11], v14, v[10:11]
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[8:9], v12, v[8:9]
@@ -525,14 +552,14 @@ define amdgpu_kernel void @v_shl_v16i64(ptr addrspace(1) %out, ptr addrspace(1) 
 ; GFX1251-NEXT:    s_clause 0x1
 ; GFX1251-NEXT:    global_load_b128 v[16:19], v52, s[2:3] offset:208
 ; GFX1251-NEXT:    global_load_b128 v[20:23], v52, s[2:3] offset:192
-; GFX1251-NEXT:    s_wait_loadcnt 0x8
+; GFX1251-NEXT:    s_wait_loadcnt 0x7
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[26:27], v30, v[26:27]
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[24:25], v28, v[24:25]
 ; GFX1251-NEXT:    s_wait_loadcnt 0x3
+; GFX1251-NEXT:    v_lshlrev_b64_e32 v[38:39], v50, v[38:39]
+; GFX1251-NEXT:    s_wait_loadcnt 0x2
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[6:7], v6, v[34:35]
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[4:5], v4, v[32:33]
-; GFX1251-NEXT:    s_wait_loadcnt 0x2
-; GFX1251-NEXT:    v_lshlrev_b64_e32 v[38:39], v50, v[38:39]
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[36:37], v48, v[36:37]
 ; GFX1251-NEXT:    s_wait_loadcnt 0x1
 ; GFX1251-NEXT:    v_lshlrev_b64_e32 v[18:19], v18, v[46:47]

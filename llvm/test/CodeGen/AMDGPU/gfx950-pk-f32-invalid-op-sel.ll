@@ -1151,10 +1151,10 @@ define amdgpu_kernel void @fma_swap_src1_vgpr(ptr addrspace(1) %out, ptr addrspa
 ; GFX950-NEXT:    v_add_co_u32_e32 v2, vcc, 0x10000, v2
 ; GFX950-NEXT:    s_nop 1
 ; GFX950-NEXT:    v_addc_co_u32_e32 v3, vcc, 0, v3, vcc
-; GFX950-NEXT:    global_load_dwordx2 v[6:7], v0, s[2:3]
 ; GFX950-NEXT:    global_load_dwordx2 v[8:9], v[4:5], off
+; GFX950-NEXT:    global_load_dwordx2 v[6:7], v0, s[2:3]
 ; GFX950-NEXT:    global_load_dwordx2 v[10:11], v[2:3], off
-; GFX950-NEXT:    s_waitcnt vmcnt(1)
+; GFX950-NEXT:    s_waitcnt vmcnt(2)
 ; GFX950-NEXT:    v_pk_mov_b32 v[2:3], v[8:9], v[8:9] op_sel:[1,0]
 ; GFX950-NEXT:    s_waitcnt vmcnt(0)
 ; GFX950-NEXT:    v_pk_fma_f32 v[2:3], v[6:7], v[2:3], v[10:11]
