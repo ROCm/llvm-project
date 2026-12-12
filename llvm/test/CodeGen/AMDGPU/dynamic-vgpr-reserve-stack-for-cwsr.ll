@@ -137,6 +137,21 @@ define amdgpu_cs void @with_calls_no_inline_const() #0 {
   ret void
 }
 
+; Chain callees have to be defined in this file, otherwise we hit an unrelated
+; crash while emitting PAL metadata for a call to a declared-only function.
+define amdgpu_cs_chain void @chain_callee(i32 inreg) #0 {
+; CHECK-LABEL: chain_callee:
+; CHECK:       ; %bb.0:
+; CHECK-NEXT:    s_wait_loadcnt_dscnt 0x0
+; CHECK-NEXT:    s_wait_expcnt 0x0
+; CHECK-NEXT:    s_wait_samplecnt 0x0
+; CHECK-NEXT:    s_wait_bvhcnt 0x0
+; CHECK-NEXT:    s_wait_kmcnt 0x0
+; CHECK-NEXT:    s_alloc_vgpr 0
+; CHECK-NEXT:    s_endpgm
+  ret void
+}
+
 define amdgpu_cs void @with_chain_call() #0 {
 ; CHECK-TRUE16-LABEL: with_chain_call:
 ; CHECK-TRUE16:       ; %bb.0:
@@ -276,6 +291,19 @@ define amdgpu_cs void @with_chain_call_no_local() #0 {
 ; CHECK-NEXT:    s_setpc_b64 s[2:3]
   call void(ptr, i32, i32, i32, i32, ...) @llvm.amdgcn.cs.chain(ptr @chain_callee, i32 -1, i32 inreg 0, i32 0, i32 0)
   unreachable
+}
+
+define amdgpu_cs_chain_preserve void @retry_vgpr_alloc(i32 inreg) #0 {
+; CHECK-LABEL: retry_vgpr_alloc:
+; CHECK:       ; %bb.0:
+; CHECK-NEXT:    s_wait_loadcnt_dscnt 0x0
+; CHECK-NEXT:    s_wait_expcnt 0x0
+; CHECK-NEXT:    s_wait_samplecnt 0x0
+; CHECK-NEXT:    s_wait_bvhcnt 0x0
+; CHECK-NEXT:    s_wait_kmcnt 0x0
+; CHECK-NEXT:    s_alloc_vgpr 0
+; CHECK-NEXT:    s_endpgm
+  ret void
 }
 
 ; Same, for the dynamic VGPR variant of the chain pseudo.
@@ -552,34 +580,6 @@ define void @default() #0 {
 ; CHECK-NEXT:    s_wait_bvhcnt 0x0
 ; CHECK-NEXT:    s_wait_kmcnt 0x0
 ; CHECK-NEXT:    s_setpc_b64 s[30:31]
-  ret void
-}
-
-; Chain callees have to be defined in this file, otherwise we hit an unrelated
-; crash while emitting PAL metadata for a call to a declared-only function.
-define amdgpu_cs_chain void @chain_callee(i32 inreg) #0 {
-; CHECK-LABEL: chain_callee:
-; CHECK:       ; %bb.0:
-; CHECK-NEXT:    s_wait_loadcnt_dscnt 0x0
-; CHECK-NEXT:    s_wait_expcnt 0x0
-; CHECK-NEXT:    s_wait_samplecnt 0x0
-; CHECK-NEXT:    s_wait_bvhcnt 0x0
-; CHECK-NEXT:    s_wait_kmcnt 0x0
-; CHECK-NEXT:    s_alloc_vgpr 0
-; CHECK-NEXT:    s_endpgm
-  ret void
-}
-
-define amdgpu_cs_chain_preserve void @retry_vgpr_alloc(i32 inreg) #0 {
-; CHECK-LABEL: retry_vgpr_alloc:
-; CHECK:       ; %bb.0:
-; CHECK-NEXT:    s_wait_loadcnt_dscnt 0x0
-; CHECK-NEXT:    s_wait_expcnt 0x0
-; CHECK-NEXT:    s_wait_samplecnt 0x0
-; CHECK-NEXT:    s_wait_bvhcnt 0x0
-; CHECK-NEXT:    s_wait_kmcnt 0x0
-; CHECK-NEXT:    s_alloc_vgpr 0
-; CHECK-NEXT:    s_endpgm
   ret void
 }
 
