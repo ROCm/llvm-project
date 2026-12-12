@@ -2,7 +2,7 @@
 // This test verifies correctness of a cross-team reduction for reduced
 // precision types.
 //
-// RUN: %libomptarget-compile-generic -fopenmp-target-fast -lmlir_float16_utils
+// RUN: %libomptarget-compile-generic -fopenmp-target-fast
 // RUN: %libomptarget-run-generic 2>&1 | %fcheck-generic
 
 // UNSUPPORTED: nvptx64-nvidia-cuda
