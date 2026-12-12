@@ -88,13 +88,6 @@ static cl::list<unsigned> LevelCaps(
     cl::list_init<unsigned>({16, 64, 160}));
 
 
-static cl::opt<bool> AssignRegs(
-    "amdgpu-vgpr-msb-affinity-assign-regs", cl::Hidden, cl::init(true),
-    cl::desc("With the profile plan, pick a conflict-free physical register "
-             "in the planned MSB group for every VGPR vreg and hint it, so "
-             "the allocator realizes the plan instead of fragmenting the "
-             "groups"));
-
 static cl::opt<unsigned> LongPct(
     "amdgpu-vgpr-msb-affinity-long-pct", cl::Hidden, cl::init(25),
     cl::desc("Register assignment places values live over more than this "
@@ -258,6 +251,48 @@ private:
   SmallVector<int, 0> Footprint; // cached per-root footprint, -1 = stale.
   SmallVector<SmallVector<Register, 4>, 0> Nodes;
   FootprintFn ComputeFootprint;
+};
+
+// Range-add / range-max over program points (lazy segment tree): one MSB
+// group's planned load.
+class LoadProfile {
+public:
+  explicit LoadProfile(unsigned N) : N(N), Max(4 * N, 0), Add(4 * N, 0) {}
+
+  // Add \p V to every point in [A, B).
+  void add(unsigned A, unsigned B, int V) { add(1, 0, N, A, B, V); }
+  // Maximum over [A, B).
+  int max(unsigned A, unsigned B) const { return max(1, 0, N, A, B); }
+  int max() const { return Max[1]; }
+
+private:
+  void add(unsigned Node, unsigned L, unsigned R, unsigned A, unsigned B,
+           int V) {
+    if (B <= L || R <= A)
+      return;
+    if (A <= L && R <= B) {
+      Max[Node] += V;
+      Add[Node] += V;
+      return;
+    }
+    unsigned M = (L + R) / 2;
+    add(2 * Node, L, M, A, B, V);
+    add(2 * Node + 1, M, R, A, B, V);
+    Max[Node] = std::max(Max[2 * Node], Max[2 * Node + 1]) + Add[Node];
+  }
+  int max(unsigned Node, unsigned L, unsigned R, unsigned A,
+          unsigned B) const {
+    if (B <= L || R <= A)
+      return std::numeric_limits<int>::min();
+    if (A <= L && R <= B)
+      return Max[Node];
+    unsigned M = (L + R) / 2;
+    return std::max(max(2 * Node, L, M, A, B), max(2 * Node + 1, M, R, A, B)) +
+           Add[Node];
+  }
+
+  unsigned N;
+  SmallVector<int, 0> Max, Add;
 };
 
 // Exact form of the switch simulation for local search: per instruction, the
@@ -436,8 +471,7 @@ private:
   // units while that gains weight. Units that fit nowhere stay unplanned.
   // Returns vreg index -> MSB group.
   DenseMap<unsigned, unsigned>
-  planByProfile(const ClusterForest &Forest, ArrayRef<unsigned> Roots,
-                const AffinityGraph &Graph, ArrayRef<Register> AllVGPRs,
+  planByProfile(const AffinityGraph &Graph, ArrayRef<Register> AllVGPRs,
                 unsigned EffMSBGroups, unsigned VGPRBudget,
                 MutableArrayRef<unsigned> MSBLoad);
 
@@ -447,11 +481,21 @@ private:
   // physical VGPRs, tuple alignment (via the class) and the VA_VDST anti-hints.
   // Records the chosen register as the allocation hint and its group as the
   // MSB affinity. Returns the number of vregs hinted.
+  // The hints are recorded only if \p ShouldCommit accepts the final
+  // assignment (given as vreg -> MSB group).
   unsigned assignPhysRegs(ArrayRef<Register> AllVGPRs,
                           const DenseMap<unsigned, unsigned> &Plan,
                           DenseSet<unsigned> &Assigned,
-                          SIMachineFunctionInfo &MFI, bool Commit,
-                          uint64_t &Cost);
+                          SIMachineFunctionInfo &MFI,
+                          function_ref<bool(function_ref<int(Register)>)>
+                              ShouldCommit);
+
+  // processRegion for the profile plan: plan, assign registers, gate on the
+  // simulated switches of the final assignment, commit.
+  void processRegionProfile(ArrayRef<MachineBasicBlock *> Blocks,
+                            ArrayRef<Register> AllVGPRs, unsigned EffMSBGroups,
+                            unsigned VGPRBudget, DenseSet<unsigned> &Assigned,
+                            SIMachineFunctionInfo &MFI);
 
   // The switch model of the whole function, mirroring simSwitchWeight.
   SwitchModel buildSwitchModel() const;
@@ -473,8 +517,6 @@ private:
   MachineLoopInfo *MLI = nullptr;
   const GCNSubtarget *STI = nullptr;
   MachineFunction *CurMF = nullptr;
-  // Coarser cluster levels of the profile plan (unit indices), cached.
-  SmallVector<SmallVector<SmallVector<unsigned, 4>, 0>, 4> UnitLevels;
   // Nested clusters of the last profile plan, finest (value groups) first.
   SmallVector<SmallVector<SmallVector<Register, 4>, 0>, 4> PlanLevels;
 
@@ -907,6 +949,12 @@ bool AMDGPUVGPRMSBAffinity::run(MachineFunction &MF, LiveIntervals *LISIn,
   for (MachineBasicBlock &MBB : MF)
     Blocks.push_back(&MBB);
 
+  if (ProfilePack) {
+    processRegionProfile(Blocks, AllVGPRs, EffMSBGroups, VGPRBudget, Assigned,
+                         *MFI);
+    return false;
+  }
+
   auto TryStage = [&](PackMode Mode, GateScope Scope) {
     processRegion(Blocks, AllVGPRs, EffMSBGroups, VGPRBudget, Mode, Scope,
                   Assigned, *MFI);
@@ -1140,7 +1188,6 @@ void AMDGPUVGPRMSBAffinity::packClusters(
 }
 
 DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
-    const ClusterForest &Forest, ArrayRef<unsigned> Roots,
     const AffinityGraph &Graph, ArrayRef<Register> AllVGPRs,
     unsigned EffMSBGroups, unsigned VGPRBudget,
     MutableArrayRef<unsigned> MSBLoad) {
@@ -1218,8 +1265,7 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
   }
 
   // Per-group, per-point load of the planned units.
-  SmallVector<SmallVector<unsigned, 0>, 4> Load(
-      EffMSBGroups, SmallVector<unsigned, 0>(NumPoints, 0));
+  SmallVector<LoadProfile, 4> Load(EffMSBGroups, LoadProfile(NumPoints));
   SmallVector<unsigned, 4> Cap(EffMSBGroups);
   for (unsigned G = 0; G < EffMSBGroups; ++G) {
     unsigned C = groupCap(G, VGPRBudget);
@@ -1227,21 +1273,19 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
   }
   auto Fits = [&](const Unit &U, unsigned G) {
     for (auto [A, B] : U.Ranges)
-      for (unsigned P = A; P < B; ++P)
-        if (Load[G][P] + U.Width > Cap[G])
-          return false;
+      if (Load[G].max(A, B) + static_cast<int>(U.Width) >
+          static_cast<int>(Cap[G]))
+        return false;
     return true;
   };
   auto Place = [&](Unit &U, int G) {
     if (U.Group >= 0)
       for (auto [A, B] : U.Ranges)
-        for (unsigned P = A; P < B; ++P)
-          Load[U.Group][P] -= U.Width;
+        Load[U.Group].add(A, B, -static_cast<int>(U.Width));
     U.Group = G;
     if (G >= 0)
       for (auto [A, B] : U.Ranges)
-        for (unsigned P = A; P < B; ++P)
-          Load[G][P] += U.Width;
+        Load[G].add(A, B, U.Width);
   };
   // Multilevel search on the switch model. Coarsen the affinity graph into
   // nested clusters (heaviest edges first, under growing footprint caps),
@@ -1267,31 +1311,117 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
     Levels.push_back(std::move(Singles));
   }
   PhaseClock Clock;
-  // The cluster levels do not depend on the search, so a multi-start plan
-  // computes them once.
-  if (UnitLevels.empty()) {
-    auto ComputeFootprintFn = [this](ArrayRef<Register> Regs) {
-      return static_cast<int>(maxSimultaneousDwords(Regs));
+  // Coarsen: merge units along the heaviest affinity edges, refusing a merge
+  // whose peak footprint would exceed the level's cap. Each cluster keeps its
+  // sorted load-change events, so a union's exact peak is one merge walk. The
+  // caps grow from level to level on the same forest, so the levels nest.
+  {
+    using EventVec = SmallVector<std::pair<unsigned, int>, 0>;
+    const unsigned NU = Units.size();
+    SmallVector<unsigned, 0> CParent(NU);
+    SmallVector<EventVec, 0> CEvents(NU);
+    SmallVector<int, 0> CPeak(NU);
+    SmallVector<uint64_t, 0> CEpoch(NU, 0);
+    for (unsigned UI = 0; UI < NU; ++UI) {
+      CParent[UI] = UI;
+      int W = Units[UI].Width;
+      for (auto [A, B] : Units[UI].Ranges) {
+        CEvents[UI].emplace_back(A, W);
+        CEvents[UI].emplace_back(B, -W);
+      }
+      llvm::sort(CEvents[UI]);
+      CPeak[UI] = W;
+    }
+    auto CFind = [&](unsigned X) {
+      while (CParent[X] != X)
+        X = CParent[X] = CParent[CParent[X]];
+      return X;
     };
-    ClusterForest LevelForest(MRI->getNumVirtRegs(), ComputeFootprintFn);
-    for (Register R : AllVGPRs)
-      LevelForest.addNode(R.virtRegIndex(), R);
+    // Peak of the union of two event lists; Out (optional) receives the
+    // merged list.
+    auto UnionPeak = [](const EventVec &L, const EventVec &R, EventVec *Out) {
+      int Cur = 0, Peak = 0;
+      unsigned I = 0, J = 0;
+      while (I < L.size() || J < R.size()) {
+        const std::pair<unsigned, int> &E =
+            J == R.size() || (I < L.size() && L[I] < R[J]) ? L[I++] : R[J++];
+        Cur += E.second;
+        Peak = std::max(Peak, Cur);
+        if (Out)
+          Out->push_back(E);
+      }
+      return Peak;
+    };
+    // Unit-level edges.
+    DenseMap<uint64_t, uint64_t> UEdges;
+    for (unsigned UI = 0; UI < NU; ++UI)
+      for (auto [V, W] : Units[UI].Adj)
+        if (UI < V)
+          UEdges[AffinityGraph::makeKey(UI, V)] += W;
+    struct Item {
+      uint64_t Weight;
+      int Delta;
+      uint64_t Key;
+      unsigned RootA, RootB;
+      uint64_t EpochA, EpochB;
+      bool operator<(const Item &O) const {
+        if (Weight != O.Weight)
+          return Weight < O.Weight; // heavier first
+        if (Delta != O.Delta)
+          return Delta > O.Delta; // smaller footprint growth first
+        return Key > O.Key;       // determinism
+      }
+    };
     for (unsigned LevelCap : LevelCaps) {
-      LevelForest.clusterByWeight(Graph, LevelCap);
+      std::priority_queue<Item> Queue;
+      auto Push = [&](uint64_t Key, uint64_t Weight) {
+        unsigned RA = CFind(AffinityGraph::lowEnd(Key));
+        unsigned RB = CFind(AffinityGraph::highEnd(Key));
+        if (RA == RB)
+          return;
+        int Peak = UnionPeak(CEvents[RA], CEvents[RB], nullptr);
+        if (Peak > static_cast<int>(LevelCap))
+          return; // Clusters only grow, so this edge stays a cut.
+        Queue.push({Weight, Peak - std::max(CPeak[RA], CPeak[RB]), Key, RA, RB,
+                    CEpoch[RA], CEpoch[RB]});
+      };
+      for (auto &[Key, Weight] : UEdges)
+        Push(Key, Weight);
+      while (!Queue.empty()) {
+        Item Top = Queue.top();
+        Queue.pop();
+        unsigned RA = CFind(AffinityGraph::lowEnd(Top.Key));
+        unsigned RB = CFind(AffinityGraph::highEnd(Top.Key));
+        if (RA == RB)
+          continue;
+        if (RA != Top.RootA || RB != Top.RootB || CEpoch[RA] != Top.EpochA ||
+            CEpoch[RB] != Top.EpochB) {
+          Push(Top.Key, Top.Weight);
+          continue;
+        }
+        EventVec Merged;
+        int Peak = UnionPeak(CEvents[RA], CEvents[RB], &Merged);
+        if (Peak > static_cast<int>(LevelCap))
+          continue;
+        if (CEvents[RA].size() < CEvents[RB].size())
+          std::swap(RA, RB);
+        CParent[RB] = RA;
+        CEvents[RA] = std::move(Merged);
+        CEvents[RB].clear();
+        CPeak[RA] = Peak;
+        ++CEpoch[RA];
+      }
       DenseMap<unsigned, unsigned> IdxOfRoot;
       SmallVector<Cluster, 0> L;
-      for (unsigned UI = 0; UI < Units.size(); ++UI) {
-        unsigned Root =
-            LevelForest.find(Units[UI].Regs.front().virtRegIndex());
-        auto [It, New] = IdxOfRoot.try_emplace(Root, L.size());
+      for (unsigned UI = 0; UI < NU; ++UI) {
+        auto [It, New] = IdxOfRoot.try_emplace(CFind(UI), L.size());
         if (New)
           L.emplace_back();
         L[It->second].push_back(UI);
       }
-      UnitLevels.push_back(std::move(L));
+      Levels.push_back(std::move(L));
     }
   }
-  Levels.append(UnitLevels.begin(), UnitLevels.end());
 
   PlanLevels.clear();
   for (const auto &L : Levels) {
@@ -1336,11 +1466,10 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
   };
   // Peak load of group G over the points of the units in C.
   auto PeakOver = [&](const Cluster &C, unsigned G) {
-    unsigned Peak = 0;
+    int Peak = 0;
     for (unsigned UI : C)
       for (auto [A, B] : Units[UI].Ranges)
-        for (unsigned P = A; P < B; ++P)
-          Peak = std::max(Peak, Load[G][P]);
+        Peak = std::max(Peak, Load[G].max(A, B));
     return Peak;
   };
 
@@ -1490,7 +1619,7 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
     }
   }
   for (unsigned G = 0; G < EffMSBGroups; ++G)
-    MSBLoad[G] = *llvm::max_element(Load[G]);
+    MSBLoad[G] = Load[G].max();
   LLVM_DEBUG(dbgs() << "  profile plan: points=" << NumPoints
                     << " units=" << Units.size() << " candidates="
                     << Order.size() << " unplaced=" << Unplaced
@@ -1544,9 +1673,8 @@ SwitchModel AMDGPUVGPRMSBAffinity::buildSwitchModel() const {
 
 unsigned AMDGPUVGPRMSBAffinity::assignPhysRegs(
     ArrayRef<Register> AllVGPRs, const DenseMap<unsigned, unsigned> &Plan,
-    DenseSet<unsigned> &Assigned, SIMachineFunctionInfo &MFI, bool Commit,
-    uint64_t &Cost) {
-  Cost = std::numeric_limits<uint64_t>::max();
+    DenseSet<unsigned> &Assigned, SIMachineFunctionInfo &MFI,
+    function_ref<bool(function_ref<int(Register)>)> ShouldCommit) {
   // Timeline: every distinct live-range endpoint, so half-open segments
   // overlap exactly when their point ranges do.
   SmallVector<SlotIndex, 0> Points;
@@ -1949,7 +2077,12 @@ unsigned AMDGPUVGPRMSBAffinity::assignPhysRegs(
   }
   uint64_t After = Model.cost(GroupOf);
 
-  Cost = After;
+  bool Commit = ShouldCommit([&](Register R) {
+    auto It = Chosen.find(R.virtRegIndex());
+    return It == Chosen.end() ? 0
+                              : static_cast<int>(TRI->getHWRegIndex(It->second) >>
+                                                 8);
+  });
   unsigned NumHinted = 0, CopyReuse = 0;
   for (Register R : Commit ? ArrayRef<Register>(Placed) : ArrayRef<Register>()) {
     MCPhysReg Pick = Chosen[R.virtRegIndex()];
@@ -1978,6 +2111,60 @@ unsigned AMDGPUVGPRMSBAffinity::assignPhysRegs(
   return NumHinted;
 }
 
+void AMDGPUVGPRMSBAffinity::processRegionProfile(
+    ArrayRef<MachineBasicBlock *> Blocks, ArrayRef<Register> AllVGPRs,
+    unsigned EffMSBGroups, unsigned VGPRBudget, DenseSet<unsigned> &Assigned,
+    SIMachineFunctionInfo &MFI) {
+  PhaseClock Clock;
+  AffinityGraph Graph = buildAffinityGraph(Blocks);
+  if (Graph.empty())
+    return;
+  SmallVector<unsigned, 8> MSBLoad(EffMSBGroups, 0);
+  DenseMap<unsigned, unsigned> Plan =
+      planByProfile(Graph, AllVGPRs, EffMSBGroups, VGPRBudget, MSBLoad);
+  LLVM_DEBUG(dbgs() << "  time plan " << Clock.lap() << "\n");
+
+  // Self-benefit gate on the in-loop switches the final assignment predicts,
+  // against the natural no-hint layout. The assignment is realized exactly,
+  // so the prediction is tighter than for a group-only plan and the default
+  // threshold is looser (90%) unless one is given.
+  const unsigned Pct =
+      BenefitPct.getNumOccurrences() ? BenefitPct.getValue() : 90;
+  uint64_t BaseSw = 0, PlanSw = 0;
+  bool Gated = Pct || MinBaseSwitch;
+  if (Gated) {
+    DenseMap<unsigned, int> NaiveMSB = computeNaiveMSB(AllVGPRs, EffMSBGroups);
+    BaseSw = simSwitchWeight(
+        Blocks, [&](Register R) { return NaiveMSB.lookup(R.virtRegIndex()); },
+        /*LoopOnly=*/true);
+  }
+  bool Committed = false;
+  auto ShouldCommit = [&](function_ref<int(Register)> MsbOf) {
+    if (!Gated)
+      return Committed = true;
+    PlanSw = simSwitchWeight(Blocks, MsbOf, /*LoopOnly=*/true);
+    if (MinBaseSwitch && BaseSw < MinBaseSwitch)
+      return false;
+    APInt PlanScaled = APInt(128, PlanSw) * APInt(128, 100);
+    APInt BaseScaled = APInt(128, BaseSw) * APInt(128, Pct);
+    if (Pct && PlanScaled.uge(BaseScaled))
+      return false;
+    return Committed = true;
+  };
+  unsigned NumAssigned =
+      assignPhysRegs(AllVGPRs, Plan, Assigned, MFI, ShouldCommit);
+  LLVM_DEBUG({
+    dbgs() << "  time assign " << Clock.lap() << "\n";
+    dbgs() << "  profile: edges=" << Graph.size()
+           << " vregsAssigned=" << NumAssigned << " loop planSw=" << PlanSw
+           << " baseSw=" << BaseSw << (Committed ? "" : " NO-BENEFIT(skipped)")
+           << "\n  planned MSB group peaks:";
+    for (unsigned Group = 0; Group < EffMSBGroups; ++Group)
+      dbgs() << " [" << Group << "]=" << MSBLoad[Group];
+    dbgs() << "\n";
+  });
+}
+
 void AMDGPUVGPRMSBAffinity::processRegion(
     ArrayRef<MachineBasicBlock *> Blocks, ArrayRef<Register> AllVGPRs,
     unsigned EffMSBGroups, unsigned VGPRBudget, PackMode Mode, GateScope Scope,
@@ -1996,9 +2183,7 @@ void AMDGPUVGPRMSBAffinity::processRegion(
     MergeCap = std::min<unsigned>(MSBGroupSize, std::max(1u, Balanced));
   }
 
-  PhaseClock Clock;
   AffinityGraph Graph = buildAffinityGraph(Blocks);
-  LLVM_DEBUG(dbgs() << "  time graph " << Clock.lap() << "\n");
   if (Graph.empty())
     return;
 
@@ -2009,7 +2194,6 @@ void AMDGPUVGPRMSBAffinity::processRegion(
   for (Register R : AllVGPRs)
     Forest.addNode(R.virtRegIndex(), R);
   Forest.clusterByWeight(Graph, MergeCap);
-  LLVM_DEBUG(dbgs() << "  time cluster " << Clock.lap() << "\n");
 
   SmallVector<unsigned, 0> Roots = collectHotRoots(Forest, Graph);
   SmallVector<unsigned, 8> MSBLoad(EffMSBGroups, 0);
@@ -2017,11 +2201,7 @@ void AMDGPUVGPRMSBAffinity::processRegion(
   DenseMap<unsigned, unsigned> Plan;
   unsigned NumClusters = Roots.size();
   bool Infeasible = false;
-  if (ProfilePack) {
-    // Every group stays under its cap by construction.
-    Plan = planByProfile(Forest, Roots, Graph, AllVGPRs, EffMSBGroups,
-                         VGPRBudget, MSBLoad);
-  } else {
+  {
     DenseMap<unsigned, unsigned> ClusterMSB;
     packClusters(Forest, Roots, EffMSBGroups, VGPRBudget, Mode, MSBLoad,
                  ClusterMSB);
@@ -2074,13 +2254,7 @@ void AMDGPUVGPRMSBAffinity::processRegion(
   }
 
   unsigned NumAssigned = 0;
-  if (!Infeasible && !NoBenefit && ProfilePack && AssignRegs) {
-    LLVM_DEBUG(dbgs() << "  time plan " << Clock.lap() << "\n");
-    uint64_t Cost = 0;
-    NumAssigned = assignPhysRegs(AllVGPRs, Plan, Assigned, MFI,
-                                 /*Commit=*/true, Cost);
-    LLVM_DEBUG(dbgs() << "  time assign " << Clock.lap() << "\n");
-  } else if (!Infeasible && !NoBenefit) {
+  if (!Infeasible && !NoBenefit) {
     // Commit in vreg order so the physreg hints are deterministic.
     for (Register R : AllVGPRs) {
       auto It = Plan.find(R.virtRegIndex());
