@@ -24,12 +24,12 @@ define amdgpu_kernel void @v9f64_divergent_idx(ptr addrspace(1) %out, double %a,
 ; CHECK-NEXT:    v_and_b32_e32 v0, 7, v0
 ; CHECK-NEXT:    s_waitcnt lgkmcnt(0)
 ; CHECK-NEXT:    global_load_dwordx4 v[2:5], v22, s[0:1] offset:32
+; CHECK-NEXT:    global_load_dwordx4 v[18:21], v22, s[0:1] offset:64
 ; CHECK-NEXT:    global_load_dwordx4 v[6:9], v22, s[0:1] offset:48
 ; CHECK-NEXT:    global_load_dwordx4 v[10:13], v22, s[0:1]
 ; CHECK-NEXT:    global_load_dwordx4 v[14:17], v22, s[0:1] offset:16
-; CHECK-NEXT:    global_load_dwordx4 v[18:21], v22, s[0:1] offset:64
 ; CHECK-NEXT:    v_mov_b32_e32 v1, s2
-; CHECK-NEXT:    s_waitcnt vmcnt(0)
+; CHECK-NEXT:    s_waitcnt vmcnt(3)
 ; CHECK-NEXT:    v_mov_b32_e32 v21, s3
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc, 4, v0
 ; CHECK-NEXT:    v_add_u32_e32 v20, 1, v0
@@ -42,7 +42,8 @@ define amdgpu_kernel void @v9f64_divergent_idx(ptr addrspace(1) %out, double %a,
 ; CHECK-NEXT:    v_cndmask_b32_e32 v27, v4, v1, vcc
 ; CHECK-NEXT:    v_cndmask_b32_e32 v28, v5, v21, vcc
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc, 6, v0
-; CHECK-NEXT:    s_nop 1
+; CHECK-NEXT:    s_waitcnt vmcnt(2)
+; CHECK-NEXT:    s_nop 0
 ; CHECK-NEXT:    v_cndmask_b32_e32 v29, v6, v1, vcc
 ; CHECK-NEXT:    v_cndmask_b32_e32 v30, v7, v21, vcc
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc, 7, v0
@@ -50,7 +51,8 @@ define amdgpu_kernel void @v9f64_divergent_idx(ptr addrspace(1) %out, double %a,
 ; CHECK-NEXT:    v_cndmask_b32_e32 v8, v8, v1, vcc
 ; CHECK-NEXT:    v_cndmask_b32_e32 v9, v9, v21, vcc
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc, 0, v0
-; CHECK-NEXT:    s_nop 1
+; CHECK-NEXT:    s_waitcnt vmcnt(1)
+; CHECK-NEXT:    s_nop 0
 ; CHECK-NEXT:    v_cndmask_b32_e32 v4, v10, v1, vcc
 ; CHECK-NEXT:    v_cndmask_b32_e32 v5, v11, v21, vcc
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc, 1, v0
@@ -58,7 +60,8 @@ define amdgpu_kernel void @v9f64_divergent_idx(ptr addrspace(1) %out, double %a,
 ; CHECK-NEXT:    v_cndmask_b32_e32 v6, v12, v1, vcc
 ; CHECK-NEXT:    v_cndmask_b32_e32 v7, v13, v21, vcc
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc, 2, v0
-; CHECK-NEXT:    s_nop 1
+; CHECK-NEXT:    s_waitcnt vmcnt(0)
+; CHECK-NEXT:    s_nop 0
 ; CHECK-NEXT:    v_cndmask_b32_e32 v10, v14, v1, vcc
 ; CHECK-NEXT:    v_cndmask_b32_e32 v11, v15, v21, vcc
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc, 3, v0

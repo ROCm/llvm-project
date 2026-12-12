@@ -47155,8 +47155,8 @@ define inreg <60 x i16> @bitcast_v60f16_to_v60i16_scalar(<60 x half> inreg %a, i
 ; SI-NEXT:    v_mov_b32_e32 v20, v53
 ; SI-NEXT:    v_lshr_b64 v[53:54], v[52:53], 16
 ; SI-NEXT:    v_mov_b32_e32 v18, v55
-; SI-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:108 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v55, off, s[0:3], s32 offset:112 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:108 ; 4-byte Folded Reload
 ; SI-NEXT:    v_cvt_f32_f16_e32 v39, s28
 ; SI-NEXT:    v_cvt_f32_f16_e32 v51, s8
 ; SI-NEXT:    v_cvt_f32_f16_e32 v24, s26
@@ -47204,12 +47204,13 @@ define inreg <60 x i16> @bitcast_v60f16_to_v60i16_scalar(<60 x half> inreg %a, i
 ; SI-NEXT:    v_lshr_b64 v[45:46], v[46:47], 16
 ; SI-NEXT:    v_mov_b32_e32 v47, v50
 ; SI-NEXT:    v_lshr_b64 v[49:50], v[32:33], 16
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    v_mov_b32_e32 v46, v55
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_lshr_b64 v[43:44], v[54:55], 16
-; SI-NEXT:    buffer_load_dword v52, off, s[0:3], s32 offset:88 ; 4-byte Folded Reload
-; SI-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:100 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v55, off, s[0:3], s32 offset:104 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:100 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v52, off, s[0:3], s32 offset:88 ; 4-byte Folded Reload
 ; SI-NEXT:    v_mov_b32_e32 v32, v35
 ; SI-NEXT:    v_lshr_b64 v[34:35], v[25:26], 16
 ; SI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:96 ; 4-byte Folded Reload
@@ -47227,8 +47228,9 @@ define inreg <60 x i16> @bitcast_v60f16_to_v60i16_scalar(<60 x half> inreg %a, i
 ; SI-NEXT:    buffer_store_dword v17, off, s[0:3], s32 offset:76 ; 4-byte Folded Spill
 ; SI-NEXT:    v_mov_b32_e32 v28, v5
 ; SI-NEXT:    v_mov_b32_e32 v50, v36
-; SI-NEXT:    s_waitcnt vmcnt(7)
+; SI-NEXT:    s_waitcnt vmcnt(9)
 ; SI-NEXT:    v_mov_b32_e32 v44, v55
+; SI-NEXT:    s_waitcnt vmcnt(8)
 ; SI-NEXT:    v_lshr_b64 v[54:55], v[54:55], 16
 ; SI-NEXT:    v_mov_b32_e32 v55, v33
 ; SI-NEXT:    v_mov_b32_e32 v33, v26
@@ -47286,6 +47288,7 @@ define inreg <60 x i16> @bitcast_v60f16_to_v60i16_scalar(<60 x half> inreg %a, i
 ; SI-NEXT:    v_and_b32_e32 v11, 0xffff, v11
 ; SI-NEXT:    v_lshlrev_b32_e32 v36, 16, v57
 ; SI-NEXT:    v_or_b32_e32 v16, v16, v23
+; SI-NEXT:    s_waitcnt vmcnt(9)
 ; SI-NEXT:    v_lshlrev_b32_e32 v23, 16, v52
 ; SI-NEXT:    v_or_b32_e32 v11, v11, v36
 ; SI-NEXT:    v_lshlrev_b32_e32 v36, 16, v38
@@ -47339,8 +47342,8 @@ define inreg <60 x i16> @bitcast_v60f16_to_v60i16_scalar(<60 x half> inreg %a, i
 ; SI-NEXT:    v_readlane_b32 s31, v63, 1
 ; SI-NEXT:    v_lshlrev_b32_e32 v32, 16, v30
 ; SI-NEXT:    v_or_b32_e32 v26, v26, v32
-; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:60 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:64 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:60 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:72 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:76 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(1)

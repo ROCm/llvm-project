@@ -3842,8 +3842,8 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32
 ; SI-NEXT:    ; implicit-def: $vgpr36
 ; SI-NEXT:    ; kill: killed $vgpr36
@@ -4005,7 +4005,7 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; SI-NEXT:    ; implicit-def: $vgpr48
 ; SI-NEXT:    ; kill: killed $vgpr36
 ; SI-NEXT:    ; implicit-def: $vgpr36
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; SI-NEXT:    ; implicit-def: $vgpr33
 ; SI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
@@ -4243,6 +4243,7 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; SI-NEXT:    s_andn2_saveexec_b64 s[4:5], s[4:5]
 ; SI-NEXT:    s_cbranch_execz .LBB12_4
 ; SI-NEXT:  ; %bb.3: ; %cmp.true
+; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_add_i32_e32 v31, vcc, 3, v31
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    v_add_i32_e32 v32, vcc, 3, v32
@@ -5023,8 +5024,8 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; VI-NEXT:    ; implicit-def: $vgpr39
 ; VI-NEXT:    ; kill: killed $vgpr39
@@ -5183,7 +5184,7 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; VI-NEXT:    ; kill: killed $vgpr55_vgpr56
 ; VI-NEXT:    ; implicit-def: $vgpr55
 ; VI-NEXT:    ; kill: killed $vgpr55_vgpr56
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; VI-NEXT:    ; implicit-def: $vgpr33
 ; VI-NEXT:    ; kill: killed $vgpr33
@@ -5194,6 +5195,7 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; VI-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
 ; VI-NEXT:    s_cbranch_execz .LBB12_2
 ; VI-NEXT:  ; %bb.1: ; %cmp.false
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:80 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
@@ -5369,6 +5371,7 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; VI-NEXT:    s_xor_b64 exec, exec, s[4:5]
 ; VI-NEXT:    s_cbranch_execz .LBB12_4
 ; VI-NEXT:  ; %bb.3: ; %cmp.true
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    v_add_u32_e32 v32, vcc, 3, v32
 ; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    v_add_u32_e32 v31, vcc, 3, v31
@@ -5886,8 +5889,8 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; GFX9-NEXT:    ; implicit-def: $vgpr39
 ; GFX9-NEXT:    ; kill: killed $vgpr39
@@ -6045,7 +6048,7 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; GFX9-NEXT:    ; kill: killed $vgpr56_vgpr57
 ; GFX9-NEXT:    ; implicit-def: $vgpr57
 ; GFX9-NEXT:    ; implicit-def: $vgpr56
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; GFX9-NEXT:    ; implicit-def: $vgpr33
 ; GFX9-NEXT:    ; kill: killed $vgpr33
@@ -6056,6 +6059,7 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
 ; GFX9-NEXT:    s_cbranch_execz .LBB12_2
 ; GFX9-NEXT:  ; %bb.1: ; %cmp.false
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; GFX9-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:80 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
@@ -6234,6 +6238,7 @@ define <128 x i8> @bitcast_v32i32_to_v128i8(<32 x i32> %a, i32 %b) #0 {
 ; GFX9-NEXT:    s_andn2_saveexec_b64 s[4:5], s[4:5]
 ; GFX9-NEXT:    s_cbranch_execz .LBB12_4
 ; GFX9-NEXT:  ; %bb.3: ; %cmp.true
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_add_u32_e32 v32, 3, v32
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    v_add_u32_e32 v31, 3, v31
@@ -10373,32 +10378,33 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v47
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:684 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:188
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:192
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:200
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:208
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:216
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:188
 ; SI-NEXT:    buffer_load_dword v42, off, s[0:3], s32 offset:276
 ; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:68
 ; SI-NEXT:    buffer_load_dword v44, off, s[0:3], s32 offset:60
 ; SI-NEXT:    buffer_load_dword v46, off, s[0:3], s32 offset:52
 ; SI-NEXT:    s_waitcnt vmcnt(8)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(8) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:196
+; SI-NEXT:    s_waitcnt vmcnt(9)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:676 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:660 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:204
@@ -10408,28 +10414,29 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:212
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:564 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:224
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:232
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:240
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:248
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:568 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:228
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:556 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:236
@@ -10439,55 +10446,57 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:244
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:252
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:256
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:264
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:272
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:280
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:252
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:260
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:268
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:288
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:296
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:304
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:312
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:292
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:584 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:572 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:300
@@ -10497,28 +10506,29 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:308
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:316
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:320
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:328
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:336
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:344
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:316
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:576 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:324
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:576 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:552 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:332
@@ -10528,12 +10538,14 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:340
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:352
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:360
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:368
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:376
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:544 ; 4-byte Folded Spill
@@ -10546,27 +10558,24 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:380
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:384
-; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:380
-; SI-NEXT:    s_waitcnt vmcnt(6)
-; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:356
-; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:108
 ; SI-NEXT:    buffer_load_dword v36, off, s[0:3], s32 offset:44
 ; SI-NEXT:    buffer_load_dword v47, off, s[0:3], s32 offset:36
 ; SI-NEXT:    buffer_load_dword v57, off, s[0:3], s32 offset:28
 ; SI-NEXT:    buffer_load_dword v39, off, s[0:3], s32 offset:20
 ; SI-NEXT:    buffer_load_dword v60, off, s[0:3], s32 offset:12
 ; SI-NEXT:    buffer_load_dword v48, off, s[0:3], s32 offset:4
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:108
-; SI-NEXT:    s_waitcnt vmcnt(10)
-; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:100
@@ -11791,8 +11800,8 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v12, off, s[0:3], s32 offset:824 ; 4-byte Folded Spill
 ; VI-NEXT:    v_mov_b32_e32 v61, v1
 ; VI-NEXT:    v_mov_b32_e32 v62, v0
-; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:76
 ; VI-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:72
 ; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:68
@@ -11823,11 +11832,11 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    v_mov_b32_e32 v59, v3
 ; VI-NEXT:    v_mov_b32_e32 v60, v2
 ; VI-NEXT:    s_waitcnt vmcnt(14)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; VI-NEXT:    s_waitcnt vmcnt(2)
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -11933,126 +11942,126 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:380
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:380
 ; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:684 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:696 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:148
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:712 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:140
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:716 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:480 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:728 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:132
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:480 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:732 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:128
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:744 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:748 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:496 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:760 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:116
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:496 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:764 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:112
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:108
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:784 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:796 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:100
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:800 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:96
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:92
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:816 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:88
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:828 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:84
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:80
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
-; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
-; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
 ; VI-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; VI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
 ; VI-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
@@ -13093,8 +13102,8 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_mov_b32_e32 v61, v1
 ; GFX9-NEXT:    v_mov_b32_e32 v62, v0
-; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v34, off, s[0:3], s32 offset:84
 ; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:80
 ; GFX9-NEXT:    buffer_load_ushort v37, off, s[0:3], s32 offset:76
@@ -13125,12 +13134,12 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_mov_b32_e32 v59, v3
 ; GFX9-NEXT:    v_mov_b32_e32 v60, v2
 ; GFX9-NEXT:    s_waitcnt vmcnt(22)
+; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(22)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; GFX9-NEXT:    s_waitcnt vmcnt(22)
-; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -13231,13 +13240,13 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:164
 ; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v44, off, s[0:3], s32 offset:380
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v44, off, s[0:3], s32 offset:380
 ; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:160
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
 ; GFX9-NEXT:    s_waitcnt vmcnt(2)
@@ -14422,6 +14431,7 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    ; meta instruction
 ; GFX11-TRUE16-NEXT:    scratch_store_b32 off, v127, s32 offset:392
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v31, off, s32 offset:388
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v32, off, s32 offset:384
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v35, off, s32 offset:380
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v33, off, s32 offset:376
@@ -14453,8 +14463,8 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v83, off, s32 offset:272
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v85, off, s32 offset:268
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v86, off, s32 offset:264
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v87, off, s32 offset:260
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v87, off, s32 offset:260
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v96, off, s32 offset:256
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v98, off, s32 offset:252
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v97, off, s32 offset:248
@@ -14486,8 +14496,8 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v148, off, s32 offset:144
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v149, off, s32 offset:140
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v150, off, s32 offset:136
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:132
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:132
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v151, off, s32 offset:128
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v161, off, s32 offset:124
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v162, off, s32 offset:120
@@ -14516,7 +14526,6 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v57, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v58, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v59, off, s32 offset:20
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v31, off, s32 offset:388
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v60, off, s32 offset:16
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v62, off, s32 offset:12
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v61, off, s32 offset:8
@@ -14554,7 +14563,7 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v125.l, v2.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v126.l, v1.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v127.l, v0.l
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(5)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v31
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-TRUE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -15268,6 +15277,7 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_store_b32 off, v127, s32 offset:392
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v86, v0
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v0, off, s32 offset:388
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v87, off, s32 offset:384
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v98, off, s32 offset:380
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v96, off, s32 offset:376
@@ -15299,8 +15309,8 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v147, off, s32 offset:272
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v148, off, s32 offset:268
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v149, off, s32 offset:264
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:260
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:260
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v151, off, s32 offset:256
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v161, off, s32 offset:252
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v160, off, s32 offset:248
@@ -15332,8 +15342,8 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v59, off, s32 offset:144
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v61, off, s32 offset:140
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v60, off, s32 offset:136
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v62, off, s32 offset:132
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v62, off, s32 offset:132
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v63, off, s32 offset:128
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v73, off, s32 offset:124
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v72, off, s32 offset:120
@@ -15362,7 +15372,6 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v120, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v121, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v122, off, s32 offset:20
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v0, off, s32 offset:388
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v123, off, s32 offset:16
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v125, off, s32 offset:12
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v124, off, s32 offset:8
@@ -15384,7 +15393,7 @@ define <32 x i32> @bitcast_v128i8_to_v32i32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v80, v6 :: v_dual_mov_b32 v81, v5
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v82, v4 :: v_dual_mov_b32 v83, v3
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v85, v2 :: v_dual_mov_b32 v84, v1
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(5)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-FAKE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -16070,10 +16079,10 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; SI-NEXT:    v_readfirstlane_b32 s45, v12
 ; SI-NEXT:    v_readfirstlane_b32 s46, v11
 ; SI-NEXT:    v_readfirstlane_b32 s62, v3
+; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:328
 ; SI-NEXT:    buffer_load_dword v12, off, s[0:3], s32 offset:8
 ; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v11, off, s[0:3], s32
-; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:328
 ; SI-NEXT:    v_readfirstlane_b32 s74, v30
 ; SI-NEXT:    v_readfirstlane_b32 s4, v29
 ; SI-NEXT:    v_readfirstlane_b32 s5, v28
@@ -16099,7 +16108,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; SI-NEXT:    v_readfirstlane_b32 s60, v5
 ; SI-NEXT:    v_readfirstlane_b32 s61, v4
 ; SI-NEXT:    v_readfirstlane_b32 s63, v2
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:324
@@ -17078,10 +17087,10 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; VI-NEXT:    v_readfirstlane_b32 s47, v12
 ; VI-NEXT:    v_readfirstlane_b32 s56, v11
 ; VI-NEXT:    v_readfirstlane_b32 s75, v0
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:8
 ; VI-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_ushort v13, off, s[0:3], s32
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
 ; VI-NEXT:    v_readfirstlane_b32 s4, v30
 ; VI-NEXT:    v_readfirstlane_b32 s5, v29
@@ -17110,7 +17119,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; VI-NEXT:    v_readfirstlane_b32 s72, v3
 ; VI-NEXT:    v_readfirstlane_b32 s73, v2
 ; VI-NEXT:    v_readfirstlane_b32 s74, v1
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(4)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -17840,10 +17849,10 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX9-NEXT:    v_readfirstlane_b32 s47, v12
 ; GFX9-NEXT:    v_readfirstlane_b32 s56, v11
 ; GFX9-NEXT:    v_readfirstlane_b32 s75, v0
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:8
 ; GFX9-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_ushort v13, off, s[0:3], s32
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
 ; GFX9-NEXT:    v_readfirstlane_b32 s4, v30
 ; GFX9-NEXT:    v_readfirstlane_b32 s5, v29
@@ -17872,7 +17881,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX9-NEXT:    v_readfirstlane_b32 s72, v3
 ; GFX9-NEXT:    v_readfirstlane_b32 s73, v2
 ; GFX9-NEXT:    v_readfirstlane_b32 s74, v1
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(4)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:324
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -18570,6 +18579,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s45, v13
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s46, v12
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v32, off, s32 offset:312
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v34, off, s32 offset:308
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v30, off, s32 offset:304
@@ -18601,8 +18611,8 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v68, off, s32 offset:200
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v69, off, s32 offset:196
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v23, off, s32 offset:192
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v80, off, s32 offset:184
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v22, off, s32 offset:180
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:176
@@ -18634,8 +18644,8 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v117, off, s32 offset:72
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v118, off, s32 offset:68
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v116, off, s32 offset:64
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    s_clause 0xf
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v128, off, s32 offset:56
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v14, off, s32 offset:52
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v119, off, s32 offset:48
@@ -18643,7 +18653,6 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v131, off, s32 offset:40
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v132, off, s32 offset:36
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v130, off, s32 offset:32
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v13, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v134, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v135, off, s32 offset:20
@@ -18665,7 +18674,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s73, v1
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s74, v0
 ; GFX11-TRUE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-TRUE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-TRUE16-NEXT:    s_cbranch_scc0 .LBB15_2
@@ -18845,6 +18854,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v7, 0x300, v7
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v8, s59, s57, v11
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v9, s60, s58, v11
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(57)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v64, 3, v64
 ; GFX11-TRUE16-NEXT:    s_add_i32 s56, s56, 3
 ; GFX11-TRUE16-NEXT:    s_add_i32 s46, s46, 3
@@ -18867,6 +18877,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v9, s42, s41, v11
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v10, 0x300, v10
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v147, s40, s14, v11
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(43)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v81, 3, v81
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v51, 3, v51
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v52, v64, v52, 0xc0c0004
@@ -19053,6 +19064,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s45, v13
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s46, v12
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v27, off, s32 offset:312
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v29, off, s32 offset:308
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v28, off, s32 offset:304
@@ -19084,8 +19096,8 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v68, off, s32 offset:200
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v69, off, s32 offset:196
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v23, off, s32 offset:192
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v70, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v70, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v21, off, s32 offset:184
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v22, off, s32 offset:180
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v71, off, s32 offset:176
@@ -19117,8 +19129,8 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v115, off, s32 offset:72
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v117, off, s32 offset:68
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v116, off, s32 offset:64
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    s_clause 0xf
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v119, off, s32 offset:56
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v13, off, s32 offset:52
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v128, off, s32 offset:48
@@ -19126,7 +19138,6 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:40
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v130, off, s32 offset:36
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:32
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v131, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v134, off, s32 offset:20
@@ -19148,7 +19159,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s73, v1
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s74, v0
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-FAKE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-FAKE16-NEXT:    s_cbranch_scc0 .LBB15_2
@@ -19188,6 +19199,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v10, s44, s43, v11
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v147, s14, s13, v11
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b32_e32 v148, 16, v7
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(33)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v87, v97, v87, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v7, v9, v8
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v9, s40, s15, v11
@@ -19195,6 +19207,7 @@ define inreg <32 x i32> @bitcast_v128i8_to_v32i32_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v8, v10, v148
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v10, s10, s9, v11
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v20, v20, v85, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(31)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v85, v98, v96, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v9, v9, v147
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v147, s12, s11, v11
@@ -35770,8 +35783,8 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32
 ; SI-NEXT:    ; implicit-def: $vgpr36
 ; SI-NEXT:    ; kill: killed $vgpr36
@@ -35933,7 +35946,7 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; SI-NEXT:    ; implicit-def: $vgpr48
 ; SI-NEXT:    ; kill: killed $vgpr36
 ; SI-NEXT:    ; implicit-def: $vgpr36
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; SI-NEXT:    ; implicit-def: $vgpr33
 ; SI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
@@ -36171,6 +36184,7 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; SI-NEXT:    s_andn2_saveexec_b64 s[4:5], s[4:5]
 ; SI-NEXT:    s_cbranch_execz .LBB36_4
 ; SI-NEXT:  ; %bb.3: ; %cmp.true
+; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_add_f32_e32 v31, 1.0, v31
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    v_add_f32_e32 v32, 1.0, v32
@@ -36951,8 +36965,8 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; VI-NEXT:    ; implicit-def: $vgpr39
 ; VI-NEXT:    ; kill: killed $vgpr39
@@ -37111,7 +37125,7 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; VI-NEXT:    ; kill: killed $vgpr55_vgpr56
 ; VI-NEXT:    ; implicit-def: $vgpr55
 ; VI-NEXT:    ; kill: killed $vgpr55_vgpr56
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; VI-NEXT:    ; implicit-def: $vgpr33
 ; VI-NEXT:    ; kill: killed $vgpr33
@@ -37122,6 +37136,7 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; VI-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
 ; VI-NEXT:    s_cbranch_execz .LBB36_2
 ; VI-NEXT:  ; %bb.1: ; %cmp.false
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:80 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
@@ -37297,6 +37312,7 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; VI-NEXT:    s_xor_b64 exec, exec, s[4:5]
 ; VI-NEXT:    s_cbranch_execz .LBB36_4
 ; VI-NEXT:  ; %bb.3: ; %cmp.true
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    v_add_f32_e32 v32, 1.0, v32
 ; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    v_add_f32_e32 v31, 1.0, v31
@@ -37814,8 +37830,8 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; GFX9-NEXT:    ; implicit-def: $vgpr39
 ; GFX9-NEXT:    ; kill: killed $vgpr39
@@ -37973,7 +37989,7 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; GFX9-NEXT:    ; kill: killed $vgpr56_vgpr57
 ; GFX9-NEXT:    ; implicit-def: $vgpr57
 ; GFX9-NEXT:    ; implicit-def: $vgpr56
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; GFX9-NEXT:    ; implicit-def: $vgpr33
 ; GFX9-NEXT:    ; kill: killed $vgpr33
@@ -37984,6 +38000,7 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
 ; GFX9-NEXT:    s_cbranch_execz .LBB36_2
 ; GFX9-NEXT:  ; %bb.1: ; %cmp.false
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; GFX9-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:80 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
@@ -38162,6 +38179,7 @@ define <128 x i8> @bitcast_v32f32_to_v128i8(<32 x float> %a, i32 %b) #0 {
 ; GFX9-NEXT:    s_andn2_saveexec_b64 s[4:5], s[4:5]
 ; GFX9-NEXT:    s_cbranch_execz .LBB36_4
 ; GFX9-NEXT:  ; %bb.3: ; %cmp.true
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_add_f32_e32 v32, 1.0, v32
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    v_add_f32_e32 v31, 1.0, v31
@@ -43170,32 +43188,33 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v47
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:684 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:188
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:192
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:200
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:208
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:216
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:188
 ; SI-NEXT:    buffer_load_dword v42, off, s[0:3], s32 offset:276
 ; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:68
 ; SI-NEXT:    buffer_load_dword v44, off, s[0:3], s32 offset:60
 ; SI-NEXT:    buffer_load_dword v46, off, s[0:3], s32 offset:52
 ; SI-NEXT:    s_waitcnt vmcnt(8)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(8) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:196
+; SI-NEXT:    s_waitcnt vmcnt(9)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:676 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:660 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:204
@@ -43205,28 +43224,29 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:212
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:564 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:224
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:232
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:240
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:248
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:568 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:228
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:556 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:236
@@ -43236,55 +43256,57 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:244
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:252
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:256
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:264
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:272
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:280
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:252
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:260
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:268
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:288
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:296
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:304
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:312
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:292
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:584 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:572 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:300
@@ -43294,28 +43316,29 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:308
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:316
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:320
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:328
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:336
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:344
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:316
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:576 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:324
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:576 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:552 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:332
@@ -43325,12 +43348,14 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:340
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:352
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:360
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:368
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:376
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:544 ; 4-byte Folded Spill
@@ -43343,27 +43368,24 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:380
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:384
-; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:380
-; SI-NEXT:    s_waitcnt vmcnt(6)
-; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:356
-; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:108
 ; SI-NEXT:    buffer_load_dword v36, off, s[0:3], s32 offset:44
 ; SI-NEXT:    buffer_load_dword v47, off, s[0:3], s32 offset:36
 ; SI-NEXT:    buffer_load_dword v57, off, s[0:3], s32 offset:28
 ; SI-NEXT:    buffer_load_dword v39, off, s[0:3], s32 offset:20
 ; SI-NEXT:    buffer_load_dword v60, off, s[0:3], s32 offset:12
 ; SI-NEXT:    buffer_load_dword v48, off, s[0:3], s32 offset:4
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:108
-; SI-NEXT:    s_waitcnt vmcnt(10)
-; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:100
@@ -44588,8 +44610,8 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v12, off, s[0:3], s32 offset:824 ; 4-byte Folded Spill
 ; VI-NEXT:    v_mov_b32_e32 v61, v1
 ; VI-NEXT:    v_mov_b32_e32 v62, v0
-; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:76
 ; VI-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:72
 ; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:68
@@ -44620,11 +44642,11 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    v_mov_b32_e32 v59, v3
 ; VI-NEXT:    v_mov_b32_e32 v60, v2
 ; VI-NEXT:    s_waitcnt vmcnt(14)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; VI-NEXT:    s_waitcnt vmcnt(2)
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -44730,126 +44752,126 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:380
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:380
 ; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:684 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:696 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:148
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:712 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:140
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:716 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:480 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:728 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:132
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:480 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:732 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:128
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:744 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:748 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:496 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:760 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:116
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:496 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:764 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:112
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:108
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:784 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:796 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:100
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:800 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:96
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:92
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:816 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:88
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:828 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:84
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:80
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
-; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
-; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
 ; VI-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; VI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
 ; VI-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
@@ -45890,8 +45912,8 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_mov_b32_e32 v61, v1
 ; GFX9-NEXT:    v_mov_b32_e32 v62, v0
-; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v34, off, s[0:3], s32 offset:84
 ; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:80
 ; GFX9-NEXT:    buffer_load_ushort v37, off, s[0:3], s32 offset:76
@@ -45922,12 +45944,12 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_mov_b32_e32 v59, v3
 ; GFX9-NEXT:    v_mov_b32_e32 v60, v2
 ; GFX9-NEXT:    s_waitcnt vmcnt(22)
+; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(22)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; GFX9-NEXT:    s_waitcnt vmcnt(22)
-; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -46028,13 +46050,13 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:164
 ; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v44, off, s[0:3], s32 offset:380
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v44, off, s[0:3], s32 offset:380
 ; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:160
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
 ; GFX9-NEXT:    s_waitcnt vmcnt(2)
@@ -47219,6 +47241,7 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    ; meta instruction
 ; GFX11-TRUE16-NEXT:    scratch_store_b32 off, v127, s32 offset:392
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v31, off, s32 offset:388
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v32, off, s32 offset:384
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v35, off, s32 offset:380
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v33, off, s32 offset:376
@@ -47250,8 +47273,8 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v83, off, s32 offset:272
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v85, off, s32 offset:268
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v86, off, s32 offset:264
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v87, off, s32 offset:260
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v87, off, s32 offset:260
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v96, off, s32 offset:256
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v98, off, s32 offset:252
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v97, off, s32 offset:248
@@ -47283,8 +47306,8 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v148, off, s32 offset:144
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v149, off, s32 offset:140
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v150, off, s32 offset:136
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:132
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:132
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v151, off, s32 offset:128
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v161, off, s32 offset:124
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v162, off, s32 offset:120
@@ -47313,7 +47336,6 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v57, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v58, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v59, off, s32 offset:20
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v31, off, s32 offset:388
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v60, off, s32 offset:16
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v62, off, s32 offset:12
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v61, off, s32 offset:8
@@ -47351,7 +47373,7 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v125.l, v2.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v126.l, v1.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v127.l, v0.l
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(5)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v31
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-TRUE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -48065,6 +48087,7 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_store_b32 off, v127, s32 offset:392
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v86, v0
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v0, off, s32 offset:388
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v87, off, s32 offset:384
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v98, off, s32 offset:380
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v96, off, s32 offset:376
@@ -48096,8 +48119,8 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v147, off, s32 offset:272
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v148, off, s32 offset:268
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v149, off, s32 offset:264
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:260
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:260
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v151, off, s32 offset:256
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v161, off, s32 offset:252
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v160, off, s32 offset:248
@@ -48129,8 +48152,8 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v59, off, s32 offset:144
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v61, off, s32 offset:140
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v60, off, s32 offset:136
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v62, off, s32 offset:132
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v62, off, s32 offset:132
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v63, off, s32 offset:128
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v73, off, s32 offset:124
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v72, off, s32 offset:120
@@ -48159,7 +48182,6 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v120, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v121, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v122, off, s32 offset:20
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v0, off, s32 offset:388
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v123, off, s32 offset:16
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v125, off, s32 offset:12
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v124, off, s32 offset:8
@@ -48181,7 +48203,7 @@ define <32 x float> @bitcast_v128i8_to_v32f32(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v80, v6 :: v_dual_mov_b32 v81, v5
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v82, v4 :: v_dual_mov_b32 v83, v3
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v85, v2 :: v_dual_mov_b32 v84, v1
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(5)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-FAKE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -48867,10 +48889,10 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; SI-NEXT:    v_readfirstlane_b32 s45, v12
 ; SI-NEXT:    v_readfirstlane_b32 s46, v11
 ; SI-NEXT:    v_readfirstlane_b32 s62, v3
+; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:328
 ; SI-NEXT:    buffer_load_dword v12, off, s[0:3], s32 offset:8
 ; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v11, off, s[0:3], s32
-; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:328
 ; SI-NEXT:    v_readfirstlane_b32 s74, v30
 ; SI-NEXT:    v_readfirstlane_b32 s4, v29
 ; SI-NEXT:    v_readfirstlane_b32 s5, v28
@@ -48896,7 +48918,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; SI-NEXT:    v_readfirstlane_b32 s60, v5
 ; SI-NEXT:    v_readfirstlane_b32 s61, v4
 ; SI-NEXT:    v_readfirstlane_b32 s63, v2
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:324
@@ -49875,10 +49897,10 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; VI-NEXT:    v_readfirstlane_b32 s47, v12
 ; VI-NEXT:    v_readfirstlane_b32 s56, v11
 ; VI-NEXT:    v_readfirstlane_b32 s75, v0
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:8
 ; VI-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_ushort v13, off, s[0:3], s32
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
 ; VI-NEXT:    v_readfirstlane_b32 s4, v30
 ; VI-NEXT:    v_readfirstlane_b32 s5, v29
@@ -49907,7 +49929,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; VI-NEXT:    v_readfirstlane_b32 s72, v3
 ; VI-NEXT:    v_readfirstlane_b32 s73, v2
 ; VI-NEXT:    v_readfirstlane_b32 s74, v1
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(4)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -50637,10 +50659,10 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX9-NEXT:    v_readfirstlane_b32 s47, v12
 ; GFX9-NEXT:    v_readfirstlane_b32 s56, v11
 ; GFX9-NEXT:    v_readfirstlane_b32 s75, v0
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:8
 ; GFX9-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_ushort v13, off, s[0:3], s32
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
 ; GFX9-NEXT:    v_readfirstlane_b32 s4, v30
 ; GFX9-NEXT:    v_readfirstlane_b32 s5, v29
@@ -50669,7 +50691,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX9-NEXT:    v_readfirstlane_b32 s72, v3
 ; GFX9-NEXT:    v_readfirstlane_b32 s73, v2
 ; GFX9-NEXT:    v_readfirstlane_b32 s74, v1
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(4)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:324
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -51367,6 +51389,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s45, v13
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s46, v12
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v32, off, s32 offset:312
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v34, off, s32 offset:308
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v30, off, s32 offset:304
@@ -51398,8 +51421,8 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v68, off, s32 offset:200
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v69, off, s32 offset:196
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v23, off, s32 offset:192
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v80, off, s32 offset:184
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v22, off, s32 offset:180
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:176
@@ -51431,8 +51454,8 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v117, off, s32 offset:72
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v118, off, s32 offset:68
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v116, off, s32 offset:64
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    s_clause 0xf
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v128, off, s32 offset:56
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v14, off, s32 offset:52
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v119, off, s32 offset:48
@@ -51440,7 +51463,6 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v131, off, s32 offset:40
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v132, off, s32 offset:36
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v130, off, s32 offset:32
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v13, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v134, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v135, off, s32 offset:20
@@ -51462,7 +51484,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s73, v1
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s74, v0
 ; GFX11-TRUE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-TRUE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-TRUE16-NEXT:    s_cbranch_scc0 .LBB39_2
@@ -51642,6 +51664,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v7, 0x300, v7
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v8, s59, s57, v11
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v9, s60, s58, v11
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(57)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v64, 3, v64
 ; GFX11-TRUE16-NEXT:    s_add_i32 s56, s56, 3
 ; GFX11-TRUE16-NEXT:    s_add_i32 s46, s46, 3
@@ -51664,6 +51687,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v9, s42, s41, v11
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v10, 0x300, v10
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v147, s40, s14, v11
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(43)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v81, 3, v81
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v51, 3, v51
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v52, v64, v52, 0xc0c0004
@@ -51850,6 +51874,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s45, v13
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s46, v12
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v27, off, s32 offset:312
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v29, off, s32 offset:308
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v28, off, s32 offset:304
@@ -51881,8 +51906,8 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v68, off, s32 offset:200
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v69, off, s32 offset:196
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v23, off, s32 offset:192
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v70, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v70, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v21, off, s32 offset:184
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v22, off, s32 offset:180
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v71, off, s32 offset:176
@@ -51914,8 +51939,8 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v115, off, s32 offset:72
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v117, off, s32 offset:68
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v116, off, s32 offset:64
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    s_clause 0xf
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v119, off, s32 offset:56
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v13, off, s32 offset:52
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v128, off, s32 offset:48
@@ -51923,7 +51948,6 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:40
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v130, off, s32 offset:36
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:32
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v131, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v134, off, s32 offset:20
@@ -51945,7 +51969,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s73, v1
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s74, v0
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-FAKE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-FAKE16-NEXT:    s_cbranch_scc0 .LBB39_2
@@ -51985,6 +52009,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v10, s44, s43, v11
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v147, s14, s13, v11
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b32_e32 v148, 16, v7
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(33)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v87, v97, v87, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v7, v9, v8
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v9, s40, s15, v11
@@ -51992,6 +52017,7 @@ define inreg <32 x float> @bitcast_v128i8_to_v32f32_scalar(<128 x i8> inreg %a, 
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v8, v10, v148
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v10, s10, s9, v11
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v20, v20, v85, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(31)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v85, v98, v96, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v9, v9, v147
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v147, s12, s11, v11
@@ -53416,8 +53442,8 @@ define inreg <64 x bfloat> @bitcast_v32f32_to_v64bf16_scalar(<32 x float> inreg 
 ; SI-NEXT:    v_lshr_b64 v[0:1], v[0:1], 16
 ; SI-NEXT:    s_waitcnt expcnt(1)
 ; SI-NEXT:    v_mov_b32_e32 v28, v31
-; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:100 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:104 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:100 ; 4-byte Folded Reload
 ; SI-NEXT:    v_lshrrev_b32_e32 v5, 16, v10
 ; SI-NEXT:    v_lshrrev_b32_e32 v10, 16, v55
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:148 ; 4-byte Folded Spill
@@ -53426,11 +53452,11 @@ define inreg <64 x bfloat> @bitcast_v32f32_to_v64bf16_scalar(<32 x float> inreg 
 ; SI-NEXT:    v_mov_b32_e32 v3, v44
 ; SI-NEXT:    v_mov_b32_e32 v26, v50
 ; SI-NEXT:    v_mov_b32_e32 v50, v35
+; SI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:68 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt expcnt(1)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:60 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:64 ; 4-byte Folded Reload
-; SI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:68 ; 4-byte Folded Reload
 ; SI-NEXT:    v_lshrrev_b32_e32 v42, 16, v14
 ; SI-NEXT:    v_mov_b32_e32 v14, v12
 ; SI-NEXT:    v_mov_b32_e32 v12, v38
@@ -53519,9 +53545,9 @@ define inreg <64 x bfloat> @bitcast_v32f32_to_v64bf16_scalar(<32 x float> inreg 
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:144 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    v_lshrrev_b32_e32 v37, 16, v20
+; SI-NEXT:    buffer_load_dword v20, off, s[0:3], s32 offset:84 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v6, off, s[0:3], s32 offset:108 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v7, off, s[0:3], s32 offset:112 ; 4-byte Folded Reload
-; SI-NEXT:    buffer_load_dword v20, off, s[0:3], s32 offset:84 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    v_lshr_b64 v[4:5], v[4:5], 16
 ; SI-NEXT:    v_mov_b32_e32 v5, v44
@@ -67617,8 +67643,8 @@ define <128 x i8> @bitcast_v16i64_to_v128i8(<16 x i64> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32
 ; SI-NEXT:    ; implicit-def: $vgpr36
 ; SI-NEXT:    ; kill: killed $vgpr36
@@ -67780,7 +67806,7 @@ define <128 x i8> @bitcast_v16i64_to_v128i8(<16 x i64> %a, i32 %b) #0 {
 ; SI-NEXT:    ; implicit-def: $vgpr48
 ; SI-NEXT:    ; kill: killed $vgpr36
 ; SI-NEXT:    ; implicit-def: $vgpr36
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; SI-NEXT:    ; implicit-def: $vgpr33
 ; SI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
@@ -68798,8 +68824,8 @@ define <128 x i8> @bitcast_v16i64_to_v128i8(<16 x i64> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; VI-NEXT:    ; implicit-def: $vgpr39
 ; VI-NEXT:    ; kill: killed $vgpr39
@@ -68958,7 +68984,7 @@ define <128 x i8> @bitcast_v16i64_to_v128i8(<16 x i64> %a, i32 %b) #0 {
 ; VI-NEXT:    ; kill: killed $vgpr55_vgpr56
 ; VI-NEXT:    ; implicit-def: $vgpr55
 ; VI-NEXT:    ; kill: killed $vgpr55_vgpr56
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; VI-NEXT:    ; implicit-def: $vgpr33
 ; VI-NEXT:    ; kill: killed $vgpr33
@@ -68969,6 +68995,7 @@ define <128 x i8> @bitcast_v16i64_to_v128i8(<16 x i64> %a, i32 %b) #0 {
 ; VI-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
 ; VI-NEXT:    s_cbranch_execz .LBB56_2
 ; VI-NEXT:  ; %bb.1: ; %cmp.false
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:80 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
@@ -69661,8 +69688,8 @@ define <128 x i8> @bitcast_v16i64_to_v128i8(<16 x i64> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; GFX9-NEXT:    ; implicit-def: $vgpr39
 ; GFX9-NEXT:    ; kill: killed $vgpr39
@@ -69820,7 +69847,7 @@ define <128 x i8> @bitcast_v16i64_to_v128i8(<16 x i64> %a, i32 %b) #0 {
 ; GFX9-NEXT:    ; kill: killed $vgpr56_vgpr57
 ; GFX9-NEXT:    ; implicit-def: $vgpr57
 ; GFX9-NEXT:    ; implicit-def: $vgpr56
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; GFX9-NEXT:    ; implicit-def: $vgpr33
 ; GFX9-NEXT:    ; kill: killed $vgpr33
@@ -69831,6 +69858,7 @@ define <128 x i8> @bitcast_v16i64_to_v128i8(<16 x i64> %a, i32 %b) #0 {
 ; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
 ; GFX9-NEXT:    s_cbranch_execz .LBB56_2
 ; GFX9-NEXT:  ; %bb.1: ; %cmp.false
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; GFX9-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:80 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
@@ -73992,32 +74020,33 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v47
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:684 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:188
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:192
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:200
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:208
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:216
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:188
 ; SI-NEXT:    buffer_load_dword v42, off, s[0:3], s32 offset:276
 ; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:68
 ; SI-NEXT:    buffer_load_dword v44, off, s[0:3], s32 offset:60
 ; SI-NEXT:    buffer_load_dword v46, off, s[0:3], s32 offset:52
 ; SI-NEXT:    s_waitcnt vmcnt(8)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(8) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:196
+; SI-NEXT:    s_waitcnt vmcnt(9)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:676 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:660 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:204
@@ -74027,28 +74056,29 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:212
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:564 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:224
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:232
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:240
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:248
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:568 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:228
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:556 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:236
@@ -74058,55 +74088,57 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:244
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:252
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:256
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:264
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:272
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:280
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:252
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:260
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:268
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:288
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:296
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:304
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:312
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:292
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:584 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:572 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:300
@@ -74116,28 +74148,29 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:308
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:316
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:320
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:328
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:336
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:344
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:316
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:576 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:324
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:576 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:552 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:332
@@ -74147,12 +74180,14 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:340
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:352
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:360
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:368
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:376
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:544 ; 4-byte Folded Spill
@@ -74165,27 +74200,24 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:380
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:384
-; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:380
-; SI-NEXT:    s_waitcnt vmcnt(6)
-; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:356
-; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:108
 ; SI-NEXT:    buffer_load_dword v36, off, s[0:3], s32 offset:44
 ; SI-NEXT:    buffer_load_dword v47, off, s[0:3], s32 offset:36
 ; SI-NEXT:    buffer_load_dword v57, off, s[0:3], s32 offset:28
 ; SI-NEXT:    buffer_load_dword v39, off, s[0:3], s32 offset:20
 ; SI-NEXT:    buffer_load_dword v60, off, s[0:3], s32 offset:12
 ; SI-NEXT:    buffer_load_dword v48, off, s[0:3], s32 offset:4
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:108
-; SI-NEXT:    s_waitcnt vmcnt(10)
-; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:100
@@ -75410,8 +75442,8 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v12, off, s[0:3], s32 offset:824 ; 4-byte Folded Spill
 ; VI-NEXT:    v_mov_b32_e32 v61, v1
 ; VI-NEXT:    v_mov_b32_e32 v62, v0
-; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:76
 ; VI-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:72
 ; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:68
@@ -75442,11 +75474,11 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    v_mov_b32_e32 v59, v3
 ; VI-NEXT:    v_mov_b32_e32 v60, v2
 ; VI-NEXT:    s_waitcnt vmcnt(14)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; VI-NEXT:    s_waitcnt vmcnt(2)
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -75552,126 +75584,126 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:380
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:380
 ; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:684 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:696 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:148
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:712 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:140
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:716 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:480 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:728 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:132
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:480 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:732 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:128
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:744 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:748 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:496 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:760 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:116
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:496 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:764 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:112
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:108
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:784 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:796 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:100
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:800 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:96
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:92
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:816 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:88
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:828 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:84
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:80
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
-; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
-; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
 ; VI-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; VI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
 ; VI-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
@@ -76712,8 +76744,8 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_mov_b32_e32 v61, v1
 ; GFX9-NEXT:    v_mov_b32_e32 v62, v0
-; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v34, off, s[0:3], s32 offset:84
 ; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:80
 ; GFX9-NEXT:    buffer_load_ushort v37, off, s[0:3], s32 offset:76
@@ -76744,12 +76776,12 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_mov_b32_e32 v59, v3
 ; GFX9-NEXT:    v_mov_b32_e32 v60, v2
 ; GFX9-NEXT:    s_waitcnt vmcnt(22)
+; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(22)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; GFX9-NEXT:    s_waitcnt vmcnt(22)
-; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -76850,13 +76882,13 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:164
 ; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v44, off, s[0:3], s32 offset:380
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v44, off, s[0:3], s32 offset:380
 ; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:160
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
 ; GFX9-NEXT:    s_waitcnt vmcnt(2)
@@ -78041,6 +78073,7 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    ; meta instruction
 ; GFX11-TRUE16-NEXT:    scratch_store_b32 off, v127, s32 offset:392
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v31, off, s32 offset:388
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v32, off, s32 offset:384
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v35, off, s32 offset:380
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v33, off, s32 offset:376
@@ -78072,8 +78105,8 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v83, off, s32 offset:272
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v85, off, s32 offset:268
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v86, off, s32 offset:264
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v87, off, s32 offset:260
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v87, off, s32 offset:260
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v96, off, s32 offset:256
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v98, off, s32 offset:252
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v97, off, s32 offset:248
@@ -78105,8 +78138,8 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v148, off, s32 offset:144
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v149, off, s32 offset:140
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v150, off, s32 offset:136
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:132
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:132
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v151, off, s32 offset:128
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v161, off, s32 offset:124
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v162, off, s32 offset:120
@@ -78135,7 +78168,6 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v57, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v58, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v59, off, s32 offset:20
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v31, off, s32 offset:388
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v60, off, s32 offset:16
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v62, off, s32 offset:12
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v61, off, s32 offset:8
@@ -78173,7 +78205,7 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v125.l, v2.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v126.l, v1.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v127.l, v0.l
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(5)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v31
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-TRUE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -78887,6 +78919,7 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_store_b32 off, v127, s32 offset:392
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v86, v0
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v0, off, s32 offset:388
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v87, off, s32 offset:384
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v98, off, s32 offset:380
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v96, off, s32 offset:376
@@ -78918,8 +78951,8 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v147, off, s32 offset:272
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v148, off, s32 offset:268
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v149, off, s32 offset:264
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:260
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:260
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v151, off, s32 offset:256
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v161, off, s32 offset:252
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v160, off, s32 offset:248
@@ -78951,8 +78984,8 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v59, off, s32 offset:144
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v61, off, s32 offset:140
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v60, off, s32 offset:136
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v62, off, s32 offset:132
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v62, off, s32 offset:132
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v63, off, s32 offset:128
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v73, off, s32 offset:124
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v72, off, s32 offset:120
@@ -78981,7 +79014,6 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v120, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v121, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v122, off, s32 offset:20
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v0, off, s32 offset:388
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v123, off, s32 offset:16
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v125, off, s32 offset:12
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v124, off, s32 offset:8
@@ -79003,7 +79035,7 @@ define <16 x i64> @bitcast_v128i8_to_v16i64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v80, v6 :: v_dual_mov_b32 v81, v5
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v82, v4 :: v_dual_mov_b32 v83, v3
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v85, v2 :: v_dual_mov_b32 v84, v1
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(5)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-FAKE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -79689,10 +79721,10 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; SI-NEXT:    v_readfirstlane_b32 s45, v12
 ; SI-NEXT:    v_readfirstlane_b32 s46, v11
 ; SI-NEXT:    v_readfirstlane_b32 s62, v3
+; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:328
 ; SI-NEXT:    buffer_load_dword v12, off, s[0:3], s32 offset:8
 ; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v11, off, s[0:3], s32
-; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:328
 ; SI-NEXT:    v_readfirstlane_b32 s74, v30
 ; SI-NEXT:    v_readfirstlane_b32 s4, v29
 ; SI-NEXT:    v_readfirstlane_b32 s5, v28
@@ -79718,7 +79750,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; SI-NEXT:    v_readfirstlane_b32 s60, v5
 ; SI-NEXT:    v_readfirstlane_b32 s61, v4
 ; SI-NEXT:    v_readfirstlane_b32 s63, v2
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:324
@@ -80697,10 +80729,10 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; VI-NEXT:    v_readfirstlane_b32 s47, v12
 ; VI-NEXT:    v_readfirstlane_b32 s56, v11
 ; VI-NEXT:    v_readfirstlane_b32 s75, v0
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:8
 ; VI-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_ushort v13, off, s[0:3], s32
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
 ; VI-NEXT:    v_readfirstlane_b32 s4, v30
 ; VI-NEXT:    v_readfirstlane_b32 s5, v29
@@ -80729,7 +80761,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; VI-NEXT:    v_readfirstlane_b32 s72, v3
 ; VI-NEXT:    v_readfirstlane_b32 s73, v2
 ; VI-NEXT:    v_readfirstlane_b32 s74, v1
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(4)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -81459,10 +81491,10 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX9-NEXT:    v_readfirstlane_b32 s47, v12
 ; GFX9-NEXT:    v_readfirstlane_b32 s56, v11
 ; GFX9-NEXT:    v_readfirstlane_b32 s75, v0
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:8
 ; GFX9-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_ushort v13, off, s[0:3], s32
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
 ; GFX9-NEXT:    v_readfirstlane_b32 s4, v30
 ; GFX9-NEXT:    v_readfirstlane_b32 s5, v29
@@ -81491,7 +81523,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX9-NEXT:    v_readfirstlane_b32 s72, v3
 ; GFX9-NEXT:    v_readfirstlane_b32 s73, v2
 ; GFX9-NEXT:    v_readfirstlane_b32 s74, v1
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(4)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:324
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -82189,6 +82221,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s45, v13
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s46, v12
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v32, off, s32 offset:312
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v34, off, s32 offset:308
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v30, off, s32 offset:304
@@ -82220,8 +82253,8 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v68, off, s32 offset:200
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v69, off, s32 offset:196
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v23, off, s32 offset:192
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v80, off, s32 offset:184
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v22, off, s32 offset:180
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:176
@@ -82253,8 +82286,8 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v117, off, s32 offset:72
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v118, off, s32 offset:68
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v116, off, s32 offset:64
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    s_clause 0xf
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v128, off, s32 offset:56
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v14, off, s32 offset:52
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v119, off, s32 offset:48
@@ -82262,7 +82295,6 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v131, off, s32 offset:40
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v132, off, s32 offset:36
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v130, off, s32 offset:32
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v13, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v134, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v135, off, s32 offset:20
@@ -82284,7 +82316,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s73, v1
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s74, v0
 ; GFX11-TRUE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-TRUE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-TRUE16-NEXT:    s_cbranch_scc0 .LBB59_2
@@ -82464,6 +82496,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v7, 0x300, v7
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v8, s59, s57, v11
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v9, s60, s58, v11
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(57)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v64, 3, v64
 ; GFX11-TRUE16-NEXT:    s_add_i32 s56, s56, 3
 ; GFX11-TRUE16-NEXT:    s_add_i32 s46, s46, 3
@@ -82486,6 +82519,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v9, s42, s41, v11
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v10, 0x300, v10
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v147, s40, s14, v11
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(43)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v81, 3, v81
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v51, 3, v51
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v52, v64, v52, 0xc0c0004
@@ -82672,6 +82706,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s45, v13
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s46, v12
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v27, off, s32 offset:312
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v29, off, s32 offset:308
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v28, off, s32 offset:304
@@ -82703,8 +82738,8 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v68, off, s32 offset:200
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v69, off, s32 offset:196
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v23, off, s32 offset:192
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v70, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v70, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v21, off, s32 offset:184
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v22, off, s32 offset:180
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v71, off, s32 offset:176
@@ -82736,8 +82771,8 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v115, off, s32 offset:72
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v117, off, s32 offset:68
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v116, off, s32 offset:64
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    s_clause 0xf
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v119, off, s32 offset:56
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v13, off, s32 offset:52
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v128, off, s32 offset:48
@@ -82745,7 +82780,6 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:40
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v130, off, s32 offset:36
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:32
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v131, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v134, off, s32 offset:20
@@ -82767,7 +82801,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s73, v1
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s74, v0
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-FAKE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-FAKE16-NEXT:    s_cbranch_scc0 .LBB59_2
@@ -82807,6 +82841,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v10, s44, s43, v11
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v147, s14, s13, v11
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b32_e32 v148, 16, v7
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(33)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v87, v97, v87, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v7, v9, v8
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v9, s40, s15, v11
@@ -82814,6 +82849,7 @@ define inreg <16 x i64> @bitcast_v128i8_to_v16i64_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v8, v10, v148
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v10, s10, s9, v11
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v20, v20, v85, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(31)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v85, v98, v96, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v9, v9, v147
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v147, s12, s11, v11
@@ -96498,8 +96534,8 @@ define <128 x i8> @bitcast_v16f64_to_v128i8(<16 x double> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; SI-NEXT:    ; implicit-def: $vgpr36
 ; SI-NEXT:    ; kill: killed $vgpr36
@@ -96661,7 +96697,7 @@ define <128 x i8> @bitcast_v16f64_to_v128i8(<16 x double> %a, i32 %b) #0 {
 ; SI-NEXT:    ; implicit-def: $vgpr48
 ; SI-NEXT:    ; kill: killed $vgpr36
 ; SI-NEXT:    ; implicit-def: $vgpr36
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; SI-NEXT:    ; implicit-def: $vgpr33
 ; SI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
@@ -97663,8 +97699,8 @@ define <128 x i8> @bitcast_v16f64_to_v128i8(<16 x double> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; VI-NEXT:    ; implicit-def: $vgpr39
 ; VI-NEXT:    ; kill: killed $vgpr39
@@ -97823,7 +97859,7 @@ define <128 x i8> @bitcast_v16f64_to_v128i8(<16 x double> %a, i32 %b) #0 {
 ; VI-NEXT:    ; kill: killed $vgpr55_vgpr56
 ; VI-NEXT:    ; implicit-def: $vgpr55
 ; VI-NEXT:    ; kill: killed $vgpr55_vgpr56
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; VI-NEXT:    ; implicit-def: $vgpr33
 ; VI-NEXT:    ; kill: killed $vgpr33
@@ -97834,6 +97870,7 @@ define <128 x i8> @bitcast_v16f64_to_v128i8(<16 x double> %a, i32 %b) #0 {
 ; VI-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
 ; VI-NEXT:    s_cbranch_execz .LBB72_2
 ; VI-NEXT:  ; %bb.1: ; %cmp.false
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:80 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
@@ -98510,8 +98547,8 @@ define <128 x i8> @bitcast_v16f64_to_v128i8(<16 x double> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; GFX9-NEXT:    ; implicit-def: $vgpr39
 ; GFX9-NEXT:    ; kill: killed $vgpr39
@@ -98669,7 +98706,7 @@ define <128 x i8> @bitcast_v16f64_to_v128i8(<16 x double> %a, i32 %b) #0 {
 ; GFX9-NEXT:    ; kill: killed $vgpr56_vgpr57
 ; GFX9-NEXT:    ; implicit-def: $vgpr57
 ; GFX9-NEXT:    ; implicit-def: $vgpr56
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; GFX9-NEXT:    ; implicit-def: $vgpr33
 ; GFX9-NEXT:    ; kill: killed $vgpr33
@@ -98680,6 +98717,7 @@ define <128 x i8> @bitcast_v16f64_to_v128i8(<16 x double> %a, i32 %b) #0 {
 ; GFX9-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
 ; GFX9-NEXT:    s_cbranch_execz .LBB72_2
 ; GFX9-NEXT:  ; %bb.1: ; %cmp.false
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; GFX9-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:80 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
@@ -103896,32 +103934,33 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v47
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:684 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:188
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:192
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:200
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:208
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:216
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:188
 ; SI-NEXT:    buffer_load_dword v42, off, s[0:3], s32 offset:276
 ; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:68
 ; SI-NEXT:    buffer_load_dword v44, off, s[0:3], s32 offset:60
 ; SI-NEXT:    buffer_load_dword v46, off, s[0:3], s32 offset:52
 ; SI-NEXT:    s_waitcnt vmcnt(8)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(8) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:196
+; SI-NEXT:    s_waitcnt vmcnt(9)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:676 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(9) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:660 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:204
@@ -103931,28 +103970,29 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:212
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:564 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:224
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:232
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:240
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:248
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:568 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:228
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:556 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:236
@@ -103962,55 +104002,57 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:244
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:252
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:256
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:264
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:272
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:280
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:252
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:260
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:268
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:288
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:296
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:304
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:312
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:292
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:584 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:572 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:300
@@ -104020,28 +104062,29 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:308
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:316
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:320
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:328
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:336
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:344
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:316
 ; SI-NEXT:    s_waitcnt vmcnt(4)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:576 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:324
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:576 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:552 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:332
@@ -104051,12 +104094,14 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:340
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:352
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:360
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:368
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:376
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:544 ; 4-byte Folded Spill
@@ -104069,27 +104114,24 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:380
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:384
-; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:380
-; SI-NEXT:    s_waitcnt vmcnt(6)
-; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:356
-; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:108
 ; SI-NEXT:    buffer_load_dword v36, off, s[0:3], s32 offset:44
 ; SI-NEXT:    buffer_load_dword v47, off, s[0:3], s32 offset:36
 ; SI-NEXT:    buffer_load_dword v57, off, s[0:3], s32 offset:28
 ; SI-NEXT:    buffer_load_dword v39, off, s[0:3], s32 offset:20
 ; SI-NEXT:    buffer_load_dword v60, off, s[0:3], s32 offset:12
 ; SI-NEXT:    buffer_load_dword v48, off, s[0:3], s32 offset:4
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:108
-; SI-NEXT:    s_waitcnt vmcnt(10)
-; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:100
@@ -105314,8 +105356,8 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v12, off, s[0:3], s32 offset:824 ; 4-byte Folded Spill
 ; VI-NEXT:    v_mov_b32_e32 v61, v1
 ; VI-NEXT:    v_mov_b32_e32 v62, v0
-; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:76
 ; VI-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:72
 ; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:68
@@ -105346,11 +105388,11 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    v_mov_b32_e32 v59, v3
 ; VI-NEXT:    v_mov_b32_e32 v60, v2
 ; VI-NEXT:    s_waitcnt vmcnt(14)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; VI-NEXT:    s_waitcnt vmcnt(2)
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -105456,126 +105498,126 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:380
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:380
 ; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:684 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:696 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:148
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:712 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:140
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:716 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:480 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:728 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:132
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:480 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:732 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:128
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:484 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:744 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:748 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:496 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:760 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:116
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:496 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:764 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:112
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:500 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:108
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:504 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:784 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:508 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:796 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:100
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:512 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:800 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:96
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:92
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:816 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:88
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:524 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:828 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:84
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:80
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:532 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
-; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
-; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
 ; VI-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; VI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
 ; VI-NEXT:    s_xor_b64 s[4:5], exec, s[4:5]
@@ -106616,8 +106658,8 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_mov_b32_e32 v61, v1
 ; GFX9-NEXT:    v_mov_b32_e32 v62, v0
-; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v34, off, s[0:3], s32 offset:84
 ; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:80
 ; GFX9-NEXT:    buffer_load_ushort v37, off, s[0:3], s32 offset:76
@@ -106648,12 +106690,12 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_mov_b32_e32 v59, v3
 ; GFX9-NEXT:    v_mov_b32_e32 v60, v2
 ; GFX9-NEXT:    s_waitcnt vmcnt(22)
+; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(22)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; GFX9-NEXT:    s_waitcnt vmcnt(22)
-; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:540 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -106754,13 +106796,13 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:164
 ; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v44, off, s[0:3], s32 offset:380
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v44, off, s[0:3], s32 offset:380
 ; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:160
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
 ; GFX9-NEXT:    s_waitcnt vmcnt(2)
@@ -107945,6 +107987,7 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    ; meta instruction
 ; GFX11-TRUE16-NEXT:    scratch_store_b32 off, v127, s32 offset:392
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v31, off, s32 offset:388
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v32, off, s32 offset:384
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v35, off, s32 offset:380
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v33, off, s32 offset:376
@@ -107976,8 +108019,8 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v83, off, s32 offset:272
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v85, off, s32 offset:268
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v86, off, s32 offset:264
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v87, off, s32 offset:260
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v87, off, s32 offset:260
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v96, off, s32 offset:256
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v98, off, s32 offset:252
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v97, off, s32 offset:248
@@ -108009,8 +108052,8 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v148, off, s32 offset:144
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v149, off, s32 offset:140
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v150, off, s32 offset:136
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:132
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:132
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v151, off, s32 offset:128
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v161, off, s32 offset:124
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v162, off, s32 offset:120
@@ -108039,7 +108082,6 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v57, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v58, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v59, off, s32 offset:20
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v31, off, s32 offset:388
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v60, off, s32 offset:16
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v62, off, s32 offset:12
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v61, off, s32 offset:8
@@ -108077,7 +108119,7 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v125.l, v2.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v126.l, v1.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v127.l, v0.l
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(5)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v31
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-TRUE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -108791,6 +108833,7 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_store_b32 off, v127, s32 offset:392
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v86, v0
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v0, off, s32 offset:388
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v87, off, s32 offset:384
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v98, off, s32 offset:380
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v96, off, s32 offset:376
@@ -108822,8 +108865,8 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v147, off, s32 offset:272
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v148, off, s32 offset:268
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v149, off, s32 offset:264
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:260
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:260
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v151, off, s32 offset:256
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v161, off, s32 offset:252
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v160, off, s32 offset:248
@@ -108855,8 +108898,8 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v59, off, s32 offset:144
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v61, off, s32 offset:140
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v60, off, s32 offset:136
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v62, off, s32 offset:132
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v62, off, s32 offset:132
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v63, off, s32 offset:128
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v73, off, s32 offset:124
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v72, off, s32 offset:120
@@ -108885,7 +108928,6 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v120, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v121, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v122, off, s32 offset:20
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v0, off, s32 offset:388
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v123, off, s32 offset:16
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v125, off, s32 offset:12
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v124, off, s32 offset:8
@@ -108907,7 +108949,7 @@ define <16 x double> @bitcast_v128i8_to_v16f64(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v80, v6 :: v_dual_mov_b32 v81, v5
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v82, v4 :: v_dual_mov_b32 v83, v3
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v85, v2 :: v_dual_mov_b32 v84, v1
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(5)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v0
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15_vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-FAKE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -109593,10 +109635,10 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; SI-NEXT:    v_readfirstlane_b32 s45, v12
 ; SI-NEXT:    v_readfirstlane_b32 s46, v11
 ; SI-NEXT:    v_readfirstlane_b32 s62, v3
+; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:328
 ; SI-NEXT:    buffer_load_dword v12, off, s[0:3], s32 offset:8
 ; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:4
 ; SI-NEXT:    buffer_load_dword v11, off, s[0:3], s32
-; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:328
 ; SI-NEXT:    v_readfirstlane_b32 s74, v30
 ; SI-NEXT:    v_readfirstlane_b32 s4, v29
 ; SI-NEXT:    v_readfirstlane_b32 s5, v28
@@ -109622,7 +109664,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; SI-NEXT:    v_readfirstlane_b32 s60, v5
 ; SI-NEXT:    v_readfirstlane_b32 s61, v4
 ; SI-NEXT:    v_readfirstlane_b32 s63, v2
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:324
@@ -110601,10 +110643,10 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; VI-NEXT:    v_readfirstlane_b32 s47, v12
 ; VI-NEXT:    v_readfirstlane_b32 s56, v11
 ; VI-NEXT:    v_readfirstlane_b32 s75, v0
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:8
 ; VI-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_ushort v13, off, s[0:3], s32
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
 ; VI-NEXT:    v_readfirstlane_b32 s4, v30
 ; VI-NEXT:    v_readfirstlane_b32 s5, v29
@@ -110633,7 +110675,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; VI-NEXT:    v_readfirstlane_b32 s72, v3
 ; VI-NEXT:    v_readfirstlane_b32 s73, v2
 ; VI-NEXT:    v_readfirstlane_b32 s74, v1
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(4)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -111363,10 +111405,10 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX9-NEXT:    v_readfirstlane_b32 s47, v12
 ; GFX9-NEXT:    v_readfirstlane_b32 s56, v11
 ; GFX9-NEXT:    v_readfirstlane_b32 s75, v0
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:8
 ; GFX9-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_ushort v13, off, s[0:3], s32
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
 ; GFX9-NEXT:    v_readfirstlane_b32 s4, v30
 ; GFX9-NEXT:    v_readfirstlane_b32 s5, v29
@@ -111395,7 +111437,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX9-NEXT:    v_readfirstlane_b32 s72, v3
 ; GFX9-NEXT:    v_readfirstlane_b32 s73, v2
 ; GFX9-NEXT:    v_readfirstlane_b32 s74, v1
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(4)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:324
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -112093,6 +112135,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s45, v13
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s46, v12
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v32, off, s32 offset:312
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v34, off, s32 offset:308
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v30, off, s32 offset:304
@@ -112124,8 +112167,8 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v68, off, s32 offset:200
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v69, off, s32 offset:196
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v23, off, s32 offset:192
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v80, off, s32 offset:184
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v22, off, s32 offset:180
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:176
@@ -112157,8 +112200,8 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v117, off, s32 offset:72
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v118, off, s32 offset:68
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v116, off, s32 offset:64
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    s_clause 0xf
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v128, off, s32 offset:56
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v14, off, s32 offset:52
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v119, off, s32 offset:48
@@ -112166,7 +112209,6 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v131, off, s32 offset:40
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v132, off, s32 offset:36
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v130, off, s32 offset:32
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v13, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v134, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v135, off, s32 offset:20
@@ -112188,7 +112230,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s73, v1
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s74, v0
 ; GFX11-TRUE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-TRUE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-TRUE16-NEXT:    s_cbranch_scc0 .LBB75_2
@@ -112368,6 +112410,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v7, 0x300, v7
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v8, s59, s57, v11
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v9, s60, s58, v11
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(57)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v64, 3, v64
 ; GFX11-TRUE16-NEXT:    s_add_i32 s56, s56, 3
 ; GFX11-TRUE16-NEXT:    s_add_i32 s46, s46, 3
@@ -112390,6 +112433,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v9, s42, s41, v11
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v10, 0x300, v10
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v147, s40, s14, v11
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(43)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v81, 3, v81
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v51, 3, v51
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v52, v64, v52, 0xc0c0004
@@ -112576,6 +112620,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s45, v13
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s46, v12
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v27, off, s32 offset:312
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v29, off, s32 offset:308
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v28, off, s32 offset:304
@@ -112607,8 +112652,8 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v68, off, s32 offset:200
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v69, off, s32 offset:196
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v23, off, s32 offset:192
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v70, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v70, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v21, off, s32 offset:184
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v22, off, s32 offset:180
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v71, off, s32 offset:176
@@ -112640,8 +112685,8 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v115, off, s32 offset:72
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v117, off, s32 offset:68
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v116, off, s32 offset:64
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    s_clause 0xf
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v119, off, s32 offset:56
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v13, off, s32 offset:52
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v128, off, s32 offset:48
@@ -112649,7 +112694,6 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:40
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v130, off, s32 offset:36
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:32
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v131, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v134, off, s32 offset:20
@@ -112671,7 +112715,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s73, v1
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s74, v0
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-FAKE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-FAKE16-NEXT:    s_cbranch_scc0 .LBB75_2
@@ -112711,6 +112755,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v10, s44, s43, v11
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v147, s14, s13, v11
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b32_e32 v148, 16, v7
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(33)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v87, v97, v87, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v7, v9, v8
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v9, s40, s15, v11
@@ -112718,6 +112763,7 @@ define inreg <16 x double> @bitcast_v128i8_to_v16f64_scalar(<128 x i8> inreg %a,
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v8, v10, v148
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v10, s10, s9, v11
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v20, v20, v85, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(31)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v85, v98, v96, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v9, v9, v147
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v147, s12, s11, v11
@@ -114115,8 +114161,8 @@ define inreg <64 x bfloat> @bitcast_v16f64_to_v64bf16_scalar(<16 x double> inreg
 ; SI-NEXT:    v_lshr_b64 v[26:27], v[50:51], 16
 ; SI-NEXT:    s_waitcnt vmcnt(10)
 ; SI-NEXT:    v_lshrrev_b32_e32 v41, 16, v35
-; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:92 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:96 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:92 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:60 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:68 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:72 ; 4-byte Folded Spill
@@ -114156,9 +114202,9 @@ define inreg <64 x bfloat> @bitcast_v16f64_to_v64bf16_scalar(<16 x double> inreg
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:96 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_load_dword v6, off, s[0:3], s32 offset:68 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v7, off, s[0:3], s32 offset:72 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:92 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v7, off, s[0:3], s32 offset:60 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:64 ; 4-byte Folded Reload
-; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:92 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:96 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    v_mov_b32_e32 v14, v46
@@ -126692,6 +126738,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v2, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:108
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32
@@ -126712,7 +126759,6 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v25, off, s[0:3], s32 offset:160
 ; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:176
 ; SI-NEXT:    buffer_load_dword v28, off, s[0:3], s32 offset:184
-; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:108
 ; SI-NEXT:    v_lshlrev_b32_e32 v3, 24, v3
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
@@ -126782,6 +126828,9 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    ; implicit-def: $vgpr63
 ; SI-NEXT:    ; implicit-def: $vgpr60
 ; SI-NEXT:    s_waitcnt vmcnt(14)
+; SI-NEXT:    buffer_store_dword v30, off, s[0:3], s32 offset:580 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:104
 ; SI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v1
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
@@ -126809,10 +126858,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v14
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(14)
-; SI-NEXT:    buffer_store_dword v30, off, s[0:3], s32 offset:580 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:104
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v16
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
@@ -126827,7 +126873,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    ; implicit-def: $vgpr17
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:124
-; SI-NEXT:    s_waitcnt vmcnt(6)
+; SI-NEXT:    s_waitcnt vmcnt(14)
 ; SI-NEXT:    buffer_store_dword v30, off, s[0:3], s32 offset:584 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:100
@@ -126901,25 +126947,25 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v28
 ; SI-NEXT:    ; implicit-def: $vgpr28
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:852 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:188
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:192
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:208
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:216
-; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:188
 ; SI-NEXT:    s_waitcnt vmcnt(3)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:860 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(3) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:872 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(3) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v2
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:692 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:204
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:860 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:872 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:896 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:708 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:200
@@ -126933,25 +126979,25 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:212
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:756 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:220
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:224
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:240
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:248
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:220
 ; SI-NEXT:    s_waitcnt vmcnt(3)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:908 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(3) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v1
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:920 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(3) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v2
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:776 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:236
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:908 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v1
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:920 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(4) expcnt(0)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:944 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:792 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:232
@@ -126965,21 +127011,21 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:244
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:252
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:256
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:272
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:280
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:252
 ; SI-NEXT:    s_waitcnt vmcnt(3)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:952 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v4, 8, v2
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:268
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:952 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    v_lshlrev_b32_e32 v4, 8, v2
+; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:848 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:264
@@ -126995,20 +127041,20 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:884 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v3, 24, v1
+; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:284
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:288
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:304
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:312
-; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:284
 ; SI-NEXT:    s_waitcnt vmcnt(3)
-; SI-NEXT:    v_lshlrev_b32_e32 v9, 24, v0
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v1
-; SI-NEXT:    s_waitcnt vmcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v24, 8, v2
-; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:888 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:300
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v9, 24, v0
+; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v1
+; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    v_lshlrev_b32_e32 v24, 8, v2
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:900 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
@@ -127023,19 +127069,19 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:308
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:932 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:316
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:320
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:336
 ; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:344
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:316
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v7, 24, v2
-; SI-NEXT:    s_waitcnt vmcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v15, 8, v8
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:940 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:332
+; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    v_lshlrev_b32_e32 v7, 24, v2
+; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    v_lshlrev_b32_e32 v15, 8, v8
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:956 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
@@ -128674,8 +128720,8 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v12, off, s[0:3], s32 offset:808 ; 4-byte Folded Spill
 ; VI-NEXT:    v_mov_b32_e32 v47, v1
 ; VI-NEXT:    v_mov_b32_e32 v56, v0
-; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:68
 ; VI-NEXT:    buffer_load_ushort v38, off, s[0:3], s32 offset:64
 ; VI-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:60
@@ -128705,11 +128751,11 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    v_mov_b32_e32 v58, v2
 ; VI-NEXT:    ; implicit-def: $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; VI-NEXT:    s_waitcnt vmcnt(14)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; VI-NEXT:    s_waitcnt vmcnt(2)
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:596 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -128812,130 +128858,130 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:160
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:668 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:380
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; VI-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:380
 ; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:720 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:728 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:652 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:704 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:148
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:652 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:712 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:660 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:696 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:140
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:660 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:132
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:692 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:128
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:760 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:632 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:764 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:632 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:744 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:116
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:112
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:628 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:796 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:108
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:628 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:616 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:800 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:616 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:100
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:612 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:788 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:96
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:612 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:828 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:92
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:88
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:84
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
-; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:820 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:80
-; VI-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:76
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:72
-; VI-NEXT:    s_waitcnt vmcnt(4)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
 ; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:820 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:72
+; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:80
+; VI-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:76
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
 ; VI-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15
 ; VI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
@@ -128963,6 +129009,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    v_lshlrev_b32_e32 v11, 16, v11
 ; VI-NEXT:    v_perm_b32 v12, v51, v38, s6
 ; VI-NEXT:    v_lshlrev_b32_e32 v12, 16, v12
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    v_perm_b32 v13, v35, v50, s6
 ; VI-NEXT:    v_lshlrev_b32_e32 v13, 16, v13
 ; VI-NEXT:    ; implicit-def: $vgpr35
@@ -129987,6 +130034,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_mov_b32_e32 v56, v2
 ; GFX9-NEXT:    v_mov_b32_e32 v57, v1
 ; GFX9-NEXT:    v_mov_b32_e32 v59, v0
+; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:108
 ; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:8
 ; GFX9-NEXT:    buffer_load_ushort v2, off, s[0:3], s32 offset:16
@@ -130006,8 +130054,9 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v16, off, s[0:3], s32 offset:296
 ; GFX9-NEXT:    buffer_load_ushort v17, off, s[0:3], s32 offset:304
 ; GFX9-NEXT:    buffer_load_ushort v18, off, s[0:3], s32 offset:320
-; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:108
 ; GFX9-NEXT:    v_mov_b32_e32 v63, v23
+; GFX9-NEXT:    s_waitcnt vmcnt(19)
+; GFX9-NEXT:    buffer_store_dword v19, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
 ; GFX9-NEXT:    s_waitcnt vmcnt(19)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
@@ -130017,26 +130066,24 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v51, 8, v2
 ; GFX9-NEXT:    s_waitcnt vmcnt(17)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v32, 8, v3
-; GFX9-NEXT:    s_waitcnt vmcnt(16)
+; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:100
+; GFX9-NEXT:    s_waitcnt vmcnt(17)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v35, 8, v4
-; GFX9-NEXT:    s_waitcnt vmcnt(15)
+; GFX9-NEXT:    s_waitcnt vmcnt(16)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v34, 8, v5
-; GFX9-NEXT:    s_waitcnt vmcnt(14)
+; GFX9-NEXT:    s_waitcnt vmcnt(15)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v46, 8, v6
-; GFX9-NEXT:    s_waitcnt vmcnt(13)
+; GFX9-NEXT:    s_waitcnt vmcnt(14)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v43, 8, v7
-; GFX9-NEXT:    s_waitcnt vmcnt(12)
+; GFX9-NEXT:    s_waitcnt vmcnt(13)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v39, 8, v8
-; GFX9-NEXT:    s_waitcnt vmcnt(11)
+; GFX9-NEXT:    s_waitcnt vmcnt(12)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v38, 8, v9
-; GFX9-NEXT:    s_waitcnt vmcnt(10)
+; GFX9-NEXT:    s_waitcnt vmcnt(11)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v37, 8, v10
-; GFX9-NEXT:    s_waitcnt vmcnt(9)
+; GFX9-NEXT:    s_waitcnt vmcnt(10)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v41, 8, v11
 ; GFX9-NEXT:    s_waitcnt vmcnt(1)
-; GFX9-NEXT:    buffer_store_dword v19, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:100
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:300
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -130061,24 +130108,24 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v18
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
+; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:324
 ; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
 ; GFX9-NEXT:    buffer_load_ushort v2, off, s[0:3], s32 offset:352
-; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:324
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v0
-; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
-; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v1
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:332
 ; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(4)
+; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v1
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(4)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v2
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:696 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:348
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -130086,22 +130133,22 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:344
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:356
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:360
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
 ; GFX9-NEXT:    buffer_load_ushort v2, off, s[0:3], s32 offset:384
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:356
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v0
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:740 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v1
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:716 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v2
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:736 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:116
-; GFX9-NEXT:    s_waitcnt vmcnt(4)
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:364
 ; GFX9-NEXT:    s_waitcnt vmcnt(2)
@@ -130147,6 +130194,8 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
 ; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v54, off, s[0:3], s32 offset:52
 ; GFX9-NEXT:    buffer_load_ushort v42, off, s[0:3], s32 offset:44
 ; GFX9-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:36
@@ -130155,8 +130204,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v45, off, s[0:3], s32 offset:20
 ; GFX9-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:12
 ; GFX9-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:4
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(8)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:764 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
 ; GFX9-NEXT:    s_nop 0
@@ -130167,10 +130215,10 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:372
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:724 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:256
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:616 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:252
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -130247,11 +130295,11 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v55, off, s[0:3], s32 offset:152
 ; GFX9-NEXT:    buffer_load_ushort v40, off, s[0:3], s32 offset:148
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:804 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:140
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -131264,39 +131312,52 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    ; meta instruction
 ; GFX11-TRUE16-NEXT:    scratch_store_b32 off, v88, s32 offset:392
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v88, off, s32 offset:388
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v50, off, s32 offset:8
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v51, off, s32 offset:16
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v53, off, s32 offset:32
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v53, off, s32 offset:40
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v54, off, s32 offset:48
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v55, off, s32 offset:64
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v55, off, s32 offset:72
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v64, off, s32 offset:80
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v64, off, s32 offset:96
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v65, off, s32 offset:104
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:112
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v65, off, s32 offset:128
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v66, off, s32 offset:264
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v66, off, s32 offset:272
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v67, off, s32 offset:288
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v68, off, s32 offset:296
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v67, off, s32 offset:304
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v68, off, s32 offset:320
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v69, off, s32 offset:328
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v69, off, s32 offset:336
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:352
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v70, off, s32 offset:360
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v31, off, s32 offset:368
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v31, off, s32 offset:384
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v52, off, s32 offset:380
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v77, off, s32 offset:376
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v79, off, s32 offset:372
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v31, off, s32 offset:368
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v50, off, s32 offset:364
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v70, off, s32 offset:360
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v52, off, s32 offset:356
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:352
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v51, off, s32 offset:348
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v75, off, s32 offset:344
+; GFX11-TRUE16-NEXT:    s_clause 0x1f
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v78, off, s32 offset:340
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v69, off, s32 offset:336
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v49, off, s32 offset:332
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v69, off, s32 offset:328
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v49, off, s32 offset:324
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v68, off, s32 offset:320
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v48, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v73, off, s32 offset:312
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v76, off, s32 offset:308
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v67, off, s32 offset:304
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v39, off, s32 offset:300
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v68, off, s32 offset:296
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v48, off, s32 offset:292
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v67, off, s32 offset:288
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v39, off, s32 offset:284
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v72, off, s32 offset:280
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v74, off, s32 offset:276
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v66, off, s32 offset:272
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v38, off, s32 offset:268
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v66, off, s32 offset:264
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v38, off, s32 offset:260
-; GFX11-TRUE16-NEXT:    s_clause 0x1f
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v60, off, s32 offset:256
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v63, off, s32 offset:252
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v59, off, s32 offset:248
@@ -131316,6 +131377,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v181, off, s32 offset:192
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v40, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v179, off, s32 offset:184
+; GFX11-TRUE16-NEXT:    s_clause 0x1f
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v182, off, s32 offset:180
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v177, off, s32 offset:176
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v180, off, s32 offset:172
@@ -131329,23 +131391,9 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v162, off, s32 offset:140
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:136
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v164, off, s32 offset:132
-; GFX11-TRUE16-NEXT:    s_clause 0x1f
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v65, off, s32 offset:128
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v36, off, s32 offset:124
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v149, off, s32 offset:120
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v161, off, s32 offset:116
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v88, off, s32 offset:388
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v50, off, s32 offset:8
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v51, off, s32 offset:16
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v53, off, s32 offset:32
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v53, off, s32 offset:40
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v54, off, s32 offset:48
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v55, off, s32 offset:64
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v55, off, s32 offset:72
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v64, off, s32 offset:80
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v64, off, s32 offset:96
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v65, off, s32 offset:104
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:112
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v37, off, s32 offset:108
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v37, off, s32 offset:100
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v36, off, s32 offset:92
@@ -131397,18 +131445,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v80.l, v1.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v84.l, v0.l
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(18)
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v71.h, 8, v31.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v70.l, 8, v70.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.h, 8, v69.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.l, 8, v69.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.h, 8, v68.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.h, 8, v67.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.l, 8, v68.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.l, 8, v67.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.h, 8, v66.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.l, 8, v66.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v65.h, 8, v65.h
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v88
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v50.h, 8, v50.h
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v51.l, 8, v51.l
@@ -131421,8 +131458,19 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v64.l, 8, v64.h
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v64.h, 8, v65.l
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v65.l, 8, v71.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v65.h, 8, v65.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.l, 8, v66.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.h, 8, v66.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.l, 8, v67.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.l, 8, v68.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.h, 8, v67.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.h, 8, v68.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.l, 8, v69.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.h, 8, v69.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v70.l, 8, v70.l
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v71.l, 8, v70.h
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v70.h, 8, v31.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v71.h, 8, v31.l
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-TRUE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
@@ -131683,6 +131731,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.h, v0.h, 0xff
 ; GFX11-TRUE16-NEXT:    v_and_b16 v1.l, v1.l, 0xff
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v78.l, 3
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(45)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v3.l, v61.l, 3
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v1.h, v0.l
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v71.h, v0.h
@@ -131755,6 +131804,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v57.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.l, v58.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v23.l, v0.h, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(41)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.h, v56.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v23.h, v0.l, 0x300
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v1.h, v1.l
@@ -131764,6 +131814,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v45.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v46.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v22.l, v0.l, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(37)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.l, v44.l, 3
 ; GFX11-TRUE16-NEXT:    v_or_b16 v1.l, v1.h, v1.l
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v2.l, v0.h
@@ -131778,6 +131829,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v2.h, v0.l
 ; GFX11-TRUE16-NEXT:    v_and_b16 v1.l, v3.l, 0xff
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v183.l
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(33)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.l, v182.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v21.h, v0.h, 0x300
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.h, v40.l, 3
@@ -131787,6 +131839,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v179.l
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.h, v0.h, 0xff
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v181.l
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(29)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v178.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v20.h, v0.l, 0x300
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.l, v180.l, 3
@@ -131796,6 +131849,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v176.l
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.l, v0.l, 0xff
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.h, 8, v177.l
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(25)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v3.l, v167.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v19.h, v0.h, 0x300
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v2.l, v1.h
@@ -131805,6 +131859,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v165.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.l, v166.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v18.l, v0.h, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.h, v164.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v18.h, v0.l, 0x300
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v1.h, v1.l
@@ -131814,6 +131869,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v160.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v162.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v17.l, v0.l, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(18)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.l, v161.l, 3
 ; GFX11-TRUE16-NEXT:    v_or_b16 v1.l, v1.h, v1.l
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v2.l, v0.h
@@ -132124,39 +132180,52 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v50, v4
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v34, v3 :: v_dual_mov_b32 v39, v0
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v13, off, s32 offset:388
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:8
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v15, off, s32 offset:16
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v16, off, s32 offset:32
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v17, off, s32 offset:40
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v18, off, s32 offset:48
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v19, off, s32 offset:64
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v20, off, s32 offset:72
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v21, off, s32 offset:80
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v22, off, s32 offset:96
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v23, off, s32 offset:104
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v24, off, s32 offset:112
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:128
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v11, off, s32 offset:264
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v10, off, s32 offset:272
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v9, off, s32 offset:288
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v8, off, s32 offset:296
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v7, off, s32 offset:304
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v6, off, s32 offset:320
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v5, off, s32 offset:328
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v4, off, s32 offset:336
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v3, off, s32 offset:352
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v2, off, s32 offset:360
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v1, off, s32 offset:368
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v0, off, s32 offset:384
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v93, off, s32 offset:380
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v88, off, s32 offset:376
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v90, off, s32 offset:372
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v1, off, s32 offset:368
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v92, off, s32 offset:364
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v2, off, s32 offset:360
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v95, off, s32 offset:356
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v3, off, s32 offset:352
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v78, off, s32 offset:348
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v61, off, s32 offset:344
+; GFX11-FAKE16-NEXT:    s_clause 0x1f
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v79, off, s32 offset:340
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v4, off, s32 offset:336
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v75, off, s32 offset:332
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v5, off, s32 offset:328
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v91, off, s32 offset:324
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v6, off, s32 offset:320
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v74, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v57, off, s32 offset:312
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v73, off, s32 offset:308
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v7, off, s32 offset:304
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v72, off, s32 offset:300
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v8, off, s32 offset:296
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v77, off, s32 offset:292
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v9, off, s32 offset:288
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v60, off, s32 offset:284
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v46, off, s32 offset:280
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v56, off, s32 offset:276
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v10, off, s32 offset:272
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v45, off, s32 offset:268
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v11, off, s32 offset:264
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v59, off, s32 offset:260
-; GFX11-FAKE16-NEXT:    s_clause 0x1f
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v183, off, s32 offset:256
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v43, off, s32 offset:252
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v47, off, s32 offset:248
@@ -132176,6 +132245,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:192
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v160, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v163, off, s32 offset:184
+; GFX11-FAKE16-NEXT:    s_clause 0x1f
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v166, off, s32 offset:180
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v145, off, s32 offset:176
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v148, off, s32 offset:172
@@ -132189,23 +132259,9 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v129, off, s32 offset:140
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v119, off, s32 offset:136
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v133, off, s32 offset:132
-; GFX11-FAKE16-NEXT:    s_clause 0x1f
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:128
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v128, off, s32 offset:124
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v103, off, s32 offset:120
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:116
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v13, off, s32 offset:388
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:8
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v15, off, s32 offset:16
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v16, off, s32 offset:32
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v17, off, s32 offset:40
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v18, off, s32 offset:48
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v19, off, s32 offset:64
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v20, off, s32 offset:72
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v21, off, s32 offset:80
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v22, off, s32 offset:96
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v23, off, s32 offset:104
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v24, off, s32 offset:112
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v135, off, s32 offset:108
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v147, off, s32 offset:100
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:92
@@ -132228,44 +132284,31 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v85, v29 :: v_dual_mov_b32 v86, v28
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v71, v27 :: v_dual_mov_b32 v82, v26
 ; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v127, 8, v0
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v126, 8, v1
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v125, 8, v2
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v123, 8, v3
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v122, 8, v4
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v124, 8, v5
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v121, 8, v6
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v120, 8, v7
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v111, 8, v8
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v110, 8, v9
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v108, 8, v10
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v109, 8, v11
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(33)
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v107, 8, v12
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(29)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v13
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(28)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v41, 8, v14
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(27)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v181, 8, v15
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(26)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v42, 8, v16
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(25)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v62, 8, v17
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(24)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v63, 8, v18
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(23)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v76, 8, v19
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(22)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v94, 8, v20
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v89, 8, v21
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(20)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v104, 8, v22
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(19)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v106, 8, v23
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(18)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v105, 8, v24
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v107, 8, v12
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v109, 8, v11
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v108, 8, v10
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v110, 8, v9
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v111, 8, v8
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v120, 8, v7
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v121, 8, v6
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v124, 8, v5
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v122, 8, v4
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v123, 8, v3
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v125, 8, v2
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v126, 8, v1
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v127, 8, v0
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-FAKE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -132553,6 +132596,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v1, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v2
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v5
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(60)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v73, 3
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v5, 8, v57
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v29, v0, 0x300
@@ -132566,6 +132610,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v122, v2
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v2, v5, v3
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v4
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(58)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v3, v77, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v72, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v72, v0, 0x300
@@ -132573,7 +132618,9 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v121, v1
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v3
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v4
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(55)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v3, v56, 3
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(53)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v59, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v56, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v60, 3
@@ -132588,7 +132635,9 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v1, v4, v3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v110, v0
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v3, v45, 3
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(49)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v58, 3
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(46)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v5, 8, v40
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v25, v1, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v45, v0, 0x300
@@ -132598,6 +132647,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v47
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v43, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v24, v0, 0x300
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(45)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v44, 3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v1, v108, v1
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v2, v3, v2
@@ -132611,6 +132661,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v5, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v6
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v179
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(41)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v180, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v179, v1, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v1, v178, 3
@@ -132620,6 +132671,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v177
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v1
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v167
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(37)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v176, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v167, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v165, 3
@@ -132629,6 +132681,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v164
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v0, 0xff, v0
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v5, 8, v162
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(33)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v6, v166, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v21, v2, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v162, v1, 0x300
@@ -132638,6 +132691,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v163
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v160, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v20, v1, 0x300
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(29)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v1, v161, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v160, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v3, v2
@@ -132647,6 +132701,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v151
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v148, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v19, v0, 0x300
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(25)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v149, 3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v2, v3, v2
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v1, v4, v1
@@ -132661,6 +132716,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v5, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v6
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v130
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v133, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v130, v1, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v1, v129, 3
@@ -132670,6 +132726,7 @@ define <64 x bfloat> @bitcast_v128i8_to_v64bf16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v119
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v1
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v114
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(18)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v118, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v114, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v128, 3
@@ -134218,8 +134275,8 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; VI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:340 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:336 ; 4-byte Folded Spill
 ; VI-NEXT:    v_readfirstlane_b32 s74, v0
-; VI-NEXT:    buffer_load_ushort v54, off, s[0:3], s32 offset:8
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:4
+; VI-NEXT:    buffer_load_ushort v54, off, s[0:3], s32 offset:8
 ; VI-NEXT:    v_readfirstlane_b32 s8, v26
 ; VI-NEXT:    v_readfirstlane_b32 s9, v25
 ; VI-NEXT:    v_readfirstlane_b32 s10, v24
@@ -134251,8 +134308,9 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; VI-NEXT:    v_readfirstlane_b32 s72, v2
 ; VI-NEXT:    v_readfirstlane_b32 s73, v1
 ; VI-NEXT:    v_readfirstlane_b32 s7, v27
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; VI-NEXT:    buffer_load_ushort v55, off, s[0:3], s32
 ; VI-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_ushort v21, off, s[0:3], s32 offset:324
@@ -134263,12 +134321,11 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; VI-NEXT:    buffer_load_ushort v24, off, s[0:3], s32 offset:304
 ; VI-NEXT:    buffer_load_ushort v26, off, s[0:3], s32 offset:300
 ; VI-NEXT:    buffer_load_ushort v52, off, s[0:3], s32 offset:296
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(10)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:404 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v53, off, s[0:3], s32 offset:288
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:284
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    buffer_load_ushort v53, off, s[0:3], s32 offset:288
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:408 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:280
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -134299,49 +134356,49 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; VI-NEXT:    s_cmp_lg_u64 vcc, 0
 ; VI-NEXT:    s_waitcnt vmcnt(0)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:444 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:244
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:240
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:244
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:448 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:236
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:232
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:236
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:452 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
 ; VI-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:228
 ; VI-NEXT:    buffer_load_ushort v38, off, s[0:3], s32 offset:224
 ; VI-NEXT:    buffer_load_ushort v28, off, s[0:3], s32 offset:220
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
 ; VI-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:212
 ; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:208
 ; VI-NEXT:    buffer_load_ushort v39, off, s[0:3], s32 offset:204
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
 ; VI-NEXT:    buffer_load_ushort v29, off, s[0:3], s32 offset:196
 ; VI-NEXT:    buffer_load_ushort v34, off, s[0:3], s32 offset:192
 ; VI-NEXT:    buffer_load_ushort v37, off, s[0:3], s32 offset:188
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
 ; VI-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:180
 ; VI-NEXT:    buffer_load_ushort v31, off, s[0:3], s32 offset:176
 ; VI-NEXT:    buffer_load_ushort v30, off, s[0:3], s32 offset:172
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
 ; VI-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:164
 ; VI-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:160
 ; VI-NEXT:    buffer_load_ushort v32, off, s[0:3], s32 offset:156
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
 ; VI-NEXT:    buffer_load_ushort v13, off, s[0:3], s32 offset:148
 ; VI-NEXT:    buffer_load_ushort v8, off, s[0:3], s32 offset:144
 ; VI-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:140
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v10, off, s[0:3], s32 offset:132
 ; VI-NEXT:    buffer_load_ushort v5, off, s[0:3], s32 offset:128
@@ -135025,6 +135082,7 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX9-NEXT:    v_readfirstlane_b32 s47, v18
 ; GFX9-NEXT:    v_readfirstlane_b32 s12, v17
 ; GFX9-NEXT:    v_readfirstlane_b32 s60, v0
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:284
 ; GFX9-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:8
 ; GFX9-NEXT:    buffer_load_ushort v52, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_ushort v53, off, s[0:3], s32
@@ -135039,7 +135097,6 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX9-NEXT:    buffer_load_ushort v22, off, s[0:3], s32 offset:296
 ; GFX9-NEXT:    buffer_load_ushort v23, off, s[0:3], s32 offset:292
 ; GFX9-NEXT:    buffer_load_ushort v55, off, s[0:3], s32 offset:288
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:284
 ; GFX9-NEXT:    v_readfirstlane_b32 s5, v25
 ; GFX9-NEXT:    v_readfirstlane_b32 s14, v26
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
@@ -135063,12 +135120,12 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX9-NEXT:    v_readfirstlane_b32 s73, v3
 ; GFX9-NEXT:    v_readfirstlane_b32 s74, v2
 ; GFX9-NEXT:    v_readfirstlane_b32 s58, v1
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(15)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:408 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v25, off, s[0:3], s32 offset:280
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:276
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v25, off, s[0:3], s32 offset:280
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:272
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -135085,79 +135142,79 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:256
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:436 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:252
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:248
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:252
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:416 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:244
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:424 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:232
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:240
 ; GFX9-NEXT:    buffer_load_ushort v26, off, s[0:3], s32 offset:236
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:232
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:428 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:228
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v31
 ; GFX9-NEXT:    s_cmp_lg_u64 vcc, 0
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:440 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v38, off, s[0:3], s32 offset:224
 ; GFX9-NEXT:    buffer_load_ushort v39, off, s[0:3], s32 offset:220
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:444 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:212
 ; GFX9-NEXT:    buffer_load_ushort v27, off, s[0:3], s32 offset:208
 ; GFX9-NEXT:    buffer_load_ushort v37, off, s[0:3], s32 offset:204
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:448 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:196
 ; GFX9-NEXT:    buffer_load_ushort v31, off, s[0:3], s32 offset:192
 ; GFX9-NEXT:    buffer_load_ushort v28, off, s[0:3], s32 offset:188
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:452 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:180
 ; GFX9-NEXT:    buffer_load_ushort v29, off, s[0:3], s32 offset:176
 ; GFX9-NEXT:    buffer_load_ushort v34, off, s[0:3], s32 offset:172
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v13, off, s[0:3], s32 offset:164
 ; GFX9-NEXT:    buffer_load_ushort v32, off, s[0:3], s32 offset:160
 ; GFX9-NEXT:    buffer_load_ushort v30, off, s[0:3], s32 offset:156
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v63, off, s[0:3], s32 offset:148
 ; GFX9-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:144
 ; GFX9-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:140
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v60, off, s[0:3], s32 offset:132
 ; GFX9-NEXT:    buffer_load_ushort v61, off, s[0:3], s32 offset:128
 ; GFX9-NEXT:    buffer_load_ushort v62, off, s[0:3], s32 offset:124
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v57, off, s[0:3], s32 offset:116
 ; GFX9-NEXT:    buffer_load_ushort v58, off, s[0:3], s32 offset:112
 ; GFX9-NEXT:    buffer_load_ushort v59, off, s[0:3], s32 offset:108
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v46, off, s[0:3], s32 offset:100
 ; GFX9-NEXT:    buffer_load_ushort v47, off, s[0:3], s32 offset:96
@@ -135803,6 +135860,7 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s9, v13
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s42, v12
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v30, off, s32 offset:312
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v38, off, s32 offset:308
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v31, off, s32 offset:304
@@ -135834,8 +135892,8 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v23, off, s32 offset:200
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:196
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v49, off, s32 offset:192
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v83, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v83, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v54, off, s32 offset:184
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v101, off, s32 offset:180
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v51, off, s32 offset:176
@@ -135867,8 +135925,8 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:72
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v130, off, s32 offset:68
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v84, off, s32 offset:64
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v129, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    s_clause 0xf
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v129, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v14, off, s32 offset:56
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v128, off, s32 offset:52
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v113, off, s32 offset:48
@@ -135876,7 +135934,6 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v13, off, s32 offset:40
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v132, off, s32 offset:36
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v103, off, s32 offset:32
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v135, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v12, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v146, off, s32 offset:20
@@ -135897,7 +135954,7 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s74, v2
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s61, v1
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s73, v0
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-TRUE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-TRUE16-NEXT:    s_cbranch_scc0 .LBB89_2
@@ -136027,15 +136084,18 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v29, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v28, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v37, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(59)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v55
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v33, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v0, 3, v64
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v28, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v35, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v27, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(55)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v67
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v0, v26, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v68
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(51)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v97
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v27, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v2, v36, 0xc0c0004
@@ -136044,12 +136104,14 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v52, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v66
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v26, 0x300, v1
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(47)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v1, 3, v83
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v37, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v25, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v3, v24, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v71
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v1, v49, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(43)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v96
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v101
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v38, 0x300, v0
@@ -136057,15 +136119,18 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v24, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v51, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v54, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(39)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v86
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v39, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v0, 3, v87
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v23, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v48, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v22, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(35)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v99
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v0, v21, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v100
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(31)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v119
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v22, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v2, v53, 0xc0c0004
@@ -136074,12 +136139,14 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v82, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v98
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v21, 0x300, v1
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(27)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v1, 3, v114
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v50, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v20, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v3, v19, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v102
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v1, v80, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(23)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v118
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v131
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v51, 0x300, v0
@@ -136087,15 +136154,18 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v19, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v81, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v85, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(19)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v116
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v52, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v0, 3, v117
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v18, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v53, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v17, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(15)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v129
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v0, v16, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v130
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(11)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v144
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v17, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v2, v84, 0xc0c0004
@@ -136258,6 +136328,7 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s14, v13
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s43, v12
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v28, off, s32 offset:312
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v32, off, s32 offset:308
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v33, off, s32 offset:304
@@ -136289,8 +136360,8 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v49, off, s32 offset:200
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v66, off, s32 offset:196
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v67, off, s32 offset:192
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v83, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v83, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v24, off, s32 offset:184
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v54, off, s32 offset:180
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v80, off, s32 offset:176
@@ -136322,8 +136393,8 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v100, off, s32 offset:72
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v115, off, s32 offset:68
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v117, off, s32 offset:64
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    s_clause 0xf
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v17, off, s32 offset:56
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v112, off, s32 offset:52
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v13, off, s32 offset:48
@@ -136331,7 +136402,6 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:40
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v130, off, s32 offset:36
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v133, off, s32 offset:32
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v145, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v119, off, s32 offset:20
@@ -136352,12 +136422,13 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s74, v2
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s60, v1
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s63, v0
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-FAKE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-FAKE16-NEXT:    s_cbranch_scc0 .LBB89_2
 ; GFX11-FAKE16-NEXT:  ; %bb.1: ; %cmp.false
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(13)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v17, v17, v112, 0x6050400
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v112, v132, v117, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v100, v115, v100, 0xc0c0004
@@ -136512,15 +136583,18 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v1, 3, v34
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v35, 0x300, v4
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v34, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(59)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v55
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v38
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v29, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(57)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v65
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v33, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v25, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v2, v2, v31, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v29, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v4, v26, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(43)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v98
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v31, 0x300, v0
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v70
@@ -136540,23 +136614,28 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v66
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v37, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v48, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(39)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v101
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v38, 0x300, v2
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v1, 3, v54
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v81
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v3, v3, v49, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v84, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(37)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v86
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v24, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v2, v2, v20, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v39, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v49, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(31)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v99
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v24, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v4, v21, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v50, 0x300, v2
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(27)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v114
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v82, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(23)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v135
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v113
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v21, 0x300, v1
@@ -136567,19 +136646,23 @@ define inreg <64 x bfloat> @bitcast_v128i8_to_v64bf16_scalar(<128 x i8> inreg %a
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v3, v3, v87, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v19, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v19, 0x300, v2
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v102
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v52, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(19)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v128
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v20, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v96
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v22, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v1, 3, v97
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v103, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(17)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v115
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v3, v3, v71, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v2, v2, v16, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v15, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v54, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(11)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v129
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v51, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v132
@@ -138704,8 +138787,8 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; VI-NEXT:    ; implicit-def: $vgpr39
 ; VI-NEXT:    ; kill: killed $vgpr39
@@ -138830,7 +138913,7 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; VI-NEXT:    ; kill: killed $vgpr40_vgpr41
 ; VI-NEXT:    ; implicit-def: $vgpr40
 ; VI-NEXT:    ; kill: killed $vgpr40_vgpr41
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; VI-NEXT:    ; implicit-def: $vgpr33
 ; VI-NEXT:    ; kill: killed $vgpr33
@@ -138931,13 +139014,13 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:360 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 8, v1
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:264 ; 4-byte Folded Spill
+; VI-NEXT:    s_waitcnt vmcnt(14)
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:88 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:80 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 8, v32
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:92 ; 4-byte Folded Spill
-; VI-NEXT:    s_waitcnt vmcnt(14)
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 16, v31
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:96 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 8, v31
@@ -139304,6 +139387,7 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; VI-NEXT:    v_cndmask_b32_e32 v29, v34, v35, vcc
 ; VI-NEXT:    v_lshrrev_b32_e32 v29, 16, v29
 ; VI-NEXT:    v_alignbit_b32 v29, v29, v33, 16
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    v_lshlrev_b32_e32 v33, 16, v32
 ; VI-NEXT:    v_add_f32_e32 v33, 0x40c00000, v33
 ; VI-NEXT:    v_bfe_u32 v34, v33, 16, 1
@@ -140116,8 +140200,8 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_mov_b32_e32 v61, v2
 ; GFX9-NEXT:    v_mov_b32_e32 v60, v1
 ; GFX9-NEXT:    v_mov_b32_e32 v47, v0
-; GFX9-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:8
+; GFX9-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v1, off, s[0:3], s32
 ; GFX9-NEXT:    v_mov_b32_e32 v53, v10
 ; GFX9-NEXT:    v_mov_b32_e32 v10, v6
@@ -140247,7 +140331,7 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    ; kill: killed $vgpr33_vgpr34
 ; GFX9-NEXT:    ; implicit-def: $vgpr33
 ; GFX9-NEXT:    ; kill: killed $vgpr33_vgpr34
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; GFX9-NEXT:    ; implicit-def: $vgpr0
 ; GFX9-NEXT:    ; kill: killed $vgpr0
@@ -140330,6 +140414,7 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:340 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v0, 8, v60
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:348 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(19)
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v0, 8, v2
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:228 ; 4-byte Folded Spill
 ; GFX9-NEXT:    s_waitcnt vmcnt(19)
@@ -140678,8 +140763,8 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:184 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:252 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_perm_b32 v13, v55, v0, s7
-; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:92 ; 4-byte Folded Reload
 ; GFX9-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:96 ; 4-byte Folded Reload
+; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:92 ; 4-byte Folded Reload
 ; GFX9-NEXT:    v_lshlrev_b32_e32 v15, 16, v28
 ; GFX9-NEXT:    v_add_f32_e32 v15, 0x40c00000, v15
 ; GFX9-NEXT:    v_bfe_u32 v16, v15, 16, 1
@@ -140754,7 +140839,7 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v13, off, s[0:3], s32 offset:284 ; 4-byte Folded Spill
 ; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_store_dword v14, off, s[0:3], s32 offset:288 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(8)
+; GFX9-NEXT:    s_waitcnt vmcnt(9)
 ; GFX9-NEXT:    v_lshlrev_b32_e32 v15, 16, v1
 ; GFX9-NEXT:    v_add_f32_e32 v15, 0x40c00000, v15
 ; GFX9-NEXT:    v_bfe_u32 v16, v15, 16, 1
@@ -140768,6 +140853,7 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_add3_u32 v16, v16, v15, s6
 ; GFX9-NEXT:    v_or_b32_e32 v17, 0x400000, v15
 ; GFX9-NEXT:    v_cmp_u_f32_e32 vcc, v15, v15
+; GFX9-NEXT:    s_waitcnt vmcnt(8)
 ; GFX9-NEXT:    v_lshlrev_b32_e32 v15, 16, v0
 ; GFX9-NEXT:    v_add_f32_e32 v15, 0x40c00000, v15
 ; GFX9-NEXT:    v_cndmask_b32_e32 v32, v16, v17, vcc
@@ -140883,8 +140969,8 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_cmp_u_f32_e32 vcc, v1, v1
 ; GFX9-NEXT:    v_and_b32_e32 v1, 0xffff0000, v8
 ; GFX9-NEXT:    v_add_f32_e32 v1, 0x40c00000, v1
-; GFX9-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:84 ; 4-byte Folded Reload
 ; GFX9-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:88 ; 4-byte Folded Reload
+; GFX9-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:84 ; 4-byte Folded Reload
 ; GFX9-NEXT:    v_bfe_u32 v8, v1, 16, 1
 ; GFX9-NEXT:    v_cndmask_b32_e32 v60, v2, v15, vcc
 ; GFX9-NEXT:    v_add3_u32 v8, v8, v1, s6
@@ -140918,8 +141004,8 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_add3_u32 v15, v15, v0, s6
 ; GFX9-NEXT:    v_or_b32_e32 v16, 0x400000, v0
 ; GFX9-NEXT:    v_cmp_u_f32_e32 vcc, v0, v0
-; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:76 ; 4-byte Folded Reload
 ; GFX9-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:80 ; 4-byte Folded Reload
+; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:76 ; 4-byte Folded Reload
 ; GFX9-NEXT:    v_cndmask_b32_e32 v10, v15, v16, vcc
 ; GFX9-NEXT:    v_lshlrev_b32_e32 v15, 16, v52
 ; GFX9-NEXT:    v_add_f32_e32 v15, 0x40c00000, v15
@@ -140965,7 +141051,7 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_cndmask_b32_e32 v11, v11, v15, vcc
 ; GFX9-NEXT:    v_perm_b32 v46, v8, v60, s7
 ; GFX9-NEXT:    v_perm_b32 v57, v23, v24, s7
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    v_lshlrev_b32_e32 v9, 16, v14
 ; GFX9-NEXT:    v_add_f32_e32 v9, 0x40c00000, v9
 ; GFX9-NEXT:    v_bfe_u32 v15, v9, 16, 1
@@ -140979,6 +141065,7 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_add3_u32 v14, v14, v9, s6
 ; GFX9-NEXT:    v_or_b32_e32 v15, 0x400000, v9
 ; GFX9-NEXT:    v_cmp_u_f32_e32 vcc, v9, v9
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b32_e32 v9, 16, v13
 ; GFX9-NEXT:    v_add_f32_e32 v9, 0x40c00000, v9
 ; GFX9-NEXT:    v_cndmask_b32_e32 v14, v14, v15, vcc
@@ -141000,7 +141087,7 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_perm_b32 v49, v19, v20, s7
 ; GFX9-NEXT:    buffer_store_dword v8, off, s[0:3], s32 offset:120 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v8, 16, v20
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b32_e32 v9, 16, v1
 ; GFX9-NEXT:    v_add_f32_e32 v9, 0x40c00000, v9
 ; GFX9-NEXT:    v_bfe_u32 v15, v9, 16, 1
@@ -141015,6 +141102,7 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_or_b32_e32 v16, 0x400000, v9
 ; GFX9-NEXT:    v_cmp_u_f32_e32 vcc, v9, v9
 ; GFX9-NEXT:    v_cndmask_b32_e32 v9, v15, v16, vcc
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_lshlrev_b32_e32 v15, 16, v0
 ; GFX9-NEXT:    v_add_f32_e32 v15, 0x40c00000, v15
 ; GFX9-NEXT:    v_bfe_u32 v50, v15, 16, 1
@@ -141138,15 +141226,14 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:188 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:252 ; 4-byte Folded Reload
 ; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:260 ; 4-byte Folded Reload
-; GFX9-NEXT:    buffer_load_dword v55, off, s[0:3], s32 offset:264 ; 4-byte Folded Reload
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:240 ; 4-byte Folded Reload
 ; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:244 ; 4-byte Folded Reload
-; GFX9-NEXT:    s_waitcnt vmcnt(4)
+; GFX9-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:260 ; 4-byte Folded Reload
+; GFX9-NEXT:    buffer_load_dword v55, off, s[0:3], s32 offset:264 ; 4-byte Folded Reload
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    v_lshrrev_b64 v[33:34], 24, v[31:32]
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v25, 16, v0
 ; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:192 ; 4-byte Folded Reload
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
-; GFX9-NEXT:    v_lshrrev_b64 v[33:34], 24, v[31:32]
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v0, 16, v0
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:192 ; 4-byte Folded Spill
@@ -141290,12 +141377,15 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v34, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
 ; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_store_dword v35, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:436 ; 4-byte Folded Reload
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:440 ; 4-byte Folded Reload
 ; GFX9-NEXT:    buffer_load_dword v36, off, s[0:3], s32 offset:444 ; 4-byte Folded Reload
 ; GFX9-NEXT:    buffer_load_dword v37, off, s[0:3], s32 offset:448 ; 4-byte Folded Reload
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:436 ; 4-byte Folded Reload
-; GFX9-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:440 ; 4-byte Folded Reload
 ; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    v_lshrrev_b64 v[43:44], 24, v[34:35]
+; GFX9-NEXT:    v_mov_b32_e32 v44, v38
+; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    v_lshrrev_b64 v[14:15], 24, v[36:37]
 ; GFX9-NEXT:    v_mov_b32_e32 v15, v55
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v2, 24, v15
@@ -141313,8 +141403,6 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v2, 8, v14
 ; GFX9-NEXT:    buffer_store_dword v2, off, s[0:3], s32 offset:240 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v2, 24, v40
-; GFX9-NEXT:    s_waitcnt vmcnt(5)
-; GFX9-NEXT:    v_lshrrev_b64 v[43:44], 24, v[34:35]
 ; GFX9-NEXT:    buffer_store_dword v2, off, s[0:3], s32 offset:260 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v2, 8, v40
 ; GFX9-NEXT:    buffer_store_dword v2, off, s[0:3], s32 offset:268 ; 4-byte Folded Spill
@@ -141374,7 +141462,6 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_mov_b32_e32 v15, v34
 ; GFX9-NEXT:    v_mov_b32_e32 v16, v35
 ; GFX9-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:468 ; 4-byte Folded Reload
-; GFX9-NEXT:    v_mov_b32_e32 v44, v38
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v36, 24, v16
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v40, 8, v16
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v31, 8, v15
@@ -141447,9 +141534,9 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_perm_b32 v48, v1, v13, s4
 ; GFX9-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:84 ; 4-byte Folded Reload
-; GFX9-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:88 ; 4-byte Folded Reload
 ; GFX9-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:232 ; 4-byte Folded Reload
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:88 ; 4-byte Folded Reload
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_perm_b32 v13, v13, v1, s4
 ; GFX9-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:224 ; 4-byte Folded Reload
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -141460,13 +141547,13 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_perm_b32 v37, v1, v52, s4
 ; GFX9-NEXT:    buffer_load_dword v52, off, s[0:3], s32 offset:76 ; 4-byte Folded Reload
-; GFX9-NEXT:    buffer_load_dword v53, off, s[0:3], s32 offset:80 ; 4-byte Folded Reload
 ; GFX9-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:220 ; 4-byte Folded Reload
+; GFX9-NEXT:    buffer_load_dword v53, off, s[0:3], s32 offset:80 ; 4-byte Folded Reload
 ; GFX9-NEXT:    s_waitcnt vmcnt(1)
-; GFX9-NEXT:    v_perm_b32 v53, v53, v55, s4
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    v_perm_b32 v52, v52, v1, s4
 ; GFX9-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:372 ; 4-byte Folded Reload
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    v_perm_b32 v53, v53, v55, s4
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    v_perm_b32 v55, v1, v42, s4
 ; GFX9-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:360 ; 4-byte Folded Reload
@@ -141652,10 +141739,10 @@ define <128 x i8> @bitcast_v64bf16_to_v128i8(<64 x bfloat> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_lshl_or_b32 v0, v1, 16, v0
 ; GFX9-NEXT:    buffer_store_dword v0, v47, s[0:3], 0 offen offset:116
 ; GFX9-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:92 ; 4-byte Folded Reload
-; GFX9-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:96 ; 4-byte Folded Reload
 ; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:240 ; 4-byte Folded Reload
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:96 ; 4-byte Folded Reload
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_perm_b32 v0, v3, v0, s4
 ; GFX9-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:124 ; 4-byte Folded Reload
 ; GFX9-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:156 ; 4-byte Folded Reload
@@ -150762,6 +150849,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v2, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:796 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:92
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32
@@ -150781,7 +150869,6 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:160
 ; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:144
 ; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:184
-; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:92
 ; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v1
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:760 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
@@ -150793,9 +150880,9 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v25
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:612 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:4
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:8
-; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:4
 ; SI-NEXT:    v_lshlrev_b32_e32 v3, 24, v3
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
@@ -150858,6 +150945,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    ; implicit-def: $vgpr53
 ; SI-NEXT:    ; implicit-def: $vgpr40
 ; SI-NEXT:    s_waitcnt vmcnt(14)
+; SI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
 ; SI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:556 ; 4-byte Folded Spill
@@ -150890,15 +150978,13 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v22
-; SI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:84
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:124
 ; SI-NEXT:    s_waitcnt vmcnt(14)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v1
 ; SI-NEXT:    buffer_store_dword v9, off, s[0:3], s32 offset:548 ; 4-byte Folded Spill
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v1
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:684 ; 4-byte Folded Spill
 ; SI-NEXT:    ; implicit-def: $vgpr20
 ; SI-NEXT:    ; implicit-def: $vgpr22
@@ -150914,43 +151000,43 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:148
 ; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v9, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:40
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:36
+; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:40
 ; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:580 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:108
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:72
-; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:108
 ; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:140
 ; SI-NEXT:    s_waitcnt vmcnt(6)
+; SI-NEXT:    buffer_store_dword v9, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v1
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:712 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(6)
-; SI-NEXT:    buffer_store_dword v9, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v33
-; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    buffer_store_dword v34, off, s[0:3], s32 offset:596 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:100
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:104
-; SI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:100
+; SI-NEXT:    s_waitcnt vmcnt(7)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v33
 ; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:136
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:132
+; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:136
 ; SI-NEXT:    ; implicit-def: $vgpr33
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:748 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    buffer_store_dword v35, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v34
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:816 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(3) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v2
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:552 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v24
@@ -150963,34 +151049,33 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:720 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:156
+; SI-NEXT:    s_waitcnt vmcnt(8)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v2
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:844 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_store_dword v35, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
 ; SI-NEXT:    ; implicit-def: $vgpr2
 ; SI-NEXT:    ; implicit-def: $vgpr34
 ; SI-NEXT:    ; implicit-def: $vgpr26
 ; SI-NEXT:    ; implicit-def: $vgpr28
 ; SI-NEXT:    ; implicit-def: $vgpr35
 ; SI-NEXT:    ; implicit-def: $vgpr24
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:180
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:668 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:172
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:176
-; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:172
 ; SI-NEXT:    s_waitcnt vmcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v6, off, s[0:3], s32 offset:168
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:164
+; SI-NEXT:    buffer_load_dword v6, off, s[0:3], s32 offset:168
+; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:808 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v6
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v3, 24, v30
@@ -151001,154 +151086,157 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v3, 8, v32
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:776 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:188
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:192
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:216
-; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:188
+; SI-NEXT:    s_waitcnt vmcnt(8)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v6
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:868 ; 4-byte Folded Spill
 ; SI-NEXT:    ; implicit-def: $vgpr6
 ; SI-NEXT:    ; implicit-def: $vgpr31
 ; SI-NEXT:    ; implicit-def: $vgpr32
 ; SI-NEXT:    ; implicit-def: $vgpr30
 ; SI-NEXT:    s_waitcnt vmcnt(3)
-; SI-NEXT:    v_lshlrev_b32_e32 v3, 24, v3
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v4
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:212
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v3, 24, v3
+; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v4
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:788 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:828 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:224
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:248
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:716 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:244
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:704 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v7, off, s[0:3], s32 offset:204
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:208
-; SI-NEXT:    buffer_load_dword v7, off, s[0:3], s32 offset:204
-; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    s_waitcnt vmcnt(6)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:756 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v5
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v7, off, s[0:3], s32 offset:708 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:196
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v7, off, s[0:3], s32 offset:200
-; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:196
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v5
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:852 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:864 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:252
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:256
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:280
-; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:252
 ; SI-NEXT:    s_waitcnt vmcnt(6)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v7
-; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    buffer_store_dword v8, off, s[0:3], s32 offset:628 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:240
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:236
-; SI-NEXT:    s_waitcnt vmcnt(5)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:876 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:240
+; SI-NEXT:    s_waitcnt vmcnt(8)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v7
+; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:892 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:784 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(6)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:276
-; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:892 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:876 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    buffer_store_dword v8, off, s[0:3], s32 offset:772 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v4
+; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:228
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:232
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:888 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
-; SI-NEXT:    s_waitcnt vmcnt(5)
-; SI-NEXT:    buffer_store_dword v8, off, s[0:3], s32 offset:772 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:232
-; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:228
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:900 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:288
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:312
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
-; SI-NEXT:    s_waitcnt vmcnt(5)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v8
-; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:676 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(6)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v8
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:928 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:840 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:308
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:824 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:268
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:272
-; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:268
+; SI-NEXT:    s_waitcnt vmcnt(8)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:912 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(8)
 ; SI-NEXT:    v_lshlrev_b32_e32 v3, 8, v3
 ; SI-NEXT:    ; implicit-def: $vgpr8
 ; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:860 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(3) expcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v5
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v11, off, s[0:3], s32 offset:264
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:260
+; SI-NEXT:    buffer_load_dword v11, off, s[0:3], s32 offset:264
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v5
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:920 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v11
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:732 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:304
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:300
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:304
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v11
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:960 ; 4-byte Folded Spill
 ; SI-NEXT:    ; implicit-def: $vgpr11
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v57, 24, v4
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:872 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v12, off, s[0:3], s32 offset:296
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:292
+; SI-NEXT:    buffer_load_dword v12, off, s[0:3], s32 offset:296
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v57, 24, v4
+; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v12
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:972 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:68
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:316
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:320
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:344
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:316
 ; SI-NEXT:    ; implicit-def: $vgpr12
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:884 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:60
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:884 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:340
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:944 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    v_lshlrev_b32_e32 v60, 8, v5
-; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:724 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:52
@@ -151161,19 +151249,19 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:12
 ; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:896 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:332
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:336
-; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:332
 ; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
-; SI-NEXT:    ; implicit-def: $vgpr1
-; SI-NEXT:    ; kill: killed $vgpr1
-; SI-NEXT:    ; implicit-def: $vgpr1
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v13, off, s[0:3], s32 offset:908 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:324
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:328
-; SI-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:324
+; SI-NEXT:    ; implicit-def: $vgpr1
+; SI-NEXT:    ; kill: killed $vgpr1
+; SI-NEXT:    ; implicit-def: $vgpr1
 ; SI-NEXT:    ; kill: killed $vgpr1
 ; SI-NEXT:    ; implicit-def: $vgpr1
 ; SI-NEXT:    ; kill: killed $vgpr1
@@ -151204,41 +151292,40 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    ; implicit-def: $vgpr1
 ; SI-NEXT:    ; kill: killed $vgpr1
 ; SI-NEXT:    s_waitcnt vmcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v63, 8, v13
-; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v14, off, s[0:3], s32 offset:856 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:352
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:376
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v63, 8, v13
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    s_waitcnt vmcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v18, 8, v14
-; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:916 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:372
-; SI-NEXT:    buffer_load_dword v15, off, s[0:3], s32 offset:368
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:364
-; SI-NEXT:    s_waitcnt vmcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v16, 24, v15
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    buffer_load_dword v15, off, s[0:3], s32 offset:368
+; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:372
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v18, 8, v14
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:948 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v19, off, s[0:3], s32 offset:360
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:356
-; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:28
+; SI-NEXT:    buffer_load_dword v19, off, s[0:3], s32 offset:360
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v16, 24, v15
 ; SI-NEXT:    buffer_load_dword v15, off, s[0:3], s32 offset:20
+; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:28
 ; SI-NEXT:    s_waitcnt vmcnt(3)
-; SI-NEXT:    v_lshlrev_b32_e32 v13, 8, v19
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:904 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v4, 24, v10
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:384
 ; SI-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:380
-; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v13, 8, v19
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v15, off, s[0:3], s32 offset:652 ; 4-byte Folded Spill
 ; SI-NEXT:    ; implicit-def: $vgpr19
 ; SI-NEXT:    ; implicit-def: $vgpr15
@@ -152830,8 +152917,8 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v12, off, s[0:3], s32 offset:808 ; 4-byte Folded Spill
 ; VI-NEXT:    v_mov_b32_e32 v47, v1
 ; VI-NEXT:    v_mov_b32_e32 v56, v0
-; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:68
 ; VI-NEXT:    buffer_load_ushort v38, off, s[0:3], s32 offset:64
 ; VI-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:60
@@ -152861,11 +152948,11 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    v_mov_b32_e32 v58, v2
 ; VI-NEXT:    ; implicit-def: $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; VI-NEXT:    s_waitcnt vmcnt(14)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; VI-NEXT:    s_waitcnt vmcnt(2)
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:596 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -152968,130 +153055,130 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:160
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:668 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:380
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; VI-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:380
 ; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:720 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:728 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:652 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:704 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:148
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:652 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:712 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:660 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:696 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:140
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:660 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:132
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:692 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:128
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:760 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:632 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:764 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:632 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:744 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:116
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:112
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:628 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:796 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:108
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:628 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:616 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:800 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:616 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:100
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:612 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:788 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:96
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:612 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:828 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:92
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:88
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:84
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
-; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:820 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:80
-; VI-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:76
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:72
-; VI-NEXT:    s_waitcnt vmcnt(4)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
 ; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:820 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:72
+; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:80
+; VI-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:76
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
 ; VI-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15
 ; VI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
@@ -153119,6 +153206,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    v_lshlrev_b32_e32 v11, 16, v11
 ; VI-NEXT:    v_perm_b32 v12, v51, v38, s6
 ; VI-NEXT:    v_lshlrev_b32_e32 v12, 16, v12
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    v_perm_b32 v13, v35, v50, s6
 ; VI-NEXT:    v_lshlrev_b32_e32 v13, 16, v13
 ; VI-NEXT:    ; implicit-def: $vgpr35
@@ -154143,6 +154231,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_mov_b32_e32 v56, v2
 ; GFX9-NEXT:    v_mov_b32_e32 v57, v1
 ; GFX9-NEXT:    v_mov_b32_e32 v59, v0
+; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:108
 ; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:8
 ; GFX9-NEXT:    buffer_load_ushort v2, off, s[0:3], s32 offset:16
@@ -154162,8 +154251,9 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v16, off, s[0:3], s32 offset:296
 ; GFX9-NEXT:    buffer_load_ushort v17, off, s[0:3], s32 offset:304
 ; GFX9-NEXT:    buffer_load_ushort v18, off, s[0:3], s32 offset:320
-; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:108
 ; GFX9-NEXT:    v_mov_b32_e32 v63, v23
+; GFX9-NEXT:    s_waitcnt vmcnt(19)
+; GFX9-NEXT:    buffer_store_dword v19, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
 ; GFX9-NEXT:    s_waitcnt vmcnt(19)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
@@ -154173,26 +154263,24 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v51, 8, v2
 ; GFX9-NEXT:    s_waitcnt vmcnt(17)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v32, 8, v3
-; GFX9-NEXT:    s_waitcnt vmcnt(16)
+; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:100
+; GFX9-NEXT:    s_waitcnt vmcnt(17)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v35, 8, v4
-; GFX9-NEXT:    s_waitcnt vmcnt(15)
+; GFX9-NEXT:    s_waitcnt vmcnt(16)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v34, 8, v5
-; GFX9-NEXT:    s_waitcnt vmcnt(14)
+; GFX9-NEXT:    s_waitcnt vmcnt(15)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v46, 8, v6
-; GFX9-NEXT:    s_waitcnt vmcnt(13)
+; GFX9-NEXT:    s_waitcnt vmcnt(14)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v43, 8, v7
-; GFX9-NEXT:    s_waitcnt vmcnt(12)
+; GFX9-NEXT:    s_waitcnt vmcnt(13)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v39, 8, v8
-; GFX9-NEXT:    s_waitcnt vmcnt(11)
+; GFX9-NEXT:    s_waitcnt vmcnt(12)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v38, 8, v9
-; GFX9-NEXT:    s_waitcnt vmcnt(10)
+; GFX9-NEXT:    s_waitcnt vmcnt(11)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v37, 8, v10
-; GFX9-NEXT:    s_waitcnt vmcnt(9)
+; GFX9-NEXT:    s_waitcnt vmcnt(10)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v41, 8, v11
 ; GFX9-NEXT:    s_waitcnt vmcnt(1)
-; GFX9-NEXT:    buffer_store_dword v19, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:100
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:300
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -154217,24 +154305,24 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v18
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
+; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:324
 ; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
 ; GFX9-NEXT:    buffer_load_ushort v2, off, s[0:3], s32 offset:352
-; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:324
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v0
-; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
-; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v1
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:332
 ; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(4)
+; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v1
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(4)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v2
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:696 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:348
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -154242,22 +154330,22 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:344
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:356
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:360
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
 ; GFX9-NEXT:    buffer_load_ushort v2, off, s[0:3], s32 offset:384
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:356
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v0
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:740 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v1
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:716 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v2
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:736 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:116
-; GFX9-NEXT:    s_waitcnt vmcnt(4)
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:364
 ; GFX9-NEXT:    s_waitcnt vmcnt(2)
@@ -154303,6 +154391,8 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
 ; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v54, off, s[0:3], s32 offset:52
 ; GFX9-NEXT:    buffer_load_ushort v42, off, s[0:3], s32 offset:44
 ; GFX9-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:36
@@ -154311,8 +154401,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v45, off, s[0:3], s32 offset:20
 ; GFX9-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:12
 ; GFX9-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:4
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(8)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:764 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
 ; GFX9-NEXT:    s_nop 0
@@ -154323,10 +154412,10 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:372
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:724 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:256
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:616 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:252
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -154403,11 +154492,11 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v55, off, s[0:3], s32 offset:152
 ; GFX9-NEXT:    buffer_load_ushort v40, off, s[0:3], s32 offset:148
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:804 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:140
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -155420,39 +155509,52 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    ; meta instruction
 ; GFX11-TRUE16-NEXT:    scratch_store_b32 off, v88, s32 offset:392
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v88, off, s32 offset:388
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v50, off, s32 offset:8
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v51, off, s32 offset:16
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v53, off, s32 offset:32
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v53, off, s32 offset:40
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v54, off, s32 offset:48
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v55, off, s32 offset:64
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v55, off, s32 offset:72
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v64, off, s32 offset:80
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v64, off, s32 offset:96
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v65, off, s32 offset:104
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:112
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v65, off, s32 offset:128
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v66, off, s32 offset:264
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v66, off, s32 offset:272
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v67, off, s32 offset:288
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v68, off, s32 offset:296
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v67, off, s32 offset:304
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v68, off, s32 offset:320
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v69, off, s32 offset:328
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v69, off, s32 offset:336
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:352
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v70, off, s32 offset:360
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v31, off, s32 offset:368
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v31, off, s32 offset:384
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v52, off, s32 offset:380
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v77, off, s32 offset:376
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v79, off, s32 offset:372
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v31, off, s32 offset:368
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v50, off, s32 offset:364
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v70, off, s32 offset:360
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v52, off, s32 offset:356
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:352
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v51, off, s32 offset:348
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v75, off, s32 offset:344
+; GFX11-TRUE16-NEXT:    s_clause 0x1f
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v78, off, s32 offset:340
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v69, off, s32 offset:336
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v49, off, s32 offset:332
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v69, off, s32 offset:328
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v49, off, s32 offset:324
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v68, off, s32 offset:320
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v48, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v73, off, s32 offset:312
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v76, off, s32 offset:308
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v67, off, s32 offset:304
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v39, off, s32 offset:300
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v68, off, s32 offset:296
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v48, off, s32 offset:292
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v67, off, s32 offset:288
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v39, off, s32 offset:284
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v72, off, s32 offset:280
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v74, off, s32 offset:276
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v66, off, s32 offset:272
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v38, off, s32 offset:268
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v66, off, s32 offset:264
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v38, off, s32 offset:260
-; GFX11-TRUE16-NEXT:    s_clause 0x1f
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v60, off, s32 offset:256
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v63, off, s32 offset:252
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v59, off, s32 offset:248
@@ -155472,6 +155574,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v181, off, s32 offset:192
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v40, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v179, off, s32 offset:184
+; GFX11-TRUE16-NEXT:    s_clause 0x1f
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v182, off, s32 offset:180
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v177, off, s32 offset:176
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v180, off, s32 offset:172
@@ -155485,23 +155588,9 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v162, off, s32 offset:140
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:136
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v164, off, s32 offset:132
-; GFX11-TRUE16-NEXT:    s_clause 0x1f
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v65, off, s32 offset:128
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v36, off, s32 offset:124
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v149, off, s32 offset:120
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v161, off, s32 offset:116
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v88, off, s32 offset:388
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v50, off, s32 offset:8
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v51, off, s32 offset:16
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v53, off, s32 offset:32
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v53, off, s32 offset:40
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v54, off, s32 offset:48
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v55, off, s32 offset:64
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v55, off, s32 offset:72
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v64, off, s32 offset:80
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v64, off, s32 offset:96
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v65, off, s32 offset:104
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:112
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v37, off, s32 offset:108
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v37, off, s32 offset:100
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v36, off, s32 offset:92
@@ -155553,18 +155642,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v80.l, v1.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v84.l, v0.l
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(18)
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v71.h, 8, v31.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v70.l, 8, v70.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.h, 8, v69.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.l, 8, v69.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.h, 8, v68.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.h, 8, v67.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.l, 8, v68.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.l, 8, v67.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.h, 8, v66.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.l, 8, v66.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v65.h, 8, v65.h
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v88
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v50.h, 8, v50.h
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v51.l, 8, v51.l
@@ -155577,8 +155655,19 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v64.l, 8, v64.h
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v64.h, 8, v65.l
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v65.l, 8, v71.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v65.h, 8, v65.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.l, 8, v66.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.h, 8, v66.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.l, 8, v67.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.l, 8, v68.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.h, 8, v67.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.h, 8, v68.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.l, 8, v69.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.h, 8, v69.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v70.l, 8, v70.l
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v71.l, 8, v70.h
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v70.h, 8, v31.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v71.h, 8, v31.l
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-TRUE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
@@ -155839,6 +155928,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.h, v0.h, 0xff
 ; GFX11-TRUE16-NEXT:    v_and_b16 v1.l, v1.l, 0xff
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v78.l, 3
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(45)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v3.l, v61.l, 3
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v1.h, v0.l
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v71.h, v0.h
@@ -155911,6 +156001,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v57.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.l, v58.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v23.l, v0.h, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(41)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.h, v56.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v23.h, v0.l, 0x300
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v1.h, v1.l
@@ -155920,6 +156011,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v45.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v46.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v22.l, v0.l, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(37)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.l, v44.l, 3
 ; GFX11-TRUE16-NEXT:    v_or_b16 v1.l, v1.h, v1.l
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v2.l, v0.h
@@ -155934,6 +156026,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v2.h, v0.l
 ; GFX11-TRUE16-NEXT:    v_and_b16 v1.l, v3.l, 0xff
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v183.l
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(33)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.l, v182.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v21.h, v0.h, 0x300
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.h, v40.l, 3
@@ -155943,6 +156036,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v179.l
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.h, v0.h, 0xff
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v181.l
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(29)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v178.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v20.h, v0.l, 0x300
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.l, v180.l, 3
@@ -155952,6 +156046,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v176.l
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.l, v0.l, 0xff
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.h, 8, v177.l
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(25)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v3.l, v167.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v19.h, v0.h, 0x300
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v2.l, v1.h
@@ -155961,6 +156056,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v165.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.l, v166.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v18.l, v0.h, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.h, v164.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v18.h, v0.l, 0x300
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v1.h, v1.l
@@ -155970,6 +156066,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v160.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v162.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v17.l, v0.l, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(18)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.l, v161.l, 3
 ; GFX11-TRUE16-NEXT:    v_or_b16 v1.l, v1.h, v1.l
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v2.l, v0.h
@@ -156280,39 +156377,52 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v50, v4
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v34, v3 :: v_dual_mov_b32 v39, v0
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v13, off, s32 offset:388
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:8
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v15, off, s32 offset:16
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v16, off, s32 offset:32
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v17, off, s32 offset:40
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v18, off, s32 offset:48
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v19, off, s32 offset:64
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v20, off, s32 offset:72
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v21, off, s32 offset:80
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v22, off, s32 offset:96
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v23, off, s32 offset:104
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v24, off, s32 offset:112
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:128
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v11, off, s32 offset:264
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v10, off, s32 offset:272
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v9, off, s32 offset:288
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v8, off, s32 offset:296
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v7, off, s32 offset:304
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v6, off, s32 offset:320
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v5, off, s32 offset:328
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v4, off, s32 offset:336
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v3, off, s32 offset:352
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v2, off, s32 offset:360
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v1, off, s32 offset:368
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v0, off, s32 offset:384
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v93, off, s32 offset:380
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v88, off, s32 offset:376
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v90, off, s32 offset:372
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v1, off, s32 offset:368
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v92, off, s32 offset:364
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v2, off, s32 offset:360
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v95, off, s32 offset:356
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v3, off, s32 offset:352
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v78, off, s32 offset:348
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v61, off, s32 offset:344
+; GFX11-FAKE16-NEXT:    s_clause 0x1f
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v79, off, s32 offset:340
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v4, off, s32 offset:336
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v75, off, s32 offset:332
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v5, off, s32 offset:328
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v91, off, s32 offset:324
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v6, off, s32 offset:320
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v74, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v57, off, s32 offset:312
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v73, off, s32 offset:308
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v7, off, s32 offset:304
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v72, off, s32 offset:300
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v8, off, s32 offset:296
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v77, off, s32 offset:292
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v9, off, s32 offset:288
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v60, off, s32 offset:284
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v46, off, s32 offset:280
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v56, off, s32 offset:276
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v10, off, s32 offset:272
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v45, off, s32 offset:268
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v11, off, s32 offset:264
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v59, off, s32 offset:260
-; GFX11-FAKE16-NEXT:    s_clause 0x1f
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v183, off, s32 offset:256
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v43, off, s32 offset:252
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v47, off, s32 offset:248
@@ -156332,6 +156442,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:192
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v160, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v163, off, s32 offset:184
+; GFX11-FAKE16-NEXT:    s_clause 0x1f
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v166, off, s32 offset:180
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v145, off, s32 offset:176
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v148, off, s32 offset:172
@@ -156345,23 +156456,9 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v129, off, s32 offset:140
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v119, off, s32 offset:136
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v133, off, s32 offset:132
-; GFX11-FAKE16-NEXT:    s_clause 0x1f
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:128
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v128, off, s32 offset:124
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v103, off, s32 offset:120
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:116
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v13, off, s32 offset:388
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:8
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v15, off, s32 offset:16
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v16, off, s32 offset:32
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v17, off, s32 offset:40
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v18, off, s32 offset:48
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v19, off, s32 offset:64
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v20, off, s32 offset:72
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v21, off, s32 offset:80
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v22, off, s32 offset:96
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v23, off, s32 offset:104
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v24, off, s32 offset:112
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v135, off, s32 offset:108
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v147, off, s32 offset:100
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:92
@@ -156384,44 +156481,31 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v85, v29 :: v_dual_mov_b32 v86, v28
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v71, v27 :: v_dual_mov_b32 v82, v26
 ; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v127, 8, v0
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v126, 8, v1
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v125, 8, v2
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v123, 8, v3
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v122, 8, v4
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v124, 8, v5
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v121, 8, v6
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v120, 8, v7
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v111, 8, v8
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v110, 8, v9
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v108, 8, v10
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v109, 8, v11
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(33)
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v107, 8, v12
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(29)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v13
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(28)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v41, 8, v14
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(27)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v181, 8, v15
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(26)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v42, 8, v16
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(25)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v62, 8, v17
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(24)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v63, 8, v18
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(23)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v76, 8, v19
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(22)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v94, 8, v20
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v89, 8, v21
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(20)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v104, 8, v22
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(19)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v106, 8, v23
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(18)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v105, 8, v24
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v107, 8, v12
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v109, 8, v11
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v108, 8, v10
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v110, 8, v9
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v111, 8, v8
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v120, 8, v7
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v121, 8, v6
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v124, 8, v5
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v122, 8, v4
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v123, 8, v3
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v125, 8, v2
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v126, 8, v1
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v127, 8, v0
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-FAKE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -156709,6 +156793,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v1, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v2
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v5
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(60)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v73, 3
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v5, 8, v57
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v29, v0, 0x300
@@ -156722,6 +156807,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v122, v2
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v2, v5, v3
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v4
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(58)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v3, v77, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v72, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v72, v0, 0x300
@@ -156729,7 +156815,9 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v121, v1
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v3
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v4
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(55)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v3, v56, 3
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(53)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v59, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v56, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v60, 3
@@ -156744,7 +156832,9 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v1, v4, v3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v110, v0
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v3, v45, 3
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(49)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v58, 3
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(46)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v5, 8, v40
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v25, v1, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v45, v0, 0x300
@@ -156754,6 +156844,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v47
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v43, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v24, v0, 0x300
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(45)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v44, 3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v1, v108, v1
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v2, v3, v2
@@ -156767,6 +156858,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v5, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v6
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v179
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(41)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v180, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v179, v1, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v1, v178, 3
@@ -156776,6 +156868,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v177
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v1
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v167
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(37)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v176, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v167, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v165, 3
@@ -156785,6 +156878,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v164
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v0, 0xff, v0
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v5, 8, v162
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(33)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v6, v166, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v21, v2, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v162, v1, 0x300
@@ -156794,6 +156888,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v163
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v160, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v20, v1, 0x300
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(29)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v1, v161, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v160, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v3, v2
@@ -156803,6 +156898,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v151
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v148, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v19, v0, 0x300
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(25)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v149, 3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v2, v3, v2
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v1, v4, v1
@@ -156817,6 +156913,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v5, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v6
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v130
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v133, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v130, v1, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v1, v129, 3
@@ -156826,6 +156923,7 @@ define <64 x half> @bitcast_v128i8_to_v64f16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v119
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v1
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v114
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(18)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v118, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v114, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v128, 3
@@ -158461,8 +158559,8 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; VI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:340 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:336 ; 4-byte Folded Spill
 ; VI-NEXT:    v_readfirstlane_b32 s74, v0
-; VI-NEXT:    buffer_load_ushort v54, off, s[0:3], s32 offset:8
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:4
+; VI-NEXT:    buffer_load_ushort v54, off, s[0:3], s32 offset:8
 ; VI-NEXT:    v_readfirstlane_b32 s8, v26
 ; VI-NEXT:    v_readfirstlane_b32 s9, v25
 ; VI-NEXT:    v_readfirstlane_b32 s10, v24
@@ -158494,8 +158592,9 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; VI-NEXT:    v_readfirstlane_b32 s72, v2
 ; VI-NEXT:    v_readfirstlane_b32 s73, v1
 ; VI-NEXT:    v_readfirstlane_b32 s7, v27
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; VI-NEXT:    buffer_load_ushort v55, off, s[0:3], s32
 ; VI-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_ushort v21, off, s[0:3], s32 offset:324
@@ -158506,12 +158605,11 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; VI-NEXT:    buffer_load_ushort v24, off, s[0:3], s32 offset:304
 ; VI-NEXT:    buffer_load_ushort v26, off, s[0:3], s32 offset:300
 ; VI-NEXT:    buffer_load_ushort v52, off, s[0:3], s32 offset:296
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(10)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:404 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v53, off, s[0:3], s32 offset:288
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:284
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    buffer_load_ushort v53, off, s[0:3], s32 offset:288
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:408 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:280
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -158542,49 +158640,49 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; VI-NEXT:    s_cmp_lg_u64 vcc, 0
 ; VI-NEXT:    s_waitcnt vmcnt(0)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:444 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:244
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:240
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:244
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:448 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:236
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:232
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:236
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:452 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
 ; VI-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:228
 ; VI-NEXT:    buffer_load_ushort v38, off, s[0:3], s32 offset:224
 ; VI-NEXT:    buffer_load_ushort v28, off, s[0:3], s32 offset:220
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
 ; VI-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:212
 ; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:208
 ; VI-NEXT:    buffer_load_ushort v39, off, s[0:3], s32 offset:204
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
 ; VI-NEXT:    buffer_load_ushort v29, off, s[0:3], s32 offset:196
 ; VI-NEXT:    buffer_load_ushort v34, off, s[0:3], s32 offset:192
 ; VI-NEXT:    buffer_load_ushort v37, off, s[0:3], s32 offset:188
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
 ; VI-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:180
 ; VI-NEXT:    buffer_load_ushort v31, off, s[0:3], s32 offset:176
 ; VI-NEXT:    buffer_load_ushort v30, off, s[0:3], s32 offset:172
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
 ; VI-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:164
 ; VI-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:160
 ; VI-NEXT:    buffer_load_ushort v32, off, s[0:3], s32 offset:156
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
 ; VI-NEXT:    buffer_load_ushort v13, off, s[0:3], s32 offset:148
 ; VI-NEXT:    buffer_load_ushort v8, off, s[0:3], s32 offset:144
 ; VI-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:140
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v10, off, s[0:3], s32 offset:132
 ; VI-NEXT:    buffer_load_ushort v5, off, s[0:3], s32 offset:128
@@ -159268,6 +159366,7 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX9-NEXT:    v_readfirstlane_b32 s47, v18
 ; GFX9-NEXT:    v_readfirstlane_b32 s12, v17
 ; GFX9-NEXT:    v_readfirstlane_b32 s60, v0
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:284
 ; GFX9-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:8
 ; GFX9-NEXT:    buffer_load_ushort v52, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_ushort v53, off, s[0:3], s32
@@ -159282,7 +159381,6 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX9-NEXT:    buffer_load_ushort v22, off, s[0:3], s32 offset:296
 ; GFX9-NEXT:    buffer_load_ushort v23, off, s[0:3], s32 offset:292
 ; GFX9-NEXT:    buffer_load_ushort v55, off, s[0:3], s32 offset:288
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:284
 ; GFX9-NEXT:    v_readfirstlane_b32 s5, v25
 ; GFX9-NEXT:    v_readfirstlane_b32 s14, v26
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
@@ -159306,12 +159404,12 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX9-NEXT:    v_readfirstlane_b32 s73, v3
 ; GFX9-NEXT:    v_readfirstlane_b32 s74, v2
 ; GFX9-NEXT:    v_readfirstlane_b32 s58, v1
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(15)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:408 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v25, off, s[0:3], s32 offset:280
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:276
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v25, off, s[0:3], s32 offset:280
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:272
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -159328,79 +159426,79 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:256
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:436 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:252
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:248
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:252
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:416 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:244
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:424 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:232
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:240
 ; GFX9-NEXT:    buffer_load_ushort v26, off, s[0:3], s32 offset:236
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:232
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:428 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:228
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v31
 ; GFX9-NEXT:    s_cmp_lg_u64 vcc, 0
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:440 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v38, off, s[0:3], s32 offset:224
 ; GFX9-NEXT:    buffer_load_ushort v39, off, s[0:3], s32 offset:220
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:444 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:212
 ; GFX9-NEXT:    buffer_load_ushort v27, off, s[0:3], s32 offset:208
 ; GFX9-NEXT:    buffer_load_ushort v37, off, s[0:3], s32 offset:204
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:448 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:196
 ; GFX9-NEXT:    buffer_load_ushort v31, off, s[0:3], s32 offset:192
 ; GFX9-NEXT:    buffer_load_ushort v28, off, s[0:3], s32 offset:188
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:452 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:180
 ; GFX9-NEXT:    buffer_load_ushort v29, off, s[0:3], s32 offset:176
 ; GFX9-NEXT:    buffer_load_ushort v34, off, s[0:3], s32 offset:172
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v13, off, s[0:3], s32 offset:164
 ; GFX9-NEXT:    buffer_load_ushort v32, off, s[0:3], s32 offset:160
 ; GFX9-NEXT:    buffer_load_ushort v30, off, s[0:3], s32 offset:156
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v63, off, s[0:3], s32 offset:148
 ; GFX9-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:144
 ; GFX9-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:140
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v60, off, s[0:3], s32 offset:132
 ; GFX9-NEXT:    buffer_load_ushort v61, off, s[0:3], s32 offset:128
 ; GFX9-NEXT:    buffer_load_ushort v62, off, s[0:3], s32 offset:124
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v57, off, s[0:3], s32 offset:116
 ; GFX9-NEXT:    buffer_load_ushort v58, off, s[0:3], s32 offset:112
 ; GFX9-NEXT:    buffer_load_ushort v59, off, s[0:3], s32 offset:108
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v46, off, s[0:3], s32 offset:100
 ; GFX9-NEXT:    buffer_load_ushort v47, off, s[0:3], s32 offset:96
@@ -160046,6 +160144,7 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s9, v13
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s42, v12
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v30, off, s32 offset:312
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v38, off, s32 offset:308
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v31, off, s32 offset:304
@@ -160077,8 +160176,8 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v23, off, s32 offset:200
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:196
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v49, off, s32 offset:192
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v83, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v83, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v54, off, s32 offset:184
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v101, off, s32 offset:180
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v51, off, s32 offset:176
@@ -160110,8 +160209,8 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:72
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v130, off, s32 offset:68
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v84, off, s32 offset:64
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v129, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    s_clause 0xf
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v129, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v14, off, s32 offset:56
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v128, off, s32 offset:52
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v113, off, s32 offset:48
@@ -160119,7 +160218,6 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v13, off, s32 offset:40
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v132, off, s32 offset:36
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v103, off, s32 offset:32
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v135, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v12, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v146, off, s32 offset:20
@@ -160140,7 +160238,7 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s74, v2
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s61, v1
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s73, v0
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-TRUE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-TRUE16-NEXT:    s_cbranch_scc0 .LBB93_2
@@ -160270,15 +160368,18 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v29, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v28, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v37, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(59)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v55
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v33, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v0, 3, v64
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v28, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v35, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v27, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(55)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v67
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v0, v26, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v68
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(51)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v97
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v27, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v2, v36, 0xc0c0004
@@ -160287,12 +160388,14 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v52, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v66
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v26, 0x300, v1
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(47)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v1, 3, v83
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v37, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v25, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v3, v24, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v71
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v1, v49, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(43)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v96
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v101
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v38, 0x300, v0
@@ -160300,15 +160403,18 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v24, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v51, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v54, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(39)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v86
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v39, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v0, 3, v87
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v23, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v48, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v22, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(35)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v99
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v0, v21, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v100
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(31)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v119
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v22, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v2, v53, 0xc0c0004
@@ -160317,12 +160423,14 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v82, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v98
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v21, 0x300, v1
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(27)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v1, 3, v114
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v50, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v20, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v3, v19, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v102
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v1, v80, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(23)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v118
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v131
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v51, 0x300, v0
@@ -160330,15 +160438,18 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v19, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v81, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v85, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(19)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v116
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v52, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v0, 3, v117
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v18, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v53, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v17, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(15)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v129
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v0, v16, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v130
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(11)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v144
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v17, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v2, v84, 0xc0c0004
@@ -160501,6 +160612,7 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s14, v13
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s43, v12
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v28, off, s32 offset:312
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v32, off, s32 offset:308
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v33, off, s32 offset:304
@@ -160532,8 +160644,8 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v49, off, s32 offset:200
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v66, off, s32 offset:196
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v67, off, s32 offset:192
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v83, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v83, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v24, off, s32 offset:184
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v54, off, s32 offset:180
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v80, off, s32 offset:176
@@ -160565,8 +160677,8 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v100, off, s32 offset:72
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v115, off, s32 offset:68
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v117, off, s32 offset:64
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    s_clause 0xf
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v17, off, s32 offset:56
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v112, off, s32 offset:52
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v13, off, s32 offset:48
@@ -160574,7 +160686,6 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:40
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v130, off, s32 offset:36
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v133, off, s32 offset:32
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v145, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v119, off, s32 offset:20
@@ -160595,12 +160706,13 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s74, v2
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s60, v1
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s63, v0
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-FAKE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-FAKE16-NEXT:    s_cbranch_scc0 .LBB93_2
 ; GFX11-FAKE16-NEXT:  ; %bb.1: ; %cmp.false
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(13)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v17, v17, v112, 0x6050400
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v112, v132, v117, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v100, v115, v100, 0xc0c0004
@@ -160755,15 +160867,18 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v1, 3, v34
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v35, 0x300, v4
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v34, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(59)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v55
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v38
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v29, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(57)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v65
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v33, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v25, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v2, v2, v31, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v29, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v4, v26, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(43)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v98
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v31, 0x300, v0
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v70
@@ -160783,23 +160898,28 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v66
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v37, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v48, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(39)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v101
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v38, 0x300, v2
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v1, 3, v54
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v81
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v3, v3, v49, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v84, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(37)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v86
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v24, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v2, v2, v20, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v39, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v49, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(31)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v99
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v24, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v4, v21, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v50, 0x300, v2
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(27)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v114
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v82, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(23)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v135
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v113
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v21, 0x300, v1
@@ -160810,19 +160930,23 @@ define inreg <64 x half> @bitcast_v128i8_to_v64f16_scalar(<128 x i8> inreg %a, i
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v3, v3, v87, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v19, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v19, 0x300, v2
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v102
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v52, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(19)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v128
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v20, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v96
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v22, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v1, 3, v97
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v103, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(17)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v115
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v3, v3, v71, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v2, v2, v16, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v15, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v54, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(11)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v129
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v51, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v132
@@ -163482,8 +163606,8 @@ define <128 x i8> @bitcast_v64f16_to_v128i8(<64 x half> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v32, off, s[0:3], s32 offset:192 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b64 v[32:33], 24, v[54:55]
 ; VI-NEXT:    v_mov_b32_e32 v38, v53
-; VI-NEXT:    buffer_load_dword v53, off, s[0:3], s32 offset:180 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:184 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v53, off, s[0:3], s32 offset:180 ; 4-byte Folded Reload
 ; VI-NEXT:    v_lshrrev_b64 v[47:48], 24, v[47:48]
 ; VI-NEXT:    buffer_store_dword v47, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v48, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
@@ -163497,61 +163621,63 @@ define <128 x i8> @bitcast_v64f16_to_v128i8(<64 x half> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v58, off, s[0:3], s32 offset:148 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v59, off, s[0:3], s32 offset:152 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b64 v[59:60], 24, v[60:61]
-; VI-NEXT:    buffer_load_dword v63, off, s[0:3], s32 offset:404 ; 4-byte Folded Reload
-; VI-NEXT:    buffer_load_dword v61, off, s[0:3], s32 offset:408 ; 4-byte Folded Reload
-; VI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:196 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:200 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:196 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v61, off, s[0:3], s32 offset:408 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v63, off, s[0:3], s32 offset:404 ; 4-byte Folded Reload
 ; VI-NEXT:    v_lshrrev_b64 v[44:45], 24, v[45:46]
 ; VI-NEXT:    v_mov_b32_e32 v40, v59
 ; VI-NEXT:    v_mov_b32_e32 v41, v48
 ; VI-NEXT:    v_bfe_u32 v48, v49, 8, 8
 ; VI-NEXT:    v_mov_b32_e32 v45, v37
 ; VI-NEXT:    v_mov_b32_e32 v43, v44
-; VI-NEXT:    s_waitcnt vmcnt(10)
+; VI-NEXT:    s_waitcnt vmcnt(11)
 ; VI-NEXT:    v_lshrrev_b32_e32 v39, 8, v54
 ; VI-NEXT:    buffer_store_dword v39, off, s[0:3], s32 offset:288 ; 4-byte Folded Spill
+; VI-NEXT:    s_waitcnt vmcnt(11)
 ; VI-NEXT:    v_lshrrev_b32_e32 v39, 8, v53
 ; VI-NEXT:    v_lshrrev_b64 v[53:54], 24, v[53:54]
 ; VI-NEXT:    buffer_store_dword v53, off, s[0:3], s32 offset:388 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v54, off, s[0:3], s32 offset:392 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_dword v53, off, s[0:3], s32 offset:128 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:132 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v53, off, s[0:3], s32 offset:128 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_store_dword v39, off, s[0:3], s32 offset:320 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v48, off, s[0:3], s32 offset:244 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v38, off, s[0:3], s32 offset:128 ; 4-byte Folded Spill
 ; VI-NEXT:    v_bfe_u32 v38, v38, 8, 8
 ; VI-NEXT:    buffer_store_dword v38, off, s[0:3], s32 offset:272 ; 4-byte Folded Spill
-; VI-NEXT:    s_waitcnt vmcnt(11)
-; VI-NEXT:    v_mov_b32_e32 v59, v61
-; VI-NEXT:    s_waitcnt vmcnt(9)
+; VI-NEXT:    s_waitcnt vmcnt(12)
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 8, v35
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:228 ; 4-byte Folded Spill
+; VI-NEXT:    s_waitcnt vmcnt(12)
 ; VI-NEXT:    v_lshrrev_b32_e32 v33, 8, v34
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:248 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b64 v[33:34], 24, v[34:35]
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:380 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v34, off, s[0:3], s32 offset:384 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_dword v46, off, s[0:3], s32 offset:456 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:440 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:432 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v56, off, s[0:3], s32 offset:424 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v58, off, s[0:3], s32 offset:416 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_load_dword v60, off, s[0:3], s32 offset:436 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_load_dword v62, off, s[0:3], s32 offset:428 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_load_dword v57, off, s[0:3], s32 offset:420 ; 4-byte Folded Reload
-; VI-NEXT:    buffer_load_dword v58, off, s[0:3], s32 offset:416 ; 4-byte Folded Reload
-; VI-NEXT:    buffer_load_dword v56, off, s[0:3], s32 offset:424 ; 4-byte Folded Reload
-; VI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:432 ; 4-byte Folded Reload
-; VI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:440 ; 4-byte Folded Reload
-; VI-NEXT:    buffer_load_dword v46, off, s[0:3], s32 offset:456 ; 4-byte Folded Reload
 ; VI-NEXT:    s_waitcnt vmcnt(14)
+; VI-NEXT:    v_mov_b32_e32 v59, v61
 ; VI-NEXT:    v_lshrrev_b32_e32 v39, 8, v54
 ; VI-NEXT:    buffer_store_dword v39, off, s[0:3], s32 offset:336 ; 4-byte Folded Spill
 ; VI-NEXT:    v_lshrrev_b32_e32 v39, 8, v53
 ; VI-NEXT:    v_lshrrev_b64 v[53:54], 24, v[53:54]
-; VI-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:120 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_load_dword v55, off, s[0:3], s32 offset:124 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:120 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_store_dword v39, off, s[0:3], s32 offset:348 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v49, off, s[0:3], s32 offset:120 ; 4-byte Folded Spill
 ; VI-NEXT:    v_mov_b32_e32 v49, v36
-; VI-NEXT:    s_waitcnt vmcnt(2)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    v_lshrrev_b32_e32 v32, 8, v55
 ; VI-NEXT:    buffer_store_dword v32, off, s[0:3], s32 offset:396 ; 4-byte Folded Spill
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    v_lshrrev_b32_e32 v32, 8, v54
 ; VI-NEXT:    buffer_store_dword v32, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:468 ; 4-byte Folded Reload
@@ -163560,8 +163686,8 @@ define <128 x i8> @bitcast_v64f16_to_v128i8(<64 x half> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_load_dword v55, off, s[0:3], s32 offset:448 ; 4-byte Folded Reload
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    v_mov_b32_e32 v39, v31
-; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:460 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:464 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:460 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:92 ; 4-byte Folded Reload
 ; VI-NEXT:    s_waitcnt vmcnt(0)
 ; VI-NEXT:    v_bfe_u32 v33, v32, 8, 8
@@ -163581,13 +163707,13 @@ define <128 x i8> @bitcast_v64f16_to_v128i8(<64 x half> %a, i32 %b) #0 {
 ; VI-NEXT:    v_bfe_u32 v33, v32, 8, 8
 ; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:80 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:180 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_dword v50, off, s[0:3], s32 offset:444 ; 4-byte Folded Reload
 ; VI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:412 ; 4-byte Folded Reload
+; VI-NEXT:    buffer_load_dword v50, off, s[0:3], s32 offset:444 ; 4-byte Folded Reload
 ; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    v_bfe_u32 v32, v32, 8, 8
 ; VI-NEXT:    buffer_store_dword v32, off, s[0:3], s32 offset:232 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:84 ; 4-byte Folded Reload
-; VI-NEXT:    s_waitcnt vmcnt(2)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    v_mov_b32_e32 v44, v33
 ; VI-NEXT:    v_bfe_u32 v33, v33, 8, 8
 ; VI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:196 ; 4-byte Folded Spill
@@ -163943,8 +164069,8 @@ define <128 x i8> @bitcast_v64f16_to_v128i8(<64 x half> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; GFX9-NEXT:    ; implicit-def: $vgpr36
 ; GFX9-NEXT:    ; kill: killed $vgpr36
@@ -164107,7 +164233,7 @@ define <128 x i8> @bitcast_v64f16_to_v128i8(<64 x half> %a, i32 %b) #0 {
 ; GFX9-NEXT:    ; kill: killed $vgpr43_vgpr44
 ; GFX9-NEXT:    ; implicit-def: $vgpr43
 ; GFX9-NEXT:    ; kill: killed $vgpr43_vgpr44
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; GFX9-NEXT:    ; implicit-def: $vgpr33
 ; GFX9-NEXT:    s_and_saveexec_b64 s[4:5], vcc
@@ -164178,6 +164304,7 @@ define <128 x i8> @bitcast_v64f16_to_v128i8(<64 x half> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:172 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 16, v2
 ; GFX9-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:176 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(33)
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; GFX9-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:108 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
@@ -164299,6 +164426,7 @@ define <128 x i8> @bitcast_v64f16_to_v128i8(<64 x half> %a, i32 %b) #0 {
 ; GFX9-NEXT:    s_cbranch_execz .LBB94_4
 ; GFX9-NEXT:  ; %bb.3: ; %cmp.true
 ; GFX9-NEXT:    s_movk_i32 s6, 0x200
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_pk_add_f16 v32, v32, s6 op_sel_hi:[1,0]
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    v_pk_add_f16 v31, v31, s6 op_sel_hi:[1,0]
@@ -169510,6 +169638,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v2, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:796 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:92
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32
@@ -169529,7 +169658,6 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:160
 ; SI-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:144
 ; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:184
-; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:92
 ; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v1
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:760 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
@@ -169541,9 +169669,9 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v25
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:612 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:4
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:8
-; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:4
 ; SI-NEXT:    v_lshlrev_b32_e32 v3, 24, v3
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:516 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
@@ -169606,6 +169734,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    ; implicit-def: $vgpr53
 ; SI-NEXT:    ; implicit-def: $vgpr40
 ; SI-NEXT:    s_waitcnt vmcnt(14)
+; SI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
 ; SI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v2
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:556 ; 4-byte Folded Spill
@@ -169638,15 +169767,13 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v22
-; SI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:560 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:84
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:124
 ; SI-NEXT:    s_waitcnt vmcnt(14)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v1
 ; SI-NEXT:    buffer_store_dword v9, off, s[0:3], s32 offset:548 ; 4-byte Folded Spill
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v1
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:684 ; 4-byte Folded Spill
 ; SI-NEXT:    ; implicit-def: $vgpr20
 ; SI-NEXT:    ; implicit-def: $vgpr22
@@ -169662,43 +169789,43 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:148
 ; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v9, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:40
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:36
+; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:40
 ; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:580 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:108
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:72
-; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:108
 ; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:140
 ; SI-NEXT:    s_waitcnt vmcnt(6)
+; SI-NEXT:    buffer_store_dword v9, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v1
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:712 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(6)
-; SI-NEXT:    buffer_store_dword v9, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v33
-; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    buffer_store_dword v34, off, s[0:3], s32 offset:596 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:100
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v34, off, s[0:3], s32 offset:104
-; SI-NEXT:    buffer_load_dword v35, off, s[0:3], s32 offset:100
+; SI-NEXT:    s_waitcnt vmcnt(7)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v33
 ; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:136
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:132
+; SI-NEXT:    buffer_load_dword v2, off, s[0:3], s32 offset:136
 ; SI-NEXT:    ; implicit-def: $vgpr33
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:748 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    buffer_store_dword v35, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v34
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:816 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(3) expcnt(0)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v2
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:552 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v24
@@ -169711,34 +169838,33 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:720 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:156
+; SI-NEXT:    s_waitcnt vmcnt(8)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v2
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:844 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_store_dword v35, off, s[0:3], s32 offset:520 ; 4-byte Folded Spill
 ; SI-NEXT:    ; implicit-def: $vgpr2
 ; SI-NEXT:    ; implicit-def: $vgpr34
 ; SI-NEXT:    ; implicit-def: $vgpr26
 ; SI-NEXT:    ; implicit-def: $vgpr28
 ; SI-NEXT:    ; implicit-def: $vgpr35
 ; SI-NEXT:    ; implicit-def: $vgpr24
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:180
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:668 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:172
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:176
-; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:172
 ; SI-NEXT:    s_waitcnt vmcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v6, off, s[0:3], s32 offset:168
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:164
+; SI-NEXT:    buffer_load_dword v6, off, s[0:3], s32 offset:168
+; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:808 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v6
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v3, 24, v30
@@ -169749,154 +169875,157 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v3, 8, v32
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:776 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:188
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:192
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:216
-; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:188
+; SI-NEXT:    s_waitcnt vmcnt(8)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v6
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:868 ; 4-byte Folded Spill
 ; SI-NEXT:    ; implicit-def: $vgpr6
 ; SI-NEXT:    ; implicit-def: $vgpr31
 ; SI-NEXT:    ; implicit-def: $vgpr32
 ; SI-NEXT:    ; implicit-def: $vgpr30
 ; SI-NEXT:    s_waitcnt vmcnt(3)
-; SI-NEXT:    v_lshlrev_b32_e32 v3, 24, v3
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v4
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:680 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:212
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v3, 24, v3
+; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v4
 ; SI-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:788 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:828 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:224
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:248
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:220
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:716 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:244
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:704 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v7, off, s[0:3], s32 offset:204
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:208
-; SI-NEXT:    buffer_load_dword v7, off, s[0:3], s32 offset:204
-; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    s_waitcnt vmcnt(6)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:756 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v5
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v7, off, s[0:3], s32 offset:708 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:196
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v7, off, s[0:3], s32 offset:200
-; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:196
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v5
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:852 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:864 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:252
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:256
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:280
-; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:252
 ; SI-NEXT:    s_waitcnt vmcnt(6)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v7
-; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    buffer_store_dword v8, off, s[0:3], s32 offset:628 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:240
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:236
-; SI-NEXT:    s_waitcnt vmcnt(5)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:876 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:240
+; SI-NEXT:    s_waitcnt vmcnt(8)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v7
+; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:892 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:784 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(6)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:276
-; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:892 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:876 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    buffer_store_dword v8, off, s[0:3], s32 offset:772 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5) expcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v4
+; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:228
+; SI-NEXT:    s_waitcnt expcnt(0)
+; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:232
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:888 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 8, v3
-; SI-NEXT:    s_waitcnt vmcnt(5)
-; SI-NEXT:    buffer_store_dword v8, off, s[0:3], s32 offset:772 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v8, off, s[0:3], s32 offset:232
-; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:228
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:900 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:288
 ; SI-NEXT:    buffer_load_dword v3, off, s[0:3], s32 offset:312
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:284
-; SI-NEXT:    s_waitcnt vmcnt(5)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v8
-; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    s_waitcnt vmcnt(6)
 ; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:676 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(6)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v8
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:928 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:840 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:308
 ; SI-NEXT:    buffer_store_dword v5, off, s[0:3], s32 offset:824 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:268
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:272
-; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:268
+; SI-NEXT:    s_waitcnt vmcnt(8)
 ; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:912 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(8)
 ; SI-NEXT:    v_lshlrev_b32_e32 v3, 8, v3
 ; SI-NEXT:    ; implicit-def: $vgpr8
 ; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:860 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt vmcnt(3) expcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v5
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v11, off, s[0:3], s32 offset:264
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:260
+; SI-NEXT:    buffer_load_dword v11, off, s[0:3], s32 offset:264
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v5
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:920 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v11
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:732 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:304
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:300
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:304
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v11
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:960 ; 4-byte Folded Spill
 ; SI-NEXT:    ; implicit-def: $vgpr11
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v57, 24, v4
-; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:872 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v12, off, s[0:3], s32 offset:296
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:292
+; SI-NEXT:    buffer_load_dword v12, off, s[0:3], s32 offset:296
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v57, 24, v4
+; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v1, 8, v12
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:972 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:68
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:316
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:320
 ; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:344
-; SI-NEXT:    s_waitcnt expcnt(0)
-; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:316
 ; SI-NEXT:    ; implicit-def: $vgpr12
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:884 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:60
-; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:884 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:340
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
 ; SI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:944 ; 4-byte Folded Spill
+; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    v_lshlrev_b32_e32 v60, 8, v5
-; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:724 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:52
@@ -169909,19 +170038,19 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v1, off, s[0:3], s32 offset:12
 ; SI-NEXT:    buffer_store_dword v10, off, s[0:3], s32 offset:896 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:332
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:336
-; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:332
 ; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
-; SI-NEXT:    ; implicit-def: $vgpr1
-; SI-NEXT:    ; kill: killed $vgpr1
-; SI-NEXT:    ; implicit-def: $vgpr1
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v13, off, s[0:3], s32 offset:908 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:324
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v13, off, s[0:3], s32 offset:328
-; SI-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:324
+; SI-NEXT:    ; implicit-def: $vgpr1
+; SI-NEXT:    ; kill: killed $vgpr1
+; SI-NEXT:    ; implicit-def: $vgpr1
 ; SI-NEXT:    ; kill: killed $vgpr1
 ; SI-NEXT:    ; implicit-def: $vgpr1
 ; SI-NEXT:    ; kill: killed $vgpr1
@@ -169952,41 +170081,40 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; SI-NEXT:    ; implicit-def: $vgpr1
 ; SI-NEXT:    ; kill: killed $vgpr1
 ; SI-NEXT:    s_waitcnt vmcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v63, 8, v13
-; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v14, off, s[0:3], s32 offset:856 ; 4-byte Folded Spill
+; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
 ; SI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:352
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:376
-; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:348
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v63, 8, v13
 ; SI-NEXT:    s_waitcnt vmcnt(2)
-; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
-; SI-NEXT:    s_waitcnt vmcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v18, 8, v14
-; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:916 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:372
-; SI-NEXT:    buffer_load_dword v15, off, s[0:3], s32 offset:368
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:364
-; SI-NEXT:    s_waitcnt vmcnt(1)
-; SI-NEXT:    v_lshlrev_b32_e32 v16, 24, v15
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    buffer_load_dword v15, off, s[0:3], s32 offset:368
+; SI-NEXT:    buffer_load_dword v5, off, s[0:3], s32 offset:372
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v18, 8, v14
+; SI-NEXT:    v_lshlrev_b32_e32 v0, 24, v0
+; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:948 ; 4-byte Folded Spill
-; SI-NEXT:    buffer_load_dword v19, off, s[0:3], s32 offset:360
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v4, off, s[0:3], s32 offset:356
-; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:28
+; SI-NEXT:    buffer_load_dword v19, off, s[0:3], s32 offset:360
+; SI-NEXT:    s_waitcnt vmcnt(4)
+; SI-NEXT:    v_lshlrev_b32_e32 v16, 24, v15
 ; SI-NEXT:    buffer_load_dword v15, off, s[0:3], s32 offset:20
+; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:28
 ; SI-NEXT:    s_waitcnt vmcnt(3)
-; SI-NEXT:    v_lshlrev_b32_e32 v13, 8, v19
-; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    buffer_store_dword v4, off, s[0:3], s32 offset:904 ; 4-byte Folded Spill
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v4, 24, v10
 ; SI-NEXT:    buffer_load_dword v10, off, s[0:3], s32 offset:384
 ; SI-NEXT:    buffer_load_dword v14, off, s[0:3], s32 offset:380
-; SI-NEXT:    s_waitcnt vmcnt(3)
+; SI-NEXT:    s_waitcnt vmcnt(5)
+; SI-NEXT:    v_lshlrev_b32_e32 v13, 8, v19
+; SI-NEXT:    s_waitcnt vmcnt(4)
 ; SI-NEXT:    buffer_store_dword v15, off, s[0:3], s32 offset:652 ; 4-byte Folded Spill
 ; SI-NEXT:    ; implicit-def: $vgpr19
 ; SI-NEXT:    ; implicit-def: $vgpr15
@@ -171578,8 +171706,8 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v12, off, s[0:3], s32 offset:808 ; 4-byte Folded Spill
 ; VI-NEXT:    v_mov_b32_e32 v47, v1
 ; VI-NEXT:    v_mov_b32_e32 v56, v0
-; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32
+; VI-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; VI-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:68
 ; VI-NEXT:    buffer_load_ushort v38, off, s[0:3], s32 offset:64
 ; VI-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:60
@@ -171609,11 +171737,11 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    v_mov_b32_e32 v58, v2
 ; VI-NEXT:    ; implicit-def: $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; VI-NEXT:    s_waitcnt vmcnt(14)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:296
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:768 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:384
-; VI-NEXT:    s_waitcnt vmcnt(2)
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:596 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -171716,130 +171844,130 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:160
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:668 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:380
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:376
+; VI-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:380
 ; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:720 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:656 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:372
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
+; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:728 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:664 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:652 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:704 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:148
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:652 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:364
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:712 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:360
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:660 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:696 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:140
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:660 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:356
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:352
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:132
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:636 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:348
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:692 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:128
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:344
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:760 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:624 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:340
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:632 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:764 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:632 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:744 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:116
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:620 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:332
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:752 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:112
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:640 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:328
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:628 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:796 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:108
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:628 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:324
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:616 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:800 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:616 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:320
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:780 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:100
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:604 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:316
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:612 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:788 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:96
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:612 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:312
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:828 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:92
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:592 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:308
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:88
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:304
+; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
 ; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:812 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:84
 ; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:588 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:300
-; VI-NEXT:    s_waitcnt vmcnt(2)
-; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:820 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:80
-; VI-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:76
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:72
-; VI-NEXT:    s_waitcnt vmcnt(4)
 ; VI-NEXT:    buffer_store_dword v1, off, s[0:3], s32 offset:608 ; 4-byte Folded Spill
 ; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:820 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:72
+; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:80
+; VI-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:76
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
 ; VI-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15
 ; VI-NEXT:    s_and_saveexec_b64 s[4:5], vcc
@@ -171867,6 +171995,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; VI-NEXT:    v_lshlrev_b32_e32 v11, 16, v11
 ; VI-NEXT:    v_perm_b32 v12, v51, v38, s6
 ; VI-NEXT:    v_lshlrev_b32_e32 v12, 16, v12
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    v_perm_b32 v13, v35, v50, s6
 ; VI-NEXT:    v_lshlrev_b32_e32 v13, 16, v13
 ; VI-NEXT:    ; implicit-def: $vgpr35
@@ -172891,6 +173020,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_mov_b32_e32 v56, v2
 ; GFX9-NEXT:    v_mov_b32_e32 v57, v1
 ; GFX9-NEXT:    v_mov_b32_e32 v59, v0
+; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:108
 ; GFX9-NEXT:    buffer_load_dword v0, off, s[0:3], s32 offset:388
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:8
 ; GFX9-NEXT:    buffer_load_ushort v2, off, s[0:3], s32 offset:16
@@ -172910,8 +173040,9 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v16, off, s[0:3], s32 offset:296
 ; GFX9-NEXT:    buffer_load_ushort v17, off, s[0:3], s32 offset:304
 ; GFX9-NEXT:    buffer_load_ushort v18, off, s[0:3], s32 offset:320
-; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:108
 ; GFX9-NEXT:    v_mov_b32_e32 v63, v23
+; GFX9-NEXT:    s_waitcnt vmcnt(19)
+; GFX9-NEXT:    buffer_store_dword v19, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
 ; GFX9-NEXT:    s_waitcnt vmcnt(19)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
@@ -172921,26 +173052,24 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v51, 8, v2
 ; GFX9-NEXT:    s_waitcnt vmcnt(17)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v32, 8, v3
-; GFX9-NEXT:    s_waitcnt vmcnt(16)
+; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:100
+; GFX9-NEXT:    s_waitcnt vmcnt(17)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v35, 8, v4
-; GFX9-NEXT:    s_waitcnt vmcnt(15)
+; GFX9-NEXT:    s_waitcnt vmcnt(16)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v34, 8, v5
-; GFX9-NEXT:    s_waitcnt vmcnt(14)
+; GFX9-NEXT:    s_waitcnt vmcnt(15)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v46, 8, v6
-; GFX9-NEXT:    s_waitcnt vmcnt(13)
+; GFX9-NEXT:    s_waitcnt vmcnt(14)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v43, 8, v7
-; GFX9-NEXT:    s_waitcnt vmcnt(12)
+; GFX9-NEXT:    s_waitcnt vmcnt(13)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v39, 8, v8
-; GFX9-NEXT:    s_waitcnt vmcnt(11)
+; GFX9-NEXT:    s_waitcnt vmcnt(12)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v38, 8, v9
-; GFX9-NEXT:    s_waitcnt vmcnt(10)
+; GFX9-NEXT:    s_waitcnt vmcnt(11)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v37, 8, v10
-; GFX9-NEXT:    s_waitcnt vmcnt(9)
+; GFX9-NEXT:    s_waitcnt vmcnt(10)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v41, 8, v11
 ; GFX9-NEXT:    s_waitcnt vmcnt(1)
-; GFX9-NEXT:    buffer_store_dword v19, off, s[0:3], s32 offset:536 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:100
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:300
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -172965,24 +173094,24 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:600 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v18
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:648 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
+; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:324
 ; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:328
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:336
 ; GFX9-NEXT:    buffer_load_ushort v2, off, s[0:3], s32 offset:352
-; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:324
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v0
-; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
-; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v1
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:492 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:332
 ; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:700 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(4)
+; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v1
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:688 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(4)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v2
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:696 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(2)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:488 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:348
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -172990,22 +173119,22 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:344
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:528 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:356
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:360
 ; GFX9-NEXT:    buffer_load_ushort v1, off, s[0:3], s32 offset:368
 ; GFX9-NEXT:    buffer_load_ushort v2, off, s[0:3], s32 offset:384
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:356
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v0
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:740 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v1
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:716 ; 4-byte Folded Spill
-; GFX9-NEXT:    s_waitcnt vmcnt(3)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_lshlrev_b16_e32 v0, 8, v2
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:736 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:116
-; GFX9-NEXT:    s_waitcnt vmcnt(4)
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:644 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v3, off, s[0:3], s32 offset:364
 ; GFX9-NEXT:    s_waitcnt vmcnt(2)
@@ -173051,6 +173180,8 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v3, off, s[0:3], s32 offset:672 ; 4-byte Folded Spill
 ; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:836 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v54, off, s[0:3], s32 offset:52
 ; GFX9-NEXT:    buffer_load_ushort v42, off, s[0:3], s32 offset:44
 ; GFX9-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:36
@@ -173059,8 +173190,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v45, off, s[0:3], s32 offset:20
 ; GFX9-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:12
 ; GFX9-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:4
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:124
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(8)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:764 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
 ; GFX9-NEXT:    s_nop 0
@@ -173071,10 +173201,10 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:372
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:724 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:256
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:616 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:252
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -173151,11 +173281,11 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:156
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:832 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v55, off, s[0:3], s32 offset:152
 ; GFX9-NEXT:    buffer_load_ushort v40, off, s[0:3], s32 offset:148
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:144
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:804 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:140
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -174168,39 +174298,52 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    ; meta instruction
 ; GFX11-TRUE16-NEXT:    scratch_store_b32 off, v88, s32 offset:392
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v88, off, s32 offset:388
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v50, off, s32 offset:8
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v51, off, s32 offset:16
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v53, off, s32 offset:32
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v53, off, s32 offset:40
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v54, off, s32 offset:48
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v55, off, s32 offset:64
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v55, off, s32 offset:72
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v64, off, s32 offset:80
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v64, off, s32 offset:96
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v65, off, s32 offset:104
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:112
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v65, off, s32 offset:128
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v66, off, s32 offset:264
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v66, off, s32 offset:272
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v67, off, s32 offset:288
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v68, off, s32 offset:296
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v67, off, s32 offset:304
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v68, off, s32 offset:320
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v69, off, s32 offset:328
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v69, off, s32 offset:336
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:352
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v70, off, s32 offset:360
+; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v31, off, s32 offset:368
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v31, off, s32 offset:384
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v52, off, s32 offset:380
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v77, off, s32 offset:376
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v79, off, s32 offset:372
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v31, off, s32 offset:368
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v50, off, s32 offset:364
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v70, off, s32 offset:360
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v52, off, s32 offset:356
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v70, off, s32 offset:352
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v51, off, s32 offset:348
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v75, off, s32 offset:344
+; GFX11-TRUE16-NEXT:    s_clause 0x1f
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v78, off, s32 offset:340
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v69, off, s32 offset:336
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v49, off, s32 offset:332
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v69, off, s32 offset:328
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v49, off, s32 offset:324
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v68, off, s32 offset:320
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v48, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v73, off, s32 offset:312
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v76, off, s32 offset:308
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v67, off, s32 offset:304
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v39, off, s32 offset:300
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v68, off, s32 offset:296
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v48, off, s32 offset:292
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v67, off, s32 offset:288
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v39, off, s32 offset:284
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v72, off, s32 offset:280
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v74, off, s32 offset:276
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v66, off, s32 offset:272
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v38, off, s32 offset:268
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v66, off, s32 offset:264
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v38, off, s32 offset:260
-; GFX11-TRUE16-NEXT:    s_clause 0x1f
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v60, off, s32 offset:256
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v63, off, s32 offset:252
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v59, off, s32 offset:248
@@ -174220,6 +174363,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v181, off, s32 offset:192
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v40, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v179, off, s32 offset:184
+; GFX11-TRUE16-NEXT:    s_clause 0x1f
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v182, off, s32 offset:180
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v177, off, s32 offset:176
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v180, off, s32 offset:172
@@ -174233,23 +174377,9 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v162, off, s32 offset:140
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v160, off, s32 offset:136
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v164, off, s32 offset:132
-; GFX11-TRUE16-NEXT:    s_clause 0x1f
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v65, off, s32 offset:128
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v36, off, s32 offset:124
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v149, off, s32 offset:120
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v161, off, s32 offset:116
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v88, off, s32 offset:388
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v50, off, s32 offset:8
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v51, off, s32 offset:16
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v53, off, s32 offset:32
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v53, off, s32 offset:40
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v54, off, s32 offset:48
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v55, off, s32 offset:64
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v55, off, s32 offset:72
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v64, off, s32 offset:80
-; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v64, off, s32 offset:96
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v65, off, s32 offset:104
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:112
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v37, off, s32 offset:108
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v37, off, s32 offset:100
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_hi_b16 v36, off, s32 offset:92
@@ -174301,18 +174431,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v80.l, v1.l
 ; GFX11-TRUE16-NEXT:    v_mov_b16_e32 v84.l, v0.l
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(18)
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v71.h, 8, v31.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v70.l, 8, v70.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.h, 8, v69.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.l, 8, v69.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.h, 8, v68.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.h, 8, v67.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.l, 8, v68.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.l, 8, v67.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.h, 8, v66.h
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.l, 8, v66.l
-; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v65.h, 8, v65.h
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v88
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v50.h, 8, v50.h
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v51.l, 8, v51.l
@@ -174325,8 +174444,19 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v64.l, 8, v64.h
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v64.h, 8, v65.l
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v65.l, 8, v71.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v65.h, 8, v65.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.l, 8, v66.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v66.h, 8, v66.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.l, 8, v67.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.l, 8, v68.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v67.h, 8, v67.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v68.h, 8, v68.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.l, 8, v69.l
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v69.h, 8, v69.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v70.l, 8, v70.l
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v71.l, 8, v70.h
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v70.h, 8, v31.h
+; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v71.h, 8, v31.l
 ; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-TRUE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
@@ -174587,6 +174717,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.h, v0.h, 0xff
 ; GFX11-TRUE16-NEXT:    v_and_b16 v1.l, v1.l, 0xff
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v78.l, 3
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(45)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v3.l, v61.l, 3
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v1.h, v0.l
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v71.h, v0.h
@@ -174659,6 +174790,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v57.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.l, v58.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v23.l, v0.h, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(41)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.h, v56.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v23.h, v0.l, 0x300
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v1.h, v1.l
@@ -174668,6 +174800,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v45.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v46.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v22.l, v0.l, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(37)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.l, v44.l, 3
 ; GFX11-TRUE16-NEXT:    v_or_b16 v1.l, v1.h, v1.l
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v2.l, v0.h
@@ -174682,6 +174815,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v2.h, v0.l
 ; GFX11-TRUE16-NEXT:    v_and_b16 v1.l, v3.l, 0xff
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v183.l
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(33)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.l, v182.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v21.h, v0.h, 0x300
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.h, v40.l, 3
@@ -174691,6 +174825,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v179.l
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.h, v0.h, 0xff
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v181.l
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(29)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v178.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v20.h, v0.l, 0x300
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.l, v180.l, 3
@@ -174700,6 +174835,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v176.l
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.l, v0.l, 0xff
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.h, 8, v177.l
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(25)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v3.l, v167.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v19.h, v0.h, 0x300
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v2.l, v1.h
@@ -174709,6 +174845,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v1.h, 8, v165.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.l, v166.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v18.l, v0.h, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.h, v164.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v18.h, v0.l, 0x300
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.l, v1.h, v1.l
@@ -174718,6 +174855,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-TRUE16-NEXT:    v_lshlrev_b16 v2.l, 8, v160.l
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v2.h, v162.l, 3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v17.l, v0.l, 0x300
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(18)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u16 v0.l, v161.l, 3
 ; GFX11-TRUE16-NEXT:    v_or_b16 v1.l, v1.h, v1.l
 ; GFX11-TRUE16-NEXT:    v_or_b16 v0.h, v2.l, v0.h
@@ -175028,39 +175166,52 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v50, v4
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v34, v3 :: v_dual_mov_b32 v39, v0
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v13, off, s32 offset:388
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:8
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v15, off, s32 offset:16
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v16, off, s32 offset:32
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v17, off, s32 offset:40
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v18, off, s32 offset:48
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v19, off, s32 offset:64
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v20, off, s32 offset:72
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v21, off, s32 offset:80
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v22, off, s32 offset:96
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v23, off, s32 offset:104
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v24, off, s32 offset:112
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:128
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v11, off, s32 offset:264
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v10, off, s32 offset:272
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v9, off, s32 offset:288
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v8, off, s32 offset:296
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v7, off, s32 offset:304
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v6, off, s32 offset:320
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v5, off, s32 offset:328
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v4, off, s32 offset:336
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v3, off, s32 offset:352
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v2, off, s32 offset:360
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v1, off, s32 offset:368
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v0, off, s32 offset:384
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v93, off, s32 offset:380
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v88, off, s32 offset:376
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v90, off, s32 offset:372
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v1, off, s32 offset:368
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v92, off, s32 offset:364
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v2, off, s32 offset:360
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v95, off, s32 offset:356
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v3, off, s32 offset:352
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v78, off, s32 offset:348
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v61, off, s32 offset:344
+; GFX11-FAKE16-NEXT:    s_clause 0x1f
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v79, off, s32 offset:340
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v4, off, s32 offset:336
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v75, off, s32 offset:332
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v5, off, s32 offset:328
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v91, off, s32 offset:324
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v6, off, s32 offset:320
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v74, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v57, off, s32 offset:312
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v73, off, s32 offset:308
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v7, off, s32 offset:304
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v72, off, s32 offset:300
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v8, off, s32 offset:296
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v77, off, s32 offset:292
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v9, off, s32 offset:288
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v60, off, s32 offset:284
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v46, off, s32 offset:280
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v56, off, s32 offset:276
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v10, off, s32 offset:272
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v45, off, s32 offset:268
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v11, off, s32 offset:264
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v59, off, s32 offset:260
-; GFX11-FAKE16-NEXT:    s_clause 0x1f
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v183, off, s32 offset:256
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v43, off, s32 offset:252
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v47, off, s32 offset:248
@@ -175080,6 +175231,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v150, off, s32 offset:192
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v160, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v163, off, s32 offset:184
+; GFX11-FAKE16-NEXT:    s_clause 0x1f
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v166, off, s32 offset:180
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v145, off, s32 offset:176
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v148, off, s32 offset:172
@@ -175093,23 +175245,9 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v129, off, s32 offset:140
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v119, off, s32 offset:136
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v133, off, s32 offset:132
-; GFX11-FAKE16-NEXT:    s_clause 0x1f
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:128
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v128, off, s32 offset:124
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v103, off, s32 offset:120
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v118, off, s32 offset:116
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v13, off, s32 offset:388
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:8
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v15, off, s32 offset:16
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v16, off, s32 offset:32
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v17, off, s32 offset:40
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v18, off, s32 offset:48
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v19, off, s32 offset:64
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v20, off, s32 offset:72
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v21, off, s32 offset:80
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v22, off, s32 offset:96
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v23, off, s32 offset:104
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v24, off, s32 offset:112
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v135, off, s32 offset:108
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v147, off, s32 offset:100
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:92
@@ -175132,44 +175270,31 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v85, v29 :: v_dual_mov_b32 v86, v28
 ; GFX11-FAKE16-NEXT:    v_dual_mov_b32 v71, v27 :: v_dual_mov_b32 v82, v26
 ; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v127, 8, v0
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v126, 8, v1
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v125, 8, v2
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v123, 8, v3
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v122, 8, v4
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v124, 8, v5
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v121, 8, v6
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v120, 8, v7
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v111, 8, v8
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v110, 8, v9
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v108, 8, v10
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v109, 8, v11
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(33)
-; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v107, 8, v12
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(29)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v13
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(28)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v41, 8, v14
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(27)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v181, 8, v15
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(26)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v42, 8, v16
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(25)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v62, 8, v17
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(24)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v63, 8, v18
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(23)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v76, 8, v19
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(22)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v94, 8, v20
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v89, 8, v21
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(20)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v104, 8, v22
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(19)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v106, 8, v23
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(18)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v105, 8, v24
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v107, 8, v12
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v109, 8, v11
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v108, 8, v10
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v110, 8, v9
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v111, 8, v8
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v120, 8, v7
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v121, 8, v6
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v124, 8, v5
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v122, 8, v4
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v123, 8, v3
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v125, 8, v2
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v126, 8, v1
+; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v127, 8, v0
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7_vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15
 ; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23_vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31
 ; GFX11-FAKE16-NEXT:    s_and_saveexec_b32 s0, vcc_lo
@@ -175457,6 +175582,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v1, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v2
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v5
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(60)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v73, 3
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v5, 8, v57
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v29, v0, 0x300
@@ -175470,6 +175596,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v122, v2
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v2, v5, v3
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v4
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(58)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v3, v77, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v72, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v72, v0, 0x300
@@ -175477,7 +175604,9 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v121, v1
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v3
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v4
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(55)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v3, v56, 3
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(53)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v59, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v56, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v60, 3
@@ -175492,7 +175621,9 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v1, v4, v3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v110, v0
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v3, v45, 3
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(49)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v58, 3
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(46)
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v5, 8, v40
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v25, v1, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v45, v0, 0x300
@@ -175502,6 +175633,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v47
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v43, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v24, v0, 0x300
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(45)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v44, 3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v1, v108, v1
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v2, v3, v2
@@ -175515,6 +175647,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v5, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v6
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v179
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(41)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v180, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v179, v1, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v1, v178, 3
@@ -175524,6 +175657,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v177
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v1
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v167
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(37)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v176, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v167, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v165, 3
@@ -175533,6 +175667,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v164
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v0, 0xff, v0
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v5, 8, v162
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(33)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v6, v166, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v21, v2, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v162, v1, 0x300
@@ -175542,6 +175677,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v163
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v160, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v20, v1, 0x300
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(29)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v1, v161, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v160, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v3, v2
@@ -175551,6 +175687,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v151
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v148, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v19, v0, 0x300
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(25)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v149, 3
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v2, v3, v2
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v1, v4, v1
@@ -175565,6 +175702,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_or_b32_e32 v0, v5, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v2, 0xff, v6
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v130
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v4, v133, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v130, v1, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v1, v129, 3
@@ -175574,6 +175712,7 @@ define <64 x i16> @bitcast_v128i8_to_v64i16(<128 x i8> %a, i32 %b) #0 {
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v3, 8, v119
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v1, 0xff, v1
 ; GFX11-FAKE16-NEXT:    v_lshlrev_b16 v4, 8, v114
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(18)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v5, v118, 3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v114, v0, 0x300
 ; GFX11-FAKE16-NEXT:    v_add_nc_u16 v0, v128, 3
@@ -177209,8 +177348,8 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; VI-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:340 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:336 ; 4-byte Folded Spill
 ; VI-NEXT:    v_readfirstlane_b32 s74, v0
-; VI-NEXT:    buffer_load_ushort v54, off, s[0:3], s32 offset:8
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:4
+; VI-NEXT:    buffer_load_ushort v54, off, s[0:3], s32 offset:8
 ; VI-NEXT:    v_readfirstlane_b32 s8, v26
 ; VI-NEXT:    v_readfirstlane_b32 s9, v25
 ; VI-NEXT:    v_readfirstlane_b32 s10, v24
@@ -177242,8 +177381,9 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; VI-NEXT:    v_readfirstlane_b32 s72, v2
 ; VI-NEXT:    v_readfirstlane_b32 s73, v1
 ; VI-NEXT:    v_readfirstlane_b32 s7, v27
-; VI-NEXT:    s_waitcnt vmcnt(1)
+; VI-NEXT:    s_waitcnt vmcnt(2)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
 ; VI-NEXT:    buffer_load_ushort v55, off, s[0:3], s32
 ; VI-NEXT:    buffer_load_ushort v19, off, s[0:3], s32 offset:328
 ; VI-NEXT:    buffer_load_ushort v21, off, s[0:3], s32 offset:324
@@ -177254,12 +177394,11 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; VI-NEXT:    buffer_load_ushort v24, off, s[0:3], s32 offset:304
 ; VI-NEXT:    buffer_load_ushort v26, off, s[0:3], s32 offset:300
 ; VI-NEXT:    buffer_load_ushort v52, off, s[0:3], s32 offset:296
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:292
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(10)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:404 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v53, off, s[0:3], s32 offset:288
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:284
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    buffer_load_ushort v53, off, s[0:3], s32 offset:288
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:408 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:280
 ; VI-NEXT:    s_waitcnt vmcnt(0)
@@ -177290,49 +177429,49 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; VI-NEXT:    s_cmp_lg_u64 vcc, 0
 ; VI-NEXT:    s_waitcnt vmcnt(0)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:444 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:244
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:240
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:244
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:448 ; 4-byte Folded Spill
-; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:236
 ; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:232
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    buffer_load_ushort v50, off, s[0:3], s32 offset:236
+; VI-NEXT:    s_waitcnt vmcnt(1)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:452 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
 ; VI-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:228
 ; VI-NEXT:    buffer_load_ushort v38, off, s[0:3], s32 offset:224
 ; VI-NEXT:    buffer_load_ushort v28, off, s[0:3], s32 offset:220
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
 ; VI-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:212
 ; VI-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:208
 ; VI-NEXT:    buffer_load_ushort v39, off, s[0:3], s32 offset:204
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
 ; VI-NEXT:    buffer_load_ushort v29, off, s[0:3], s32 offset:196
 ; VI-NEXT:    buffer_load_ushort v34, off, s[0:3], s32 offset:192
 ; VI-NEXT:    buffer_load_ushort v37, off, s[0:3], s32 offset:188
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
 ; VI-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:180
 ; VI-NEXT:    buffer_load_ushort v31, off, s[0:3], s32 offset:176
 ; VI-NEXT:    buffer_load_ushort v30, off, s[0:3], s32 offset:172
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
 ; VI-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:164
 ; VI-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:160
 ; VI-NEXT:    buffer_load_ushort v32, off, s[0:3], s32 offset:156
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
+; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
 ; VI-NEXT:    buffer_load_ushort v13, off, s[0:3], s32 offset:148
 ; VI-NEXT:    buffer_load_ushort v8, off, s[0:3], s32 offset:144
 ; VI-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:140
-; VI-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
-; VI-NEXT:    s_waitcnt vmcnt(0)
+; VI-NEXT:    s_waitcnt vmcnt(3)
 ; VI-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:476 ; 4-byte Folded Spill
 ; VI-NEXT:    buffer_load_ushort v10, off, s[0:3], s32 offset:132
 ; VI-NEXT:    buffer_load_ushort v5, off, s[0:3], s32 offset:128
@@ -178016,6 +178155,7 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX9-NEXT:    v_readfirstlane_b32 s47, v18
 ; GFX9-NEXT:    v_readfirstlane_b32 s12, v17
 ; GFX9-NEXT:    v_readfirstlane_b32 s60, v0
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:284
 ; GFX9-NEXT:    buffer_load_ushort v51, off, s[0:3], s32 offset:8
 ; GFX9-NEXT:    buffer_load_ushort v52, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_ushort v53, off, s[0:3], s32
@@ -178030,7 +178170,6 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX9-NEXT:    buffer_load_ushort v22, off, s[0:3], s32 offset:296
 ; GFX9-NEXT:    buffer_load_ushort v23, off, s[0:3], s32 offset:292
 ; GFX9-NEXT:    buffer_load_ushort v55, off, s[0:3], s32 offset:288
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:284
 ; GFX9-NEXT:    v_readfirstlane_b32 s5, v25
 ; GFX9-NEXT:    v_readfirstlane_b32 s14, v26
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32 offset:332
@@ -178054,12 +178193,12 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX9-NEXT:    v_readfirstlane_b32 s73, v3
 ; GFX9-NEXT:    v_readfirstlane_b32 s74, v2
 ; GFX9-NEXT:    v_readfirstlane_b32 s58, v1
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(15)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:408 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v25, off, s[0:3], s32 offset:280
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:276
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v25, off, s[0:3], s32 offset:280
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:400 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:272
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
@@ -178076,79 +178215,79 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:256
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:436 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:252
-; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:248
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_nop 0
+; GFX9-NEXT:    buffer_load_ushort v49, off, s[0:3], s32 offset:252
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:416 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:244
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:424 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:232
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v48, off, s[0:3], s32 offset:240
 ; GFX9-NEXT:    buffer_load_ushort v26, off, s[0:3], s32 offset:236
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:232
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:428 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:228
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v31
 ; GFX9-NEXT:    s_cmp_lg_u64 vcc, 0
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:440 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v38, off, s[0:3], s32 offset:224
 ; GFX9-NEXT:    buffer_load_ushort v39, off, s[0:3], s32 offset:220
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:216
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:444 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v36, off, s[0:3], s32 offset:212
 ; GFX9-NEXT:    buffer_load_ushort v27, off, s[0:3], s32 offset:208
 ; GFX9-NEXT:    buffer_load_ushort v37, off, s[0:3], s32 offset:204
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:200
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:448 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v35, off, s[0:3], s32 offset:196
 ; GFX9-NEXT:    buffer_load_ushort v31, off, s[0:3], s32 offset:192
 ; GFX9-NEXT:    buffer_load_ushort v28, off, s[0:3], s32 offset:188
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:184
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:452 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v33, off, s[0:3], s32 offset:180
 ; GFX9-NEXT:    buffer_load_ushort v29, off, s[0:3], s32 offset:176
 ; GFX9-NEXT:    buffer_load_ushort v34, off, s[0:3], s32 offset:172
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:168
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:456 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v13, off, s[0:3], s32 offset:164
 ; GFX9-NEXT:    buffer_load_ushort v32, off, s[0:3], s32 offset:160
 ; GFX9-NEXT:    buffer_load_ushort v30, off, s[0:3], s32 offset:156
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:152
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:460 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v63, off, s[0:3], s32 offset:148
 ; GFX9-NEXT:    buffer_load_ushort v11, off, s[0:3], s32 offset:144
 ; GFX9-NEXT:    buffer_load_ushort v12, off, s[0:3], s32 offset:140
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:136
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:464 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v60, off, s[0:3], s32 offset:132
 ; GFX9-NEXT:    buffer_load_ushort v61, off, s[0:3], s32 offset:128
 ; GFX9-NEXT:    buffer_load_ushort v62, off, s[0:3], s32 offset:124
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:120
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:468 ; 4-byte Folded Spill
+; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
+; GFX9-NEXT:    s_nop 0
 ; GFX9-NEXT:    buffer_load_ushort v57, off, s[0:3], s32 offset:116
 ; GFX9-NEXT:    buffer_load_ushort v58, off, s[0:3], s32 offset:112
 ; GFX9-NEXT:    buffer_load_ushort v59, off, s[0:3], s32 offset:108
-; GFX9-NEXT:    s_nop 0
-; GFX9-NEXT:    buffer_load_ushort v0, off, s[0:3], s32 offset:104
-; GFX9-NEXT:    s_waitcnt vmcnt(0)
+; GFX9-NEXT:    s_waitcnt vmcnt(3)
 ; GFX9-NEXT:    buffer_store_dword v0, off, s[0:3], s32 offset:472 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_load_ushort v46, off, s[0:3], s32 offset:100
 ; GFX9-NEXT:    buffer_load_ushort v47, off, s[0:3], s32 offset:96
@@ -178794,6 +178933,7 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s9, v13
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s42, v12
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v30, off, s32 offset:312
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v38, off, s32 offset:308
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v31, off, s32 offset:304
@@ -178825,8 +178965,8 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v23, off, s32 offset:200
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v71, off, s32 offset:196
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v49, off, s32 offset:192
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v83, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    s_clause 0x1f
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v83, off, s32 offset:188
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v54, off, s32 offset:184
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v101, off, s32 offset:180
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v51, off, s32 offset:176
@@ -178858,8 +178998,8 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v15, off, s32 offset:72
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v130, off, s32 offset:68
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v84, off, s32 offset:64
-; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v129, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    s_clause 0xf
+; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v129, off, s32 offset:60
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v14, off, s32 offset:56
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v128, off, s32 offset:52
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v113, off, s32 offset:48
@@ -178867,7 +179007,6 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v13, off, s32 offset:40
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v132, off, s32 offset:36
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v103, off, s32 offset:32
-; GFX11-TRUE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v135, off, s32 offset:28
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v12, off, s32 offset:24
 ; GFX11-TRUE16-NEXT:    scratch_load_d16_b16 v146, off, s32 offset:20
@@ -178888,7 +179027,7 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s74, v2
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s61, v1
 ; GFX11-TRUE16-NEXT:    v_readfirstlane_b32 s73, v0
-; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-TRUE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-TRUE16-NEXT:    s_cbranch_scc0 .LBB97_2
@@ -179018,15 +179157,18 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v29, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v28, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v37, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(59)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v55
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v33, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v0, 3, v64
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v28, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v35, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v27, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(55)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v67
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v0, v26, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v68
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(51)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v97
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v27, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v2, v36, 0xc0c0004
@@ -179035,12 +179177,14 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v52, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v66
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v26, 0x300, v1
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(47)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v1, 3, v83
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v37, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v25, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v3, v24, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v71
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v1, v49, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(43)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v96
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v101
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v38, 0x300, v0
@@ -179048,15 +179192,18 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v24, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v51, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v54, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(39)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v86
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v39, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v0, 3, v87
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v23, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v48, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v22, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(35)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v99
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v0, v21, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v100
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(31)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v119
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v22, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v2, v53, 0xc0c0004
@@ -179065,12 +179212,14 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v82, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v98
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v21, 0x300, v1
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(27)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v1, 3, v114
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v50, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v20, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v3, v19, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v102
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v1, v80, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(23)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v118
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v131
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v51, 0x300, v0
@@ -179078,15 +179227,18 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v19, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v81, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v2, v4, v85, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(19)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v116
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v52, 0x300, v0
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v0, 3, v117
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v18, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v53, 0x300, v2
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v3, v17, 0xc0c0004
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(15)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v2, 3, v129
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v0, v0, v16, 0xc0c0004
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v3, 3, v130
+; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(11)
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v4, 3, v144
 ; GFX11-TRUE16-NEXT:    v_add_nc_u32_e32 v17, 0x300, v1
 ; GFX11-TRUE16-NEXT:    v_perm_b32 v1, v2, v84, 0xc0c0004
@@ -179249,6 +179401,7 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s14, v13
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s43, v12
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v28, off, s32 offset:312
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v32, off, s32 offset:308
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v33, off, s32 offset:304
@@ -179280,8 +179433,8 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v49, off, s32 offset:200
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v66, off, s32 offset:196
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v67, off, s32 offset:192
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v83, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    s_clause 0x1f
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v83, off, s32 offset:188
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v24, off, s32 offset:184
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v54, off, s32 offset:180
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v80, off, s32 offset:176
@@ -179313,8 +179466,8 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v100, off, s32 offset:72
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v115, off, s32 offset:68
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v117, off, s32 offset:64
-; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    s_clause 0xf
+; GFX11-FAKE16-NEXT:    scratch_load_u16 v132, off, s32 offset:60
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v17, off, s32 offset:56
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v112, off, s32 offset:52
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v13, off, s32 offset:48
@@ -179322,7 +179475,6 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v14, off, s32 offset:40
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v130, off, s32 offset:36
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v133, off, s32 offset:32
-; GFX11-FAKE16-NEXT:    scratch_load_b32 v147, off, s32 offset:316
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v145, off, s32 offset:28
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v12, off, s32 offset:24
 ; GFX11-FAKE16-NEXT:    scratch_load_u16 v119, off, s32 offset:20
@@ -179343,12 +179495,13 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s74, v2
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s60, v1
 ; GFX11-FAKE16-NEXT:    v_readfirstlane_b32 s63, v0
-; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(8)
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(62)
 ; GFX11-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v147
 ; GFX11-FAKE16-NEXT:    s_cmp_lg_u32 vcc_lo, 0
 ; GFX11-FAKE16-NEXT:    s_cbranch_scc0 .LBB97_2
 ; GFX11-FAKE16-NEXT:  ; %bb.1: ; %cmp.false
 ; GFX11-FAKE16-NEXT:    v_mov_b32_e32 v11, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(13)
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v17, v17, v112, 0x6050400
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v112, v132, v117, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v100, v115, v100, 0xc0c0004
@@ -179503,15 +179656,18 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v1, 3, v34
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v35, 0x300, v4
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v34, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(59)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v55
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v38
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v29, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(57)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v65
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v33, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v25, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v2, v2, v31, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v29, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v4, v26, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(43)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v98
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v31, 0x300, v0
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v70
@@ -179531,23 +179687,28 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v66
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v37, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v48, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(39)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v101
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v38, 0x300, v2
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v1, 3, v54
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v81
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v3, v3, v49, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v84, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(37)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v86
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v24, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v2, v2, v20, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v39, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v49, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(31)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v99
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v24, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v4, v21, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v50, 0x300, v2
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(27)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v114
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v82, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(23)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v135
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v113
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v21, 0x300, v1
@@ -179558,19 +179719,23 @@ define inreg <64 x i16> @bitcast_v128i8_to_v64i16_scalar(<128 x i8> inreg %a, i3
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v3, v3, v87, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v19, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v19, 0x300, v2
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(21)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v2, 3, v102
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v52, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(19)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v128
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v20, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v96
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v22, 0x300, v1
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v1, 3, v97
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v0, v0, v103, 0xc0c0004
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(17)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v4, 3, v115
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v3, v3, v71, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v2, v2, v16, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_perm_b32 v1, v1, v15, 0xc0c0004
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v54, 0x300, v0
+; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(11)
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v0, 3, v129
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v51, 0x300, v3
 ; GFX11-FAKE16-NEXT:    v_add_nc_u32_e32 v3, 3, v132
@@ -182818,8 +182983,8 @@ define <128 x i8> @bitcast_v64i16_to_v128i8(<64 x i16> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v61, off, s[0:3], s32 offset:20 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v62, off, s[0:3], s32 offset:16 ; 4-byte Folded Spill
 ; GFX9-NEXT:    buffer_store_dword v63, off, s[0:3], s32 offset:12 ; 4-byte Folded Spill
-; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:8
+; GFX9-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:4
 ; GFX9-NEXT:    buffer_load_dword v31, off, s[0:3], s32
 ; GFX9-NEXT:    ; implicit-def: $vgpr36
 ; GFX9-NEXT:    ; kill: killed $vgpr36
@@ -182982,7 +183147,7 @@ define <128 x i8> @bitcast_v64i16_to_v128i8(<64 x i16> %a, i32 %b) #0 {
 ; GFX9-NEXT:    ; kill: killed $vgpr43_vgpr44
 ; GFX9-NEXT:    ; implicit-def: $vgpr43
 ; GFX9-NEXT:    ; kill: killed $vgpr43_vgpr44
-; GFX9-NEXT:    s_waitcnt vmcnt(1)
+; GFX9-NEXT:    s_waitcnt vmcnt(2)
 ; GFX9-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v33
 ; GFX9-NEXT:    ; implicit-def: $vgpr33
 ; GFX9-NEXT:    s_and_saveexec_b64 s[4:5], vcc
@@ -183053,6 +183218,7 @@ define <128 x i8> @bitcast_v64i16_to_v128i8(<64 x i16> %a, i32 %b) #0 {
 ; GFX9-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:172 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 16, v2
 ; GFX9-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:176 ; 4-byte Folded Spill
+; GFX9-NEXT:    s_waitcnt vmcnt(33)
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 24, v32
 ; GFX9-NEXT:    buffer_store_dword v33, off, s[0:3], s32 offset:108 ; 4-byte Folded Spill
 ; GFX9-NEXT:    v_lshrrev_b32_e32 v33, 16, v32
@@ -183173,6 +183339,7 @@ define <128 x i8> @bitcast_v64i16_to_v128i8(<64 x i16> %a, i32 %b) #0 {
 ; GFX9-NEXT:    s_andn2_saveexec_b64 s[4:5], s[4:5]
 ; GFX9-NEXT:    s_cbranch_execz .LBB98_4
 ; GFX9-NEXT:  ; %bb.3: ; %cmp.true
+; GFX9-NEXT:    s_waitcnt vmcnt(1)
 ; GFX9-NEXT:    v_pk_add_u16 v32, v32, 3 op_sel_hi:[1,0]
 ; GFX9-NEXT:    s_waitcnt vmcnt(0)
 ; GFX9-NEXT:    v_pk_add_u16 v31, v31, 3 op_sel_hi:[1,0]
@@ -192071,9 +192238,9 @@ define inreg <64 x half> @bitcast_v64bf16_to_v64f16_scalar(<64 x bfloat> inreg %
 ; SI-NEXT:    buffer_store_dword v49, off, s[0:3], s32 offset:288 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v50, off, s[0:3], s32 offset:292 ; 4-byte Folded Spill
 ; SI-NEXT:    v_lshr_b64 v[28:29], v[4:5], 16
+; SI-NEXT:    buffer_load_dword v25, off, s[0:3], s32 offset:296 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v29, off, s[0:3], s32 offset:304 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v30, off, s[0:3], s32 offset:308 ; 4-byte Folded Reload
-; SI-NEXT:    buffer_load_dword v25, off, s[0:3], s32 offset:296 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:300 ; 4-byte Folded Reload
 ; SI-NEXT:    v_lshr_b64 v[36:37], v[6:7], 16
 ; SI-NEXT:    s_waitcnt vmcnt(0)
@@ -192166,8 +192333,8 @@ define inreg <64 x half> @bitcast_v64bf16_to_v64f16_scalar(<64 x bfloat> inreg %
 ; SI-NEXT:    buffer_load_dword v9, off, s[0:3], s32 offset:156 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v9, 16, v24
-; SI-NEXT:    buffer_load_dword v23, off, s[0:3], s32 offset:216 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v24, off, s[0:3], s32 offset:220 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v23, off, s[0:3], s32 offset:216 ; 4-byte Folded Reload
 ; SI-NEXT:    v_and_b32_e32 v8, 0xffff, v8
 ; SI-NEXT:    v_or_b32_e32 v8, v8, v9
 ; SI-NEXT:    v_lshlrev_b32_e32 v9, 16, v55
@@ -192220,26 +192387,26 @@ define inreg <64 x half> @bitcast_v64bf16_to_v64f16_scalar(<64 x bfloat> inreg %
 ; SI-NEXT:    v_or_b32_e32 v17, v18, v17
 ; SI-NEXT:    buffer_load_dword v18, off, s[0:3], s32 offset:72 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v19, off, s[0:3], s32 offset:76 ; 4-byte Folded Reload
-; SI-NEXT:    buffer_load_dword v23, off, s[0:3], s32 offset:208 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v24, off, s[0:3], s32 offset:212 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v23, off, s[0:3], s32 offset:208 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_lshlrev_b32_e32 v19, 16, v28
-; SI-NEXT:    buffer_load_dword v28, off, s[0:3], s32 offset:184 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v29, off, s[0:3], s32 offset:188 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v28, off, s[0:3], s32 offset:184 ; 4-byte Folded Reload
 ; SI-NEXT:    v_and_b32_e32 v18, 0xffff, v18
 ; SI-NEXT:    v_or_b32_e32 v18, v18, v19
-; SI-NEXT:    s_waitcnt vmcnt(2)
+; SI-NEXT:    s_waitcnt vmcnt(3)
 ; SI-NEXT:    v_lshlrev_b32_e32 v19, 16, v24
 ; SI-NEXT:    v_or_b32_e32 v19, v20, v19
 ; SI-NEXT:    buffer_load_dword v20, off, s[0:3], s32 offset:80 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v21, off, s[0:3], s32 offset:84 ; 4-byte Folded Reload
-; SI-NEXT:    buffer_load_dword v23, off, s[0:3], s32 offset:200 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v24, off, s[0:3], s32 offset:204 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v23, off, s[0:3], s32 offset:200 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(2)
 ; SI-NEXT:    v_lshlrev_b32_e32 v21, 16, v51
 ; SI-NEXT:    v_and_b32_e32 v20, 0xffff, v20
 ; SI-NEXT:    v_or_b32_e32 v20, v20, v21
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v21, 16, v24
 ; SI-NEXT:    v_or_b32_e32 v21, v22, v21
 ; SI-NEXT:    buffer_load_dword v22, off, s[0:3], s32 offset:128 ; 4-byte Folded Reload
@@ -192251,8 +192418,8 @@ define inreg <64 x half> @bitcast_v64bf16_to_v64f16_scalar(<64 x bfloat> inreg %
 ; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v23, 16, v23
 ; SI-NEXT:    v_or_b32_e32 v22, v22, v23
-; SI-NEXT:    buffer_load_dword v23, off, s[0:3], s32 offset:192 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v24, off, s[0:3], s32 offset:196 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v23, off, s[0:3], s32 offset:192 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v23, 16, v24
 ; SI-NEXT:    v_or_b32_e32 v23, v25, v23
@@ -192276,8 +192443,8 @@ define inreg <64 x half> @bitcast_v64bf16_to_v64f16_scalar(<64 x bfloat> inreg %
 ; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v28, 16, v28
 ; SI-NEXT:    v_or_b32_e32 v26, v26, v28
-; SI-NEXT:    buffer_load_dword v28, off, s[0:3], s32 offset:176 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v29, off, s[0:3], s32 offset:180 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v28, off, s[0:3], s32 offset:176 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v28, 16, v29
 ; SI-NEXT:    v_or_b32_e32 v27, v27, v28
@@ -192291,9 +192458,9 @@ define inreg <64 x half> @bitcast_v64bf16_to_v64f16_scalar(<64 x bfloat> inreg %
 ; SI-NEXT:    v_lshlrev_b32_e32 v29, 16, v29
 ; SI-NEXT:    v_or_b32_e32 v28, v28, v29
 ; SI-NEXT:    v_and_b32_e32 v29, 0xffff, v33
-; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:168 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:172 ; 4-byte Folded Reload
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:168 ; 4-byte Folded Reload
+; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v30, 16, v33
 ; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:224 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:228 ; 4-byte Folded Reload
@@ -192305,8 +192472,8 @@ define inreg <64 x half> @bitcast_v64bf16_to_v64f16_scalar(<64 x bfloat> inreg %
 ; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_lshlrev_b32_e32 v32, 16, v32
 ; SI-NEXT:    v_or_b32_e32 v30, v30, v32
-; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:160 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v33, off, s[0:3], s32 offset:164 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v32, off, s[0:3], s32 offset:160 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    v_lshlrev_b32_e32 v32, 16, v33
 ; SI-NEXT:    v_or_b32_e32 v31, v31, v32
@@ -201614,14 +201781,13 @@ define inreg <64 x i16> @bitcast_v64bf16_to_v64i16_scalar(<64 x bfloat> inreg %a
 ; SI-NEXT:    v_lshr_b64 v[25:26], v[41:42], 16
 ; SI-NEXT:    buffer_store_dword v25, off, s[0:3], s32 offset:140 ; 4-byte Folded Spill
 ; SI-NEXT:    buffer_store_dword v26, off, s[0:3], s32 offset:144 ; 4-byte Folded Spill
-; SI-NEXT:    s_waitcnt expcnt(1)
-; SI-NEXT:    buffer_load_dword v25, off, s[0:3], s32 offset:164 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt expcnt(0)
 ; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:168 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v25, off, s[0:3], s32 offset:164 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v58, off, s[0:3], s32 offset:156 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v59, off, s[0:3], s32 offset:160 ; 4-byte Folded Reload
-; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:276 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v27, off, s[0:3], s32 offset:280 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:276 ; 4-byte Folded Reload
 ; SI-NEXT:    v_mov_b32_e32 v2, v24
 ; SI-NEXT:    v_lshr_b64 v[47:48], v[20:21], 16
 ; SI-NEXT:    v_lshr_b64 v[36:37], v[18:19], 16
@@ -201630,8 +201796,8 @@ define inreg <64 x i16> @bitcast_v64bf16_to_v64i16_scalar(<64 x bfloat> inreg %a
 ; SI-NEXT:    v_lshr_b64 v[43:44], v[4:5], 16
 ; SI-NEXT:    v_mov_b32_e32 v4, v36
 ; SI-NEXT:    v_mov_b32_e32 v6, v37
-; SI-NEXT:    buffer_load_dword v36, off, s[0:3], s32 offset:196 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v37, off, s[0:3], s32 offset:200 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v36, off, s[0:3], s32 offset:196 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v37, off, s[0:3], s32 offset:188 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v38, off, s[0:3], s32 offset:192 ; 4-byte Folded Reload
 ; SI-NEXT:    v_lshr_b64 v[61:62], v[14:15], 16
@@ -201650,28 +201816,28 @@ define inreg <64 x i16> @bitcast_v64bf16_to_v64i16_scalar(<64 x bfloat> inreg %a
 ; SI-NEXT:    buffer_load_dword v59, off, s[0:3], s32 offset:152 ; 4-byte Folded Reload
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    v_mov_b32_e32 v59, v27
-; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:268 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v27, off, s[0:3], s32 offset:272 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:268 ; 4-byte Folded Reload
 ; SI-NEXT:    v_mov_b32_e32 v34, v37
 ; SI-NEXT:    v_mov_b32_e32 v22, v58
 ; SI-NEXT:    v_mov_b32_e32 v58, v31
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_mov_b32_e32 v47, v27
-; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:260 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v27, off, s[0:3], s32 offset:264 ; 4-byte Folded Reload
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:260 ; 4-byte Folded Reload
+; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_mov_b32_e32 v45, v27
-; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:252 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v27, off, s[0:3], s32 offset:256 ; 4-byte Folded Reload
-; SI-NEXT:    s_waitcnt vmcnt(0)
+; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:252 ; 4-byte Folded Reload
+; SI-NEXT:    s_waitcnt vmcnt(1)
 ; SI-NEXT:    v_mov_b32_e32 v41, v27
+; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:220 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v27, off, s[0:3], s32 offset:224 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v37, off, s[0:3], s32 offset:244 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v38, off, s[0:3], s32 offset:248 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v53, off, s[0:3], s32 offset:228 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v54, off, s[0:3], s32 offset:232 ; 4-byte Folded Reload
-; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:220 ; 4-byte Folded Reload
-; SI-NEXT:    buffer_load_dword v27, off, s[0:3], s32 offset:224 ; 4-byte Folded Reload
-; SI-NEXT:    s_waitcnt vmcnt(1)
+; SI-NEXT:    s_waitcnt vmcnt(5)
 ; SI-NEXT:    v_mov_b32_e32 v44, v26
 ; SI-NEXT:    buffer_load_dword v26, off, s[0:3], s32 offset:212 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v27, off, s[0:3], s32 offset:216 ; 4-byte Folded Reload
@@ -201741,8 +201907,8 @@ define inreg <64 x i16> @bitcast_v64bf16_to_v64i16_scalar(<64 x bfloat> inreg %a
 ; SI-NEXT:    s_waitcnt vmcnt(0)
 ; SI-NEXT:    v_and_b32_e32 v10, 0xffff, v26
 ; SI-NEXT:    v_or_b32_e32 v10, v10, v11
-; SI-NEXT:    buffer_load_dword v11, off, s[0:3], s32 offset:84 ; 4-byte Folded Reload
 ; SI-NEXT:    buffer_load_dword v12, off, s[0:3], s32 offset:88 ; 4-byte Folded Reload
+; SI-NEXT:    buffer_load_dword v11, off, s[0:3], s32 offset:84 ; 4-byte Folded Reload
 ; SI-NEXT:    v_or_b32_e32 v4, v5, v4
 ; SI-NEXT:    v_lshlrev_b32_e32 v5, 16, v52
 ; SI-NEXT:    v_or_b32_e32 v5, v14, v5
