@@ -67,6 +67,13 @@ static cl::opt<bool> AvoidExposedMSB(
     cl::desc("Move an S_SET_VGPR_MSB up over DS instructions and waits to "
              "place it after an instruction it can issue with"));
 
+// For mode changes that still directly follow a DS instruction, separate the
+// two with an S_NOP, as hand-written gfx1250 kernels do.
+static cl::opt<bool> NopAfterDS(
+    "amdgpu-vgpr-msb-nop-after-ds", cl::Hidden, cl::init(false),
+    cl::desc("Insert S_NOP between a DS instruction and a directly following "
+             "S_SET_VGPR_MSB"));
+
 /// Whether \p MI is part of a hard clause: a bundle that starts with
 /// S_CLAUSE. Other bundles (e.g. from SIPostRABundler) are just adjacent
 /// memory instructions.
@@ -325,6 +332,11 @@ bool AMDGPULowerVGPREncoding::setMode(ModeTy NewMode,
   if (AvoidExposedMSB) {
     // NewMode then also holds the fields of the instructions it moved over.
     InsertPt = placeAfterFusable(InsertPt, NewMode);
+  }
+  if (NopAfterDS && !ClauseRemaining) {
+    const MachineInstr *Prev = getPrevEmitted(*MBB, InsertPt);
+    if (Prev && SIInstrInfo::isDS(*Prev) && !isInHardClause(*Prev))
+      BuildMI(*MBB, InsertPt, {}, TII->get(AMDGPU::S_NOP)).addImm(0);
   }
   // Case 2 match in handleSetregMode: the setreg's imm[12:19] matched
   // current MSBs, but the next VALU needs different MSBs, so this
