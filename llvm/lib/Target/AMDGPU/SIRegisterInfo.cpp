@@ -60,6 +60,11 @@ static cl::opt<bool> StrictVGPRBankHints(
     cl::desc("Restrict sched.bank values to the requested VGPR bank"),
     cl::Hidden, cl::init(false));
 
+static cl::opt<unsigned> VGPRMSBAffinityHintCap(
+    "amdgpu-vgpr-msb-affinity-hint-cap", cl::Hidden, cl::init(8),
+    cl::desc("Number of same-MSB-group registers offered as allocation hints "
+             "for a vreg with an MSB affinity (0: the whole group)"));
+
 std::array<std::vector<int16_t>, 32> SIRegisterInfo::RegSplitParts;
 std::array<std::array<uint16_t, 32>, 9> SIRegisterInfo::SubRegFromChannelTable;
 
@@ -4320,15 +4325,22 @@ bool SIRegisterInfo::getRegAllocationHints(Register VirtReg,
     if (!MFI->hasVGPRMSBAffinities())
       return;
     int MSB = MFI->getVGPRMSBAffinity(VirtReg);
+    // A live range split off by the allocator is a new vreg; it keeps the
+    // affinity of the value it was split from.
+    if (MSB < 0 && VRM)
+      MSB = MFI->getVGPRMSBAffinity(VRM->getOriginal(VirtReg));
     if (MSB < 0)
       return;
     // Hints must be a subset of Order, and a group is not contiguous there, so
-    // filter it. Stop at a few regs: this is only a bias.
-    constexpr unsigned SoftHintCap = 8;
+    // filter it. By default stop at a few regs: this is only a bias.
+    const unsigned SoftHintCap =
+        VGPRMSBAffinityHintCap ? VGPRMSBAffinityHintCap.getValue() : UINT_MAX;
     unsigned Added = 0;
     for (MCPhysReg PhysReg : Order) {
       if (Added >= SoftHintCap)
         break;
+      if (MRI.isReserved(PhysReg))
+        continue;
       if (getHWRegIndex(PhysReg) >> 8 != static_cast<unsigned>(MSB))
         continue;
       if (Hints.insert(PhysReg))

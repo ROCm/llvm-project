@@ -41,6 +41,8 @@
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/Debug.h"
 #include <climits>
+#include <map>
+#include <string>
 #include <limits>
 #include <optional>
 #include <queue>
@@ -63,6 +65,37 @@ static cl::opt<unsigned> MinBaseSwitch(
     "amdgpu-vgpr-msb-affinity-min-base-switch", cl::Hidden, cl::init(500),
     cl::desc("Skip when the naive baseline switch weight is below "
              "this"));
+
+static cl::opt<bool> ProfilePack(
+    "amdgpu-vgpr-msb-affinity-profile-pack", cl::Hidden, cl::init(true),
+    cl::desc("Plan MSB groups against each group's per-point register "
+             "pressure, refine the plan by local moves, and commit the "
+             "values that fit instead of dropping an over-subscribed plan"));
+
+static cl::opt<unsigned> GroupSlack(
+    "amdgpu-vgpr-msb-affinity-group-slack", cl::Hidden, cl::init(16),
+    cl::desc("Registers per MSB group the profile plan leaves free for "
+             "tuple alignment and allocation order"));
+
+static cl::opt<unsigned> RefinePasses(
+    "amdgpu-vgpr-msb-affinity-refine-passes", cl::Hidden, cl::init(8),
+    cl::desc("Maximum local-move passes over the profile plan"));
+
+static cl::opt<bool> PlanColdValues(
+    "amdgpu-vgpr-msb-affinity-plan-cold", cl::Hidden, cl::init(false),
+    cl::desc("Also plan values that are outside the hot clusters"));
+
+static cl::opt<bool> AssignRegs(
+    "amdgpu-vgpr-msb-affinity-assign-regs", cl::Hidden, cl::init(true),
+    cl::desc("With the profile plan, pick a conflict-free physical register "
+             "in the planned MSB group for every VGPR vreg and hint it, so "
+             "the allocator realizes the plan instead of fragmenting the "
+             "groups"));
+
+static cl::opt<unsigned> LongPct(
+    "amdgpu-vgpr-msb-affinity-long-pct", cl::Hidden, cl::init(25),
+    cl::desc("Register assignment places values live over more than this "
+             "percent of the function first"));
 
 namespace {
 
@@ -220,6 +253,29 @@ private:
                     MutableArrayRef<unsigned> MSBLoad,
                     DenseMap<unsigned, unsigned> &ClusterMSB) const;
 
+  // Profile plan: place value units (value groups) into MSB groups so that each
+  // group's simultaneously-live dwords stay under its cap at every program
+  // point, maximizing the affinity weight kept inside groups. Seeds with the
+  // hot clusters (whole when they fit, else unit by unit), then moves single
+  // units while that gains weight. Units that fit nowhere stay unplanned.
+  // Returns vreg index -> MSB group.
+  DenseMap<unsigned, unsigned>
+  planByProfile(const ClusterForest &Forest, ArrayRef<unsigned> Roots,
+                const AffinityGraph &Graph, ArrayRef<Register> AllVGPRs,
+                unsigned EffMSBGroups, unsigned VGPRBudget,
+                MutableArrayRef<unsigned> MSBLoad) const;
+
+  // Pick a physical register for every VGPR vreg by first fit over the exact
+  // live ranges (in start order), inside the vreg's planned MSB group when it
+  // has room and in any group otherwise; respects reserved registers, live
+  // physical VGPRs, tuple alignment (via the class) and the VA_VDST anti-hints.
+  // Records the chosen register as the allocation hint and its group as the
+  // MSB affinity. Returns the number of vregs hinted.
+  unsigned assignPhysRegs(ArrayRef<Register> AllVGPRs,
+                          const DenseMap<unsigned, unsigned> &Plan,
+                          DenseSet<unsigned> &Assigned,
+                          SIMachineFunctionInfo &MFI);
+
   // Per-group register cap. For power-of-two occupancy VGPRBudget is a whole
   // number of 256-groups so every cap is 256; at a fractional occupancy the
   // last group holds only VGPRBudget - (EffMSBGroups-1)*256 registers. Clamp to
@@ -236,6 +292,7 @@ private:
   LiveIntervals *LIS = nullptr;
   MachineLoopInfo *MLI = nullptr;
   const GCNSubtarget *STI = nullptr;
+  MachineFunction *CurMF = nullptr;
 
   // Per-block edge weight: a loop-depth proxy for trip count, so an
   // innermost-loop transition outweighs straight-line code by orders of
@@ -612,6 +669,7 @@ bool AMDGPUVGPRMSBAffinity::run(MachineFunction &MF, LiveIntervals *LISIn,
   LIS = LISIn;
   MLI = MLIIn;
   STI = &ST;
+  CurMF = &MF;
 
   LLVM_DEBUG(dbgs() << "*** AMDGPUVGPRMSBAffinity on " << MF.getName()
                     << " ***\n");
@@ -628,6 +686,18 @@ bool AMDGPUVGPRMSBAffinity::run(MachineFunction &MF, LiveIntervals *LISIn,
     if (!MRI->reg_nodbg_empty(R) && isVGPRVirtReg(R))
       AllVGPRs.push_back(R);
   }
+  LLVM_DEBUG({
+    std::map<std::string, unsigned> Hist;
+    for (Register R : AllVGPRs)
+      ++Hist[TRI->getRegClassName(MRI->getRegClass(R))];
+    for (auto &[N, C] : Hist)
+      dbgs() << "  class " << N << ": " << C << "\n";
+    unsigned Copies = 0;
+    for (MachineBasicBlock &MBB : MF)
+      for (MachineInstr &MI : MBB)
+        Copies += MI.isCopy();
+    dbgs() << "  copies: " << Copies << "\n";
+  });
   unsigned GlobalFP = maxSimultaneousDwords(AllVGPRs);
   LLVM_DEBUG(dbgs() << "  early-check GlobalFP=" << GlobalFP << "\n");
   if (GlobalFP <= MSBGroupSize) {
@@ -896,6 +966,468 @@ void AMDGPUVGPRMSBAffinity::packClusters(
   }
 }
 
+DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
+    const ClusterForest &Forest, ArrayRef<unsigned> Roots,
+    const AffinityGraph &Graph, ArrayRef<Register> AllVGPRs,
+    unsigned EffMSBGroups, unsigned VGPRBudget,
+    MutableArrayRef<unsigned> MSBLoad) const {
+  // Program points: every block start and every (non-debug) instruction.
+  SmallVector<SlotIndex, 0> Points;
+  for (MachineBasicBlock &MBB : *CurMF) {
+    Points.push_back(LIS->getMBBStartIdx(&MBB));
+    for (MachineInstr &MI : MBB)
+      if (!MI.isDebugInstr())
+        Points.push_back(LIS->getInstructionIndex(MI));
+  }
+  llvm::sort(Points);
+  Points.erase(llvm::unique(Points), Points.end());
+  const unsigned NumPoints = Points.size();
+  if (!NumPoints)
+    return {};
+  // A segment [S, E) occupies the points in [lower_bound(S), lower_bound(E)):
+  // a value defined at instruction i is live from point i+1 and a value killed
+  // at instruction j up to point j, so a def may reuse its killed operand's
+  // register. A dead def still takes one point.
+  auto PointOf = [&](SlotIndex Idx) {
+    return static_cast<unsigned>(llvm::lower_bound(Points, Idx) -
+                                 Points.begin());
+  };
+
+  struct Unit {
+    SmallVector<Register, 2> Regs;
+    SmallVector<std::pair<unsigned, unsigned>, 2> Ranges;
+    unsigned Width = 0;
+    uint64_t Heat = 0;
+    int Group = -1;
+    SmallVector<std::pair<unsigned, uint64_t>, 4> Adj;
+  };
+  SmallVector<Unit, 0> Units;
+  DenseMap<unsigned, unsigned> UnitOfRoot; // value-group root -> unit
+  DenseMap<unsigned, unsigned> UnitOfReg;  // vreg index -> unit
+  for (Register R : AllVGPRs) {
+    if (!LIS->hasInterval(R))
+      continue;
+    auto [It, New] = UnitOfRoot.try_emplace(vgFind(R.virtRegIndex()),
+                                            Units.size());
+    if (New)
+      Units.emplace_back();
+    Unit &U = Units[It->second];
+    UnitOfReg[R.virtRegIndex()] = It->second;
+    U.Regs.push_back(R);
+    U.Width = std::max(U.Width, dwords(R));
+    for (const LiveRange::Segment &Seg : LIS->getInterval(R)) {
+      unsigned A = std::min(PointOf(Seg.start), NumPoints - 1);
+      unsigned B = std::min(std::max(PointOf(Seg.end), A + 1), NumPoints);
+      U.Ranges.emplace_back(A, B);
+    }
+  }
+  for (Unit &U : Units) {
+    llvm::sort(U.Ranges);
+    SmallVector<std::pair<unsigned, unsigned>, 2> Merged;
+    for (auto [A, B] : U.Ranges) {
+      if (!Merged.empty() && A <= Merged.back().second)
+        Merged.back().second = std::max(Merged.back().second, B);
+      else
+        Merged.emplace_back(A, B);
+    }
+    U.Ranges = std::move(Merged);
+  }
+  for (auto &[Key, Weight] : Graph.edges()) {
+    auto ItA = UnitOfReg.find(AffinityGraph::lowEnd(Key));
+    auto ItB = UnitOfReg.find(AffinityGraph::highEnd(Key));
+    if (ItA == UnitOfReg.end() || ItB == UnitOfReg.end() ||
+        ItA->second == ItB->second)
+      continue;
+    Units[ItA->second].Adj.emplace_back(ItB->second, Weight);
+    Units[ItB->second].Adj.emplace_back(ItA->second, Weight);
+    Units[ItA->second].Heat += Weight;
+    Units[ItB->second].Heat += Weight;
+  }
+
+  // Per-group, per-point load of the planned units.
+  SmallVector<SmallVector<unsigned, 0>, 4> Load(
+      EffMSBGroups, SmallVector<unsigned, 0>(NumPoints, 0));
+  SmallVector<unsigned, 4> Cap(EffMSBGroups);
+  for (unsigned G = 0; G < EffMSBGroups; ++G) {
+    unsigned C = groupCap(G, VGPRBudget);
+    Cap[G] = C > GroupSlack ? C - GroupSlack : 1;
+  }
+  auto Fits = [&](const Unit &U, unsigned G) {
+    for (auto [A, B] : U.Ranges)
+      for (unsigned P = A; P < B; ++P)
+        if (Load[G][P] + U.Width > Cap[G])
+          return false;
+    return true;
+  };
+  auto Place = [&](Unit &U, int G) {
+    if (U.Group >= 0)
+      for (auto [A, B] : U.Ranges)
+        for (unsigned P = A; P < B; ++P)
+          Load[U.Group][P] -= U.Width;
+    U.Group = G;
+    if (G >= 0)
+      for (auto [A, B] : U.Ranges)
+        for (unsigned P = A; P < B; ++P)
+          Load[G][P] += U.Width;
+  };
+  // Place U in the fitting group holding the most affinity weight to it
+  // (ties: Prefer, then the lowest group). Returns false if no group fits.
+  SmallVector<uint64_t, 4> Gain(EffMSBGroups);
+  auto PlaceByGain = [&](Unit &U, int Prefer) {
+    std::fill(Gain.begin(), Gain.end(), 0);
+    for (auto [V, W] : U.Adj)
+      if (Units[V].Group >= 0)
+        Gain[Units[V].Group] += W;
+    int Old = U.Group;
+    Place(U, -1);
+    int Best = -1;
+    for (unsigned G = 0; G < EffMSBGroups; ++G) {
+      if (!Fits(U, G))
+        continue;
+      if (Best < 0 || Gain[G] > Gain[Best] ||
+          (Gain[G] == Gain[Best] && static_cast<int>(G) == Prefer))
+        Best = G;
+    }
+    if (Best < 0)
+      Best = Old >= 0 && Fits(U, Old) ? Old : -1;
+    Place(U, Best);
+    return Best >= 0;
+  };
+
+  // Candidate units in placement order: hot clusters first (hottest-first),
+  // then, optionally, every other unit with affinity, hottest-first.
+  SmallVector<unsigned, 0> Order;
+  DenseSet<unsigned> InOrder;
+  unsigned WholeClusters = 0, SplitClusters = 0;
+  for (unsigned Root : Roots) {
+    SmallVector<unsigned, 16> Members;
+    for (Register R : Forest.nodes(Root)) {
+      auto It = UnitOfReg.find(R.virtRegIndex());
+      if (It != UnitOfReg.end() && Units[It->second].Group < 0 &&
+          InOrder.insert(It->second).second)
+        Members.push_back(It->second);
+    }
+    llvm::stable_sort(Members, [&](unsigned A, unsigned B) {
+      return Units[A].Heat > Units[B].Heat;
+    });
+    Order.append(Members.begin(), Members.end());
+    // Whole cluster into the lowest group that holds it.
+    bool Placed = false;
+    for (unsigned G = 0; G < EffMSBGroups && !Placed; ++G) {
+      unsigned Done = 0;
+      for (; Done < Members.size(); ++Done) {
+        if (!Fits(Units[Members[Done]], G))
+          break;
+        Place(Units[Members[Done]], G);
+      }
+      if (Done == Members.size()) {
+        Placed = true;
+        break;
+      }
+      for (unsigned I = 0; I < Done; ++I)
+        Place(Units[Members[I]], -1);
+    }
+    if (Placed) {
+      ++WholeClusters;
+      continue;
+    }
+    ++SplitClusters;
+    for (unsigned U : Members)
+      PlaceByGain(Units[U], -1);
+  }
+  if (PlanColdValues) {
+    SmallVector<unsigned, 0> Rest;
+    for (unsigned U = 0; U < Units.size(); ++U)
+      if (Units[U].Heat && !InOrder.count(U))
+        Rest.push_back(U);
+    llvm::stable_sort(Rest, [&](unsigned A, unsigned B) {
+      return Units[A].Heat > Units[B].Heat;
+    });
+    for (unsigned U : Rest) {
+      Order.push_back(U);
+      PlaceByGain(Units[U], -1);
+    }
+  }
+
+  // Refine: move single units to the fitting group with the most affinity.
+  unsigned Passes = 0, Moves = 0;
+  for (; Passes < RefinePasses; ++Passes) {
+    unsigned Moved = 0;
+    for (unsigned UI : Order) {
+      Unit &U = Units[UI];
+      int Old = U.Group;
+      PlaceByGain(U, Old);
+      if (U.Group != Old)
+        ++Moved;
+    }
+    Moves += Moved;
+    if (!Moved)
+      break;
+  }
+
+  DenseMap<unsigned, unsigned> Plan;
+  unsigned Unplaced = 0;
+  uint64_t Kept = 0, Cut = 0;
+  for (unsigned UI : Order) {
+    const Unit &U = Units[UI];
+    if (U.Group < 0) {
+      ++Unplaced;
+      continue;
+    }
+    for (Register R : U.Regs)
+      Plan[R.virtRegIndex()] = U.Group;
+    for (auto [V, W] : U.Adj) {
+      if (Units[V].Group == U.Group)
+        Kept += W;
+      else
+        Cut += W;
+    }
+  }
+  for (unsigned G = 0; G < EffMSBGroups; ++G)
+    MSBLoad[G] = *llvm::max_element(Load[G]);
+  LLVM_DEBUG(dbgs() << "  profile plan: points=" << NumPoints
+                    << " units=" << Units.size() << " candidates="
+                    << Order.size() << " unplaced=" << Unplaced
+                    << " wholeClusters=" << WholeClusters
+                    << " splitClusters=" << SplitClusters
+                    << " refinePasses=" << Passes << " moves=" << Moves
+                    << " keptW=" << Kept / 2 << " cutW=" << Cut << "\n");
+  return Plan;
+}
+
+unsigned AMDGPUVGPRMSBAffinity::assignPhysRegs(
+    ArrayRef<Register> AllVGPRs, const DenseMap<unsigned, unsigned> &Plan,
+    DenseSet<unsigned> &Assigned, SIMachineFunctionInfo &MFI) {
+  // Timeline: every distinct live-range endpoint, so half-open segments
+  // overlap exactly when their point ranges do.
+  SmallVector<SlotIndex, 0> Points;
+  SmallVector<Register, 0> Regs;
+  for (Register R : AllVGPRs)
+    if (LIS->hasInterval(R) && !LIS->getInterval(R).empty())
+      Regs.push_back(R);
+  for (Register R : Regs)
+    for (const LiveRange::Segment &Seg : LIS->getInterval(R)) {
+      Points.push_back(Seg.start);
+      Points.push_back(Seg.end);
+    }
+  // Live physical VGPRs (arguments, ABI registers) block their columns.
+  const unsigned NumCols = NumMSBGroups * MSBGroupSize;
+  SmallVector<std::pair<unsigned, const LiveRange *>, 0> PhysRanges;
+  for (MCPhysReg P : AMDGPU::VGPR_32RegClass) {
+    unsigned Col = TRI->getHWRegIndex(P);
+    if (Col >= NumCols)
+      continue;
+    for (MCRegUnit Unit : TRI->regunits(P)) {
+      const LiveRange &LR = LIS->getRegUnit(Unit);
+      if (LR.empty())
+        continue;
+      PhysRanges.emplace_back(Col, &LR);
+      for (const LiveRange::Segment &Seg : LR) {
+        Points.push_back(Seg.start);
+        Points.push_back(Seg.end);
+      }
+    }
+  }
+  llvm::sort(Points);
+  Points.erase(llvm::unique(Points), Points.end());
+  const unsigned NumPoints = Points.size();
+  auto PointOf = [&](SlotIndex Idx) {
+    return static_cast<unsigned>(llvm::lower_bound(Points, Idx) -
+                                 Points.begin());
+  };
+  SmallVector<BitVector, 0> Busy(NumCols, BitVector(NumPoints));
+  for (auto [Col, LR] : PhysRanges)
+    for (const LiveRange::Segment &Seg : *LR)
+      Busy[Col].set(PointOf(Seg.start), PointOf(Seg.end));
+
+  using RangeVec = SmallVector<std::pair<unsigned, unsigned>, 2>;
+  DenseMap<unsigned, RangeVec> RangesOf;
+  for (Register R : Regs) {
+    RangeVec &RV = RangesOf[R.virtRegIndex()];
+    for (const LiveRange::Segment &Seg : LIS->getInterval(R))
+      RV.emplace_back(PointOf(Seg.start), PointOf(Seg.end));
+  }
+  llvm::stable_sort(Regs, [&](Register A, Register B) {
+    const RangeVec &RA = RangesOf[A.virtRegIndex()];
+    const RangeVec &RB = RangesOf[B.virtRegIndex()];
+    // Long-lived values first (longest first): they pin whole columns. Then
+    // wide tuples (they need aligned contiguous runs), each width in start
+    // order.
+    auto Span = [&](const RangeVec &RV) {
+      unsigned N = 0;
+      for (auto [S, E] : RV)
+        N += E - S;
+      return N;
+    };
+    unsigned SA = Span(RA), SB = Span(RB);
+    bool LongA = SA * 100 > NumPoints * LongPct,
+         LongB = SB * 100 > NumPoints * LongPct;
+    if (LongA != LongB)
+      return LongA;
+    if (LongA && SA != SB)
+      return SA > SB;
+    if (dwords(A) != dwords(B))
+      return dwords(A) > dwords(B);
+    return RA.front().first < RB.front().first;
+  });
+
+  // Copy partners: a vreg prefers the register its COPY partner got, so the
+  // copy can be removed.
+  DenseMap<unsigned, SmallVector<Register, 2>> Partners;
+  for (MachineBasicBlock &MBB : *CurMF)
+    for (MachineInstr &MI : MBB) {
+      if (!MI.isCopy())
+        continue;
+      Register D = MI.getOperand(0).getReg(), S = MI.getOperand(1).getReg();
+      if (MI.getOperand(0).getSubReg() || MI.getOperand(1).getSubReg() ||
+          !isVGPRVirtReg(D) || !isVGPRVirtReg(S))
+        continue;
+      Partners[D.virtRegIndex()].push_back(S);
+      Partners[S.virtRegIndex()].push_back(D);
+    }
+  // Anti-hints, both ways: avoid the registers of the vregs this one should
+  // not share a register with (VA_VDST hazards).
+  DenseMap<unsigned, SmallVector<Register, 2>> Anti;
+  for (Register R : Regs)
+    for (Register A : MRI->getRegAllocationAntiHints(R))
+      if (A.isVirtual()) {
+        Anti[R.virtRegIndex()].push_back(A);
+        Anti[A.virtRegIndex()].push_back(R);
+      }
+
+  DenseMap<unsigned, MCPhysReg> Chosen;
+  DenseMap<unsigned, unsigned> WidthOf; // physreg -> dwords
+  auto ColsOf = [&](MCPhysReg P, unsigned &First, unsigned &Count) {
+    First = TRI->getHWRegIndex(P);
+    auto [It, New] = WidthOf.try_emplace(P, 0);
+    if (New)
+      It->second =
+          TRI->getRegSizeInBits(*TRI->getMinimalPhysRegClass(P)) / 32;
+    Count = It->second;
+  };
+  auto IsFree = [&](MCPhysReg P, const RangeVec &RV) {
+    unsigned First, Count;
+    ColsOf(P, First, Count);
+    if (First + Count > NumCols)
+      return false;
+    for (unsigned C = First; C < First + Count; ++C)
+      for (auto [A, B] : RV)
+        if (Busy[C].find_first_in(A, B) != -1)
+          return false;
+    return true;
+  };
+  auto Overlaps = [&](MCPhysReg P, MCPhysReg Q) {
+    unsigned FP, CP, FQ, CQ;
+    ColsOf(P, FP, CP);
+    ColsOf(Q, FQ, CQ);
+    return FP < FQ + CQ && FQ < FP + CP;
+  };
+
+  unsigned NumHinted = 0, InGroup = 0, OtherGroup = 0, Failed = 0,
+           CopyReuse = 0;
+  for (Register R : Regs) {
+    if (Assigned.count(R.virtRegIndex()))
+      continue;
+    auto [HintType, HintReg] = MRI->getRegAllocationHint(R);
+    if (HintType != 0)
+      continue; // Leave target-specific (sched pin, 16-bit pair) hints alone.
+    const RangeVec &RV = RangesOf[R.virtRegIndex()];
+    const TargetRegisterClass *RC = MRI->getRegClass(R);
+    auto PlanIt = Plan.find(R.virtRegIndex());
+    int Want = PlanIt == Plan.end() ? -1 : static_cast<int>(PlanIt->second);
+
+    auto Usable = [&](MCPhysReg P, int Group) {
+      if (MRI->isReserved(P) || !RC->contains(P))
+        return false;
+      unsigned First, Count;
+      ColsOf(P, First, Count);
+      // Keep a tuple inside one MSB group.
+      if ((First >> 8) != ((First + Count - 1) >> 8))
+        return false;
+      if (Group >= 0 && static_cast<int>(First >> 8) != Group)
+        return false;
+      for (Register A : Anti.lookup(R.virtRegIndex())) {
+        auto It = Chosen.find(A.virtRegIndex());
+        if (It != Chosen.end() && Overlaps(It->second, P))
+          return false;
+      }
+      return IsFree(P, RV);
+    };
+
+    MCPhysReg Pick = 0;
+    bool Reused = false;
+    for (Register Q : Partners.lookup(R.virtRegIndex())) {
+      auto It = Chosen.find(Q.virtRegIndex());
+      if (It != Chosen.end() && Usable(It->second, Want)) {
+        Pick = It->second;
+        Reused = true;
+        break;
+      }
+    }
+    // First fit, trying naturally aligned positions (start a multiple of the
+    // width) first so narrow values do not fragment the slots wide tuples
+    // need.
+    unsigned Width = std::max(1u, dwords(R));
+    auto FirstFit = [&](int Group) -> MCPhysReg {
+      for (unsigned Pass = 0; Pass < 2; ++Pass)
+        for (MCPhysReg P : *RC) {
+          bool Aligned = TRI->getHWRegIndex(P) % Width == 0;
+          if (Aligned == (Pass == 0) && Usable(P, Group))
+            return P;
+        }
+      return 0;
+    };
+    if (!Pick && Want >= 0)
+      Pick = FirstFit(Want);
+    bool Fallback = false;
+    if (!Pick) {
+      Pick = FirstFit(-1);
+      Fallback = Pick && Want >= 0;
+    }
+    if (!Pick) {
+      ++Failed;
+      LLVM_DEBUG({
+        unsigned A = RV.front().first, B = RV.back().second;
+        unsigned FreeAtStart = 0;
+        for (unsigned C = 0; C < NumCols; ++C)
+          FreeAtStart += !Busy[C].test(A);
+        dbgs() << "    failed " << printReg(R, TRI) << " "
+               << TRI->getRegClassName(RC) << " want=" << Want
+               << " points=[" << A << "," << B << ") segs=" << RV.size()
+               << " freeColsAtStart=" << FreeAtStart << "\n";
+      });
+      continue;
+    }
+    unsigned First, Count;
+    ColsOf(Pick, First, Count);
+    for (unsigned C = First; C < First + Count; ++C)
+      for (auto [A, B] : RV)
+        Busy[C].set(A, B);
+    Chosen[R.virtRegIndex()] = Pick;
+    CopyReuse += Reused;
+    if (Fallback)
+      ++OtherGroup;
+    else if (Want >= 0)
+      ++InGroup;
+
+    SmallVector<Register, 4> OldHints;
+    if (const auto *H = MRI->getRegAllocationHints(R))
+      OldHints.assign(H->second.begin(), H->second.end());
+    MRI->setRegAllocationHint(R, 0, Pick);
+    for (Register O : OldHints)
+      if (O != Pick)
+        MRI->addRegAllocationHint(R, O);
+    MFI.setVGPRMSBAffinity(R, First >> 8);
+    Assigned.insert(R.virtRegIndex());
+    ++NumHinted;
+  }
+  LLVM_DEBUG(dbgs() << "  assign regs: points=" << NumPoints << " hinted="
+                    << NumHinted << " inPlannedGroup=" << InGroup
+                    << " otherGroup=" << OtherGroup << " failed=" << Failed
+                    << " copyReuse=" << CopyReuse << "\n");
+  return NumHinted;
+}
+
 void AMDGPUVGPRMSBAffinity::processRegion(
     ArrayRef<MachineBasicBlock *> Blocks, ArrayRef<Register> AllVGPRs,
     unsigned EffMSBGroups, unsigned VGPRBudget, PackMode Mode, GateScope Scope,
@@ -928,18 +1460,29 @@ void AMDGPUVGPRMSBAffinity::processRegion(
 
   SmallVector<unsigned, 0> Roots = collectHotRoots(Forest, Graph);
   SmallVector<unsigned, 8> MSBLoad(EffMSBGroups, 0);
-  DenseMap<unsigned, unsigned> ClusterMSB;
-  packClusters(Forest, Roots, EffMSBGroups, VGPRBudget, Mode, MSBLoad,
-               ClusterMSB);
+  // Plan: vreg index -> MSB group.
+  DenseMap<unsigned, unsigned> Plan;
   unsigned NumClusters = Roots.size();
-
-  // Skip a *severely* over-subscribed plan. A group a little over its cap is
-  // still fine: greedy splits the live ranges that do not fit. Past
-  // cap*OverflowPct/100 splitting no longer rescues it and the hints are
-  // dropped. Per group so a fractional last group is not over-packed.
-  bool Infeasible = llvm::any_of(llvm::seq(0u, EffMSBGroups), [&](unsigned G) {
-    return MSBLoad[G] * 100 > groupCap(G, VGPRBudget) * OverflowPct;
-  });
+  bool Infeasible = false;
+  if (ProfilePack) {
+    // Every group stays under its cap by construction.
+    Plan = planByProfile(Forest, Roots, Graph, AllVGPRs, EffMSBGroups,
+                         VGPRBudget, MSBLoad);
+  } else {
+    DenseMap<unsigned, unsigned> ClusterMSB;
+    packClusters(Forest, Roots, EffMSBGroups, VGPRBudget, Mode, MSBLoad,
+                 ClusterMSB);
+    for (unsigned Root : Roots)
+      for (Register R : Forest.nodes(Root))
+        Plan[R.virtRegIndex()] = ClusterMSB[Root];
+    // Skip a *severely* over-subscribed plan. A group a little over its cap
+    // is still fine: greedy splits the live ranges that do not fit. Past
+    // cap*OverflowPct/100 splitting no longer rescues it and the hints are
+    // dropped. Per group so a fractional last group is not over-packed.
+    Infeasible = llvm::any_of(llvm::seq(0u, EffMSBGroups), [&](unsigned G) {
+      return MSBLoad[G] * 100 > groupCap(G, VGPRBudget) * OverflowPct;
+    });
+  }
 
   // Self-benefit gate: on an already MSB-coherent schedule our partition can
   // *raise* the switch count, so commit only if the plan's predicted switches
@@ -950,16 +1493,12 @@ void AMDGPUVGPRMSBAffinity::processRegion(
   uint64_t PlanSw = 0, BaseSw = 0;
   if (!Infeasible && BenefitPct) {
     DenseMap<unsigned, int> NaiveMSB = computeNaiveMSB(AllVGPRs, EffMSBGroups);
-    DenseMap<unsigned, int> PlanOverride;
-    for (unsigned Root : Roots)
-      for (Register R : Forest.nodes(Root))
-        PlanOverride[R.virtRegIndex()] = ClusterMSB[Root];
     auto NaiveOf = [&](Register R) {
       return NaiveMSB.lookup(R.virtRegIndex());
     };
     auto PlanOf = [&](Register R) {
-      auto It = PlanOverride.find(R.virtRegIndex());
-      return It != PlanOverride.end() ? It->second : NaiveOf(R);
+      auto It = Plan.find(R.virtRegIndex());
+      return It != Plan.end() ? static_cast<int>(It->second) : NaiveOf(R);
     };
     BaseSw = simSwitchWeight(Blocks, NaiveOf, LoopOnly);
     PlanSw = simSwitchWeight(Blocks, PlanOf, LoopOnly);
@@ -982,16 +1521,21 @@ void AMDGPUVGPRMSBAffinity::processRegion(
   }
 
   unsigned NumAssigned = 0;
-  if (!Infeasible && !NoBenefit) {
-    for (unsigned Root : Roots)
-      for (Register R : Forest.nodes(Root)) {
-        // A hotter (deeper) region already fixed this vreg's MSB group; don't
-        // re-hint it to a different MSB group.
-        if (!Assigned.insert(R.virtRegIndex()).second)
-          continue;
-        recordMSB(MFI, R, ClusterMSB[Root]);
-        ++NumAssigned;
-      }
+  if (!Infeasible && !NoBenefit && ProfilePack && AssignRegs) {
+    NumAssigned = assignPhysRegs(AllVGPRs, Plan, Assigned, MFI);
+  } else if (!Infeasible && !NoBenefit) {
+    // Commit in vreg order so the physreg hints are deterministic.
+    for (Register R : AllVGPRs) {
+      auto It = Plan.find(R.virtRegIndex());
+      if (It == Plan.end())
+        continue;
+      // A hotter (deeper) region already fixed this vreg's MSB group; don't
+      // re-hint it to a different MSB group.
+      if (!Assigned.insert(R.virtRegIndex()).second)
+        continue;
+      recordMSB(MFI, R, It->second);
+      ++NumAssigned;
+    }
   }
 
   LLVM_DEBUG({
@@ -1011,6 +1555,20 @@ void AMDGPUVGPRMSBAffinity::processRegion(
            << "\n  cluster FPs:";
     for (int F : FPs)
       dbgs() << ' ' << F;
+    {
+      DenseMap<unsigned, int> NaiveMSB =
+          computeNaiveMSB(AllVGPRs, EffMSBGroups);
+      auto NaiveOf = [&](Register R) {
+        return NaiveMSB.lookup(R.virtRegIndex());
+      };
+      auto PlanOf = [&](Register R) {
+        auto It = Plan.find(R.virtRegIndex());
+        return It != Plan.end() ? static_cast<int>(It->second) : NaiveOf(R);
+      };
+      dbgs() << "\n  sim(loop-only) naive=" << simSwitchWeight(Blocks, NaiveOf, true)
+             << " plan=" << simSwitchWeight(Blocks, PlanOf, true)
+             << " planned vregs=" << Plan.size();
+    }
     dbgs() << "\n  MSB group loads:";
     for (unsigned Group = 0; Group < EffMSBGroups; ++Group)
       dbgs() << " [" << Group << "]=" << MSBLoad[Group];
