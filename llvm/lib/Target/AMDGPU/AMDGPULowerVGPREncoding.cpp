@@ -47,12 +47,51 @@
 #include "SIInstrInfo.h"
 #include "llvm/ADT/bit.h"
 #include "llvm/CodeGen/MachineBasicBlock.h"
+#include "llvm/CodeGen/MachineInstrBundle.h"
+#include "llvm/Support/CommandLine.h"
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/MathExtras.h"
 
 using namespace llvm;
 
 #define DEBUG_TYPE "amdgpu-lower-vgpr-encoding"
+
+// On gfx1250 an S_SET_VGPR_MSB issues for free together with the instruction
+// before it if that one can fuse with it (canFuseSetVGPRMSB); otherwise, e.g.
+// after a DS instruction or a wait, it is exposed and costs a cycle. Move a
+// mode change that would be exposed up to the closest earlier point after a
+// fusable instruction, if one mode satisfies both the instructions it moves
+// over and the instruction that needs the change.
+static cl::opt<bool> AvoidExposedMSB(
+    "amdgpu-vgpr-msb-avoid-exposed", cl::Hidden, cl::init(true),
+    cl::desc("Move an S_SET_VGPR_MSB up over DS instructions and waits to "
+             "place it after an instruction it can issue with"));
+
+/// Whether \p MI is part of a hard clause: a bundle that starts with
+/// S_CLAUSE. Other bundles (e.g. from SIPostRABundler) are just adjacent
+/// memory instructions.
+static bool isInHardClause(const MachineInstr &MI) {
+  if (!MI.isBundled())
+    return false;
+  MachineBasicBlock::const_instr_iterator Start =
+      getBundleStart(MI.getIterator());
+  if (!Start->isBundle())
+    return Start->getOpcode() == AMDGPU::S_CLAUSE;
+  return std::next(Start)->getOpcode() == AMDGPU::S_CLAUSE;
+}
+
+/// \returns the closest instruction in \p MBB before \p I that is emitted,
+/// skipping meta instructions and BUNDLE headers, or nullptr.
+static const MachineInstr *
+getPrevEmitted(const MachineBasicBlock &MBB,
+               MachineBasicBlock::instr_iterator I) {
+  while (I != MBB.instr_begin()) {
+    --I;
+    if (!I->isMetaInstruction() && !I->isBundle())
+      return &*I;
+  }
+  return nullptr;
+}
 
 namespace {
 
@@ -113,6 +152,19 @@ class AMDGPULowerVGPREncoding {
           OS << '?';
       }
       OS << '}';
+    }
+
+    // Add the field requirements of \p Other. \returns false, leaving this
+    // mode unchanged, if both require different values for a field.
+    bool merge(const ModeTy &Other) {
+      for (unsigned I : seq(OpNum))
+        if (Other.Ops[I].MSBits && Ops[I].MSBits &&
+            *Other.Ops[I].MSBits != *Ops[I].MSBits)
+          return false;
+      for (unsigned I : seq(OpNum))
+        if (Other.Ops[I].MSBits)
+          Ops[I].MSBits = Other.Ops[I].MSBits;
+      return true;
     }
 
     // Check if this mode is compatible with required \p NewMode without
@@ -197,6 +249,25 @@ private:
   MachineBasicBlock::instr_iterator
   handleCoissue(MachineBasicBlock::instr_iterator I);
 
+  /// Whether an S_SET_VGPR_MSB directly after \p MI issues together with it
+  /// at no cost. This mirrors canMSBSetFuse and the instruction classes of
+  /// the gfx1250 static performance simulator (llvm/llvm-project#229922);
+  /// keep the two in sync.
+  bool canFuseSetVGPRMSB(const MachineInstr &MI) const;
+
+  /// The mode bits \p MI requires, as computed for it by runOnMachineInstr.
+  /// \returns false if \p MI does not use the VGPR MSB fields.
+  bool getRequiredMode(const MachineInstr &MI, ModeTy &Mode);
+
+  /// A mode change to \p NewMode is about to be inserted at \p InsertPt. If
+  /// the instruction before it cannot fuse with the mode change, try to move
+  /// it up to just after the closest earlier instruction that can, adding
+  /// the field requirements of the instructions it moves over to \p NewMode.
+  /// \returns the new insertion point, or \p InsertPt.
+  MachineBasicBlock::instr_iterator
+  placeAfterFusable(MachineBasicBlock::instr_iterator InsertPt,
+                    ModeTy &NewMode);
+
   /// S_SET_VGPR_MSB immediately after S_SETREG_IMM32_B32 targeting MODE is
   /// silently dropped on GFX1250. When set, the next S_SET_VGPR_MSB insertion
   /// must be preceded by S_NOP to avoid the hazard.
@@ -251,6 +322,10 @@ bool AMDGPULowerVGPREncoding::setMode(ModeTy NewMode,
 
   MachineBasicBlock::instr_iterator InsertPt = handleClause(I);
   InsertPt = handleCoissue(InsertPt);
+  if (AvoidExposedMSB) {
+    // NewMode then also holds the fields of the instructions it moved over.
+    InsertPt = placeAfterFusable(InsertPt, NewMode);
+  }
   // Case 2 match in handleSetregMode: the setreg's imm[12:19] matched
   // current MSBs, but the next VALU needs different MSBs, so this
   // S_SET_VGPR_MSB would land right after the setreg. Insert S_NOP to
@@ -431,6 +506,88 @@ AMDGPULowerVGPREncoding::handleCoissue(MachineBasicBlock::instr_iterator I) {
   }
 
   return I;
+}
+
+bool AMDGPULowerVGPREncoding::getRequiredMode(const MachineInstr &MI,
+                                              ModeTy &Mode) {
+  auto Ops = AMDGPU::getVGPRLoweringOperandTables(MI.getDesc());
+  if (!Ops.first)
+    return false;
+  computeMode(Mode, MI, Ops.first, Ops.second);
+  return true;
+}
+
+bool AMDGPULowerVGPREncoding::canFuseSetVGPRMSB(const MachineInstr &MI) const {
+  unsigned Opc = MI.getOpcode();
+  // A mode change after another one counts as after a SALU.
+  if (Opc == AMDGPU::S_SET_VGPR_MSB)
+    return true;
+  if (Opc == AMDGPU::S_DELAY_ALU || Opc == AMDGPU::S_BARRIER ||
+      TII->isBarrierStart(Opc) || Opc == AMDGPU::S_BARRIER_WAIT ||
+      TII->isWaitcnt(Opc) || Opc == AMDGPU::S_WAITCNT_DEPCTR ||
+      MI.isBranch())
+    return false;
+  if (TII->isXDLWMMA(MI) || SIInstrInfo::usesTENSOR_CNT(MI))
+    return true;
+  if (SIInstrInfo::isDS(MI))
+    return false;
+  if (SIInstrInfo::isVMEM(MI))
+    return MI.mayLoad() || MI.mayStore();
+  return SIInstrInfo::isSMRD(MI) || SIInstrInfo::isSALU(MI) ||
+         SIInstrInfo::isTRANS(MI) || SIInstrFlags::isVALU(MI);
+}
+
+MachineBasicBlock::instr_iterator AMDGPULowerVGPREncoding::placeAfterFusable(
+    MachineBasicBlock::instr_iterator InsertPt, ModeTy &NewMode) {
+  // Inside a hard clause handleClause has already fixed the clause up for an
+  // insertion at InsertPt; do not move further into it.
+  if (ClauseRemaining)
+    return InsertPt;
+
+  ModeTy Merged = NewMode;
+  MachineBasicBlock::instr_iterator P = InsertPt;
+  while (P != MBB->instr_begin()) {
+    MachineInstr &Prev = *std::prev(P);
+    if (isInHardClause(Prev) || Prev.isInlineAsm() || Prev.isTerminator() ||
+        Prev.isCall())
+      break;
+    // A BUNDLE header has no encoding; the bundled instructions are visited
+    // on their own.
+    if (!Prev.isMetaInstruction() && !Prev.isBundle()) {
+      if (canFuseSetVGPRMSB(Prev))
+        break;
+      // The XCNT bookkeeping in setMode needs no VMEM or SMEM in between.
+      if (SIInstrInfo::isVMEM(Prev) || SIInstrInfo::isSMRD(Prev))
+        break;
+      // Moving over Prev changes the mode it runs in: NewMode must also give
+      // its fields the values it uses.
+      ModeTy PrevMode;
+      if (getRequiredMode(Prev, PrevMode)) {
+        if (!Merged.merge(PrevMode))
+          break;
+      } else if (TII->hasVGPRUses(Prev)) {
+        break;
+      }
+    }
+    P = Prev.getIterator();
+  }
+
+  // Use the new point only if the mode change can fuse there, and not after
+  // an S_SETREG, where it may need an S_NOP (needNopBeforeSetVGPRMSB).
+  const MachineInstr *NewPrev = getPrevEmitted(*MBB, P);
+  if (P == InsertPt || !NewPrev || !canFuseSetVGPRMSB(*NewPrev) ||
+      NewPrev->getOpcode() == AMDGPU::S_SETREG_IMM32_B32)
+    return InsertPt;
+
+  LLVM_DEBUG({
+    dbgs() << "    moved after fusable instruction: mode ";
+    NewMode.print(dbgs());
+    dbgs() << " -> ";
+    Merged.print(dbgs());
+    dbgs() << " after " << *NewPrev;
+  });
+  NewMode = Merged;
+  return P;
 }
 
 /// Returns whether \p MI is a S_SETREG_IMM32_B32(MODE).
