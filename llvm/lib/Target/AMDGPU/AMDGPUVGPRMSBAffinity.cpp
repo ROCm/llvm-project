@@ -117,6 +117,21 @@ static cl::opt<unsigned> SwitchScale(
     cl::desc("Register refinement objective: weight of a switch relative to "
              "one mismatched operand slot"));
 
+static cl::opt<bool> ExposedModel(
+    "amdgpu-vgpr-msb-affinity-exposed-model", cl::Hidden, cl::init(true),
+    cl::desc("Weight a planned mode change by whether it is exposed: after a "
+             "DS instruction that the lowering cannot hoist it over, instead "
+             "of after an instruction it issues with"));
+
+static cl::opt<unsigned> ExposedWeight(
+    "amdgpu-vgpr-msb-affinity-exposed-weight", cl::Hidden, cl::init(20),
+    cl::desc("Model weight of an exposed mode change"));
+
+static cl::opt<unsigned> FusedWeight(
+    "amdgpu-vgpr-msb-affinity-fused-weight", cl::Hidden, cl::init(1),
+    cl::desc("Model weight of a mode change that issues with the instruction "
+             "before it"));
+
 namespace {
 
 // Debug-only phase timer.
@@ -304,45 +319,80 @@ private:
 class SwitchModel {
 public:
   using GroupFn = function_ref<int(int)>;
+  using SlotRef = std::pair<unsigned, int>; // (operand slot, occupant)
 
-  void addInsn(uint64_t Freq, ArrayRef<std::pair<int, int>> Slots) {
+  // An instruction of the model: Slots holds the (current, previous)
+  // occupants of the slots whose occupant changes here; Need every slot it
+  // uses. A mode change in front of it is exposed (it cannot issue with the
+  // instruction before it) if a DS instruction precedes it, unless the
+  // lowering can hoist the change over that run of DS instructions (Chain,
+  // their slots) to after an instruction it fuses with: only when every slot
+  // both use agrees. Blocked: the run cannot be crossed at all.
+  struct Insn {
+    uint64_t Freq;
+    SmallVector<std::pair<int, int>, 4> Slots;
+    SmallVector<SlotRef, 4> Need;
+    SmallVector<SlotRef, 4> Chain;
+    bool HasChain = false;
+    bool Blocked = false;
+  };
+
+  SwitchModel(unsigned ExposedW, unsigned FusedW)
+      : ExposedW(ExposedW), FusedW(FusedW) {}
+
+  void addInsn(Insn I) {
     unsigned Id = Insns.size();
-    Insns.push_back({Freq, SmallVector<std::pair<int, int>, 4>(Slots)});
-    for (auto [Cur, Prev] : Slots)
-      for (int Ref : {Cur, Prev}) {
-        if (Ref < 0)
-          continue;
-        SmallVector<unsigned, 4> &O = Occ[Ref];
-        if (O.empty() || O.back() != Id) {
-          O.push_back(Id);
-          Weight[Ref] += Freq;
-        }
+    auto Note = [&](int Ref) {
+      if (Ref < 0)
+        return;
+      SmallVector<unsigned, 4> &O = Occ[Ref];
+      if (O.empty() || O.back() != Id) {
+        O.push_back(Id);
+        Weight[Ref] += I.Freq;
       }
+    };
+    for (auto [Cur, Prev] : I.Slots) {
+      Note(Cur);
+      Note(Prev);
+    }
+    // Need and Chain only matter for the exposure of a switch here.
+    if (I.HasChain && !I.Blocked) {
+      for (auto [S, Ref] : I.Need)
+        Note(Ref);
+      for (auto [S, Ref] : I.Chain)
+        Note(Ref);
+    }
+    Insns.push_back(std::move(I));
   }
 
   uint64_t weightOf(unsigned V) const { return Weight.lookup(V); }
 
+  // Weighted mode changes: ExposedW per exposed change, FusedW per one that
+  // issues with the instruction before it.
   uint64_t cost(GroupFn GroupOf) const {
     uint64_t C = 0;
     for (const Insn &I : Insns)
-      if (switches(I, GroupOf, -1, 0))
-        C += I.Freq;
+      C += I.Freq * score(I, GroupOf, 0);
     return C;
   }
 
   // Change of the search objective if vreg V moved to group G: per
-  // instruction SwitchScale for a switch plus one per mismatched slot, so a
-  // move that fixes one of several mismatched slots still counts as progress.
+  // instruction with a mode change, its weight times SwitchScale plus one per
+  // mismatched slot, so a move that fixes one of several mismatched slots
+  // still counts as progress.
   int64_t moveDelta(unsigned V, int G, GroupFn GroupOf,
                     unsigned SwitchScale) const {
     int64_t D = 0;
     auto It = Occ.find(V);
     if (It == Occ.end())
       return 0;
+    auto Over = [&](int Ref) {
+      return Ref >= 0 && static_cast<unsigned>(Ref) == V ? G : GroupOf(Ref);
+    };
     for (unsigned Id : It->second) {
       const Insn &I = Insns[Id];
-      int64_t Old = score(I, GroupOf, -1, 0, SwitchScale);
-      int64_t New = score(I, GroupOf, static_cast<int>(V), G, SwitchScale);
+      int64_t Old = score(I, GroupOf, SwitchScale);
+      int64_t New = score(I, Over, SwitchScale);
       D += (New - Old) * static_cast<int64_t>(I.Freq);
     }
     return D;
@@ -369,19 +419,12 @@ public:
     }
     if (Touched.empty())
       return 0;
+    auto Lookup = [&](int Ref) { return Ref < 0 ? -Ref - 1 : Grp[Ref]; };
     auto Score = [&]() {
       int64_t Sum = 0;
-      for (unsigned Id : Touched) {
-        const Insn &I = Insns[Id];
-        int64_t Mismatch = 0;
-        for (auto [Cur, Prev] : I.Slots) {
-          int GC = Cur < 0 ? -Cur - 1 : Grp[Cur];
-          int GP = Prev < 0 ? -Prev - 1 : Grp[Prev];
-          Mismatch += GC >= 0 && GP >= 0 && GC != GP;
-        }
-        if (Mismatch)
-          Sum += (SwitchScale + Mismatch) * static_cast<int64_t>(I.Freq);
-      }
+      for (unsigned Id : Touched)
+        Sum += score(Insns[Id], Lookup, SwitchScale) *
+               static_cast<int64_t>(Insns[Id].Freq);
       return Sum;
     };
     int64_t Old = Score();
@@ -397,35 +440,41 @@ public:
   }
 
 private:
-  struct Insn {
-    uint64_t Freq;
-    SmallVector<std::pair<int, int>, 4> Slots;
-  };
-
   SmallVector<uint64_t, 0> Mark;
   uint64_t Epoch = 0;
   SmallVector<unsigned, 0> Touched;
   SmallVector<int, 0> Saved;
+  unsigned ExposedW, FusedW;
 
-  static bool switches(const Insn &I, GroupFn GroupOf, int OverV, int OverG) {
-    auto G = [&](int Ref) {
-      return Ref >= 0 && Ref == OverV ? OverG : GroupOf(Ref);
-    };
-    for (auto [Cur, Prev] : I.Slots)
-      if (G(Cur) != G(Prev))
-        return true;
+  // Groups come from G; a negative group is unknown and matches anything.
+  template <typename GroupLookup>
+  bool exposed(const Insn &I, GroupLookup G) const {
+    if (!I.HasChain)
+      return false;
+    if (I.Blocked)
+      return true;
+    for (auto [SC, RC] : I.Chain)
+      for (auto [SN, RN] : I.Need) {
+        if (SC != SN)
+          continue;
+        int GC = G(RC), GN = G(RN);
+        if (GC >= 0 && GN >= 0 && GC != GN)
+          return true;
+      }
     return false;
   }
 
-  static int64_t score(const Insn &I, GroupFn GroupOf, int OverV, int OverG,
-                       unsigned SwitchScale) {
-    auto G = [&](int Ref) {
-      return Ref >= 0 && Ref == OverV ? OverG : GroupOf(Ref);
-    };
+  template <typename GroupLookup>
+  int64_t score(const Insn &I, GroupLookup G, unsigned SwitchScale) const {
     int64_t Mismatch = 0;
-    for (auto [Cur, Prev] : I.Slots)
-      Mismatch += G(Cur) != G(Prev);
-    return Mismatch ? SwitchScale + Mismatch : 0;
+    for (auto [Cur, Prev] : I.Slots) {
+      int GC = G(Cur), GP = G(Prev);
+      Mismatch += GC >= 0 && GP >= 0 && GC != GP;
+    }
+    if (!Mismatch)
+      return 0;
+    int64_t W = exposed(I, G) ? ExposedW : FusedW;
+    return W * (SwitchScale ? SwitchScale + Mismatch : 1);
   }
 
   SmallVector<Insn, 0> Insns;
@@ -517,6 +566,10 @@ private:
   MachineLoopInfo *MLI = nullptr;
   const GCNSubtarget *STI = nullptr;
   MachineFunction *CurMF = nullptr;
+  // Registers per group the current profile plan leaves free.
+  unsigned CurSlack = 0;
+  // Set when the last assignPhysRegs found no register for some vreg.
+  bool AssignFailed = false;
   // Nested clusters of the last profile plan, finest (value groups) first.
   SmallVector<SmallVector<SmallVector<Register, 4>, 0>, 4> PlanLevels;
 
@@ -1269,7 +1322,7 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
   SmallVector<unsigned, 4> Cap(EffMSBGroups);
   for (unsigned G = 0; G < EffMSBGroups; ++G) {
     unsigned C = groupCap(G, VGPRBudget);
-    Cap[G] = C > GroupSlack ? C - GroupSlack : 1;
+    Cap[G] = C > CurSlack ? C - CurSlack : 1;
   }
   auto Fits = [&](const Unit &U, unsigned G) {
     for (auto [A, B] : U.Ranges)
@@ -1628,9 +1681,49 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
   return Plan;
 }
 
+// Mirrors canFuseSetVGPRMSB in AMDGPULowerVGPREncoding (and canMSBSetFuse of
+// the gfx1250 performance simulator, llvm/llvm-project#229922) for the
+// instructions present before register allocation: whether an
+// S_SET_VGPR_MSB right after \p MI issues together with it.
+static bool canFuseSetVGPRMSB(const SIInstrInfo &TII, const MachineInstr &MI) {
+  unsigned Opc = MI.getOpcode();
+  if (Opc == AMDGPU::S_DELAY_ALU || Opc == AMDGPU::S_BARRIER ||
+      TII.isBarrierStart(Opc) || Opc == AMDGPU::S_BARRIER_WAIT ||
+      TII.isWaitcnt(Opc) || Opc == AMDGPU::S_WAITCNT_DEPCTR || MI.isBranch())
+    return false;
+  if (TII.isXDLWMMA(MI) || SIInstrInfo::usesTENSOR_CNT(MI))
+    return true;
+  if (SIInstrInfo::isDS(MI))
+    return false;
+  if (SIInstrInfo::isVMEM(MI))
+    return MI.mayLoad() || MI.mayStore();
+  return SIInstrInfo::isSMRD(MI) || SIInstrInfo::isSALU(MI) ||
+         SIInstrInfo::isTRANS(MI) || SIInstrFlags::isVALU(MI);
+}
+
 SwitchModel AMDGPUVGPRMSBAffinity::buildSwitchModel() const {
-  SwitchModel Model;
+  SwitchModel Model(ExposedWeight, ExposedModel ? FusedWeight : ExposedWeight);
   constexpr int Group0 = -1; // fixed group 0
+  // The occupant of each slot MI uses; false if MI has no MSB fields.
+  auto NeedOf = [&](const MachineInstr &MI,
+                    SmallVectorImpl<SwitchModel::SlotRef> &Need) {
+    auto Ops = AMDGPU::getVGPRLoweringOperandTables(MI.getDesc());
+    if (!Ops.first)
+      return false;
+    for (unsigned S = 0; S < NumMSBSlots; ++S) {
+      const MachineOperand *MO = TII->getNamedOperand(MI, Ops.first[S]);
+      if ((!MO || !MO->isReg() || !MO->getReg()) && Ops.second)
+        MO = TII->getNamedOperand(MI, Ops.second[S]);
+      if (!MO || !MO->isReg() || !MO->getReg())
+        continue;
+      Register R = MO->getReg();
+      if (isVGPRVirtReg(R))
+        Need.emplace_back(S, static_cast<int>(R.virtRegIndex()));
+      else if (R.isPhysical() && TRI->isVGPR(*MRI, R))
+        Need.emplace_back(S, -static_cast<int>(TRI->getHWRegIndex(R) >> 8) - 1);
+    }
+    return true;
+  };
   for (MachineBasicBlock &MBB : *CurMF) {
     uint64_t Freq = blockFreq(MBB);
     int Prev[NumMSBSlots] = {Group0, Group0, Group0, Group0};
@@ -1642,30 +1735,52 @@ SwitchModel AMDGPUVGPRMSBAffinity::buildSwitchModel() const {
         std::fill(std::begin(Prev), std::end(Prev), Group0);
         continue;
       }
-      auto Ops = AMDGPU::getVGPRLoweringOperandTables(MI.getDesc());
-      if (!Ops.first)
+      SwitchModel::Insn I;
+      I.Freq = Freq;
+      if (!NeedOf(MI, I.Need))
         continue;
-      SmallVector<std::pair<int, int>, 4> Slots;
-      for (unsigned S = 0; S < NumMSBSlots; ++S) {
-        const MachineOperand *MO = TII->getNamedOperand(MI, Ops.first[S]);
-        if ((!MO || !MO->isReg() || !MO->getReg()) && Ops.second)
-          MO = TII->getNamedOperand(MI, Ops.second[S]);
-        if (!MO || !MO->isReg() || !MO->getReg())
-          continue;
-        Register R = MO->getReg();
-        int Cur;
-        if (isVGPRVirtReg(R))
-          Cur = static_cast<int>(R.virtRegIndex());
-        else if (R.isPhysical() && TRI->isVGPR(*MRI, R))
-          Cur = -static_cast<int>(TRI->getHWRegIndex(R) >> 8) - 1;
-        else
-          continue;
+      for (auto [S, Cur] : I.Need) {
         if (Cur != Prev[S] && (Cur >= 0 || Prev[S] >= 0))
-          Slots.emplace_back(Cur, Prev[S]);
+          I.Slots.emplace_back(Cur, Prev[S]);
         Prev[S] = Cur;
       }
-      if (!Slots.empty())
-        Model.addInsn(Freq, Slots);
+      if (I.Slots.empty())
+        continue;
+      // The run of non-fusable instructions in front of MI, as
+      // AMDGPULowerVGPREncoding's placeAfterFusable walks it.
+      if (ExposedModel) {
+        bool ReachedFusable = false;
+        for (auto It = MI.getIterator(); It != MBB.begin();) {
+          --It;
+          const MachineInstr &P = *It;
+          if (P.isMetaInstruction())
+            continue;
+          if (P.isInlineAsm() || P.isTerminator() || P.isCall()) {
+            I.HasChain = I.Blocked = true;
+            break;
+          }
+          if (canFuseSetVGPRMSB(*TII, P)) {
+            ReachedFusable = true;
+            break;
+          }
+          I.HasChain = true;
+          if (SIInstrInfo::isVMEM(P) || SIInstrInfo::isSMRD(P)) {
+            I.Blocked = true;
+            break;
+          }
+          SmallVector<SwitchModel::SlotRef, 4> PNeed;
+          if (NeedOf(P, PNeed))
+            I.Chain.append(PNeed.begin(), PNeed.end());
+          else if (TII->hasVGPRUses(P)) {
+            I.Blocked = true;
+            break;
+          }
+        }
+        // At the block start nothing precedes the change to fuse with.
+        if (!ReachedFusable)
+          I.HasChain = I.Blocked = true;
+      }
+      Model.addInsn(std::move(I));
     }
   }
   return Model;
@@ -1905,6 +2020,7 @@ unsigned AMDGPUVGPRMSBAffinity::assignPhysRegs(
         Next.push_back(R);
     Work = std::move(Next);
   }
+  AssignFailed = Failed;
   if (Failed) {
     LLVM_DEBUG(dbgs() << "  assign regs: " << Failed
                       << " vregs found no register after " << Rounds + 1
@@ -2117,29 +2233,35 @@ void AMDGPUVGPRMSBAffinity::processRegionProfile(
   if (Graph.empty())
     return;
   SmallVector<unsigned, 8> MSBLoad(EffMSBGroups, 0);
+  CurSlack = GroupSlack;
   DenseMap<unsigned, unsigned> Plan =
       planByProfile(Graph, AllVGPRs, EffMSBGroups, VGPRBudget, MSBLoad);
   LLVM_DEBUG(dbgs() << "  time plan " << Clock.lap() << "\n");
 
-  // Self-benefit gate on the in-loop switches the final assignment predicts,
-  // against the natural no-hint layout. The assignment is realized exactly,
+  // Self-benefit gate on the weighted mode changes the final assignment
+  // predicts (block-frequency weighted, so the loops dominate), against the
+  // natural no-hint layout. The assignment is realized exactly,
   // so the prediction is tighter than for a group-only plan and the default
   // threshold is looser (90%) unless one is given.
   const unsigned Pct =
       BenefitPct.getNumOccurrences() ? BenefitPct.getValue() : 90;
   uint64_t BaseSw = 0, PlanSw = 0;
   bool Gated = Pct || MinBaseSwitch;
+  // Scored with the plan's switch model (exposed mode changes weigh more).
+  SwitchModel GateModel = buildSwitchModel();
   if (Gated) {
     DenseMap<unsigned, int> NaiveMSB = computeNaiveMSB(AllVGPRs, EffMSBGroups);
-    BaseSw = simSwitchWeight(
-        Blocks, [&](Register R) { return NaiveMSB.lookup(R.virtRegIndex()); },
-        /*LoopOnly=*/true);
+    BaseSw = GateModel.cost([&](int Ref) {
+      return Ref < 0 ? -Ref - 1 : NaiveMSB.lookup(static_cast<unsigned>(Ref));
+    });
   }
   bool Committed = false;
   auto ShouldCommit = [&](function_ref<int(Register)> MsbOf) {
     if (!Gated)
       return Committed = true;
-    PlanSw = simSwitchWeight(Blocks, MsbOf, /*LoopOnly=*/true);
+    PlanSw = GateModel.cost([&](int Ref) {
+      return Ref < 0 ? -Ref - 1 : MsbOf(Register::index2VirtReg(Ref));
+    });
     if (MinBaseSwitch && BaseSw < MinBaseSwitch)
       return false;
     APInt PlanScaled = APInt(128, PlanSw) * APInt(128, 100);
@@ -2150,10 +2272,19 @@ void AMDGPUVGPRMSBAffinity::processRegionProfile(
   };
   unsigned NumAssigned =
       assignPhysRegs(AllVGPRs, Plan, Assigned, MFI, ShouldCommit);
+  // A plan whose registers cannot all be assigned is too dense: plan again
+  // with more room per group.
+  for (unsigned Retry = 0; AssignFailed && Retry < 3; ++Retry) {
+    CurSlack += 8;
+    LLVM_DEBUG(dbgs() << "  replanning with group slack " << CurSlack
+                      << "\n");
+    Plan = planByProfile(Graph, AllVGPRs, EffMSBGroups, VGPRBudget, MSBLoad);
+    NumAssigned = assignPhysRegs(AllVGPRs, Plan, Assigned, MFI, ShouldCommit);
+  }
   LLVM_DEBUG({
     dbgs() << "  time assign " << Clock.lap() << "\n";
     dbgs() << "  profile: edges=" << Graph.size()
-           << " vregsAssigned=" << NumAssigned << " loop planSw=" << PlanSw
+           << " vregsAssigned=" << NumAssigned << " planSw=" << PlanSw
            << " baseSw=" << BaseSw << (Committed ? "" : " NO-BENEFIT(skipped)")
            << "\n  planned MSB group peaks:";
     for (unsigned Group = 0; Group < EffMSBGroups; ++Group)
