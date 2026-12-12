@@ -73,7 +73,7 @@ static cl::opt<bool> ProfilePack(
              "values that fit instead of dropping an over-subscribed plan"));
 
 static cl::opt<unsigned> GroupSlack(
-    "amdgpu-vgpr-msb-affinity-group-slack", cl::Hidden, cl::init(16),
+    "amdgpu-vgpr-msb-affinity-group-slack", cl::Hidden, cl::init(8),
     cl::desc("Registers per MSB group the profile plan leaves free for "
              "tuple alignment and allocation order"));
 
@@ -85,7 +85,7 @@ static cl::list<unsigned> LevelCaps(
     "amdgpu-vgpr-msb-affinity-level-caps", cl::Hidden, cl::CommaSeparated,
     cl::desc("Footprint caps (ascending) of the cluster levels the profile "
              "plan searches over"),
-    cl::list_init<unsigned>({16, 64, 160}));
+    cl::list_init<unsigned>({8, 32, 96, 200}));
 
 
 static cl::opt<unsigned> LongPct(
@@ -99,12 +99,12 @@ static cl::opt<unsigned> RegRefinePasses(
              "switch model after register assignment"));
 
 static cl::opt<unsigned> AnnealMoves(
-    "amdgpu-vgpr-msb-affinity-anneal-moves", cl::Hidden, cl::init(0),
+    "amdgpu-vgpr-msb-affinity-anneal-moves", cl::Hidden, cl::init(100),
     cl::desc("Annealing moves per cluster at every level of the profile "
              "plan (0: no annealing)"));
 
 static cl::opt<double> AnnealTemp(
-    "amdgpu-vgpr-msb-affinity-anneal-temp", cl::Hidden, cl::init(64.0),
+    "amdgpu-vgpr-msb-affinity-anneal-temp", cl::Hidden, cl::init(200.0),
     cl::desc("Initial annealing temperature, in objective units"));
 
 static cl::opt<unsigned> AssignRounds(
@@ -2095,9 +2095,6 @@ unsigned AMDGPUVGPRMSBAffinity::assignPhysRegs(
     }
     MFI.setVGPRPlannedReg(R, Pick);
     MFI.setVGPRMSBAffinity(R, TRI->getHWRegIndex(Pick) >> 8);
-    LLVM_DEBUG(dbgs() << "    pick " << printReg(R, TRI) << " -> "
-                      << printReg(Pick, TRI) << " " << LIS->getInterval(R)
-                      << "\n");
     Assigned.insert(R.virtRegIndex());
     ++NumHinted;
   }
