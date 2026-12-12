@@ -73,7 +73,7 @@ static cl::opt<bool> ProfilePack(
              "values that fit instead of dropping an over-subscribed plan"));
 
 static cl::opt<unsigned> GroupSlack(
-    "amdgpu-vgpr-msb-affinity-group-slack", cl::Hidden, cl::init(8),
+    "amdgpu-vgpr-msb-affinity-group-slack", cl::Hidden, cl::init(12),
     cl::desc("Registers per MSB group the profile plan leaves free for "
              "tuple alignment and allocation order"));
 
@@ -131,6 +131,16 @@ static cl::opt<unsigned> FusedWeight(
     "amdgpu-vgpr-msb-affinity-fused-weight", cl::Hidden, cl::init(1),
     cl::desc("Model weight of a mode change that issues with the instruction "
              "before it"));
+
+static cl::opt<bool> ReplicateDSAddr(
+    "amdgpu-vgpr-msb-affinity-replicate-ds-addr", cl::Hidden, cl::init(true),
+    cl::desc("Give each hot loop-invariant DS load address a copy in every "
+             "MSB group, so each DS load can use the copy in the group of "
+             "its neighbours (profile plan only)"));
+
+static cl::opt<unsigned> ReplicateMinUses(
+    "amdgpu-vgpr-msb-affinity-replicate-min-uses", cl::Hidden, cl::init(32),
+    cl::desc("In-loop DS load uses an address needs to be replicated"));
 
 namespace {
 
@@ -566,6 +576,25 @@ private:
   MachineLoopInfo *MLI = nullptr;
   const GCNSubtarget *STI = nullptr;
   MachineFunction *CurMF = nullptr;
+  // Per-group copies of replicated DS load addresses: the address, and its
+  // copy for each MSB group (the plan pins copy G to group G).
+  SmallVector<std::pair<Register, SmallVector<Register, 4>>, 0> Replicas;
+  // Copy vreg index -> pinned MSB group.
+  DenseMap<unsigned, unsigned> PinnedGroup;
+
+  // Create the address copies and spread the in-loop DS uses over them.
+  void replicateDSAddresses(MachineFunction &MF);
+  // Point each replicated DS use at the copy in the group the next user of
+  // its operand slot needs; drop copies left without uses. GroupOf gives the
+  // final MSB group of a vreg.
+  void selectReplicas(function_ref<int(Register)> GroupOf);
+  // Undo replicateDSAddresses (nothing was committed).
+  void undoReplicas();
+  void recomputeInterval(Register R) {
+    LIS->removeInterval(R);
+    LIS->createAndComputeVirtRegInterval(R);
+  }
+
   // Registers per group the current profile plan leaves free.
   unsigned CurSlack = 0;
   // Set when the last assignPhysRegs found no register for some vreg.
@@ -1003,9 +1032,29 @@ bool AMDGPUVGPRMSBAffinity::run(MachineFunction &MF, LiveIntervals *LISIn,
     Blocks.push_back(&MBB);
 
   if (ProfilePack) {
+    Replicas.clear();
+    PinnedGroup.clear();
+    bool Changed = false;
+    if (ReplicateDSAddr && EffMSBGroups == NumMSBGroups && MLI) {
+      replicateDSAddresses(MF);
+      if (!Replicas.empty()) {
+        Changed = true;
+        buildValueGroups(MF);
+        AllVGPRs.clear();
+        for (unsigned I = 0, E = MRI->getNumVirtRegs(); I != E; ++I) {
+          Register R = Register::index2VirtReg(I);
+          if (!MRI->reg_nodbg_empty(R) && isVGPRVirtReg(R))
+            AllVGPRs.push_back(R);
+        }
+      }
+    }
     processRegionProfile(Blocks, AllVGPRs, EffMSBGroups, VGPRBudget, Assigned,
                          *MFI);
-    return false;
+    if (Changed && Assigned.empty()) {
+      undoReplicas();
+      Changed = false;
+    }
+    return Changed;
   }
 
   auto TryStage = [&](PackMode Mode, GateScope Scope) {
@@ -1309,7 +1358,9 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
     auto ItA = UnitOfReg.find(AffinityGraph::lowEnd(Key));
     auto ItB = UnitOfReg.find(AffinityGraph::highEnd(Key));
     if (ItA == UnitOfReg.end() || ItB == UnitOfReg.end() ||
-        ItA->second == ItB->second)
+        ItA->second == ItB->second ||
+        PinnedGroup.count(AffinityGraph::lowEnd(Key)) ||
+        PinnedGroup.count(AffinityGraph::highEnd(Key)))
       continue;
     Units[ItA->second].Adj.emplace_back(ItB->second, Weight);
     Units[ItB->second].Adj.emplace_back(ItA->second, Weight);
@@ -1354,6 +1405,16 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
     for (Register R : Units[UI].Regs)
       Grp[R.virtRegIndex()] = G;
   };
+  // Address copies are pinned to their groups and never moved.
+  SmallVector<bool, 0> UnitPinned(Units.size(), false);
+  for (unsigned UI = 0; UI < Units.size(); ++UI)
+    for (Register R : Units[UI].Regs) {
+      auto It = PinnedGroup.find(R.virtRegIndex());
+      if (It != PinnedGroup.end() && It->second < EffMSBGroups) {
+        SetGroup(UI, It->second);
+        UnitPinned[UI] = true;
+      }
+    }
 
   using Cluster = SmallVector<unsigned, 4>; // unit ids
   SmallVector<SmallVector<Cluster, 0>, 4> Levels; // finest first
@@ -1498,6 +1559,8 @@ DenseMap<unsigned, unsigned> AMDGPUVGPRMSBAffinity::planByProfile(
   };
   // Put every unit of C into G if all fit; otherwise leave C where it was.
   auto TryMove = [&](const Cluster &C, int G) {
+    if (llvm::any_of(C, [&](unsigned UI) { return UnitPinned[UI]; }))
+      return false;
     SmallVector<int, 4> Old;
     for (unsigned UI : C)
       Old.push_back(Units[UI].Group);
@@ -1718,7 +1781,12 @@ SwitchModel AMDGPUVGPRMSBAffinity::buildSwitchModel() const {
         continue;
       Register R = MO->getReg();
       if (isVGPRVirtReg(R))
+      {
+        // A replicated address matches whatever group its slot needs.
+        if (PinnedGroup.count(R.virtRegIndex()))
+          continue;
         Need.emplace_back(S, static_cast<int>(R.virtRegIndex()));
+      }
       else if (R.isPhysical() && TRI->isVGPR(*MRI, R))
         Need.emplace_back(S, -static_cast<int>(TRI->getHWRegIndex(R) >> 8) - 1);
     }
@@ -2199,8 +2267,48 @@ unsigned AMDGPUVGPRMSBAffinity::assignPhysRegs(
                               : static_cast<int>(TRI->getHWRegIndex(It->second) >>
                                                  8);
   });
+  if (Commit && !Replicas.empty()) {
+    selectReplicas([&](Register R) {
+      auto It = Chosen.find(R.virtRegIndex());
+      return It == Chosen.end()
+                 ? -1
+                 : static_cast<int>(TRI->getHWRegIndex(It->second) >> 8);
+    });
+    // A copy whose live range grew past what was planned keeps only its
+    // group affinity; one without uses is gone.
+    for (auto &[A, Copies] : Replicas)
+      for (Register C : Copies) {
+        auto It = Chosen.find(C.virtRegIndex());
+        if (It == Chosen.end())
+          continue;
+        if (!LIS->hasInterval(C) || MRI->reg_nodbg_empty(C)) {
+          Chosen.erase(It);
+          continue;
+        }
+        const RangeVec &Old = RangesOf[C.virtRegIndex()];
+        bool Covered = true;
+        for (const LiveRange::Segment &Seg : LIS->getInterval(C)) {
+          unsigned A0 = PointOf(Seg.start), B0 = PointOf(Seg.end);
+          if (A0 >= NumPoints || Points[A0] != Seg.start ||
+              B0 >= NumPoints || Points[B0] != Seg.end) {
+            Covered = false;
+            break;
+          }
+          Covered &= llvm::any_of(Old, [&](std::pair<unsigned, unsigned> R) {
+            return R.first <= A0 && B0 <= R.second;
+          });
+        }
+        if (!Covered) {
+          MFI.setVGPRMSBAffinity(C, TRI->getHWRegIndex(It->second) >> 8);
+          Assigned.insert(C.virtRegIndex());
+          Chosen.erase(It);
+        }
+      }
+  }
   unsigned NumHinted = 0, CopyReuse = 0;
   for (Register R : Commit ? ArrayRef<Register>(Placed) : ArrayRef<Register>()) {
+    if (!Chosen.count(R.virtRegIndex()))
+      continue;
     MCPhysReg Pick = Chosen[R.virtRegIndex()];
     for (Register Q : Partners.lookup(R.virtRegIndex())) {
       auto It = Chosen.find(Q.virtRegIndex());
@@ -2222,6 +2330,168 @@ unsigned AMDGPUVGPRMSBAffinity::assignPhysRegs(
                     << Before << " -> " << After << " clusterMoves="
                     << ClusterMoves << "\n");
   return NumHinted;
+}
+
+void AMDGPUVGPRMSBAffinity::replicateDSAddresses(MachineFunction &MF) {
+  const unsigned NumRegs = MRI->getNumVirtRegs();
+  for (unsigned I = 0; I < NumRegs; ++I) {
+    Register A = Register::index2VirtReg(I);
+    if (MRI->reg_nodbg_empty(A) || !isVGPRVirtReg(A) || dwords(A) != 1 ||
+        !LIS->hasInterval(A))
+      continue;
+    MachineInstr *Def = MRI->getUniqueVRegDef(A);
+    if (!Def || MLI->getLoopFor(Def->getParent()))
+      continue;
+    SmallVector<MachineOperand *, 0> LoopUses;
+    for (MachineOperand &MO : MRI->use_nodbg_operands(A)) {
+      MachineInstr &UseMI = *MO.getParent();
+      if (!SIInstrInfo::isDS(UseMI) || !UseMI.mayLoad() || UseMI.mayStore() ||
+          !MLI->getLoopFor(UseMI.getParent()) || MO.getSubReg() ||
+          TII->getNamedOperand(UseMI, AMDGPU::OpName::addr) != &MO)
+        continue;
+      LoopUses.push_back(&MO);
+    }
+    if (LoopUses.size() < ReplicateMinUses)
+      continue;
+    MachineBasicBlock &MBB = *Def->getParent();
+    MachineBasicBlock::iterator InsertPt =
+        Def->isPHI() ? MBB.getFirstNonPHI() : std::next(Def->getIterator());
+    SmallVector<Register, 4> Copies;
+    for (unsigned G = 0; G < NumMSBGroups; ++G) {
+      Register C = MRI->createVirtualRegister(MRI->getRegClass(A));
+      MachineInstr *CopyMI =
+          BuildMI(MBB, InsertPt, Def->getDebugLoc(),
+                  TII->get(TargetOpcode::COPY), C)
+              .addReg(A);
+      LIS->InsertMachineInstrInMaps(*CopyMI);
+      Copies.push_back(C);
+      PinnedGroup[C.virtRegIndex()] = G;
+    }
+    // Spread the uses so every copy is live where the address was.
+    for (unsigned K = 0; K < LoopUses.size(); ++K) {
+      LoopUses[K]->setReg(Copies[K % NumMSBGroups]);
+      LoopUses[K]->setIsKill(false);
+    }
+    recomputeInterval(A);
+    for (Register C : Copies)
+      LIS->createAndComputeVirtRegInterval(C);
+    LLVM_DEBUG(dbgs() << "  replicated DS address " << printReg(A, TRI)
+                      << " (" << LoopUses.size() << " in-loop uses)\n");
+    Replicas.emplace_back(A, std::move(Copies));
+  }
+}
+
+void AMDGPUVGPRMSBAffinity::selectReplicas(
+    function_ref<int(Register)> GroupOf) {
+  DenseMap<unsigned, unsigned> ReplicaOf; // copy -> index in Replicas
+  for (unsigned I = 0; I < Replicas.size(); ++I)
+    for (Register C : Replicas[I].second)
+      ReplicaOf[C.virtRegIndex()] = I;
+  // The group the occupant of slot S of MI needs, or -1 if MI does not use
+  // the slot or uses a replicated address in it.
+  auto SlotGroup = [&](const MachineInstr &MI, unsigned S,
+                       const MachineOperand **Out) -> int {
+    *Out = nullptr;
+    auto Ops = AMDGPU::getVGPRLoweringOperandTables(MI.getDesc());
+    if (!Ops.first)
+      return -1;
+    const MachineOperand *MO = TII->getNamedOperand(MI, Ops.first[S]);
+    if ((!MO || !MO->isReg() || !MO->getReg()) && Ops.second)
+      MO = TII->getNamedOperand(MI, Ops.second[S]);
+    if (!MO || !MO->isReg() || !MO->getReg())
+      return -1;
+    *Out = MO;
+    Register R = MO->getReg();
+    if (R.isVirtual() && ReplicaOf.count(R.virtRegIndex()))
+      return -1;
+    if (isVGPRVirtReg(R))
+      return GroupOf(R);
+    if (R.isPhysical() && TRI->isVGPR(*MRI, R))
+      return TRI->getHWRegIndex(R) >> 8;
+    return -1;
+  };
+  unsigned Rewritten = 0;
+  for (MachineBasicBlock &MBB : *CurMF) {
+    int State[NumMSBSlots] = {0, 0, 0, 0};
+    for (auto It = MBB.begin(), E = MBB.end(); It != E; ++It) {
+      MachineInstr &MI = *It;
+      if (MI.isMetaInstruction())
+        continue;
+      if (MI.isTerminator() || MI.isCall() || MI.isInlineAsm()) {
+        std::fill(std::begin(State), std::end(State), 0);
+        continue;
+      }
+      for (unsigned S = 0; S < NumMSBSlots; ++S) {
+        const MachineOperand *MO;
+        int G = SlotGroup(MI, S, &MO);
+        if (G >= 0) {
+          State[S] = G;
+          continue;
+        }
+        if (!MO || !MO->getReg().isVirtual())
+          continue;
+        auto RI = ReplicaOf.find(MO->getReg().virtRegIndex());
+        if (RI == ReplicaOf.end())
+          continue;
+        // The group the next user of this slot needs, else the current one.
+        int Want = State[S];
+        for (auto N = std::next(It); N != E; ++N) {
+          if (N->isMetaInstruction())
+            continue;
+          if (N->isTerminator() || N->isCall() || N->isInlineAsm())
+            break;
+          const MachineOperand *NMO;
+          int NG = SlotGroup(*N, S, &NMO);
+          if (NG >= 0) {
+            Want = NG;
+            break;
+          }
+        }
+        Register Pick;
+        for (Register C : Replicas[RI->second].second)
+          if (GroupOf(C) == Want) {
+            Pick = C;
+            break;
+          }
+        if (!Pick)
+          continue; // No copy landed in that group; keep the spread one.
+        const_cast<MachineOperand *>(MO)->setReg(Pick);
+        State[S] = Want;
+        ++Rewritten;
+      }
+    }
+  }
+  // Recompute the copies' live ranges; delete the ones left without uses.
+  for (auto &[A, Copies] : Replicas)
+    for (Register C : Copies) {
+      if (MRI->use_nodbg_empty(C)) {
+        MachineInstr *CopyMI = MRI->getUniqueVRegDef(C);
+        LIS->RemoveMachineInstrFromMaps(*CopyMI);
+        CopyMI->eraseFromParent();
+        LIS->removeInterval(C);
+        continue;
+      }
+      recomputeInterval(C);
+    }
+  LLVM_DEBUG(dbgs() << "  replicas: rewrote " << Rewritten
+                    << " DS address uses\n");
+}
+
+void AMDGPUVGPRMSBAffinity::undoReplicas() {
+  for (auto &[A, Copies] : Replicas) {
+    for (Register C : Copies) {
+      for (MachineOperand &MO :
+           llvm::make_early_inc_range(MRI->use_nodbg_operands(C)))
+        MO.setReg(A);
+      MachineInstr *CopyMI = MRI->getUniqueVRegDef(C);
+      LIS->RemoveMachineInstrFromMaps(*CopyMI);
+      CopyMI->eraseFromParent();
+      LIS->removeInterval(C);
+    }
+    recomputeInterval(A);
+  }
+  Replicas.clear();
+  PinnedGroup.clear();
 }
 
 void AMDGPUVGPRMSBAffinity::processRegionProfile(
