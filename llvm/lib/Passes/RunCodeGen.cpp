@@ -60,6 +60,7 @@ static Error runCodeGenPipelineNewPM(TargetMachine &TM, Module &M,
                                      raw_pwrite_stream &OS,
                                      raw_pwrite_stream *DwoOS,
                                      CodeGenFileType CGFT, bool DisableVerify,
+                                     bool DisableSimplifyLibCalls,
                                      const ModuleSummaryIndex *MSI,
                                      IntrusiveRefCntPtr<vfs::FileSystem> VFS) {
   ModulePassManager MPM;
@@ -73,9 +74,23 @@ static Error runCodeGenPipelineNewPM(TargetMachine &TM, Module &M,
   MachineModuleInfo MMI(&TM);
   PassInstrumentationCallbacks PIC;
   PipelineTuningOptions PTOptions;
-  PassBuilder PB(M.getContext(), &TM, PTOptions, std::nullopt, &PIC, VFS);
+  StandardInstrumentations SI(M.getContext(), /*DebugLogging=*/false);
+  SI.registerCallbacks(PIC, &MAM);
+
+  // Add LibraryInfo.
+  TargetLibraryInfoImpl TLII(TM.getTargetTriple(), TM.Options.VecLib);
+  if (DisableSimplifyLibCalls)
+    TLII.disableAllFunctions();
+  FAM.registerPass([&] { return TargetLibraryAnalysis(TLII); });
 
   MAM.registerPass([&] { return MachineModuleAnalysis(MMI); });
+  MAM.registerPass([&] {
+    const TargetOptions &Options = TM.Options;
+    return RuntimeLibraryAnalysis(Options.MCOptions.ABIName, Options.VecLib);
+  });
+
+  PassBuilder PB(M.getContext(), &TM, PTOptions, std::nullopt, &PIC, VFS);
+
   if (MSI) {
     MAM.registerPass(
         [&]() { return ImmutableModuleSummaryIndexAnalysis(MSI); });
@@ -89,9 +104,6 @@ static Error runCodeGenPipelineNewPM(TargetMachine &TM, Module &M,
   PB.registerLoopAnalyses(LAM);
   PB.registerMachineFunctionAnalyses(MFAM);
   PB.crossRegisterProxies(LAM, FAM, CGAM, MAM, &MFAM);
-
-  StandardInstrumentations SI(M.getContext(), /*DebugLogging=*/false);
-  SI.registerCallbacks(PIC, &MAM);
 
   Error BuildPipelineError = TM.buildCodeGenPipeline(
       MPM, MAM, OS, DwoOS, CGFT, Opt, MMI.getContext(), &PIC);
@@ -110,8 +122,8 @@ Error llvm::runCodeGenPipeline(TargetMachine &TM, Module &M,
                                IntrusiveRefCntPtr<vfs::FileSystem> VFS) {
   const PassesOptions &Opts = getPassesOptions(M.getContext());
   if (valueOr(Opts.force_new_pm_codegen, TM.shouldDefaultToNewPM())) {
-    return runCodeGenPipelineNewPM(TM, M, OS, DwoOS, CGFT, DisableVerify, MSI,
-                                   VFS);
+    return runCodeGenPipelineNewPM(TM, M, OS, DwoOS, CGFT, DisableVerify,
+                                   DisableSimplifyLibCalls, MSI, VFS);
   }
 
   return runCodeGenPipelineLegacy(TM, M, OS, DwoOS, CGFT, DisableVerify, MSI,
