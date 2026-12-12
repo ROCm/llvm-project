@@ -1695,10 +1695,54 @@ static void insertDbgValueOrDbgVariableRecord(DIBuilder &Builder, Value *DV,
   Instr->getParent()->insertDbgRecordBefore(DVRec, Instr);
 }
 
+/// Generate new DIOps for a conversion from \param SourceTy to \param DestTy.
+/// Returns true if the conversion was successful.
+static bool getNewDIConversionOps(const DataLayout &DL, Type *SourceTy,
+                                  Type *DestTy,
+                                  std::optional<DIBasicType::Signedness> Sign,
+                                  SmallVectorImpl<DIOp::Variant> &Ops) {
+  if (SourceTy == DestTy)
+    return true; // No conversion necessary.
+
+  TypeSize SourceBits = DL.getTypeSizeInBits(SourceTy);
+  TypeSize DestBits = DL.getTypeSizeInBits(DestTy);
+
+  if (SourceBits == DestBits && !DL.isNonIntegralPointerType(SourceTy) &&
+      !DL.isNonIntegralPointerType(DestTy) &&
+      ((SourceTy->isPointerTy() && DestTy->isIntegerTy()) ||
+       (SourceTy->isIntegerTy() && DestTy->isPointerTy()))) {
+    Ops.emplace_back(DIOp::Reinterpret(DestTy));
+    return true;
+  }
+
+  if (SourceTy->isPointerTy() && DestTy->isPointerTy()) {
+    Ops.emplace_back(DIOp::Convert(DestTy));
+    return true;
+  }
+
+  if (!SourceTy->isIntegerTy() || !DestTy->isIntegerTy())
+    return false;
+
+  if (SourceBits < DestBits) {
+    if (!Sign)
+      return false;
+
+    if (*Sign == DIBasicType::Signedness::Signed)
+      Ops.emplace_back(DIOp::SExt(DestTy));
+    else
+      Ops.emplace_back(DIOp::ZExt(DestTy));
+    return true;
+  }
+
+  Ops.emplace_back(DIOp::Convert(DestTy));
+  return true;
+}
+
 // \p In is an expression that takes a pointer argument. Attempt to create an
 // equivalent expression that takes a value by replacing the type field to the
 // DIOpArg and adding a DIOpAddrOf after it.
-static DIExpression *tryRemoveNewDIExpressionIndirection(DIExpression *In,
+static DIExpression *tryRemoveNewDIExpressionIndirection(const DataLayout &DL,
+                                                         DIExpression *In,
                                                          Type *ArgType) {
   if (!In->holdsNewElements())
     return In;
@@ -1720,11 +1764,26 @@ static DIExpression *tryRemoveNewDIExpressionIndirection(DIExpression *In,
     if (!PointerTy)
       return nullptr;
 
-    auto Next = std::next(Iter);
-    if (Next == Elements->end() || !std::holds_alternative<DIOp::Deref>(*Next))
+    auto Deref = std::next(Iter);
+    if (Deref != Elements->end() &&
+        std::holds_alternative<DIOp::Deref>(*Deref)) {
+      Type *DerefTy = std::get<DIOp::Deref>(*Deref).getResultType();
+      auto Next = std::next(Deref);
+      bool NextIsEnd = Next == Elements->end() ||
+                       std::holds_alternative<DIOp::Fragment>(*Next);
+      SmallVector<DIOp::Variant> ConvOps;
+      // If the new DIOpArg type differs from the type produced by DIOpDeref,
+      // attempt to generate a conversion back to the expected type if we need
+      // to make the rest of the expression type-correct.
+      if (!NextIsEnd &&
+          !getNewDIConversionOps(DL, ArgType, DerefTy,
+                                 DIBasicType::Signedness::Unsigned, ConvOps))
+        return nullptr;
+      ExprBuilder.insert(ExprBuilder.end(), ConvOps.begin(), ConvOps.end());
+      Iter = Deref;
+    } else {
       ExprBuilder.append<DIOp::AddrOf>(PointerTy->getAddressSpace());
-    else
-      Iter = Next;
+    }
   }
 
   return NumReplacedArgs == 1 ? ExprBuilder.intoExpression() : nullptr;
@@ -1749,7 +1808,8 @@ void llvm::ConvertDebugDeclareToDebugValue(DbgVariableRecord *DVR,
 
   DebugLoc NewLoc = getDebugValueLoc(DVR);
 
-  DIExpr = tryRemoveNewDIExpressionIndirection(DIExpr, DV->getType());
+  DIExpr = tryRemoveNewDIExpressionIndirection(
+      DVR->getModule()->getDataLayout(), DIExpr, DV->getType());
   if (!DIExpr)
     return;
 
@@ -1827,7 +1887,8 @@ void llvm::ConvertDebugDeclareToDebugValue(DbgVariableRecord *DVR, LoadInst *LI,
     return;
   }
 
-  DIExpr = tryRemoveNewDIExpressionIndirection(DIExpr, LI->getType());
+  DIExpr = tryRemoveNewDIExpressionIndirection(
+      DVR->getModule()->getDataLayout(), DIExpr, LI->getType());
   if (!DIExpr)
     return;
 
@@ -1884,7 +1945,8 @@ void llvm::ConvertDebugDeclareToDebugValue(DbgVariableRecord *DVR, PHINode *APN,
   auto *DIExpr = DVR->getExpression();
   assert(DIVar && "Missing variable");
 
-  DIExpr = tryRemoveNewDIExpressionIndirection(DIExpr, APN->getType());
+  DIExpr = tryRemoveNewDIExpressionIndirection(
+      DVR->getModule()->getDataLayout(), DIExpr, APN->getType());
   if (!DIExpr)
     return;
 
@@ -2558,49 +2620,6 @@ static bool isBitCastSemanticsPreserving(const DataLayout &DL, Type *FromTy,
 
   // TODO: This is not exhaustive.
   return false;
-}
-
-/// Generate new DIOps for a conversion from \param SourceTy to \param DestTy.
-/// Returns true if the conversion was successful.
-static bool getNewDIConversionOps(const DataLayout &DL, Type *SourceTy,
-                                  Type *DestTy,
-                                  std::optional<DIBasicType::Signedness> Sign,
-                                  SmallVectorImpl<DIOp::Variant> &Ops) {
-  if (SourceTy == DestTy)
-    return true; // No conversion necessary.
-
-  TypeSize SourceBits = DL.getTypeSizeInBits(SourceTy);
-  TypeSize DestBits = DL.getTypeSizeInBits(DestTy);
-
-  if (SourceBits == DestBits && !DL.isNonIntegralPointerType(SourceTy) &&
-      !DL.isNonIntegralPointerType(DestTy) &&
-      ((SourceTy->isPointerTy() && DestTy->isIntegerTy()) ||
-       (SourceTy->isIntegerTy() && DestTy->isPointerTy()))) {
-    Ops.emplace_back(DIOp::Reinterpret(DestTy));
-    return true;
-  }
-
-  if (SourceTy->isPointerTy() && DestTy->isPointerTy()) {
-    Ops.emplace_back(DIOp::Convert(DestTy));
-    return true;
-  }
-
-  if (!SourceTy->isIntegerTy() || !DestTy->isIntegerTy())
-    return false;
-
-  if (SourceBits < DestBits) {
-    if (!Sign)
-      return false;
-
-    if (*Sign == DIBasicType::Signedness::Signed)
-      Ops.emplace_back(DIOp::SExt(DestTy));
-    else
-      Ops.emplace_back(DIOp::ZExt(DestTy));
-    return true;
-  }
-
-  Ops.emplace_back(DIOp::Convert(DestTy));
-  return true;
 }
 
 /// Convert the type of all DIOpArgs that refer to \param LocOp to \param NewTy.
