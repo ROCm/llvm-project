@@ -16,6 +16,8 @@ typedef std::string TSTR;
 typedef std::string::size_type TSIZE;
 #define ENDLINE "/\\"
 #endif
+#elif defined(__FreeBSD__)
+#include <sys/sysctl.h>
 #else
 #include <unistd.h>
 #endif
@@ -32,6 +34,17 @@ std::string hipcc::utils::getSelfPath() {
   TSIZE pos = TSTR(buffer).find_last_of(ENDLINE);
   TSTR wide = TSTR(buffer).substr(0, pos);
   path = std::string(wide.begin(), wide.end());
+#elif defined(__FreeBSD__)
+  // FreeBSD doesn't mount /proc by default; ask the kernel for the path.
+  char buff[MAX_PATH_CHAR];
+  size_t len = sizeof(buff);
+  int mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, -1};
+  if (::sysctl(mib, std::size(mib), buff, &len, nullptr, 0) == 0) {
+    path = fs::path(buff).parent_path().string();
+  } else {
+    perror("sysctl(KERN_PROC_PATHNAME)");
+    exit(-1);
+  }
 #else
   char buff[MAX_PATH_CHAR];
   ssize_t len = ::readlink("/proc/self/exe", buff, sizeof(buff) - 1);
