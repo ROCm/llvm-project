@@ -68,13 +68,7 @@ static void teardownRuntimeLocked() {
   }
   // Must precede device deinit: the backends may be unloaded afterwards.
   PM->InteropTbl.clear();
-  // AMD: init() is skipped when offload is disabled, so there is nothing to
-  // deinitialize (and the OMPT trace record manager was never created).
-  if (!OffloadPolicy::isOffloadDisabled())
-    PM->deinitDevices();
-  else
-    ODBG(ODT_Deinit)
-        << "Offload is disabled. Skipping plugin deinitialization";
+  PM->deinitDevices();
 }
 
 static void teardownRuntime() {
@@ -140,11 +134,7 @@ void deinitRuntime() {
   if (RefCount == 1) {
     ODBG(ODT_Deinit) << "Deinit offload library!";
     teardownRuntime();
-    if (!OffloadPolicy::isOffloadDisabled())
-      PM->deinit();
-    else
-      ODBG(ODT_Deinit)
-          << "Offload is disabled. Skipping plugin deinitialization";
+    PM->deinit();
     std::scoped_lock<std::mutex> TeardownLock(getTeardownMutex());
     delete PM;
     PM = nullptr;

@@ -576,15 +576,6 @@ static Address castValueFromUintptr(CodeGenFunction &CGF, SourceLocation Loc,
                                     LValue AddrLV) {
   ASTContext &Ctx = CGF.getContext();
 
-  Address Addr = AddrLV.getAddress();
-  if (Ctx.getTargetInfo().getTriple().isAMDGCN() &&
-      CGF.CGM.getLangOpts().OpenMPIsTargetDevice) {
-    auto *Ty = CGF.ConvertType(Ctx.getPointerType(DstType));
-    auto *PTy = dyn_cast<llvm::PointerType>(Ty);
-    // For device path, add addrspacecast if needed before emitscalar conversion
-    if (PTy && PTy->getAddressSpace() != Addr.getAddressSpace())
-      Addr = CGF.Builder.CreatePointerBitCastOrAddrSpaceCast(Addr, Ty, PTy);
-  }
   llvm::Value *CastedPtr = CGF.EmitScalarConversion(
       AddrLV.getAddress().emitRawPointer(CGF), Ctx.getUIntPtrType(),
       Ctx.getPointerType(DstType), Loc);
@@ -641,8 +632,7 @@ static llvm::Function *emitOutlinedFunctionPrologue(
         &LocalAddrs,
     llvm::DenseMap<const Decl *, std::pair<const Expr *, llvm::Value *>>
         &VLASizes,
-    llvm::Value *&CXXThisValue, const FunctionOptions &FO,
-    bool argsNeedAddrSpace) {
+    llvm::Value *&CXXThisValue, const FunctionOptions &FO) {
   const CapturedDecl *CD = FO.S->getCapturedDecl();
   const RecordDecl *RD = FO.S->getCapturedRecordDecl();
   assert(CD->hasBody() && "missing CapturedDecl body");
@@ -657,7 +647,6 @@ static llvm::Function *emitOutlinedFunctionPrologue(
   TargetArgs.append(
       CD->param_begin(),
       std::next(CD->param_begin(), CD->getContextParamPosition()));
-
   auto I = FO.S->captures().begin();
   FunctionDecl *DebugFunctionDecl = nullptr;
   if (!FO.UIntPtrCastRequired) {
@@ -696,7 +685,6 @@ static llvm::Function *emitOutlinedFunctionPrologue(
     }
     if (ArgType->isVariablyModifiedType())
       ArgType = getCanonicalParamType(Ctx, ArgType);
-
     VarDecl *Arg;
     if (CapVar && (CapVar->getTLSKind() != clang::VarDecl::TLS_None)) {
       Arg = ImplicitParamDecl::Create(Ctx, /*DC=*/nullptr, FD->getLocation(),
@@ -726,29 +714,8 @@ static llvm::Function *emitOutlinedFunctionPrologue(
       std::next(CD->param_begin(), CD->getContextParamPosition() + 1),
       CD->param_end());
 
-  SmallVector<CanQualType, 16> argCanQualTypes;
-  if (CGM.getLangOpts().OpenMPIsTargetDevice && argsNeedAddrSpace &&
-      (Ctx.getTargetInfo().getTriple().isAMDGCN())) {
-    // We need Canonical Param Types WITH addrspace qualifier
-    for (const auto &Arg : TargetArgs) {
-      clang::LangAS address_space = Arg->getType().getAddressSpace();
-      if (address_space != LangAS::Default)
-        argCanQualTypes.push_back(
-            CanQualType::CreateUnsafe(Ctx.getAddrSpaceQualType(
-                Ctx.getCanonicalParamType(Arg->getType()), address_space)));
-      else
-        argCanQualTypes.push_back(Ctx.getCanonicalParamType(Arg->getType()));
-    }
-  }
-
   // Create the function declaration.
   const CGFunctionInfo &FuncInfo =
-      (CGM.getLangOpts().OpenMPIsTargetDevice && argsNeedAddrSpace &&
-       (Ctx.getTargetInfo().getTriple().isAMDGCN()))
-          ? CGM.getTypes().arrangeLLVMFunctionInfo(
-                Ctx.VoidTy, FnInfoOpts::None, argCanQualTypes,
-                FunctionType::ExtInfo(), {}, RequiredArgs::All, nullptr)
-          :
       FO.IsDeviceKernel
           ? CGM.getTypes().arrangeDeviceKernelCallerDeclaration(Ctx.VoidTy,
                                                                 TargetArgs)
@@ -782,7 +749,6 @@ static llvm::Function *emitOutlinedFunctionPrologue(
                     FO.UIntPtrCastRequired ? FO.Loc : FO.S->getBeginLoc(),
                     FO.UIntPtrCastRequired ? FO.Loc
                                            : CD->getBody()->getBeginLoc());
-                                           
   unsigned Cnt = CD->getContextParamPosition();
   I = FO.S->captures().begin();
   for (const FieldDecl *FD : RD->fields()) {
@@ -791,15 +757,6 @@ static llvm::Function *emitOutlinedFunctionPrologue(
     if (!FO.UIntPtrCastRequired && Args[Cnt] != TargetArgs[Cnt]) {
       LocalAddr = CGM.getOpenMPRuntime().getParameterAddress(CGF, Args[Cnt],
                                                              TargetArgs[Cnt]);
-      // This function's signature carries the target's ABI type for the
-      // parameter, but it is also the function that holds the user's code, so
-      // the parameter has to appear in the debug info with the type the user
-      // wrote. Describe it at the address that holds it with its native type.
-      // The ABI parameter is nodebug (see translateParameter), so the name is
-      // not described twice.
-      if (CGDebugInfo *DI = CGF.getDebugInfo())
-        DI->EmitDeclareOfArgVariable(Args[Cnt], LocalAddr.emitRawPointer(CGF),
-                                     Cnt + 1, CGF.Builder);
     } else {
       LocalAddr = CGF.GetAddrOfLocalVar(Args[Cnt]);
     }
@@ -970,7 +927,8 @@ static llvm::Function *emitOutlinedFunctionPrologueAggregate(
 }
 
 llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunction(
-    const CapturedStmt &S, const OMPExecutableDirective &D, SourceLocation Loc) {
+    const CapturedStmt &S, const OMPExecutableDirective &D) {
+  SourceLocation Loc = D.getBeginLoc();
   assert(
       CapturedStmtInfo &&
       "CapturedStmtInfo should be set when generating the captured function");
@@ -986,14 +944,6 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunction(
   SmallString<256> Buffer;
   llvm::raw_svector_ostream Out(Buffer);
   Out << CapturedStmtInfo->getHelperName();
-
-  bool isKernel = (Out.str().find("__omp_offloading_") != std::string::npos);
-
-  const ForStmt *FStmt = nullptr;
-  const Stmt *OptKernelKey = CGM.getOptKernelKey(D);
-  if (OptKernelKey)
-    FStmt = CGM.getSingleForStmt(OptKernelKey);
-
   OpenMPDirectiveKind EKind = getEffectiveDirectiveKind(D);
   bool IsDeviceKernel = CGM.getOpenMPRuntime().isGPU() &&
                         isOpenMPTargetExecutionDirective(EKind) &&
@@ -1008,16 +958,16 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunction(
                               CapturedStmtInfo->getHelperName(), Loc,
                               IsDeviceKernel);
     WrapperCGF.CapturedStmtInfo = CapturedStmtInfo;
-    WrapperF = emitOutlinedFunctionPrologue(WrapperCGF, Args, LocalAddrs,
-                                            VLASizes, WrapperCGF.CXXThisValue,
-                                            WrapperFO, isKernel);
+    WrapperF =
+        emitOutlinedFunctionPrologue(WrapperCGF, Args, LocalAddrs, VLASizes,
+                                     WrapperCGF.CXXThisValue, WrapperFO);
     Out << "_debug__";
   }
   FunctionOptions FO(&S, !NeedWrapperFunction, /*RegisterCastedArgsOnly=*/false,
                      Out.str(), Loc, !NeedWrapperFunction && IsDeviceKernel);
-  llvm::Function *F =
-      emitOutlinedFunctionPrologue(*this, WrapperArgs, WrapperLocalAddrs,
-                                   WrapperVLASizes, CXXThisValue, FO, isKernel);
+  llvm::Function *F = emitOutlinedFunctionPrologue(
+      *this, WrapperArgs, WrapperLocalAddrs, WrapperVLASizes, CXXThisValue, FO);
+  const CGFunctionInfo &FnInfo = *CurFnInfo;
   CodeGenFunction::OMPPrivateScope LocalScope(*this);
   for (const auto &LocalAddrPair : WrapperLocalAddrs) {
     if (LocalAddrPair.second.first) {
@@ -1029,24 +979,7 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunction(
   for (const auto &VLASizePair : WrapperVLASizes)
     VLASizeMap[VLASizePair.second.first] = VLASizePair.second.second;
   PGO->assignRegionCounters(GlobalDecl(CD), F);
-
-  // Generate specialized kernels for device only
-  if (CGM.getLangOpts().OpenMPIsTargetDevice && D.hasAssociatedStmt() &&
-      ((FStmt && CGM.isNoLoopKernel(FStmt)) ||
-       (FStmt && CGM.isBigJumpLoopKernel(FStmt)))) {
-    if (CGM.isNoLoopKernel(FStmt))
-      EmitOptKernel(
-          D, FStmt,
-          llvm::omp::OMPTgtExecModeFlags::OMP_TGT_EXEC_MODE_SPMD_NO_LOOP, Loc);
-    else
-      EmitOptKernel(
-          D, FStmt,
-          llvm::omp::OMPTgtExecModeFlags::OMP_TGT_EXEC_MODE_SPMD_BIG_JUMP_LOOP,
-          Loc);
-  } else {
-    CapturedStmtInfo->EmitBody(*this, CD->getBody());
-  }
-
+  CapturedStmtInfo->EmitBody(*this, CD->getBody());
   LocalScope.ForceCleanup();
   FinishFunction(CD->getBodyRBrace());
   if (!NeedWrapperFunction)
@@ -1055,34 +988,32 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunction(
   // Reverse the order.
   WrapperF->removeFromParent();
   F->getParent()->getFunctionList().insertAfter(F->getIterator(), WrapperF);
-  llvm::SmallVector<llvm::Value *, 4> CallArgs;
-  auto *PI = F->arg_begin();
-  for (const auto *Arg : Args) {
-    llvm::Value *CallArg;
+
+  // Pass the arguments in their original types through the regular call
+  // lowering: the ABI may coerce, extend, expand or pass them indirectly.
+  CallArgList CallArgs;
+  for (auto [Arg, ArgInfo] : llvm::zip_equal(Args, FnInfo.arguments())) {
+    RValue CallArg;
     auto I = LocalAddrs.find(Arg);
     if (I != LocalAddrs.end()) {
-      LValue LV = WrapperCGF.MakeAddrLValue(
-          I->second.second,
-          I->second.first ? I->second.first->getType() : Arg->getType(),
-          AlignmentSource::Decl);
-      if (LV.getType()->isAnyComplexType())
-        LV.setAddress(LV.getAddress().withElementType(PI->getType()));
-      CallArg = WrapperCGF.EmitLoadOfScalar(LV, S.getBeginLoc());
+      LValue LV = WrapperCGF.MakeAddrLValue(I->second.second, ArgInfo.type,
+                                            AlignmentSource::Decl);
+      assert(!hasAggregateEvaluationKind(LV.getType()) &&
+             "Variables captured by copy have scalar or complex type.");
+      CallArg = WrapperCGF.EmitLoadOfAnyValue(LV, AggValueSlot::ignored(),
+                                              S.getBeginLoc());
+    } else if (auto EI = VLASizes.find(Arg); EI != VLASizes.end()) {
+      CallArg = RValue::get(EI->second.second);
     } else {
-      auto EI = VLASizes.find(Arg);
-      if (EI != VLASizes.end()) {
-        CallArg = EI->second.second;
-      } else {
-        LValue LV =
-            WrapperCGF.MakeAddrLValue(WrapperCGF.GetAddrOfLocalVar(Arg),
-                                      Arg->getType(), AlignmentSource::Decl);
-        CallArg = WrapperCGF.EmitLoadOfScalar(LV, S.getBeginLoc());
-      }
+      LValue LV =
+          WrapperCGF.MakeAddrLValue(WrapperCGF.GetAddrOfLocalVar(Arg),
+                                    Arg->getType(), AlignmentSource::Decl);
+      CallArg = RValue::get(WrapperCGF.EmitLoadOfScalar(LV, S.getBeginLoc()));
     }
-    CallArgs.emplace_back(WrapperCGF.EmitFromMemory(CallArg, Arg->getType()));
-    ++PI;
+    CallArgs.add(CallArg, ArgInfo.type);
   }
-  CGM.getOpenMPRuntime().emitOutlinedFunctionCall(WrapperCGF, Loc, F, CallArgs);
+  CGM.getOpenMPRuntime().emitOutlinedFunctionCall(WrapperCGF, Loc, F, FnInfo,
+                                                  CallArgs);
   WrapperCGF.FinishFunction();
   return WrapperF;
 }
@@ -1094,7 +1025,6 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunctionAggregate(
       CapturedStmtInfo &&
       "CapturedStmtInfo should be set when generating the captured function");
   const CapturedDecl *CD = S.getCapturedDecl();
-  const RecordDecl *RD = S.getCapturedRecordDecl();
   StringRef FunctionName = CapturedStmtInfo->getHelperName();
   bool NeedWrapperFunction =
       getDebugInfo() && CGM.getCodeGenOpts().hasReducedDebugInfo();
@@ -1118,6 +1048,7 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunctionAggregate(
   llvm::MapVector<const Decl *, std::pair<const VarDecl *, Address>> LocalAddrs;
   llvm::DenseMap<const Decl *, std::pair<const Expr *, llvm::Value *>> VLASizes;
   llvm::Function *F;
+  const CGFunctionInfo *FnInfo = nullptr;
 
   if (NeedWrapperFunction) {
     SmallString<256> Buffer;
@@ -1128,14 +1059,15 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunctionAggregate(
                        /*RegisterCastedArgsOnly=*/false, Out.str(), Loc,
                        /*IsDeviceKernel=*/false);
     F = emitOutlinedFunctionPrologue(*this, Args, LocalAddrs, VLASizes,
-                                     CXXThisValue, FO,
-                                     /*argsNeedAddrSpace=*/false);
+                                     CXXThisValue, FO);
+    FnInfo = CurFnInfo;
   } else {
     llvm::Value *ContextV = nullptr;
     F = emitOutlinedFunctionPrologueAggregate(*this, Args, LocalAddrs, VLASizes,
                                               CXXThisValue, ContextV, S, Loc,
                                               FunctionName);
 
+    const RecordDecl *RD = S.getCapturedRecordDecl();
     unsigned FieldIdx = RD->getNumFields();
     for (unsigned I = 0; I < CD->getNumParams(); ++I) {
       const ImplicitParamDecl *Param = CD->getParam(I);
@@ -1178,34 +1110,31 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunctionAggregate(
   WrapperF->removeFromParent();
   F->getParent()->getFunctionList().insertAfter(F->getIterator(), WrapperF);
 
-  llvm::Align PtrAlign = CGM.getDataLayout().getPointerABIAlignment(0);
-  llvm::SmallVector<llvm::Value *, 16> CallArgs;
+  // The runtime passes an array of pointers to the arguments: the captured
+  // fields first, then the implicit parameters (dyn_ptr).
   assert(CD->getContextParamPosition() == 0 &&
          "Expected context param at position 0 for target regions");
-  assert(RD->getNumFields() + 1 == F->arg_size() && "Argument count mismatch");
-
-  for (auto [FD, InnerParam, SlotIdx] : llvm::zip(
-           RD->fields(), F->args(), llvm::seq<unsigned>(RD->getNumFields()))) {
+  llvm::Align PtrAlign = CGM.getDataLayout().getPointerABIAlignment(0);
+  CharUnits SlotAlign = CharUnits::fromQuantity(PtrAlign.value());
+  CallArgList CallArgs;
+  assert(Args.size() == FnInfo->arg_size() && "Argument count mismatch");
+  for (auto [SlotIdx, ArgInfo] : llvm::enumerate(FnInfo->arguments())) {
     llvm::Value *SlotPtr = WrapperCGF.Builder.CreateConstInBoundsGEP1_32(
         WrapperCGF.Builder.getPtrTy(), WrapperContextV, SlotIdx);
     llvm::Value *Slot = WrapperCGF.Builder.CreateAlignedLoad(
         WrapperCGF.Builder.getPtrTy(), SlotPtr, PtrAlign);
-    llvm::Value *Val = WrapperCGF.Builder.CreateAlignedLoad(
-        InnerParam.getType(), Slot, PtrAlign, InnerParam.getName());
-    CallArgs.push_back(Val);
+    QualType ArgTy = ArgInfo.type;
+    assert(!hasAggregateEvaluationKind(ArgTy) &&
+           "Outlined function arguments have scalar or complex type.");
+    LValue LV = WrapperCGF.MakeAddrLValue(
+        Address(Slot, WrapperCGF.ConvertTypeForMem(ArgTy), SlotAlign), ArgTy,
+        AlignmentSource::Decl);
+    CallArgs.add(
+        WrapperCGF.EmitLoadOfAnyValue(LV, AggValueSlot::ignored(), Loc), ArgTy);
   }
 
-  unsigned SlotIdx = RD->getNumFields();
-  auto InnerParam = F->arg_begin() + SlotIdx;
-  llvm::Value *SlotPtr = WrapperCGF.Builder.CreateConstInBoundsGEP1_32(
-      WrapperCGF.Builder.getPtrTy(), WrapperContextV, SlotIdx);
-  llvm::Value *Slot = WrapperCGF.Builder.CreateAlignedLoad(
-      WrapperCGF.Builder.getPtrTy(), SlotPtr, PtrAlign);
-  llvm::Value *Val = WrapperCGF.Builder.CreateAlignedLoad(
-      InnerParam->getType(), Slot, PtrAlign, InnerParam->getName());
-  CallArgs.push_back(Val);
-
-  CGM.getOpenMPRuntime().emitOutlinedFunctionCall(WrapperCGF, Loc, F, CallArgs);
+  CGM.getOpenMPRuntime().emitOutlinedFunctionCall(WrapperCGF, Loc, F, *FnInfo,
+                                                  CallArgs);
   WrapperCGF.FinishFunction();
   return WrapperF;
 }
@@ -2671,16 +2600,6 @@ void CodeGenFunction::EmitOMPLoopBody(const OMPLoopDirective &D,
   BreakContinueStack.pop_back();
 }
 
-void CodeGenFunction::EmitOMPNoLoopBody(const OMPLoopDirective &D) {
-  const Stmt *Body =
-      D.getInnermostCapturedStmt()->getCapturedStmt()->IgnoreContainers();
-  // Emit loop body.
-  emitBody(*this, Body,
-           OMPLoopBasedDirective::tryToFindNextInnerLoop(
-               Body, /*TryImperfectlyNestedLoops=*/true),
-           D.getLoopsNumber());
-}
-
 using EmittedClosureTy = std::pair<llvm::Function *, llvm::Value *>;
 
 /// Emit a captured statement and return the function as well as its captured
@@ -2869,6 +2788,7 @@ void CodeGenFunction::EmitOMPInnerLoop(
     ExitBlock = createBasicBlock("omp.inner.for.cond.cleanup");
 
   llvm::BasicBlock *LoopBody = createBasicBlock("omp.inner.for.body");
+
   // Emit condition.
   EmitBranchOnBoolExpr(LoopCond, LoopBody, ExitBlock, getProfileCount(&S));
   if (ExitBlock != LoopExit.getBlock()) {
@@ -3927,11 +3847,9 @@ void CodeGenFunction::EmitOMPForOuterLoop(
   OuterLoopArgs.DKind = LoopArgs.DKind;
   EmitOMPOuterLoop(DynamicOrOrdered, IsMonotonic, S, LoopScope, OuterLoopArgs,
                    emitOMPLoopBodyWithStopPoint, CodeGenOrdered);
-#ifndef _WIN32
   if (DynamicOrOrdered) {
     RT.emitForDispatchDeinit(*this, S.getBeginLoc());
   }
-#endif
 }
 
 static void emitEmptyOrdered(CodeGenFunction &, SourceLocation Loc,
@@ -6696,7 +6614,6 @@ void CodeGenFunction::EmitOMPScanDirective(const OMPScanDirective &S) {
           cast<OpaqueValueExpr>(
               cast<ArraySubscriptExpr>(CopyArrayElem)->getIdx()),
           RValue::get(IdxVal));
-
       LValue DestLVal = EmitLValue(CopyArrayElem);
       LValue SrcLVal = EmitLValue(OrigExpr);
       EmitOMPCopy(
@@ -6740,7 +6657,6 @@ void CodeGenFunction::EmitOMPScanDirective(const OMPScanDirective &S) {
           RValue::get(IdxVal));
       LValue SrcLVal = EmitLValue(CopyArrayElem);
       LValue DestLVal = EmitLValue(OrigExpr);
-
       EmitOMPCopy(
           PrivateExpr->getType(), DestLVal.getAddress(), SrcLVal.getAddress(),
           cast<VarDecl>(cast<DeclRefExpr>(LHSs[I])->getDecl()),
@@ -6770,7 +6686,6 @@ void CodeGenFunction::EmitOMPDistributeLoop(const OMPLoopDirective &S,
     // Skip the entire loop if we don't meet the precondition.
     // If the condition constant folds and can be elided, avoid emitting the
     // whole loop.
-
     bool CondConstant;
     llvm::BasicBlock *ContBlock = nullptr;
     if (ConstantFoldsToSimpleInteger(S.getPreCond(), CondConstant)) {
@@ -6794,6 +6709,7 @@ void CodeGenFunction::EmitOMPDistributeLoop(const OMPLoopDirective &S,
       const bool UseCombinedBounds =
           isOpenMPLoopBoundSharingDirective(EKind) || NoLoopKernel;
       // Emit helper vars inits.
+
       LValue LB = EmitOMPHelperVar(
           *this, cast<DeclRefExpr>(UseCombinedBounds
                                        ? S.getCombinedLowerBoundVariable()
@@ -6894,55 +6810,55 @@ void CodeGenFunction::EmitOMPDistributeLoop(const OMPLoopDirective &S,
                                  ? S.getCombinedCond()
                                  : S.getCond();
 
-        if (StaticChunked)
-          Cond = S.getCombinedDistCond();
+          if (StaticChunked)
+            Cond = S.getCombinedDistCond();
 
-        // For static unchunked schedules generate:
-        //
-        //  1. For distribute alone, codegen
-        //    while (idx <= UB) {
-        //      BODY;
-        //      ++idx;
-        //    }
-        //
-        //  2. When combined with 'for' (e.g. as in 'distribute parallel for')
-        //    while (idx <= UB) {
-        //      <CodeGen rest of pragma>(LB, UB);
-        //      idx += ST;
-        //    }
-        //
-        // For static chunk one schedule generate:
-        //
-        // while (IV <= GlobalUB) {
-        //   <CodeGen rest of pragma>(LB, UB);
-        //   LB += ST;
-        //   UB += ST;
-        //   UB = min(UB, GlobalUB);
-        //   IV = LB;
-        // }
-        //
-        emitCommonSimdLoop(
-            *this, S,
-            [&S](CodeGenFunction &CGF, PrePostActionTy &) {
-              if (isOpenMPSimdDirective(S.getDirectiveKind()))
-                CGF.EmitOMPSimdInit(S);
-            },
-            [&S, &LoopScope, Cond, IncExpr, LoopExit, &CodeGenLoop,
-             StaticChunked](CodeGenFunction &CGF, PrePostActionTy &) {
-              CGF.EmitOMPInnerLoop(
-                  S, LoopScope.requiresCleanups(), Cond, IncExpr,
-                  [&S, LoopExit, &CodeGenLoop](CodeGenFunction &CGF) {
-                    CodeGenLoop(CGF, S, LoopExit);
-                  },
-                  [&S, StaticChunked](CodeGenFunction &CGF) {
-                    if (StaticChunked) {
-                      CGF.EmitIgnoredExpr(S.getCombinedNextLowerBound());
-                      CGF.EmitIgnoredExpr(S.getCombinedNextUpperBound());
-                      CGF.EmitIgnoredExpr(S.getCombinedEnsureUpperBound());
-                      CGF.EmitIgnoredExpr(S.getCombinedInit());
-                    }
-                  });
-            });
+          // For static unchunked schedules generate:
+          //
+          //  1. For distribute alone, codegen
+          //    while (idx <= UB) {
+          //      BODY;
+          //      ++idx;
+          //    }
+          //
+          //  2. When combined with 'for' (e.g. as in 'distribute parallel for')
+          //    while (idx <= UB) {
+          //      <CodeGen rest of pragma>(LB, UB);
+          //      idx += ST;
+          //    }
+          //
+          // For static chunk one schedule generate:
+          //
+          // while (IV <= GlobalUB) {
+          //   <CodeGen rest of pragma>(LB, UB);
+          //   LB += ST;
+          //   UB += ST;
+          //   UB = min(UB, GlobalUB);
+          //   IV = LB;
+          // }
+          //
+          emitCommonSimdLoop(
+              *this, S,
+              [&S](CodeGenFunction &CGF, PrePostActionTy &) {
+                if (isOpenMPSimdDirective(S.getDirectiveKind()))
+                  CGF.EmitOMPSimdInit(S);
+              },
+              [&S, &LoopScope, Cond, IncExpr, LoopExit, &CodeGenLoop,
+               StaticChunked](CodeGenFunction &CGF, PrePostActionTy &) {
+                CGF.EmitOMPInnerLoop(
+                    S, LoopScope.requiresCleanups(), Cond, IncExpr,
+                    [&S, LoopExit, &CodeGenLoop](CodeGenFunction &CGF) {
+                      CodeGenLoop(CGF, S, LoopExit);
+                    },
+                    [&S, StaticChunked](CodeGenFunction &CGF) {
+                      if (StaticChunked) {
+                        CGF.EmitIgnoredExpr(S.getCombinedNextLowerBound());
+                        CGF.EmitIgnoredExpr(S.getCombinedNextUpperBound());
+                        CGF.EmitIgnoredExpr(S.getCombinedEnsureUpperBound());
+                        CGF.EmitIgnoredExpr(S.getCombinedInit());
+                      }
+                    });
+              });
           EmitBlock(LoopExit.getBlock());
           // Tell the runtime we are done.
           RT.emitForStaticFinish(*this, S.getEndLoc(), OMPD_distribute);
@@ -6950,8 +6866,8 @@ void CodeGenFunction::EmitOMPDistributeLoop(const OMPLoopDirective &S,
           // Emit the outer loop, which requests its work chunk [LB..UB] from
           // runtime and runs the inner loop to process it.
           const OMPLoopArguments LoopArguments = {
-              LB.getAddress(), UB.getAddress(), ST.getAddress(), IL.getAddress(),
-              Chunk};
+              LB.getAddress(), UB.getAddress(), ST.getAddress(),
+              IL.getAddress(), Chunk};
           EmitOMPDistributeOuterLoop(ScheduleKind, S, LoopScope, LoopArguments,
                                      CodeGenLoop);
         }
@@ -7018,8 +6934,7 @@ emitOutlinedOrderedFunction(CodeGenModule &CGM, const CapturedStmt *S,
   CodeGenFunction CGF(CGM, /*suppressNewContext=*/true);
   CodeGenFunction::CGCapturedStmtInfo CapStmtInfo;
   CGF.CapturedStmtInfo = &CapStmtInfo;
-  llvm::Function *Fn = 
-      CGF.GenerateOpenMPCapturedStmtFunction(*S, D, D.getBeginLoc());
+  llvm::Function *Fn = CGF.GenerateOpenMPCapturedStmtFunction(*S, D);
   Fn->setDoesNotRecurse();
   return Fn;
 }
@@ -7133,9 +7048,7 @@ void CodeGenFunction::EmitOMPOrderedBlockAssocDirective(
     if (C) {
       llvm::SmallVector<llvm::Value *, 16> CapturedVars;
       CGF.GenerateOpenMPCapturedVars(*CS, CapturedVars);
-      llvm::Function *OutlinedFn =
-          emitOutlinedOrderedFunction(CGM, CS, S);
-
+      llvm::Function *OutlinedFn = emitOutlinedOrderedFunction(CGM, CS, S);
       CGM.getOpenMPRuntime().emitOutlinedFunctionCall(CGF, S.getBeginLoc(),
                                                       OutlinedFn, CapturedVars);
     } else {
@@ -7583,7 +7496,6 @@ static void emitOMPAtomicCompareExpr(
   };
 
   llvm::Value *EVal = EmitRValueWithCastIfNeeded(X, E);
-
   llvm::Value *DVal = D ? EmitRValueWithCastIfNeeded(X, D) : nullptr;
   if (auto *CI = dyn_cast<llvm::ConstantInt>(EVal))
     EVal = CGF.Builder.CreateIntCast(
@@ -7888,8 +7800,6 @@ static void emitCommonOMPTargetDirective(CodeGenFunction &CGF,
     }
     return nullptr;
   };
-  // Fn passed in here is passed in to emit the case in which the offloading
-  // fails and the execution of the target region occurs on the host.
   CGM.getOpenMPRuntime().emitTargetCall(CGF, S, Fn, FnID, IfCond, Device,
                                         SizeEmitter);
 }
@@ -8327,7 +8237,6 @@ static void emitTargetTeamsDistributeParallelForRegion(
 
   emitCommonOMPTeamsDirective(CGF, S, OMPD_distribute_parallel_for,
                               CodeGenTeams);
-
   emitPostUpdateForReductionClause(CGF, S,
                                    [](CodeGenFunction &) { return nullptr; });
 }
@@ -8340,7 +8249,6 @@ void CodeGenFunction::EmitOMPTargetTeamsDistributeParallelForDeviceFunction(
   auto &&CodeGen = [&S](CodeGenFunction &CGF, PrePostActionTy &Action) {
     emitTargetTeamsDistributeParallelForRegion(CGF, S, Action);
   };
-
   llvm::Function *Fn;
   llvm::Constant *Addr;
   // Emit target region as a standalone region.
@@ -8393,7 +8301,6 @@ void CodeGenFunction::EmitOMPTargetTeamsDistributeParallelForSimdDeviceFunction(
   auto &&CodeGen = [&S](CodeGenFunction &CGF, PrePostActionTy &Action) {
     emitTargetTeamsDistributeParallelForSimdRegion(CGF, S, Action);
   };
-
   llvm::Function *Fn;
   llvm::Constant *Addr;
   // Emit target region as a standalone region.

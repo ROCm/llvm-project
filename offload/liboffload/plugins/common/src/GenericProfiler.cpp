@@ -10,15 +10,9 @@
 
 #include "GenericProfiler.h"
 #include "PluginInterface.h"
-#include "Shared/Debug.h"
 
 #include <cstdint>
 #include <memory>
-
-__attribute__((weak)) std::unique_ptr<llvm::offload::plugin::GenericProfilerTy>
-getProfilerToAttach() {
-  return std::make_unique<llvm::offload::plugin::GenericProfilerTy>();
-}
 
 namespace llvm {
 namespace offload {

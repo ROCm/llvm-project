@@ -561,10 +561,9 @@ struct Allocator {
   // -------------------- Allocation/Deallocation routines ---------------
   // may_return_null tells AllocateImpl() whether OOM should produce a nullptr
   // (true) or a fatal Report*+Die() (false).
-  template <typename BlockAllocFn>
   void* AllocateImpl(uptr size, uptr alignment, BufferedStackTrace* stack,
-                     AllocType alloc_type, bool can_fill, bool may_return_null,
-                     BlockAllocFn block_alloc) {
+                     AllocType alloc_type, bool can_fill,
+                     bool may_return_null) {
     if (UNLIKELY(!AsanInited()))
       AsanInitFromRtl();
     if (UNLIKELY(IsRssLimitExceeded())) {
@@ -619,11 +618,11 @@ struct Allocator {
     void* allocated;
     if (t) {
       AllocatorCache* cache = GetAllocatorCache(&t->malloc_storage());
-      allocated = block_alloc(cache, needed_size);
+      allocated = allocator.Allocate(cache, needed_size, 8);
     } else {
       SpinMutexLock l(&fallback_mutex);
       AllocatorCache* cache = &fallback_allocator_cache;
-      allocated = block_alloc(cache, needed_size);
+      allocated = allocator.Allocate(cache, needed_size, 8);
     }
     if (UNLIKELY(!allocated)) {
       SetAllocatorOutOfMemory();
@@ -706,28 +705,12 @@ struct Allocator {
     return res;
   }
 
-  // Host heap entry point. Defers to the global, flag controlled, OOM policy.
+  // Defer to the global, flag controlled, OOM policy.
   void* Allocate(uptr size, uptr alignment, BufferedStackTrace* stack,
                  AllocType alloc_type, bool can_fill) {
     return AllocateImpl(size, alignment, stack, alloc_type, can_fill,
-                        AllocatorMayReturnNull(),
-                        [this](AllocatorCache* cache, uptr needed_size) {
-                          return allocator.Allocate(cache, needed_size, 8);
-                        });
+                        AllocatorMayReturnNull());
   }
-
-#if SANITIZER_AMDHSA
-  // Device-heap entry point; keeps DeviceAllocationInfo off the host path.
-  void* AllocateDevice(uptr size, uptr alignment, BufferedStackTrace* stack,
-                       AllocType alloc_type, bool can_fill,
-                       DeviceAllocationInfo* da_info) {
-    return AllocateImpl(
-        size, alignment, stack, alloc_type, can_fill, AllocatorMayReturnNull(),
-        [this, da_info](AllocatorCache* cache, uptr needed_size) {
-          return allocator.Allocate(cache, needed_size, 8, da_info);
-        });
-  }
-#endif
 
   // Set quarantine flag if chunk is allocated, issue ASan error report on
   // available and quarantined chunks. Return true on success, false otherwise.
@@ -995,9 +978,6 @@ struct Allocator {
           &fallback_quarantine_cache,
           QuarantineCallback(&fallback_allocator_cache, stack));
     }
-#if SANITIZER_AMDHSA
-    allocator.ReleaseDeferredDeviceFrees();
-#endif
 
     allocator.ForceReleaseToOS();
   }
@@ -1514,85 +1494,3 @@ int __asan_update_allocation_context(void* addr) {
   GET_STACK_TRACE_MALLOC;
   return instance.UpdateAllocationStack((uptr)addr, &stack);
 }
-
-#if SANITIZER_AMDHSA
-
-namespace __asan {
-
-void* AsanHsaAllocate(uptr size, uptr alignment, BufferedStackTrace* stack,
-                      DeviceAllocationInfo* da_info) {
-  return instance.AllocateDevice(size, alignment, stack, FROM_MALLOC,
-                                 /*can_fill=*/false, da_info);
-}
-
-void AsanHsaDeallocate(void* ptr, BufferedStackTrace* stack) {
-  instance.Deallocate(ptr, 0, 0, stack, FROM_MALLOC);
-}
-
-void AsanHsaReleaseDeferredFrees() {
-  get_allocator().ReleaseDeferredDeviceFrees();
-}
-
-void* AsanHsaGetBlockBegin(const void* ptr) {
-  return get_allocator().GetBlockBegin(ptr);
-}
-
-uptr AsanHsaGetActuallyAllocatedSize(void* ptr) {
-  return get_allocator().GetActuallyAllocatedSize(ptr);
-}
-
-bool AsanHsaTranslateIpcCreate(void* ptr, size_t len, void** out_ptr,
-                               size_t* out_len) {
-  static const uptr kHsaPageSize = 4096;
-  void* ptr_ = get_allocator().GetBlockBegin(ptr);
-  AsanChunk* m = ptr_
-                     ? instance.GetAsanChunkByAddr(reinterpret_cast<uptr>(ptr_))
-                     : nullptr;
-  if (!ptr_ || !m)
-    return false;
-  uptr p = reinterpret_cast<uptr>(ptr);
-  uptr p_ = reinterpret_cast<uptr>(ptr_);
-  if (p != p_ + kHsaPageSize || len != m->UsedSize())
-    return false;
-  *out_ptr = ptr_;
-  *out_len = get_allocator().GetActuallyAllocatedSize(ptr_);
-  return true;
-}
-
-bool AsanHsaIsVmemFreeValid(void* ptr, uptr size) {
-  void* p = get_allocator().GetBlockBegin(ptr);
-  if (!p)
-    return false;
-  uptr ptr_ = reinterpret_cast<uptr>(ptr);
-  AsanChunk* m = reinterpret_cast<AsanChunk*>(ptr_ - kChunkHeaderSize);
-  return m->Beg() == ptr_ && size == m->UsedSize();
-}
-
-bool AsanHsaGetLiveMappingInfo(const void* ptr, void** map_base,
-                               uptr* used_size, uptr* offset) {
-  void* hsa_map_base = get_allocator().GetBlockBegin(ptr);
-  if (!hsa_map_base)
-    return false;
-  uptr user = reinterpret_cast<uptr>(ptr);
-  AsanChunk* m = reinterpret_cast<AsanChunk*>(user - kChunkHeaderSize);
-  if (atomic_load(&m->chunk_state, memory_order_acquire) != CHUNK_ALLOCATED ||
-      m->Beg() != user)
-    return false;
-  *map_base = hsa_map_base;
-  *used_size = m->UsedSize();
-  *offset = user - reinterpret_cast<uptr>(hsa_map_base);
-  return true;
-}
-
-// Quarantine deliberately keeps the ROCr block mapped so that use-after-free
-// stays detectable, so a freed device allocation is still live memory as far
-// as ROCr is concerned.
-bool AsanHsaIsFreedChunk(const void* ptr) {
-  AsanChunk* m = instance.GetAsanChunkByAddr(reinterpret_cast<uptr>(ptr));
-  return m &&
-         atomic_load(&m->chunk_state, memory_order_acquire) != CHUNK_ALLOCATED;
-}
-
-}  // namespace __asan
-
-#endif  // SANITIZER_AMDHSA

@@ -1939,8 +1939,6 @@ void *__kmp_alloc(int gtid, size_t algn, size_t size,
   bool is_pinned = false;
   if (allocator > kmp_max_mem_alloc)
     is_pinned = al->pinned;
-  else if (allocator == ompx_pinned_mem_alloc)
-    is_pinned = true;
 
   // Use default allocator if hwloc and libmemkind are not available
   int use_default_allocator =

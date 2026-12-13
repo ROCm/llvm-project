@@ -1,8 +1,12 @@
-! Test lowering of OpenMP metadirective with constant-folded user selectors.
+! Test lowering of OpenMP metadirective with user={condition()} selectors.
 
 ! RUN: %flang_fc1 -fopenmp -emit-hlfir -fopenmp-version=50 %s -o - | FileCheck %s
 ! RUN: %flang_fc1 -fopenmp -emit-hlfir -fopenmp-version=51 %s -o - | FileCheck %s
 ! RUN: %flang_fc1 -fopenmp -emit-hlfir -fopenmp-version=52 -cpp -DOMP_52 %s -o - | FileCheck %s
+
+!===----------------------------------------------------------------------===!
+! Static (constant-folded) user conditions
+!===----------------------------------------------------------------------===!
 
 ! CHECK-LABEL: func.func @_QPtest_condition_true()
 ! CHECK:         omp.taskyield
@@ -58,7 +62,7 @@ end subroutine
 subroutine test_condition_strict_subset_tie()
   !$omp metadirective &
   !$omp & when(user={condition(score(4): .true.)}: taskyield) &
-  !$omp & when(device={kind(host)}, implementation={vendor(score(3): amd)}: taskwait) &
+  !$omp & when(device={kind(host)}, implementation={vendor(score(3): llvm)}: taskwait) &
   !$omp & when(user={condition(score(3): .true.)}, device={kind(host)}: barrier)
 end subroutine
 
@@ -292,7 +296,7 @@ subroutine test_dynamic_condition_cleanup_before_branch()
 #endif
 end subroutine
 
-! Both when clauses pass vendor(amd) statically. The first has a dynamic
+! Both when clauses pass vendor(llvm) statically. The first has a dynamic
 ! condition so becomes a runtime branch; the second is fully static and
 ! becomes the fallback.
 ! CHECK-LABEL: func.func @_QPtest_mixed_static_dynamic(
@@ -310,8 +314,8 @@ end subroutine
 subroutine test_mixed_static_dynamic(n)
   integer, intent(in) :: n
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}, user={condition(n > 100)}: barrier) &
-  !$omp & when(implementation={vendor(amd)}: taskwait) &
+  !$omp & when(implementation={vendor(llvm)}, user={condition(n > 100)}: barrier) &
+  !$omp & when(implementation={vendor(llvm)}: taskwait) &
 #ifdef OMP_52
   !$omp & otherwise(nothing)
 #else
@@ -335,8 +339,8 @@ end subroutine
 subroutine test_mixed_static_dynamic_reordered(flag)
   logical, intent(in) :: flag
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}: taskwait) &
-  !$omp & when(implementation={vendor(amd)}, user={condition(flag)}: barrier) &
+  !$omp & when(implementation={vendor(llvm)}: taskwait) &
+  !$omp & when(implementation={vendor(llvm)}, user={condition(flag)}: barrier) &
 #ifdef OMP_52
   !$omp & otherwise(taskyield)
 #else
@@ -492,7 +496,7 @@ end subroutine
 subroutine test_dynamic_user_match_any_static(flag)
   logical, intent(in) :: flag
   !$omp metadirective &
-  !$omp & when(implementation={extension(match_any), vendor(amd)}, user={condition(flag)}: barrier) &
+  !$omp & when(implementation={extension(match_any), vendor(llvm)}, user={condition(flag)}: barrier) &
 #ifdef OMP_52
   !$omp & otherwise(taskwait)
 #else
@@ -516,7 +520,7 @@ end subroutine
 subroutine test_dynamic_user_match_any_static_score(flag)
   logical, intent(in) :: flag
   !$omp metadirective &
-  !$omp & when(implementation={extension(match_any), vendor(amd)}, user={condition(score(100): flag)}: barrier) &
+  !$omp & when(implementation={extension(match_any), vendor(llvm)}, user={condition(score(100): flag)}: barrier) &
   !$omp & when(user={condition(score(10): .true.)}: taskwait) &
 #ifdef OMP_52
   !$omp & otherwise(nothing)
@@ -534,8 +538,8 @@ end subroutine
 subroutine test_dynamic_implicit_nothing_tie_break(flag)
   logical, intent(in) :: flag
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}, user={condition(flag)}:) &
-  !$omp & when(implementation={vendor(amd)}: barrier)
+  !$omp & when(implementation={vendor(llvm)}, user={condition(flag)}:) &
+  !$omp & when(implementation={vendor(llvm)}: barrier)
 end subroutine
 
 ! CHECK-LABEL: func.func @_QPtest_two_dynamic(
@@ -649,15 +653,15 @@ end subroutine
 ! CHECK:         return
 subroutine test_multi_dynamic_multi_static(a, b)
   logical, intent(in) :: a, b
-  ! dynamic + vendor(amd) -> kept
+  ! dynamic + vendor(llvm) -> kept
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}, user={condition(a)}: barrier) &
+  !$omp & when(implementation={vendor(llvm)}, user={condition(a)}: barrier) &
   ! dynamic + vendor("unknown") -> skipped (static mismatch)
   !$omp & when(implementation={vendor("unknown")}, user={condition(.true.)}: taskwait) &
-  ! dynamic + vendor(amd) -> kept
-  !$omp & when(implementation={vendor(amd)}, user={condition(b)}: taskyield) &
-  ! static + vendor(amd) -> best static fallback
-  !$omp & when(implementation={vendor(amd)}: taskwait) &
+  ! dynamic + vendor(llvm) -> kept
+  !$omp & when(implementation={vendor(llvm)}, user={condition(b)}: taskyield) &
+  ! static + vendor(llvm) -> best static fallback
+  !$omp & when(implementation={vendor(llvm)}: taskwait) &
 #ifdef OMP_52
   !$omp & otherwise(nothing)
 #else

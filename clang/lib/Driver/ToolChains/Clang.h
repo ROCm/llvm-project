@@ -22,12 +22,6 @@ namespace clang {
 class ObjCRuntime;
 namespace driver {
 
-/// Is -Ofast used?
-bool isOFastUsed(const llvm::opt::ArgList &Args);
-
-/// Is -fopenmp-target-fast or -Ofast used
-bool isTargetFastUsed(const llvm::opt::ArgList &Args);
-
 namespace tools {
 
 /// Clang compiler tool.

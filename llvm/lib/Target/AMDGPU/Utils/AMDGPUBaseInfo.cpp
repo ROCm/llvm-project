@@ -226,45 +226,6 @@ unsigned getAMDHSACodeObjectVersion(const Module &M) {
   return getDefaultAMDHSACodeObjectVersion();
 }
 
-unsigned getAMDGPUABIWavesPerEU(const Module &M) {
-  if (auto *Val = mdconst::extract_or_null<ConstantInt>(
-          M.getModuleFlag("amdgpu_abi_waves_per_eu")))
-    return Val->getZExtValue();
-
-  return 0;
-}
-
-static void appendTypeEncoding(std::string &Enc, Type *Ty, const DataLayout &DL,
-                               bool IsReturnType) {
-  if (Ty->isVoidTy()) {
-    Enc += 'v';
-    return;
-  }
-  uint64_t Bits = DL.getTypeSizeInBits(Ty);
-  // Zero-sized non-void types (e.g. `{}` or `[0 x i8]`) consume no ABI
-  // registers. For returns, emit the same no-result marker as void so the
-  // parameter encoding still has an explicit return-type prefix.
-  if (Bits == 0) {
-    if (IsReturnType)
-      Enc += 'v';
-    return;
-  }
-  if (Bits <= 32)
-    Enc += 'i';
-  else if (Bits <= 64)
-    Enc += 'l';
-  else
-    Enc.append(divideCeil(Bits, 32), 'i');
-}
-
-std::string getFunctionTypeId(const FunctionType *FTy, const DataLayout &DL) {
-  std::string Enc;
-  appendTypeEncoding(Enc, FTy->getReturnType(), DL, /*IsReturnType=*/true);
-  for (Type *ParamTy : FTy->params())
-    appendTypeEncoding(Enc, ParamTy, DL, /*IsReturnType=*/false);
-  return Enc;
-}
-
 unsigned getDefaultAMDHSACodeObjectVersion() {
   return DefaultAMDHSACodeObjectVersion;
 }
@@ -2622,9 +2583,7 @@ bool isGFX1250(const MCSubtargetInfo &STI) {
 }
 
 bool isFullSIMDMode(const MCSubtargetInfo &STI) {
-  // CU mode is only meaningful on targets that have WGP mode. Elsewhere the
-  // feature may still be requested, but it has no effect.
-  return !supportsWGP(STI) || !STI.getFeatureBits().test(FeatureCuMode);
+  return isGFX1250(STI) || !STI.getFeatureBits().test(FeatureCuMode);
 }
 
 bool isGFX1250Plus(const MCSubtargetInfo &STI) {
@@ -2871,15 +2830,6 @@ bool isSISrcFPOperand(const MCInstrDesc &Desc, unsigned OpNo) {
   default:
     return false;
   }
-}
-
-bool isSISrcInlinableOperand(const MCInstrDesc &Desc, unsigned OpNo) {
-  assert(OpNo < Desc.NumOperands);
-  unsigned OpType = Desc.operands()[OpNo].OperandType;
-  return (OpType >= AMDGPU::OPERAND_REG_INLINE_C_FIRST &&
-          OpType <= AMDGPU::OPERAND_REG_INLINE_C_LAST) ||
-         (OpType >= AMDGPU::OPERAND_REG_INLINE_AC_FIRST &&
-          OpType <= AMDGPU::OPERAND_REG_INLINE_AC_LAST);
 }
 
 // Avoid using MCRegisterClass::getSize, since that function will go away

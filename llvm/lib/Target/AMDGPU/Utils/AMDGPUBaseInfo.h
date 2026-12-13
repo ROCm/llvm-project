@@ -74,16 +74,6 @@ bool isHsaAbi(const MCSubtargetInfo &STI);
 /// \returns Code object version from the IR module flag.
 unsigned getAMDHSACodeObjectVersion(const Module &M);
 
-/// \returns ABI occupancy override in waves per EU from the IR module flag.
-unsigned getAMDGPUABIWavesPerEU(const Module &M);
-
-/// \returns The type ID of the function type \p FTy for the .amdgpu.info
-/// section and for the call type identifier. It encodes the return type, then
-/// each parameter type, by size: 'v' for a void or zero-size return type, 'i'
-/// for at most 32 bits, 'l' for at most 64 bits, and one 'i' for each 32 bits
-/// of a larger type. Zero-size parameter types are not encoded.
-std::string getFunctionTypeId(const FunctionType *FTy, const DataLayout &DL);
-
 /// \returns Code object version from ELF's e_ident[EI_ABIVERSION].
 unsigned getAMDHSACodeObjectVersion(unsigned ABIVersion);
 
@@ -1662,9 +1652,6 @@ bool isKImmOperand(const MCInstrDesc &Desc, unsigned OpNo);
 
 /// Is this floating-point operand?
 bool isSISrcFPOperand(const MCInstrDesc &Desc, unsigned OpNo);
-
-/// Does this operand support only inlinable literals?
-bool isSISrcInlinableOperand(const MCInstrDesc &Desc, unsigned OpNo);
 
 /// Get the size in bits of a register from the register class \p RC.
 unsigned getRegBitWidth(unsigned RCID);

@@ -327,9 +327,6 @@ BasicBlock::const_iterator BasicBlock::getFirstNonPHIIt() const {
 
 BasicBlock::const_iterator BasicBlock::getFirstNonPHIOrPseudoProbe() const {
   for (const Instruction &I : *this) {
-    if (isa<PHINode>(I))
-      continue;
-
     if (isa<PHINode, PseudoProbeInst>(I))
       continue;
 
@@ -344,12 +341,6 @@ BasicBlock::const_iterator BasicBlock::getFirstNonPHIOrPseudoProbe() const {
 
 BasicBlock::const_iterator BasicBlock::getFirstNonPHIOrLifetime() const {
   for (const Instruction &I : *this) {
-    if (isa<PHINode>(I))
-      continue;
-
-    if (I.isLifetimeStartOrEnd())
-      continue;
-
     if (isa<PHINode, PseudoProbeInst>(I) || I.isLifetimeStartOrEnd())
       continue;
 

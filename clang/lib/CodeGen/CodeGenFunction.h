@@ -49,8 +49,6 @@
 #include <array>
 #include <optional>
 
-#define NO_LOOP_XTEAM_RED "no-loop-xteam-red"
-
 namespace llvm {
 class BasicBlock;
 class ConvergenceControlInst;
@@ -3196,10 +3194,6 @@ public:
                          AggValueSlot::Overlap_t MayOverlap,
                          bool isVolatile = false);
 
-  bool hasAddrOfLocalVar(const VarDecl *VD) {
-    return LocalDeclMap.find(VD) != LocalDeclMap.end();
-  }
-
   /// GetAddrOfLocalVar - Return the address of a local variable.
   Address GetAddrOfLocalVar(const VarDecl *VD) {
     auto it = LocalDeclMap.find(VD);
@@ -3688,13 +3682,11 @@ public:
     static ParamValue forDirect(llvm::Value *value) {
       return ParamValue(value);
     }
-    static ParamValue forIndirect(Address addr,
-                                  std::optional<Address> DebugAddr = std::nullopt) {
+    static ParamValue forIndirect(Address addr) {
       assert(!addr.getAlignment().isZero());
       return ParamValue(addr);
     }
 
-    std::optional<Address> DebugAddr;
     bool isIndirect() const { return IsIndirect; }
     llvm::Value *getAnyValue() const {
       if (!isIndirect())
@@ -3712,8 +3704,6 @@ public:
       assert(isIndirect());
       return Addr;
     }
-
-    std::optional<Address> getDebugAddr() const { return DebugAddr; }
   };
 
   /// EmitParmDecl - Emit a ParmVarDecl or an ImplicitParamDecl.
@@ -3766,36 +3756,6 @@ public:
   /// EnsureInsertPoint if they wish to subsequently generate code without first
   /// calling EmitBlock, EmitBranch, or EmitStmt.
   void EmitStmt(const Stmt *S, ArrayRef<const Attr *> Attrs = {});
-
-  /// EmitOptKernel - For an OpenMP target directive, emit the optimized
-  /// kernel code assuming that related runtime environment variables
-  /// can be ignored. This function should be called after ensuring that
-  /// legality conditions for a no-loop kernel are met. There are 2 kinds of
-  /// optimized kernels that may be generated: No-Loop and Big-Jump-Loop.
-  void EmitOptKernel(const OMPExecutableDirective &D,
-                     const ForStmt *CapturedForStmt,
-                     llvm::omp::OMPTgtExecModeFlags OptKernelMode,
-                     SourceLocation Loc);
-
-  void EmitOptKernelCode(const OMPExecutableDirective &D,
-                         const ForStmt *CapturedForStmt,
-                         llvm::omp::OMPTgtExecModeFlags OptKernelMode,
-                         SourceLocation Loc);
-
-  void EmitNoLoopCode(const OMPExecutableDirective &D,
-                      const ForStmt *CapturedForStmt, SourceLocation Loc);
-
-  void EmitBigJumpLoopCode(const OMPExecutableDirective &D,
-                           const ForStmt *CapturedForStmt, SourceLocation Loc);
-
-  /// Used in No-Loop and Big-Jump-Loop codegen to emit the loop iteration and
-  /// the associated variables. Returns the loop iteration variable and its
-  /// address.
-  std::pair<const VarDecl *, Address> EmitNoLoopIV(const OMPLoopDirective &LD);
-
-  /// Emit updates of the original loop indices. Used by BigJumpLoop kernel
-  /// codegen.
-  void EmitBigJumpLoopUpdates(const ForStmt &FStmt);
 
   /// EmitSimpleStmt - Try to emit a "simple" statement which does not
   /// necessarily require an insertion point or debug information; typically
@@ -3928,8 +3888,9 @@ public:
   llvm::Function *EmitCapturedStmt(const CapturedStmt &S, CapturedRegionKind K);
   llvm::Function *GenerateCapturedStmtFunction(const CapturedStmt &S);
   Address GenerateCapturedStmtArgument(const CapturedStmt &S);
-  llvm::Function *GenerateOpenMPCapturedStmtFunction(
-      const CapturedStmt &S, const OMPExecutableDirective &D, SourceLocation Loc);
+  llvm::Function *
+  GenerateOpenMPCapturedStmtFunction(const CapturedStmt &S,
+                                     const OMPExecutableDirective &D);
   llvm::Function *
   GenerateOpenMPCapturedStmtFunctionAggregate(const CapturedStmt &S,
                                               const OMPExecutableDirective &D);
@@ -4184,8 +4145,7 @@ public:
   void EmitOMPTargetTeamsDistributeSimdDirective(
       const OMPTargetTeamsDistributeSimdDirective &S);
   void EmitOMPGenericLoopDirective(const OMPGenericLoopDirective &S);
-  void EmitOMPParallelGenericLoopDirective(
-      const OMPLoopDirective &S);
+  void EmitOMPParallelGenericLoopDirective(const OMPLoopDirective &S);
   void EmitOMPTargetParallelGenericLoopDirective(
       const OMPTargetParallelGenericLoopDirective &S);
   void EmitOMPTargetTeamsGenericLoopDirective(
@@ -4280,9 +4240,6 @@ public:
 
   /// Helper for the OpenMP loop directives.
   void EmitOMPLoopBody(const OMPLoopDirective &D, JumpDest LoopExit);
-
-  /// Helper for OpenMP NoLoop kernel CodeGen
-  void EmitOMPNoLoopBody(const OMPLoopDirective &D);
 
   /// Emit code for the worksharing loop-based directive.
   /// \return true, if this construct has any lastprivate clause, false -
@@ -4970,10 +4927,8 @@ public:
                                 ReturnValueSlot ReturnValue,
                                 llvm::CallBase **CallOrInvoke);
 
-  RValue EmitNVPTXDevicePrintfCallExpr(const CallExpr *E,
-                                       ReturnValueSlot ReturnValue);
-  RValue EmitAMDGPUDevicePrintfCallExpr(const CallExpr *E,
-                                        ReturnValueSlot ReturnValue);
+  RValue EmitNVPTXDevicePrintfCallExpr(const CallExpr *E);
+  RValue EmitAMDGPUDevicePrintfCallExpr(const CallExpr *E);
 
   RValue EmitBuiltinExpr(const GlobalDecl GD, unsigned BuiltinID,
                          const CallExpr *E, ReturnValueSlot ReturnValue);
@@ -5854,15 +5809,6 @@ private:
   llvm::Value *EmitX86CpuSupports(ArrayRef<StringRef> FeatureStrs);
   llvm::Value *EmitX86CpuSupports(std::array<uint32_t, 4> FeatureMask);
   llvm::Value *EmitX86CpuInit();
-
-  llvm::Value *applyNoLoopInc(const Expr *Inc, const VarDecl *IVDecl,
-                              llvm::Value *CurrVal);
-  /// Emit the starting index of a BigJumpLoop.
-  std::pair<const VarDecl *, Address>
-  EmitBigJumpLoopStartingIndex(const ForStmt &FStmt);
-  /// Emit the increment of a BigJumpLoop.
-  void EmitBigJumpLoopInc(const ForStmt &FStmt, const VarDecl *LoopVar,
-                          const Address &NoLoopIvAddr);
   llvm::Value *FormX86ResolverCondition(const FMVResolverOption &RO);
   llvm::Value *EmitAArch64CpuInit();
   llvm::Value *FormAArch64ResolverCondition(const FMVResolverOption &RO);

@@ -3875,7 +3875,7 @@ llvm::GlobalVariable *MSRTTIBuilder::getClassHierarchyDescriptor() {
       llvm::ConstantInt::get(CGM.IntTy, 0), // reserved by the runtime
       llvm::ConstantInt::get(CGM.IntTy, Flags),
       llvm::ConstantInt::get(CGM.IntTy, Classes.size()),
-      ABI.getImageRelativeConstant(Bases),
+      ABI.getImageRelativeConstant(Bases)
   };
   CHD->setInitializer(llvm::ConstantStruct::get(Type, Fields));
   return CHD;

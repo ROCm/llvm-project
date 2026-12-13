@@ -10,7 +10,6 @@
 #define FORTRAN_OPTIMIZER_OPENMP_PASSES
 
 include "mlir/Pass/PassBase.td"
-include "mlir/IR/EnumAttr.td"
 
 class FlangOpenMPPass<string passArg, string operation = "">
     : Pass<passArg, operation> {
@@ -26,12 +25,6 @@ def MapInfoFinalizationPass
     explicit individual mapping by the OpenMP runtime.
   }];
   let dependentDialects = ["mlir::omp::OpenMPDialect"];
-
-  let options = [Option<"deferDescMapping", "opt-defer-desc-mapping",
-                      "bool", /*default=*/"true",
-                      "Activates or deactivates deferred descriptor mapping, "
-                      "which delays mapping of top-level descriptors to target "
-                      "regions and target data regions">];
 }
 
 def MapsForPrivatizedSymbolsPass
@@ -45,15 +38,6 @@ def MapsForPrivatizedSymbolsPass
     descriptor then needs to be mapped. This pass adds such MapInfoOp operations.
   }];
   let dependentDialects = ["mlir::omp::OpenMPDialect"];
-}
-
-def GlobalFilteringPass : FlangOpenMPPass<"omp-global-filtering"> {
-  let summary = "Filters out globals intended for the host when compiling "
-                "for the target device.";
-  let dependentDialects = [
-    "mlir::func::FuncDialect",
-    "fir::FIROpsDialect"
-  ];
 }
 
 def DoConcurrentConversionPass : FlangOpenMPPass<"omp-do-concurrent-conversion", "mlir::ModuleOp"> {

@@ -977,29 +977,6 @@ def int_amdgcn_av_store_b128 : AMDGPUAVStore<llvm_v4i32_ty>;
 def int_amdgcn_av_load_b128  : AMDGPUAVLoad<llvm_v4i32_ty>;
 } // End TargetFeatures = "flat-global-insts"
 
-class AMDGPUGlobalStore : Intrinsic <
-  [],
-  [global_ptr_ty,          // Base global pointer to store to
-   llvm_v4i32_ty,          // Data to store
-   llvm_metadata_ty],      // Scope
-  [ IntrWriteMem, WriteOnly<ArgIndex<0>>, NoCapture<ArgIndex<0>>,
-    IntrWillReturn, IntrNoCallback, IntrNoFree ],
-  "",
-  [SDNPMemOperand, SDNPMayStore]
->;
-
-class AMDGPUGlobalLoad : Intrinsic <
-  [llvm_v4i32_ty],
-  [global_ptr_ty,          // Base global pointer to load from
-   llvm_metadata_ty],      // Scope
-  [ IntrReadMem, ReadOnly<ArgIndex<0>>, NoCapture<ArgIndex<0>>, IntrWillReturn,
-    IntrNoCallback, IntrNoFree ],
-  "",
-  [SDNPMemOperand, SDNPMayLoad]
->;
-
-def int_amdgcn_global_store_b128 : AMDGPUGlobalStore;
-def int_amdgcn_global_load_b128 : AMDGPUGlobalLoad;
 } // TargetPrefix = "amdgcn"
 
 // New-style image intrinsics

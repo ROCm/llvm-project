@@ -1,4 +1,3 @@
-
 //===----- CGOpenMPRuntime.h - Interface to OpenMP Runtimes -----*- C++ -*-===//
 //
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -52,6 +51,8 @@ class OMPDeclareReductionDecl;
 
 namespace CodeGen {
 class Address;
+class CallArgList;
+class CGFunctionInfo;
 class CodeGenFunction;
 class CodeGenModule;
 
@@ -974,6 +975,8 @@ public:
     bool IVSigned = false;
     /// true if loop is ordered, false otherwise.
     bool Ordered = false;
+    /// Address of the output variable in which the flag of the last iteration
+    /// is returned.
     Address IL = Address::invalid();
     /// Address of the output variable in which the lower iteration number is
     /// returned.
@@ -1615,6 +1618,14 @@ public:
                            llvm::FunctionCallee OutlinedFn,
                            ArrayRef<llvm::Value *> Args = {}) const;
 
+  /// Emits call of the outlined function \p OutlinedFn, defined with \p FnInfo,
+  /// passing \p Args in their original types through the regular call lowering
+  /// so that the target ABI (coercion, expansion, indirection) is applied.
+  void emitOutlinedFunctionCall(CodeGenFunction &CGF, SourceLocation Loc,
+                                llvm::Function *OutlinedFn,
+                                const CGFunctionInfo &FnInfo,
+                                const CallArgList &Args) const;
+
   /// Emits OpenMP-specific function prolog.
   /// Required for device constructs.
   virtual void emitFunctionProlog(CodeGenFunction &CGF, const Decl *D);
@@ -1746,14 +1757,6 @@ public:
 
   /// Returns true if the variable is a local variable in untied task.
   bool isLocalVarInUntiedTask(CodeGenFunction &CGF, const VarDecl *VD) const;
-
-  /// Used for AMDGPU architectures where certain atomics must be lowered
-  /// to a CAS loop.
-  virtual std::pair<bool, RValue> emitAtomicCASLoop(CodeGenFunction &CGF,
-                                                    LValue X, RValue Update,
-                                                    BinaryOperatorKind BO) {
-    return std::make_pair(false, RValue::get(nullptr));
-  }
 };
 
 /// Class supports emissionof SIMD-only code.

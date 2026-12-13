@@ -1,6 +1,6 @@
-name: LLVM toolchain Lit
+name: LLVM toolchain Lit and COMGR tests
 description: >
-  Runs check-llvm/clang/flang/mlir/lld
+  Runs check-llvm/clang/flang/mlir/lld, COMGR llvm-lit suite, and COMGR ctest
   when stage is compiler-runtime.
 
 inputs:
@@ -18,48 +18,42 @@ runs:
     - name: LLVM Lit Tests
       shell: bash
       if: ${{ inputs.stage_name == 'compiler-runtime' }}
-      env:
-        BUILD_DIR: ${{ inputs.build_dir }}
       run: |
-        ninja -C "${BUILD_DIR}/compiler/amd-llvm/build" check-llvm
+        ninja -C "${{ inputs.build_dir }}/compiler/amd-llvm/build" check-llvm
 
     - name: Clang Lit Tests
       shell: bash
       if: ${{ inputs.stage_name == 'compiler-runtime' }}
-      env:
-        BUILD_DIR: ${{ inputs.build_dir }}
       run: |
-        ninja -C "${BUILD_DIR}/compiler/amd-llvm/build" check-clang
+        ninja -C "${{ inputs.build_dir }}/compiler/amd-llvm/build" check-clang
 
     - name: Flang Lit Tests
       shell: bash
       if: ${{ inputs.stage_name == 'compiler-runtime' }}
-      env:
-        BUILD_DIR: ${{ inputs.build_dir }}
       run: |
-        ninja -C "${BUILD_DIR}/compiler/amd-llvm/build" check-flang
+        ninja -C "${{ inputs.build_dir }}/compiler/amd-llvm/build" check-flang
 
     - name: MLIR Lit Tests
       shell: bash
       if: ${{ inputs.stage_name == 'compiler-runtime' }}
-      env:
-        BUILD_DIR: ${{ inputs.build_dir }}
       run: |
-        ninja -C "${BUILD_DIR}/compiler/amd-llvm/build" check-mlir
+        ninja -C "${{ inputs.build_dir }}/compiler/amd-llvm/build" check-mlir
 
     - name: LLD Lit Tests
       shell: bash
       if: ${{ inputs.stage_name == 'compiler-runtime' }}
-      env:
-        BUILD_DIR: ${{ inputs.build_dir }}
       run: |
-        ninja -C "${BUILD_DIR}/compiler/amd-llvm/build" check-lld
+        ninja -C "${{ inputs.build_dir }}/compiler/amd-llvm/build" check-lld
 
-    - name: SQTT-Marker Lit Tests
-      continue-on-error: true 
+    - name: COMGR Lit Tests
       shell: bash
       if: ${{ inputs.stage_name == 'compiler-runtime' }}
-      env:
-        BUILD_DIR: ${{ inputs.build_dir }}
       run: |
-        ninja -C "${BUILD_DIR}/compiler/amd-llvm/build" check-sqtt-marker
+        "${{ inputs.build_dir }}/compiler/amd-llvm/build/bin/llvm-lit" \
+          "${{ inputs.build_dir }}/compiler/amd-comgr/build/test-lit" -v
+
+    - name: COMGR CTest
+      shell: bash
+      if: ${{ inputs.stage_name == 'compiler-runtime' }}
+      run: |
+        ctest --test-dir "${{ inputs.build_dir }}/compiler/amd-comgr/build" --output-on-failure

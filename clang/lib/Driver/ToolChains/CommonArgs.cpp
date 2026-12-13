@@ -43,14 +43,12 @@
 #include "llvm/ADT/StringSwitch.h"
 #include "llvm/ADT/Twine.h"
 #include "llvm/Config/llvm-config.h"
-#include "llvm/Object/Archive.h"
 #include "llvm/Option/Arg.h"
 #include "llvm/Option/ArgList.h"
 #include "llvm/Option/Option.h"
 #include "llvm/Support/CodeGen.h"
 #include "llvm/Support/Compression.h"
 #include "llvm/Support/ErrorHandling.h"
-#include "llvm/Support/ErrorOr.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/Path.h"
 #include "llvm/Support/Process.h"
@@ -67,23 +65,6 @@ using namespace clang::driver;
 using namespace clang::driver::tools;
 using namespace clang;
 using namespace llvm::opt;
-
-static bool addRPathCmdArg(const llvm::opt::ArgList &Args,
-                           ArgStringList &CmdArgs,
-                           const std::string pathCandidate,
-                           bool onlyIfPathExists = true) {
-  SmallString<0> simplifiedPathCandidate(pathCandidate);
-  llvm::sys::path::remove_dots(simplifiedPathCandidate, true);
-
-  bool pathExists = llvm::sys::fs::exists(simplifiedPathCandidate);
-
-  if (onlyIfPathExists && !pathExists)
-    return false;
-
-  CmdArgs.push_back("-rpath");
-  CmdArgs.push_back(Args.MakeArgString(simplifiedPathCandidate));
-  return pathExists;
-}
 
 OffloadJobsOpt tools::parseOffloadJobs(const ArgList &Args) {
   Arg *A = Args.getLastArg(options::OPT_offload_jobs_EQ);
@@ -392,14 +373,14 @@ static void renderRemarksHotnessOptions(const ArgList &Args,
 }
 
 static bool shouldIgnoreUnsupportedTargetFeature(const Arg &TargetFeatureArg,
-                                                 llvm::Triple T,
-                                                 StringRef Processor) {
+                                                 const llvm::Triple &T) {
   // Warn no-cumode for AMDGCN processors not supporing WGP mode.
   if (!T.isAMDGCN())
     return false;
-  llvm::AMDGPU::GPUKind GPUKind = llvm::AMDGPU::parseArchAMDGCN(Processor);
-  if (llvm::AMDGPU::getFeatureBitset(GPUKind).test(
-          llvm::AMDGPU::FEAT_SUPPORTS_WGP))
+
+  llvm::AMDGPU::GPUKind GK =
+      llvm::AMDGPU::getGPUKindFromSubArch(T.getSubArch());
+  if (llvm::AMDGPU::getFeatureBitset(GK).test(llvm::AMDGPU::FEAT_SUPPORTS_WGP))
     return false;
   return TargetFeatureArg.getOption().matches(options::OPT_mno_cumode);
 }
@@ -424,12 +405,11 @@ void tools::handleTargetFeaturesGroup(const Driver &D,
     assert(Name.starts_with("m") && "Invalid feature name.");
     Name = Name.substr(1);
 
-    auto Proc = getCPUName(D, Args, Triple);
-    if (shouldIgnoreUnsupportedTargetFeature(*A, Triple, Proc)) {
+    if (shouldIgnoreUnsupportedTargetFeature(*A, Triple)) {
       if (Warned.count(Name) == 0) {
         D.getDiags().Report(
             clang::diag::warn_drv_unsupported_option_for_processor)
-            << A->getAsString(Args) << Proc;
+            << A->getAsString(Args) << Triple.getArchName();
         Warned.insert(Name);
       }
       continue;
@@ -756,14 +736,21 @@ void tools::AddTargetFeature(const ArgList &Args,
 }
 
 /// Get the (LLVM) name of the AMDGPU gpu we are targeting.
-static std::string getAMDGPUTargetGPU(const llvm::Triple &T,
-                                      const ArgList &Args) {
-  Arg *A = Args.getLastArg(options::OPT_mcpu_EQ);
-  if (!A)
-    A = Args.getLastArg(options::OPT_offload_arch_EQ);
-  if (A) {
-    auto GPUName = getProcessorFromTargetID(T, A->getValue());
-    return std::string(GPUName);
+static StringRef getAMDGPUTargetGPU(const llvm::Triple &T,
+                                    const ArgList &Args) {
+  // When the triple already encodes a specific subarch (e.g.
+  // amdgpu9.0a-amd-amdhsa), the processor is implied by the triple and there is
+  // no need to additionally pass -target-cpu. A major-family subarch (e.g.
+  // amdgpu9) is not specific enough, so fall through to -mcpu in that case.
+  if (T.isAMDGCN()) {
+    llvm::Triple::SubArchType SubArch = T.getSubArch();
+    if (SubArch != llvm::Triple::NoSubArch &&
+        SubArch != llvm::AMDGPU::getMajorSubArch(SubArch))
+      return "";
+  }
+
+  if (Arg *A = Args.getLastArg(options::OPT_mcpu_EQ)) {
+    return getProcessorFromTargetID(T, A->getValue());
   }
   return "";
 }
@@ -888,7 +875,7 @@ std::string tools::getCPUName(const Driver &D, const ArgList &Args,
     return systemz::getSystemZTargetCPU(Args, T);
 
   case llvm::Triple::amdgpu:
-    return std::string(getAMDGPUTargetGPU(T, Args));
+    return getAMDGPUTargetGPU(T, Args).str();
 
   case llvm::Triple::wasm32:
   case llvm::Triple::wasm64:
@@ -1471,69 +1458,6 @@ void tools::addLTOOptions(const ToolChain &ToolChain, const ArgList &Args,
   addDTLTOOptions(ToolChain, Args, CmdArgs);
 }
 
-void tools::addOpenMPRuntimeSpecificRPath(const ToolChain &TC,
-                                          const ArgList &Args,
-                                          ArgStringList &CmdArgs) {
-  const Driver &D = TC.getDriver();
-  std::string LibSuffix = "lib";
-  if (TC.getSanitizerArgs(Args).needsAsanRt())
-    LibSuffix.append("/asan");
-  if (Arg *A = Args.getLastArg(options::OPT_fopenmp_runtimelib_EQ)) {
-    LibSuffix = A->getValue();
-    if (LibSuffix != "lib-perf" && LibSuffix != "lib-debug" && LibSuffix != "lib")
-      D.Diag(diag::err_drv_unsupported_option_argument)
-        << A->getSpelling() << LibSuffix;
-    if (TC.getSanitizerArgs(Args).needsAsanRt())
-      LibSuffix.append("/asan");
-  }
-
-  // Check if the device library can be found in
-  // one of the LIBRARY_PATH directories.
-  ArgStringList EnvLibraryPaths;
-  addDirectoryList(Args, EnvLibraryPaths, "", "LIBRARY_PATH");
-  for (auto &EnvLibraryPath : EnvLibraryPaths)
-    addRPathCmdArg(Args, CmdArgs, EnvLibraryPath);
-
-  if (Args.hasFlag(options::OPT_fopenmp_implicit_rpath,
-                   options::OPT_fno_openmp_implicit_rpath, true)) {
-    // Default to clang lib / lib64 folder, i.e. the same location as device
-    // runtime
-    SmallString<256> DefaultLibPath =
-        llvm::sys::path::parent_path(TC.getDriver().Dir);
-    llvm::sys::path::append(DefaultLibPath, CLANG_INSTALL_LIBDIR_BASENAME);
-    if (TC.getSanitizerArgs(Args).needsAsanRt())
-      addRPathCmdArg(Args, CmdArgs, TC.getCompilerRTPath(),
-                     /*onlyIfPathExists=*/false);
-
-    // In case LibSuffix was not built, try lib
-    std::string CandidateRPath_suf = D.Dir + "/../" + LibSuffix;
-    // Add lib directory in case LibSuffix does not exist
-    std::string CandidateRPath_lib = D.Dir + "/../lib";
-    if (!addRPathCmdArg(Args, CmdArgs, CandidateRPath_suf,
-                        /*onlyIfPathExists=*/false))
-      addRPathCmdArg(Args, CmdArgs, CandidateRPath_lib);
-
-    std::string rocmPath =
-        Args.getLastArgValue(clang::options::OPT_rocm_path_EQ).str();
-    if (rocmPath.size() != 0) {
-      std::string rocmPath_lib = rocmPath + "/lib";
-      std::string rocmPath_suf = rocmPath + "/" + LibSuffix;
-      if (!addRPathCmdArg(Args, CmdArgs, rocmPath_suf))
-        addRPathCmdArg(Args, CmdArgs, rocmPath_lib);
-    }
-
-    // Add Default lib path to ensure llvm dynamic library is picked up for
-    // lib-debug/lib-perf
-    if (LibSuffix != "lib")
-      addRPathCmdArg(Args, CmdArgs, DefaultLibPath.c_str());
-
-    if (llvm::find_if(CmdArgs, [](StringRef str) {
-          return !str.compare("--enable-new-dtags");
-        }) == CmdArgs.end())
-      CmdArgs.push_back("--disable-new-dtags");
-  }
-}
-
 void tools::addOpenMPRuntimeLibraryPath(const ToolChain &TC,
                                         const ArgList &Args,
                                         ArgStringList &CmdArgs) {
@@ -1542,15 +1466,7 @@ void tools::addOpenMPRuntimeLibraryPath(const ToolChain &TC,
   SmallString<256> DefaultLibPath =
       llvm::sys::path::parent_path(TC.getDriver().Dir);
   llvm::sys::path::append(DefaultLibPath, CLANG_INSTALL_LIBDIR_BASENAME);
-  if (TC.getSanitizerArgs(Args).needsAsanRt()) {
-    SmallString<256> ASanLibPath[2];
-    ASanLibPath[0].assign((DefaultLibPath + "/../../asan").str());
-    ASanLibPath[1].assign((DefaultLibPath + "/asan").str());
-    for (auto Path : ASanLibPath)
-      if (llvm::sys::fs::exists(Path))
-        CmdArgs.push_back(Args.MakeArgString("-L" + Path));
-  } else
-    CmdArgs.push_back(Args.MakeArgString("-L" + DefaultLibPath));
+  CmdArgs.push_back(Args.MakeArgString("-L" + DefaultLibPath));
 }
 
 void tools::addArchSpecificRPath(const ToolChain &TC, const ArgList &Args,
@@ -1576,38 +1492,11 @@ void tools::addArchSpecificRPath(const ToolChain &TC, const ArgList &Args,
     CandidateRPaths.emplace_back(*StdlibPath);
   }
   for (const auto &CandidateRPath : CandidateRPaths) {
-    if (TC.getVFS().exists(CandidateRPath))
-      addRPathCmdArg(Args, CmdArgs, CandidateRPath, /*onlyIfPathExists=*/false);
-  }
-}
-
-bool requiresCOMGrLinking(const ToolChain &TC, const ArgList &Args) {
-  std::vector<std::string> extractValues =
-      Args.getAllArgValues(options::OPT_Xopenmp_target_EQ);
-  std::vector<std::string>::iterator itr;
-  if (!extractValues.empty()) {
-    itr = extractValues.begin();
-    while ((itr = std::find(itr, extractValues.end(), "amdgcn-amd-amdhsa")) !=
-           extractValues.end()) {
-      StringRef archVal(*(itr + 1));
-      if (archVal.contains("xnack+") && TC.getSanitizerArgs(Args).needsAsanRt())
-        return true;
-      itr += 2;
-    }
-  } else {
-    std::string tgtArch =
-        getAMDGPUTargetGPU(llvm::Triple("amdgcn-amd-amdhsa"), Args);
-    extractValues = Args.getAllArgValues(options::OPT_offload_arch_EQ);
-    itr = extractValues.begin();
-    while (itr != extractValues.end()) {
-      StringRef archVal(*itr);
-      if (!tgtArch.empty() && archVal.contains("xnack+") &&
-          TC.getSanitizerArgs(Args).needsAsanRt())
-        return true;
-      itr++;
+    if (TC.getVFS().exists(CandidateRPath)) {
+      CmdArgs.push_back("-rpath");
+      CmdArgs.push_back(Args.MakeArgString(CandidateRPath));
     }
   }
-  return false;
 }
 
 bool tools::addLLVMOffloadingRuntime(const Compilation &C,
@@ -1654,9 +1543,6 @@ bool tools::addOpenMPRuntime(const Compilation &C, ArgStringList &CmdArgs,
   case Driver::OMPRT_IOMP5:
     CmdArgs.push_back("-liomp5");
     break;
-  case Driver::OMPRT_BOLT:
-    CmdArgs.push_back("-lbolt");
-    break;
   case Driver::OMPRT_Unknown:
     break;
   }
@@ -1667,18 +1553,9 @@ bool tools::addOpenMPRuntime(const Compilation &C, ArgStringList &CmdArgs,
   if (RTKind == Driver::OMPRT_GOMP && GompNeedsRT)
       CmdArgs.push_back("-lrt");
 
-  if (RTKind == Driver::OMPRT_BOLT)
-    CmdArgs.push_back("-lbolt");
-
-  if (IsOffloadingHost) {
-    if (requiresCOMGrLinking(TC, Args)) {
-      CmdArgs.push_back("-lamd_comgr");
-    }
+  if (IsOffloadingHost)
     CmdArgs.push_back("-lomptarget");
-  }
 
-  if (RTKind == Driver::OMPRT_OMP || RTKind == Driver::OMPRT_BOLT)
-    addOpenMPRuntimeSpecificRPath(TC, Args, CmdArgs);
   addOpenMPRuntimeLibraryPath(TC, Args, CmdArgs);
 
   return true;
@@ -1828,11 +1705,6 @@ static bool hostNeedsCsanOffloadRt(Compilation &C, const ToolChain &HostTC) {
       C, HostTC, [](const SanitizerArgs &S) { return S.needsCsanRt(); });
 }
 
-static bool hostNeedsReasanRt(Compilation &C, const ToolChain &HostTC) {
-  return hostNeedsOffloadRt(
-      C, HostTC, [](const SanitizerArgs &S) { return S.needsReasanRt(); });
-}
-
 static void
 collectSanitizerRuntimes(Compilation &C, const ToolChain &TC,
                          const ArgList &Args,
@@ -1847,8 +1719,6 @@ collectSanitizerRuntimes(Compilation &C, const ToolChain &TC,
   const bool NeedsCsanOffloadRt = hostNeedsCsanOffloadRt(C, TC);
   const bool NeedsUbsanRt = SanArgs.needsUbsanRt() || NeedsUbsanOffloadRt;
   const bool NeedsCsanRt = SanArgs.needsCsanRt() || NeedsCsanOffloadRt;
-  const bool NeedsReasanRt =
-      SanArgs.needsReasanRt() || hostNeedsReasanRt(C, TC);
   // Collect shared runtimes.
   if (SanArgs.needsSharedRt()) {
     if (SanArgs.needsAsanRt()) {
@@ -1869,8 +1739,6 @@ collectSanitizerRuntimes(Compilation &C, const ToolChain &TC,
       else
         SharedRuntimes.push_back("ubsan_standalone");
     }
-    if (NeedsReasanRt && !TC.getTriple().isGPU())
-      SharedRuntimes.push_back("reasan");
     if (SanArgs.needsScudoRt()) {
       SharedRuntimes.push_back("scudo_standalone");
     }
@@ -1914,9 +1782,6 @@ collectSanitizerRuntimes(Compilation &C, const ToolChain &TC,
   }
   if (NeedsCsanOffloadRt && !Args.hasArg(options::OPT_shared))
     HelperStaticRuntimes.push_back("csan_offload-preinit");
-  if (NeedsReasanRt && !TC.getTriple().isGPU() &&
-      !Args.hasArg(options::OPT_shared))
-    HelperStaticRuntimes.push_back("reasan-preinit");
 
   // Collect static runtimes.
   if (Args.hasArg(options::OPT_shared)) {
@@ -1983,8 +1848,6 @@ collectSanitizerRuntimes(Compilation &C, const ToolChain &TC,
   }
   if (!SanArgs.needsSharedRt() && SanArgs.needsTysanRt())
     StaticRuntimes.push_back("tysan");
-  if (NeedsReasanRt && (!SanArgs.needsSharedRt() || TC.getTriple().isGPU()))
-    StaticRuntimes.push_back("reasan");
   if (!SanArgs.needsSharedRt() && NeedsUbsanRt) {
     if (SanArgs.requiresMinimalRuntime()) {
       StaticRuntimes.push_back("ubsan_minimal");
@@ -2337,10 +2200,6 @@ tools::ParsePICArgs(const ToolChain &ToolChain, const ArgList &Args) {
       break;
     }
   }
-
-  // AMDGPU-specific defaults for PIC.
-  if (Triple.isAMDGCN())
-    PIC = true;
 
   // The last argument relating to either PIC or PIE wins, and no
   // other argument is used. If the last argument is any flavor of the
@@ -2942,36 +2801,6 @@ unsigned tools::getAMDGPUCodeObjectVersion(const Driver &D,
 bool tools::haveAMDGPUCodeObjectVersionArgument(
     const Driver &D, const llvm::opt::ArgList &Args) {
   return getAMDGPUCodeObjectArgument(D, Args) != nullptr;
-}
-
-bool tools::shouldUseAMDGPUObjectLinking(const ToolChain &TC,
-                                         const llvm::opt::ArgList &Args,
-                                         Action::OffloadKind Kind,
-                                         bool AssumeRDC) {
-  if (!TC.getTriple().isAMDGCN())
-    return false;
-
-  // Only HIP and CUDA device code can use object linking. Non-RDC device code
-  // is a complete program per translation unit, so it is never linked with
-  // other relocatable objects.
-  bool IsRDC = AssumeRDC;
-  switch (Kind) {
-  case Action::OFK_Cuda:
-  case Action::OFK_HIP:
-    IsRDC |= Args.hasFlag(options::OPT_fgpu_rdc, options::OPT_fno_gpu_rdc,
-                          /*Default=*/false);
-    break;
-  default:
-    return false;
-  }
-  if (!IsRDC)
-    return false;
-
-  // Full LTO compiles the whole device program as one module. Without LTO,
-  // or with ThinLTO, the backend emits relocatable objects that are linked
-  // with each other.
-  LTOKind LTOMode = TC.getLTOMode(Args, Kind);
-  return LTOMode == LTOK_None || LTOMode == LTOK_Thin;
 }
 
 void tools::addMachineOutlinerArgs(const Driver &D,

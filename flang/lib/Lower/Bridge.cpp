@@ -761,8 +761,6 @@ public:
                  Fortran::common::LanguageFeature::CUDA) &&
              getFoldingContext().languageFeatures().IsEnabled(
                  Fortran::common::LanguageFeature::CUDAInit)),
-             getFoldingContext().languageFeatures().IsEnabled(
-                 Fortran::common::LanguageFeature::OpenMPDefaultAllocator),
             getFoldingContext().languageFeatures().IsEnabled(
                 Fortran::common::LanguageFeature::Coarray),
             bridge.getLoweringOptions().getFPExceptionTraps());

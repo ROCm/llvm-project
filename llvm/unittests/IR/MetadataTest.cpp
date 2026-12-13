@@ -11,7 +11,6 @@
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/DenseSet.h"
 #include "llvm/ADT/STLExtras.h"
-#include "llvm/BinaryFormat/Dwarf.h"
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/DIBuilder.h"
 #include "llvm/IR/DebugInfo.h"
@@ -113,8 +112,7 @@ protected:
   DIType *getDerivedType() {
     return DIDerivedType::getDistinct(
         Context, dwarf::DW_TAG_pointer_type, "", nullptr, 0, nullptr,
-        getBasicType("basictype"), 1, 2, 0, std::nullopt,
-        dwarf::DW_MSPACE_LLVM_none, {}, DINode::FlagZero);
+        getBasicType("basictype"), 1, 2, 0, std::nullopt, {}, DINode::FlagZero);
   }
   Constant *getConstant() {
     return ConstantInt::get(Type::getInt32Ty(Context), Counter++);
@@ -444,7 +442,6 @@ TEST_F(MDNodeTest, PrintTree) {
     DIType *Type = getDerivedType();
     auto *Var = DILocalVariable::get(Context, Scope, "foo", File,
                                      /*LineNo=*/8, Type, /*ArgNo=*/2, Flags,
-                                     dwarf::DW_MSPACE_LLVM_none,
                                      /*Align=*/8, nullptr);
     std::string Expected;
     {
@@ -473,12 +470,11 @@ TEST_F(MDNodeTest, PrintTree) {
     auto *StructTy = cast<DICompositeType>(getCompositeType());
     DIType *PointerTy = DIDerivedType::getDistinct(
         Context, dwarf::DW_TAG_pointer_type, "", nullptr, 0, nullptr, StructTy,
-        1, 2, 0, std::nullopt, dwarf::DW_MSPACE_LLVM_none, {}, DINode::FlagZero);
+        1, 2, 0, std::nullopt, {}, DINode::FlagZero);
     StructTy->replaceElements(MDTuple::get(Context, PointerTy));
 
     auto *Var = DILocalVariable::get(Context, Scope, "foo", File,
                                      /*LineNo=*/8, StructTy, /*ArgNo=*/2, Flags,
-                                     dwarf::DW_MSPACE_LLVM_none,
                                      /*Align=*/8, nullptr);
     std::string Expected;
     {
@@ -1861,9 +1857,8 @@ TEST_F(DISubrangeTest, getVariableCount) {
   DIFile *File = getFile();
   DIType *Type = getDerivedType();
   DINode::DIFlags Flags = static_cast<DINode::DIFlags>(7);
-  auto *VlaExpr =
-      DILocalVariable::get(Context, Scope, "vla_expr", File, 8, Type, 2, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+  auto *VlaExpr = DILocalVariable::get(Context, Scope, "vla_expr", File, 8,
+                                       Type, 2, Flags, 8, nullptr);
 
   auto *N = DISubrange::get(Context, VlaExpr, 0);
   auto Count = N->getCount();
@@ -1890,9 +1885,8 @@ TEST_F(DISubrangeTest, fortranAllocatableInt) {
       ConstantInt::getSigned(Type::getInt64Ty(Context), 4));
   auto *UIother = ConstantAsMetadata::get(
       ConstantInt::getSigned(Type::getInt64Ty(Context), 20));
-  auto *UVother =
-      DILocalVariable::get(Context, Scope, "ubother", File, 8, Type, 2, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+  auto *UVother = DILocalVariable::get(Context, Scope, "ubother", File, 8, Type,
+                                       2, Flags, 8, nullptr);
   auto *UEother = DIExpression::get(Context, {5, 6});
   auto *LIZero = ConstantAsMetadata::get(
       ConstantInt::getSigned(Type::getInt64Ty(Context), 0));
@@ -1934,15 +1928,17 @@ TEST_F(DISubrangeTest, fortranAllocatableVar) {
   DIFile *File = getFile();
   DIType *Type = getDerivedType();
   DINode::DIFlags Flags = static_cast<DINode::DIFlags>(7);
-  auto *LV = DILocalVariable::get(Context, Scope, "lb", File, 8, Type, 2, Flags,
-                                  dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
-  auto *UV = DILocalVariable::get(Context, Scope, "ub", File, 8, Type, 2, Flags,
-                                  dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
-  auto *SV = DILocalVariable::get(Context, Scope, "st", File, 8, Type, 2, Flags,
-                                  dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
-  auto *SVother =
-      DILocalVariable::get(Context, Scope, "stother", File, 8, Type, 2, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+  auto *LV =
+      DILocalVariable::get(Context, Scope, "lb", File, 8, Type, 2, Flags, 8,
+                           nullptr);
+  auto *UV =
+      DILocalVariable::get(Context, Scope, "ub", File, 8, Type, 2, Flags, 8,
+                           nullptr);
+  auto *SV =
+      DILocalVariable::get(Context, Scope, "st", File, 8, Type, 2, Flags, 8,
+                           nullptr);
+  auto *SVother = DILocalVariable::get(Context, Scope, "stother", File, 8, Type,
+                                       2, Flags, 8, nullptr);
   auto *SIother = ConstantAsMetadata::get(
       ConstantInt::getSigned(Type::getInt64Ty(Context), 20));
   auto *SEother = DIExpression::get(Context, {5, 6});
@@ -1982,9 +1978,8 @@ TEST_F(DISubrangeTest, fortranAllocatableExpr) {
   auto *LEother = DIExpression::get(Context, {5, 6});
   auto *LIother = ConstantAsMetadata::get(
       ConstantInt::getSigned(Type::getInt64Ty(Context), 20));
-  auto *LVother =
-      DILocalVariable::get(Context, Scope, "lbother", File, 8, Type, 2, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+  auto *LVother = DILocalVariable::get(Context, Scope, "lbother", File, 8, Type,
+                                       2, Flags, 8, nullptr);
 
   auto *N = DISubrange::get(Context, nullptr, LE, UE, SE);
 
@@ -2055,9 +2050,8 @@ TEST_F(DIGenericSubrangeTest, fortranAssumedRankInt) {
   auto *UI = DIExpression::get(Context, {dwarf::DW_OP_consts, 10});
   auto *SI = DIExpression::get(Context, {dwarf::DW_OP_consts, 4});
   auto *UIother = DIExpression::get(Context, {dwarf::DW_OP_consts, 20});
-  auto *UVother =
-      DILocalVariable::get(Context, Scope, "ubother", File, 8, Type, 2, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+  auto *UVother = DILocalVariable::get(Context, Scope, "ubother", File, 8, Type,
+                                       2, Flags, 8, nullptr);
   auto *UEother = DIExpression::get(Context, {5, 6});
   auto *LIZero = DIExpression::get(Context, {dwarf::DW_OP_consts, 0});
   auto *UIZero = DIExpression::get(Context, {dwarf::DW_OP_consts, 0});
@@ -2099,15 +2093,17 @@ TEST_F(DIGenericSubrangeTest, fortranAssumedRankVar) {
   DIFile *File = getFile();
   DIType *Type = getDerivedType();
   DINode::DIFlags Flags = static_cast<DINode::DIFlags>(7);
-  auto *LV = DILocalVariable::get(Context, Scope, "lb", File, 8, Type, 2, Flags,
-                                  dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
-  auto *UV = DILocalVariable::get(Context, Scope, "ub", File, 8, Type, 2, Flags,
-                                  dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
-  auto *SV = DILocalVariable::get(Context, Scope, "st", File, 8, Type, 2, Flags,
-                                  dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
-  auto *SVother =
-      DILocalVariable::get(Context, Scope, "stother", File, 8, Type, 2, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+  auto *LV =
+      DILocalVariable::get(Context, Scope, "lb", File, 8, Type, 2, Flags, 8,
+                           nullptr);
+  auto *UV =
+      DILocalVariable::get(Context, Scope, "ub", File, 8, Type, 2, Flags, 8,
+                           nullptr);
+  auto *SV =
+      DILocalVariable::get(Context, Scope, "st", File, 8, Type, 2, Flags, 8,
+                           nullptr);
+  auto *SVother = DILocalVariable::get(Context, Scope, "stother", File, 8, Type,
+                                       2, Flags, 8, nullptr);
   auto *SIother = DIExpression::get(
       Context, {dwarf::DW_OP_consts, static_cast<uint64_t>(-1)});
   auto *SEother = DIExpression::get(Context, {5, 6});
@@ -2141,14 +2137,13 @@ TEST_F(DIGenericSubrangeTest, useDIBuilder) {
   DIFile *File = getFile();
   DIType *Type = getDerivedType();
   DINode::DIFlags Flags = static_cast<DINode::DIFlags>(7);
-  auto *LV = DILocalVariable::get(Context, Scope, "lb", File, 8, Type, 2, Flags,
-                                  dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+  auto *LV =
+      DILocalVariable::get(Context, Scope, "lb", File, 8, Type, 2, Flags, 8, nullptr);
   auto *UE = DIExpression::get(Context, {2, 3});
   auto *SE = DIExpression::get(Context, {3, 4});
 
-  auto *LVother =
-      DILocalVariable::get(Context, Scope, "lbother", File, 8, Type, 2, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+  auto *LVother = DILocalVariable::get(Context, Scope, "lbother", File, 8, Type,
+                                       2, Flags, 8, nullptr);
   auto *LIother = DIExpression::get(
       Context, {dwarf::DW_OP_consts, static_cast<uint64_t>(-1)});
 
@@ -2316,20 +2311,17 @@ TEST_F(DIDerivedTypeTest, get) {
   DIType *BaseType = getBasicType("basic");
   MDTuple *ExtraData = getTuple();
   unsigned DWARFAddressSpace = 8;
-  auto DWARFMemorySpace = dwarf::DW_MSPACE_LLVM_private;
   DIDerivedType::PtrAuthData PtrAuthData(1, false, 1234, true, true);
   DIDerivedType::PtrAuthData PtrAuthData2(1, false, 1234, true, false);
   DINode::DIFlags Flags5 = static_cast<DINode::DIFlags>(5);
   DINode::DIFlags Flags4 = static_cast<DINode::DIFlags>(4);
 
-  auto *N =
-      DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type, "something", File,
-                         1, Scope, BaseType, 2, 3, 4, DWARFAddressSpace,
-                         DWARFMemorySpace, std::nullopt, Flags5, ExtraData);
+  auto *N = DIDerivedType::get(
+      Context, dwarf::DW_TAG_pointer_type, "something", File, 1, Scope,
+      BaseType, 2, 3, 4, DWARFAddressSpace, std::nullopt, Flags5, ExtraData);
   auto *N1 = DIDerivedType::get(Context, dwarf::DW_TAG_LLVM_ptrauth_type, "",
                                 File, 1, Scope, N, 2, 3, 4, DWARFAddressSpace,
-                                DWARFMemorySpace, PtrAuthData, Flags5, ExtraData);
-
+                                PtrAuthData, Flags5, ExtraData);
   EXPECT_EQ(dwarf::DW_TAG_pointer_type, N->getTag());
   EXPECT_EQ("something", N->getName());
   EXPECT_EQ(File, N->getFile());
@@ -2340,7 +2332,6 @@ TEST_F(DIDerivedTypeTest, get) {
   EXPECT_EQ(3u, N->getAlignInBits());
   EXPECT_EQ(4u, N->getOffsetInBits());
   EXPECT_EQ(DWARFAddressSpace, *N->getDWARFAddressSpace());
-  EXPECT_EQ(dwarf::DW_MSPACE_LLVM_private, N->getDWARFMemorySpace());
   EXPECT_EQ(std::nullopt, N->getPtrAuthData());
   EXPECT_EQ(PtrAuthData, N1->getPtrAuthData());
   EXPECT_NE(PtrAuthData2, N1->getPtrAuthData());
@@ -2348,61 +2339,61 @@ TEST_F(DIDerivedTypeTest, get) {
   EXPECT_EQ(ExtraData, N->getExtraData());
   EXPECT_EQ(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type,
                                   "something", File, 1, Scope, BaseType, 2, 3,
-                                  4, DWARFAddressSpace, DWARFMemorySpace,
-                                  std::nullopt, Flags5, ExtraData));
+                                  4, DWARFAddressSpace, std::nullopt, Flags5,
+                                  ExtraData));
 
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_reference_type,
                                   "something", File, 1, Scope, BaseType, 2, 3,
-                                  4, DWARFAddressSpace, DWARFMemorySpace,
-                                  std::nullopt, Flags5, ExtraData));
+                                  4, DWARFAddressSpace, std::nullopt, Flags5,
+                                  ExtraData));
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type, "else",
                                   File, 1, Scope, BaseType, 2, 3, 4,
-                                  DWARFAddressSpace, DWARFMemorySpace, std::nullopt, Flags5,
+                                  DWARFAddressSpace, std::nullopt, Flags5,
                                   ExtraData));
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type,
                                   "something", getFile(), 1, Scope, BaseType, 2,
-                                  3, 4, DWARFAddressSpace, DWARFMemorySpace,
-                                  std::nullopt, Flags5, ExtraData));
+                                  3, 4, DWARFAddressSpace, std::nullopt, Flags5,
+                                  ExtraData));
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type,
                                   "something", File, 2, Scope, BaseType, 2, 3,
-                                  4, DWARFAddressSpace, DWARFMemorySpace,
-                                  std::nullopt, Flags5, ExtraData));
+                                  4, DWARFAddressSpace, std::nullopt, Flags5,
+                                  ExtraData));
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type,
                                   "something", File, 1, getSubprogram(),
                                   BaseType, 2, 3, 4, DWARFAddressSpace,
-                                  DWARFMemorySpace, std::nullopt, Flags5, ExtraData));
+                                  std::nullopt, Flags5, ExtraData));
   EXPECT_NE(N, DIDerivedType::get(
                    Context, dwarf::DW_TAG_pointer_type, "something", File, 1,
                    Scope, getBasicType("basic2"), 2, 3, 4, DWARFAddressSpace,
-                   DWARFMemorySpace, std::nullopt, Flags5, ExtraData));
+                   std::nullopt, Flags5, ExtraData));
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type,
                                   "something", File, 1, Scope, BaseType, 3, 3,
-                                  4, DWARFAddressSpace, DWARFMemorySpace,
-                                  std::nullopt, Flags5, ExtraData));
+                                  4, DWARFAddressSpace, std::nullopt, Flags5,
+                                  ExtraData));
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type,
                                   "something", File, 1, Scope, BaseType, 2, 2,
-                                  4, DWARFAddressSpace, DWARFMemorySpace,
-                                  std::nullopt, Flags5, ExtraData));
+                                  4, DWARFAddressSpace, std::nullopt, Flags5,
+                                  ExtraData));
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type,
                                   "something", File, 1, Scope, BaseType, 2, 3,
-                                  5, DWARFAddressSpace, DWARFMemorySpace,
-                                  std::nullopt, Flags5, ExtraData));
+                                  5, DWARFAddressSpace, std::nullopt, Flags5,
+                                  ExtraData));
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type,
                                   "something", File, 1, Scope, BaseType, 2, 3,
-                                  4, DWARFAddressSpace + 1, DWARFMemorySpace,
-                                  std::nullopt, Flags5, ExtraData));
+                                  4, DWARFAddressSpace + 1, std::nullopt,
+                                  Flags5, ExtraData));
+  EXPECT_NE(N1,
+            DIDerivedType::get(Context, dwarf::DW_TAG_LLVM_ptrauth_type, "",
+                               File, 1, Scope, N, 2, 3, 4, DWARFAddressSpace,
+                               std::nullopt, Flags5, ExtraData));
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type,
                                   "something", File, 1, Scope, BaseType, 2, 3,
-                                  4, DWARFAddressSpace, DWARFMemorySpace,
-                                  std::nullopt, Flags4, ExtraData));
+                                  4, DWARFAddressSpace, std::nullopt, Flags4,
+                                  ExtraData));
   EXPECT_NE(N, DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type,
                                   "something", File, 1, Scope, BaseType, 2, 3,
-                                  4, DWARFAddressSpace, DWARFMemorySpace,
-                                  std::nullopt, Flags5, getTuple()));
-  EXPECT_NE(N, DIDerivedType::get(
-                   Context, dwarf::DW_TAG_pointer_type, "something", File, 1,
-                   Scope, BaseType, 2, 3, 4, DWARFAddressSpace,
-                   dwarf::DW_MSPACE_LLVM_global, std::nullopt, Flags5, ExtraData));
+                                  4, DWARFAddressSpace, std::nullopt, Flags5,
+                                  getTuple()));
 
   TempDIDerivedType Temp = N->clone();
   EXPECT_EQ(N, MDNode::replaceWithUniqued(std::move(Temp)));
@@ -2420,7 +2411,7 @@ TEST_F(DIDerivedTypeTest, getWithLargeValues) {
   auto *N = DIDerivedType::get(Context, dwarf::DW_TAG_pointer_type, "something",
                                File, 1, Scope, BaseType, UINT64_MAX,
                                UINT32_MAX - 1, UINT64_MAX - 2, UINT32_MAX - 3,
-                               dwarf::DW_MSPACE_LLVM_none, std::nullopt, Flags, ExtraData);
+                               std::nullopt, Flags, ExtraData);
   EXPECT_EQ(UINT64_MAX, N->getSizeInBits());
   EXPECT_EQ(UINT32_MAX - 1, N->getAlignInBits());
   EXPECT_EQ(UINT64_MAX - 2, N->getOffsetInBits());
@@ -2429,8 +2420,8 @@ TEST_F(DIDerivedTypeTest, getWithLargeValues) {
   auto *N1 = DIDerivedType::get(
       Context, dwarf::DW_TAG_LLVM_ptrauth_type, "", File, 1, Scope, N,
       UINT64_MAX, UINT32_MAX - 1, UINT64_MAX - 2, UINT32_MAX - 3,
-      dwarf::DW_MSPACE_LLVM_none, DIDerivedType::PtrAuthData(7, true, 0xffff, true, false),
-      Flags, ExtraData);
+      DIDerivedType::PtrAuthData(7, true, 0xffff, true, false), Flags,
+      ExtraData);
   EXPECT_EQ(7U, N1->getPtrAuthData()->key());
   EXPECT_EQ(true, N1->getPtrAuthData()->isAddressDiscriminated());
   EXPECT_EQ(0xffffU, N1->getPtrAuthData()->extraDiscriminator());
@@ -2701,12 +2692,10 @@ TEST_F(DICompositeTypeTest, dynamicArray) {
   std::optional<uint32_t> EnumKind = 1;
   StringRef Identifier = "some id";
   DIType *Type = getDerivedType();
-  Metadata *DlVar1 =
-      DILocalVariable::get(Context, Scope, "dl_var1", File, 8, Type, 2, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
-  Metadata *DlVar2 =
-      DILocalVariable::get(Context, Scope, "dl_var2", File, 8, Type, 2, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+  Metadata *DlVar1 = DILocalVariable::get(Context, Scope, "dl_var1", File, 8,
+                                       Type, 2, Flags, 8, nullptr);
+  Metadata *DlVar2 = DILocalVariable::get(Context, Scope, "dl_var2", File, 8,
+                                       Type, 2, Flags, 8, nullptr);
   uint64_t Elements1[] = {dwarf::DW_OP_push_object_address, dwarf::DW_OP_deref};
   Metadata *DataLocation1 = DIExpression::get(Context, Elements1);
 
@@ -3447,14 +3436,13 @@ TEST_F(DIGlobalVariableTest, get) {
   MDTuple *templateParams = getTuple();
   DIDerivedType *StaticDataMemberDeclaration =
       cast<DIDerivedType>(getDerivedType());
-  const auto DWARFMemorySpace = dwarf::DW_MSPACE_LLVM_none;
 
   uint32_t AlignInBits = 8;
 
-  auto *N = DIGlobalVariable::get(Context, Scope, Name, LinkageName, File, Line,
-                                  Type, IsLocalToUnit, IsDefinition,
-                                  StaticDataMemberDeclaration, templateParams,
-                                  DWARFMemorySpace, AlignInBits, nullptr);
+  auto *N = DIGlobalVariable::get(
+      Context, Scope, Name, LinkageName, File, Line, Type, IsLocalToUnit,
+      IsDefinition, StaticDataMemberDeclaration, templateParams, AlignInBits,
+      nullptr);
 
   EXPECT_EQ(dwarf::DW_TAG_variable, N->getTag());
   EXPECT_EQ(Scope, N->getScope());
@@ -3468,65 +3456,57 @@ TEST_F(DIGlobalVariableTest, get) {
   EXPECT_EQ(StaticDataMemberDeclaration, N->getStaticDataMemberDeclaration());
   EXPECT_EQ(templateParams, N->getTemplateParams());
   EXPECT_EQ(AlignInBits, N->getAlignInBits());
-  EXPECT_EQ(DWARFMemorySpace, N->getDWARFMemorySpace());
-  EXPECT_EQ(N, DIGlobalVariable::get(
-                   Context, Scope, Name, LinkageName, File, Line, Type,
-                   IsLocalToUnit, IsDefinition, StaticDataMemberDeclaration,
-                   templateParams, DWARFMemorySpace, AlignInBits, nullptr));
+  EXPECT_EQ(N, DIGlobalVariable::get(Context, Scope, Name, LinkageName, File,
+                                     Line, Type, IsLocalToUnit, IsDefinition,
+                                     StaticDataMemberDeclaration,
+                                     templateParams, AlignInBits, nullptr));
 
-  EXPECT_NE(N,
-            DIGlobalVariable::get(Context, getSubprogram(), Name, LinkageName,
-                                  File, Line, Type, IsLocalToUnit, IsDefinition,
-                                  StaticDataMemberDeclaration, templateParams,
-                                  DWARFMemorySpace, AlignInBits, nullptr));
   EXPECT_NE(N, DIGlobalVariable::get(
-                   Context, Scope, "other", LinkageName, File, Line, Type,
-                   IsLocalToUnit, IsDefinition, StaticDataMemberDeclaration,
-                   templateParams, DWARFMemorySpace, AlignInBits, nullptr));
-  EXPECT_NE(N, DIGlobalVariable::get(
-                   Context, Scope, Name, "other", File, Line, Type,
-                   IsLocalToUnit, IsDefinition, StaticDataMemberDeclaration,
-                   templateParams, DWARFMemorySpace, AlignInBits, nullptr));
-  EXPECT_NE(N, DIGlobalVariable::get(
-                   Context, Scope, Name, LinkageName, getFile(), Line, Type,
-                   IsLocalToUnit, IsDefinition, StaticDataMemberDeclaration,
-                   templateParams, DWARFMemorySpace, AlignInBits, nullptr));
-  EXPECT_NE(N, DIGlobalVariable::get(
-                   Context, Scope, Name, LinkageName, File, Line + 1, Type,
-                   IsLocalToUnit, IsDefinition, StaticDataMemberDeclaration,
-                   templateParams, DWARFMemorySpace, AlignInBits, nullptr));
-  EXPECT_NE(N,
-            DIGlobalVariable::get(Context, Scope, Name, LinkageName, File, Line,
-                                  getDerivedType(), IsLocalToUnit, IsDefinition,
-                                  StaticDataMemberDeclaration, templateParams,
-                                  DWARFMemorySpace, AlignInBits, nullptr));
-  EXPECT_NE(N, DIGlobalVariable::get(
-                   Context, Scope, Name, LinkageName, File, Line, Type,
-                   !IsLocalToUnit, IsDefinition, StaticDataMemberDeclaration,
-                   templateParams, DWARFMemorySpace, AlignInBits, nullptr));
-  EXPECT_NE(N, DIGlobalVariable::get(
-                   Context, Scope, Name, LinkageName, File, Line, Type,
-                   IsLocalToUnit, !IsDefinition, StaticDataMemberDeclaration,
-                   templateParams, DWARFMemorySpace, AlignInBits, nullptr));
+                   Context, getSubprogram(), Name, LinkageName, File, Line,
+                   Type, IsLocalToUnit, IsDefinition,
+                   StaticDataMemberDeclaration, templateParams, AlignInBits,
+                   nullptr));
+  EXPECT_NE(N, DIGlobalVariable::get(Context, Scope, "other", LinkageName, File,
+                                     Line, Type, IsLocalToUnit, IsDefinition,
+                                     StaticDataMemberDeclaration,
+                                     templateParams, AlignInBits, nullptr));
+  EXPECT_NE(N, DIGlobalVariable::get(Context, Scope, Name, "other", File, Line,
+                                     Type, IsLocalToUnit, IsDefinition,
+                                     StaticDataMemberDeclaration,
+                                     templateParams, AlignInBits, nullptr));
+  EXPECT_NE(N, DIGlobalVariable::get(Context, Scope, Name, LinkageName,
+                                     getFile(), Line, Type, IsLocalToUnit,
+                                     IsDefinition, StaticDataMemberDeclaration,
+                                     templateParams, AlignInBits, nullptr));
+  EXPECT_NE(N, DIGlobalVariable::get(Context, Scope, Name, LinkageName, File,
+                                     Line + 1, Type, IsLocalToUnit,
+                                     IsDefinition, StaticDataMemberDeclaration,
+                                     templateParams, AlignInBits, nullptr));
+  EXPECT_NE(N, DIGlobalVariable::get(Context, Scope, Name, LinkageName, File,
+                                     Line, getDerivedType(), IsLocalToUnit,
+                                     IsDefinition, StaticDataMemberDeclaration,
+                                     templateParams, AlignInBits, nullptr));
+  EXPECT_NE(N, DIGlobalVariable::get(Context, Scope, Name, LinkageName, File,
+                                     Line, Type, !IsLocalToUnit, IsDefinition,
+                                     StaticDataMemberDeclaration,
+                                     templateParams, AlignInBits, nullptr));
+  EXPECT_NE(N, DIGlobalVariable::get(Context, Scope, Name, LinkageName, File,
+                                     Line, Type, IsLocalToUnit, !IsDefinition,
+                                     StaticDataMemberDeclaration,
+                                     templateParams, AlignInBits, nullptr));
   EXPECT_NE(N, DIGlobalVariable::get(Context, Scope, Name, LinkageName, File,
                                      Line, Type, IsLocalToUnit, IsDefinition,
                                      cast<DIDerivedType>(getDerivedType()),
-                                     templateParams, DWARFMemorySpace,
-                                     AlignInBits, nullptr));
+                                     templateParams, AlignInBits, nullptr));
   EXPECT_NE(N, DIGlobalVariable::get(Context, Scope, Name, LinkageName, File,
                                      Line, Type, IsLocalToUnit, IsDefinition,
                                      StaticDataMemberDeclaration, nullptr,
-                                     DWARFMemorySpace, AlignInBits, nullptr));
+                                     AlignInBits, nullptr));
   EXPECT_NE(N, DIGlobalVariable::get(Context, Scope, Name, LinkageName, File,
                                      Line, Type, IsLocalToUnit, IsDefinition,
                                      StaticDataMemberDeclaration,
-                                     templateParams, DWARFMemorySpace,
-                                     (AlignInBits << 1), nullptr));
-  EXPECT_NE(N, DIGlobalVariable::get(
-                   Context, Scope, Name, LinkageName, File, Line, Type,
-                   IsLocalToUnit, IsDefinition, StaticDataMemberDeclaration,
-                   templateParams, dwarf::DW_MSPACE_LLVM_constant, AlignInBits,
-                   nullptr));
+                                     templateParams, (AlignInBits << 1),
+                                     nullptr));
 
   TempDIGlobalVariable Temp = N->clone();
   EXPECT_EQ(N, MDNode::replaceWithUniqued(std::move(Temp)));
@@ -3544,21 +3524,20 @@ TEST_F(DIGlobalVariableExpressionTest, get) {
   bool IsLocalToUnit = false;
   bool IsDefinition = true;
   MDTuple *templateParams = getTuple();
-  const auto DWARFMemorySpace = dwarf::DW_MSPACE_LLVM_none;
   auto *Expr = DIExpression::get(Context, {1, 2});
   auto *Expr2 = DIExpression::get(Context, {1, 2, 3});
   DIDerivedType *StaticDataMemberDeclaration =
       cast<DIDerivedType>(getDerivedType());
   uint32_t AlignInBits = 8;
 
-  auto *Var = DIGlobalVariable::get(Context, Scope, Name, LinkageName, File,
-                                    Line, Type, IsLocalToUnit, IsDefinition,
-                                    StaticDataMemberDeclaration, templateParams,
-                                    DWARFMemorySpace, AlignInBits, nullptr);
+  auto *Var = DIGlobalVariable::get(
+      Context, Scope, Name, LinkageName, File, Line, Type, IsLocalToUnit,
+      IsDefinition, StaticDataMemberDeclaration, templateParams, AlignInBits,
+      nullptr);
   auto *Var2 = DIGlobalVariable::get(
       Context, Scope, "other", LinkageName, File, Line, Type, IsLocalToUnit,
-      IsDefinition, StaticDataMemberDeclaration, templateParams,
-      DWARFMemorySpace, AlignInBits, nullptr);
+      IsDefinition, StaticDataMemberDeclaration, templateParams, AlignInBits,
+      nullptr);
   auto *N = DIGlobalVariableExpression::get(Context, Var, Expr);
 
   EXPECT_EQ(Var, N->getVariable());
@@ -3581,11 +3560,11 @@ TEST_F(DILocalVariableTest, get) {
   DIType *Type = getDerivedType();
   unsigned Arg = 6;
   DINode::DIFlags Flags = static_cast<DINode::DIFlags>(7);
-  const auto DWARFMemorySpace = dwarf::DW_MSPACE_LLVM_none;
   uint32_t AlignInBits = 8;
 
-  auto *N = DILocalVariable::get(Context, Scope, Name, File, Line, Type, Arg,
-                                 Flags, DWARFMemorySpace, AlignInBits, nullptr);
+  auto *N =
+      DILocalVariable::get(Context, Scope, Name, File, Line, Type, Arg, Flags,
+                           AlignInBits, nullptr);
   EXPECT_TRUE(N->isParameter());
   EXPECT_EQ(Scope, N->getScope());
   EXPECT_EQ(Name, N->getName());
@@ -3594,40 +3573,28 @@ TEST_F(DILocalVariableTest, get) {
   EXPECT_EQ(Type, N->getType());
   EXPECT_EQ(Arg, N->getArg());
   EXPECT_EQ(Flags, N->getFlags());
-  EXPECT_EQ(DWARFMemorySpace, N->getDWARFMemorySpace());
   EXPECT_EQ(AlignInBits, N->getAlignInBits());
   EXPECT_EQ(N, DILocalVariable::get(Context, Scope, Name, File, Line, Type, Arg,
-                                    Flags, DWARFMemorySpace, AlignInBits,
-                                    nullptr));
+                                    Flags, AlignInBits, nullptr));
 
-  EXPECT_FALSE(DILocalVariable::get(Context, Scope, Name, File, Line, Type, 0,
-                                    Flags, DWARFMemorySpace, AlignInBits,
-                                    nullptr)
-                   ->isParameter());
+  EXPECT_FALSE(
+      DILocalVariable::get(Context, Scope, Name, File, Line, Type, 0, Flags,
+                           AlignInBits, nullptr)->isParameter());
   EXPECT_NE(N, DILocalVariable::get(Context, getSubprogram(), Name, File, Line,
-                                    Type, Arg, Flags, DWARFMemorySpace,
-                                    AlignInBits, nullptr));
+                                    Type, Arg, Flags, AlignInBits, nullptr));
   EXPECT_NE(N, DILocalVariable::get(Context, Scope, "other", File, Line, Type,
-                                    Arg, Flags, DWARFMemorySpace, AlignInBits,
-                                    nullptr));
+                                    Arg, Flags, AlignInBits, nullptr));
   EXPECT_NE(N, DILocalVariable::get(Context, Scope, Name, getFile(), Line, Type,
-                                    Arg, Flags, DWARFMemorySpace, AlignInBits,
-                                    nullptr));
+                                    Arg, Flags, AlignInBits, nullptr));
   EXPECT_NE(N, DILocalVariable::get(Context, Scope, Name, File, Line + 1, Type,
-                                    Arg, Flags, DWARFMemorySpace, AlignInBits,
-                                    nullptr));
+                                    Arg, Flags, AlignInBits, nullptr));
   EXPECT_NE(N, DILocalVariable::get(Context, Scope, Name, File, Line,
-                                    getDerivedType(), Arg, Flags,
-                                    DWARFMemorySpace, AlignInBits, nullptr));
-  EXPECT_NE(N, DILocalVariable::get(Context, Scope, Name, File, Line, Type,
-                                    Arg + 1, Flags, DWARFMemorySpace,
-                                    AlignInBits, nullptr));
-  EXPECT_NE(N, DILocalVariable::get(Context, Scope, Name, File, Line, Type, Arg,
-                                    Flags, DWARFMemorySpace, (AlignInBits << 1),
+                                    getDerivedType(), Arg, Flags, AlignInBits,
                                     nullptr));
-  EXPECT_NE(N, DILocalVariable::get(Context, Scope, Name, File, Line, Type, Arg,
-                                    Flags, dwarf::DW_MSPACE_LLVM_private,
-                                    AlignInBits, nullptr));
+  EXPECT_NE(N, DILocalVariable::get(Context, Scope, Name, File, Line, Type,
+                                    Arg + 1, Flags, AlignInBits, nullptr));
+  EXPECT_NE(N, DILocalVariable::get(Context, Scope, Name, File, Line, Type,
+                                    Arg, Flags, (AlignInBits << 1), nullptr));
 
   TempDILocalVariable Temp = N->clone();
   EXPECT_EQ(N, MDNode::replaceWithUniqued(std::move(Temp)));
@@ -3635,21 +3602,21 @@ TEST_F(DILocalVariableTest, get) {
 
 TEST_F(DILocalVariableTest, getArg256) {
   EXPECT_EQ(255u, DILocalVariable::get(Context, getSubprogram(), "", getFile(),
-                                       0, nullptr, 255, DINode::FlagZero,
-                                       dwarf::DW_MSPACE_LLVM_none, 0, nullptr)
+                                       0, nullptr, 255, DINode::FlagZero, 0,
+                                       nullptr)
                       ->getArg());
   EXPECT_EQ(256u, DILocalVariable::get(Context, getSubprogram(), "", getFile(),
-                                       0, nullptr, 256, DINode::FlagZero,
-                                       dwarf::DW_MSPACE_LLVM_none, 0, nullptr)
+                                       0, nullptr, 256, DINode::FlagZero, 0,
+                                       nullptr)
                       ->getArg());
   EXPECT_EQ(257u, DILocalVariable::get(Context, getSubprogram(), "", getFile(),
-                                       0, nullptr, 257, DINode::FlagZero,
-                                       dwarf::DW_MSPACE_LLVM_none, 0, nullptr)
+                                       0, nullptr, 257, DINode::FlagZero, 0,
+                                       nullptr)
                       ->getArg());
   unsigned Max = UINT16_MAX;
   EXPECT_EQ(Max, DILocalVariable::get(Context, getSubprogram(), "", getFile(),
-                                      0, nullptr, Max, DINode::FlagZero,
-                                      dwarf::DW_MSPACE_LLVM_none, 0, nullptr)
+                                      0, nullptr, Max, DINode::FlagZero, 0,
+                                      nullptr)
                      ->getArg());
 }
 
@@ -3825,7 +3792,7 @@ TEST_F(DIExpressionTest, GetActiveBits) {
     auto *Type = DIBasicType::get(Context, dwarf::DW_TAG_base_type, Name, 64, 0,
                                   Encoding, DINode::FlagZero);
     return DILocalVariable::get(Context, getSubprogram(), Name, getFile(), 0,
-                                Type, 0, DINode::FlagZero, dwarf::DW_MSPACE_LLVM_none, 0, nullptr);
+                                Type, 0, DINode::FlagZero, 0, nullptr);
   };
   auto *SignedVar = MakeVariable("signed", dwarf::DW_ATE_signed);
   auto *UnsignedVar = MakeVariable("unsigned", dwarf::DW_ATE_unsigned);
@@ -4485,8 +4452,14 @@ TEST_F(DIExpressionTest, isValid) {
   EXPECT_VALID(dwarf::DW_OP_LLVM_entry_value, 1);
   EXPECT_VALID(dwarf::DW_OP_LLVM_entry_value, 1, dwarf::DW_OP_plus_uconst, 6);
   EXPECT_VALID(dwarf::DW_OP_LLVM_arg, 0, dwarf::DW_OP_LLVM_entry_value, 1);
-  EXPECT_VALID(dwarf::DW_OP_constu, 6, dwarf::DW_OP_LLVM_user,
-               dwarf::DW_OP_LLVM_offset, dwarf::DW_OP_deref);
+  EXPECT_VALID(dwarf::DW_OP_lit0);
+  EXPECT_VALID(dwarf::DW_OP_lit31);
+  EXPECT_VALID(dwarf::DW_OP_lit7, dwarf::DW_OP_plus);
+  EXPECT_VALID(dwarf::DW_OP_constu, 1, dwarf::DW_OP_swap,
+               dwarf::DW_OP_xderef_size, 4);
+  EXPECT_VALID(dwarf::DW_OP_deref_size, 255);
+  EXPECT_VALID(dwarf::DW_OP_constu, 1, dwarf::DW_OP_swap,
+               dwarf::DW_OP_xderef_size, 255);
 
   // Invalid constructions.
   EXPECT_INVALID(~0u);
@@ -4502,8 +4475,11 @@ TEST_F(DIExpressionTest, isValid) {
   EXPECT_INVALID(dwarf::DW_OP_LLVM_arg, 0, dwarf::DW_OP_plus_uconst, 5,
                  dwarf::DW_OP_LLVM_entry_value, 1);
   EXPECT_INVALID(dwarf::DW_OP_LLVM_arg, 1, dwarf::DW_OP_LLVM_entry_value, 1);
-  EXPECT_INVALID(dwarf::DW_OP_LLVM_user);
-  EXPECT_INVALID(dwarf::DW_OP_LLVM_user, dwarf::DW_OP_LLVM_form_aspace_address);
+  EXPECT_INVALID(dwarf::DW_OP_xderef_size);
+  // The size operand is encoded in a single byte.
+  EXPECT_INVALID(dwarf::DW_OP_deref_size, 256);
+  EXPECT_INVALID(dwarf::DW_OP_constu, 1, dwarf::DW_OP_swap,
+                 dwarf::DW_OP_xderef_size, 256);
 
   // A valid operation doesn't make a malformed suffix valid.
   EXPECT_INVALID(dwarf::DW_OP_reg0, dwarf::DW_OP_stack_value,
@@ -4592,6 +4568,113 @@ TEST_F(DIExpressionTest, createFragmentExpression) {
 #undef EXPECT_INVALID_FRAGMENT
 }
 
+TEST_F(DIExpressionTest, isConstant) {
+#define EXPECT_CONSTANT(Kind, Value, ...)                                      \
+  do {                                                                         \
+    uint64_t Elements[] = {__VA_ARGS__};                                       \
+    DIExpression *Expr = DIExpression::get(Context, Elements);                 \
+    EXPECT_EQ(Expr->isConstant(), DIExpression::Kind);                         \
+    EXPECT_EQ(Expr->getConstantValue(), Value);                                \
+  } while (false)
+#define EXPECT_NOT_CONSTANT(...)                                               \
+  do {                                                                         \
+    uint64_t Elements[] = {__VA_ARGS__};                                       \
+    EXPECT_FALSE(DIExpression::get(Context, Elements)->isConstant());          \
+  } while (false)
+
+  EXPECT_CONSTANT(UnsignedConstant, 5u, dwarf::DW_OP_constu, 5,
+                  dwarf::DW_OP_stack_value);
+  EXPECT_CONSTANT(SignedConstant, uint64_t(-3), dwarf::DW_OP_consts,
+                  uint64_t(-3), dwarf::DW_OP_stack_value);
+  EXPECT_CONSTANT(SignedConstant, 7u, dwarf::DW_OP_consts, 7);
+  EXPECT_CONSTANT(UnsignedConstant, 5u, dwarf::DW_OP_constu, 5,
+                  dwarf::DW_OP_stack_value, dwarf::DW_OP_LLVM_fragment, 0, 32);
+
+  // DW_OP_lit<n> is shorthand for DW_OP_constu n.
+  EXPECT_CONSTANT(UnsignedConstant, 0u, dwarf::DW_OP_lit0,
+                  dwarf::DW_OP_stack_value);
+  EXPECT_CONSTANT(UnsignedConstant, 31u, dwarf::DW_OP_lit31,
+                  dwarf::DW_OP_stack_value);
+  EXPECT_CONSTANT(UnsignedConstant, 5u, dwarf::DW_OP_lit5);
+  EXPECT_CONSTANT(UnsignedConstant, 5u, dwarf::DW_OP_lit5,
+                  dwarf::DW_OP_stack_value, dwarf::DW_OP_LLVM_fragment, 0, 32);
+
+  EXPECT_NOT_CONSTANT(dwarf::DW_OP_deref);
+  EXPECT_NOT_CONSTANT(dwarf::DW_OP_constu, 5, dwarf::DW_OP_plus);
+  EXPECT_NOT_CONSTANT(dwarf::DW_OP_lit5, dwarf::DW_OP_plus);
+  EXPECT_NOT_CONSTANT(dwarf::DW_OP_lit5, dwarf::DW_OP_lit6,
+                      dwarf::DW_OP_stack_value);
+  EXPECT_FALSE(DIExpression::get(Context, {})->isConstant());
+
+#undef EXPECT_CONSTANT
+#undef EXPECT_NOT_CONSTANT
+}
+
+TEST_F(DIExpressionTest, isLitOp) {
+  EXPECT_TRUE(DIExpression::isLitOp(dwarf::DW_OP_lit0));
+  EXPECT_TRUE(DIExpression::isLitOp(dwarf::DW_OP_lit5));
+  EXPECT_TRUE(DIExpression::isLitOp(dwarf::DW_OP_lit31));
+  // The neighbouring opcodes on either side of the range.
+  EXPECT_FALSE(DIExpression::isLitOp(dwarf::DW_OP_lit0 - 1));
+  EXPECT_FALSE(DIExpression::isLitOp(dwarf::DW_OP_lit31 + 1));
+  EXPECT_FALSE(DIExpression::isLitOp(dwarf::DW_OP_reg0));
+  EXPECT_FALSE(DIExpression::isLitOp(dwarf::DW_OP_constu));
+}
+
+TEST_F(DIExpressionTest, extractAddressClass) {
+  unsigned AddrClass;
+  auto Extract = [&](ArrayRef<uint64_t> Elements) {
+    AddrClass = ~0u;
+    const DIExpression *Expr = DIExpression::get(Context, Elements);
+    const DIExpression *Result =
+        DIExpression::extractAddressClass(Expr, AddrClass);
+    return std::make_pair(Expr, Result);
+  };
+
+  // The whole expression is the address space sequence.
+  for (const SmallVector<uint64_t, 6> &Elements :
+       {SmallVector<uint64_t, 6>{dwarf::DW_OP_constu, 8, dwarf::DW_OP_swap,
+                                 dwarf::DW_OP_xderef},
+        SmallVector<uint64_t, 6>{dwarf::DW_OP_lit8, dwarf::DW_OP_swap,
+                                 dwarf::DW_OP_xderef},
+        SmallVector<uint64_t, 6>{dwarf::DW_OP_constu, 8, dwarf::DW_OP_swap,
+                                 dwarf::DW_OP_xderef_size, 4},
+        SmallVector<uint64_t, 6>{dwarf::DW_OP_lit8, dwarf::DW_OP_swap,
+                                 dwarf::DW_OP_xderef_size, 4}}) {
+    auto [Expr, Result] = Extract(Elements);
+    EXPECT_EQ(Result, nullptr);
+    EXPECT_EQ(AddrClass, 8u);
+  }
+
+  // A preceding address computation is kept; the sequence is a suffix.
+  {
+    auto [Expr, Result] =
+        Extract({dwarf::DW_OP_plus_uconst, 4, dwarf::DW_OP_lit3,
+                 dwarf::DW_OP_swap, dwarf::DW_OP_xderef});
+    EXPECT_EQ(AddrClass, 3u);
+    ASSERT_NE(Result, nullptr);
+    EXPECT_EQ(Result->getElements(),
+              ArrayRef<uint64_t>({dwarf::DW_OP_plus_uconst, 4}));
+  }
+
+  // Not an address space sequence: the expression is returned unchanged.
+  for (const SmallVector<uint64_t, 6> &Elements :
+       {SmallVector<uint64_t, 6>{},
+        SmallVector<uint64_t, 6>{dwarf::DW_OP_deref},
+        SmallVector<uint64_t, 6>{dwarf::DW_OP_constu, 8, dwarf::DW_OP_swap,
+                                 dwarf::DW_OP_xderef, dwarf::DW_OP_plus_uconst,
+                                 4},
+        SmallVector<uint64_t, 6>{dwarf::DW_OP_consts, 8, dwarf::DW_OP_swap,
+                                 dwarf::DW_OP_xderef},
+        // The operand of DW_OP_constu must not be mistaken for an opcode.
+        SmallVector<uint64_t, 6>{dwarf::DW_OP_constu, dwarf::DW_OP_swap,
+                                 dwarf::DW_OP_xderef}}) {
+    auto [Expr, Result] = Extract(Elements);
+    EXPECT_EQ(Result, Expr);
+    EXPECT_EQ(AddrClass, ~0u);
+  }
+}
+
 TEST_F(DIExpressionTest, extractLeadingOffset) {
   int64_t Offset;
   SmallVector<uint64_t> Remaining;
@@ -4669,141 +4752,6 @@ TEST_F(DIExpressionTest, extractLeadingOffset) {
   EXPECT_EQ(Remaining, OPS(DW_OP_LLVM_extract_bits_sext, 4, 4));
 #undef EXTRACT_FROM
 #undef OPS
-}
-
-TEST_F(DIExpressionTest, createNewFragmentExpression) {
-#define EXPECT_VALID_FRAGMENT(Offset, Size, ...)                               \
-  do {                                                                         \
-    DIOp::Variant Elements[] = {__VA_ARGS__};                                  \
-    DIExpression *Expression = DIExpression::get(Context, bool(), Elements);   \
-    EXPECT_TRUE(                                                               \
-        DIExpression::createFragmentExpression(Expression, Offset, Size)       \
-            .has_value());                                                     \
-  } while (false)
-#define EXPECT_INVALID_FRAGMENT(Offset, Size, ...)                             \
-  do {                                                                         \
-    DIOp::Variant Elements[] = {__VA_ARGS__};                                  \
-    DIExpression *Expression = DIExpression::get(Context, bool(), Elements);   \
-    EXPECT_FALSE(                                                              \
-        DIExpression::createFragmentExpression(Expression, Offset, Size)       \
-            .has_value());                                                     \
-  } while (false)
-
-  IntegerType *IntTy = Type::getInt32Ty(Context);
-  Type *PtrTy = PointerType::get(Context, 5);
-  ConstantInt *ConstInt = ConstantInt::get(IntTy, 42);
-
-  EXPECT_VALID_FRAGMENT(0, 16, DIOp::Arg(0, IntTy));
-  EXPECT_VALID_FRAGMENT(0, 16, DIOp::Constant(ConstInt));
-  EXPECT_VALID_FRAGMENT(0, 16, DIOp::Arg(0, PtrTy), DIOp::Deref(IntTy),
-                        DIOp::Constant(ConstInt), DIOp::BitOffset(IntTy));
-  EXPECT_VALID_FRAGMENT(0, 16, DIOp::Arg(0, PtrTy), DIOp::Deref(IntTy),
-                        DIOp::Constant(ConstInt), DIOp::ByteOffset(IntTy));
-  EXPECT_VALID_FRAGMENT(0, 16, DIOp::Arg(0, IntTy), DIOp::Fragment(0, 32));
-  EXPECT_VALID_FRAGMENT(0, 16, DIOp::Arg(0, IntTy), DIOp::AddrOf(0),
-                        DIOp::Deref(IntTy));
-
-  EXPECT_VALID_FRAGMENT(8, 16, DIOp::Arg(0, IntTy), DIOp::Deref(IntTy));
-
-  using VarTy = DIOp::Variant;
-  for (auto Op : {VarTy(DIOp::Add()), VarTy(DIOp::Sub()), VarTy(DIOp::Mul()),
-                  VarTy(DIOp::Div()), VarTy(DIOp::Shl()), VarTy(DIOp::LShr()),
-                  VarTy(DIOp::AShr())}) {
-    EXPECT_INVALID_FRAGMENT(0, 16, DIOp::Arg(0, IntTy),
-                            DIOp::Constant(ConstInt), Op);
-  }
-
-  EXPECT_INVALID_FRAGMENT(0, 16, DIOp::Arg(0, PtrTy), DIOp::Deref(IntTy),
-                          DIOp::Constant(ConstInt), DIOp::Add(),
-                          DIOp::Constant(ConstInt), DIOp::ByteOffset(IntTy));
-
-  // The same as above, just with a more complicated expression to skip over.
-  EXPECT_INVALID_FRAGMENT(
-      0, 16, DIOp::Arg(0, PtrTy), DIOp::Deref(IntTy), DIOp::Constant(ConstInt),
-      DIOp::Add(), DIOp::Constant(ConstInt), DIOp::Constant(ConstInt),
-      DIOp::Sub(), DIOp::Reinterpret(IntTy), DIOp::ByteOffset(IntTy));
-
-#undef EXPECT_INVALID_FRAGMENT
-#undef EXPECT_VALID_FRAGMENT
-
-  // Verify that fragmenting a fragment work as expected.
-  DIOp::Variant Ops[] = {DIOp::Arg(0, PtrTy), DIOp::Deref(IntTy),
-                         DIOp::Fragment(8, 16)};
-  DIExpression *ArgDerefMid16Expr = DIExpression::get(Context, bool(), Ops);
-
-  DIExpression *Low7Frag =
-      *DIExpression::createFragmentExpression(ArgDerefMid16Expr, 0, 7);
-  DIExpression *High9Frag =
-      *DIExpression::createFragmentExpression(ArgDerefMid16Expr, 7, 9);
-
-  auto Low7FragInfo = *Low7Frag->getFragmentInfo();
-  auto High9FragInfo = *High9Frag->getFragmentInfo();
-
-  EXPECT_EQ(Low7FragInfo.SizeInBits, 7u);
-  EXPECT_EQ(High9FragInfo.SizeInBits, 9u);
-  EXPECT_EQ(Low7FragInfo.OffsetInBits, 8u);
-  EXPECT_EQ(High9FragInfo.OffsetInBits, 15u);
-}
-
-TEST_F(DIExpressionTest, DIOpisEqualExpression) {
-  auto *IntTy = Type::getInt32Ty(Context);
-  DIExpression *EmptyOld = DIExpression::get(Context, {});
-  DIOp::Variant Ops[] = {DIOp::Arg(0, IntTy)};
-  DIExpression *EmptyNew = DIExpression::get(Context, bool(), Ops);
-
-  EXPECT_FALSE(
-      DIExpression::isEqualExpression(EmptyOld, false, EmptyNew, false));
-  EXPECT_FALSE(
-      DIExpression::isEqualExpression(EmptyNew, true, EmptyNew, false));
-  EXPECT_TRUE(
-      DIExpression::isEqualExpression(EmptyNew, true, EmptyNew, true));
-}
-
-TEST_F(DIExpressionTest, poisonedFragments) {
-  // Verify that we retain the fragment info when creating a poisoned expr.
-  DIOp::Variant Ops[] = {DIOp::Arg(0, Type::getInt32Ty(Context)),
-                         DIOp::Fragment(8, 16)};
-  DIExpression *FragDIOpExpr = DIExpression::get(Context, bool(), Ops);
-  auto ElemsRef = FragDIOpExpr->getElements();
-  ASSERT_EQ(ElemsRef.size(), 4u);
-  EXPECT_EQ(ElemsRef[0], dwarf::DW_OP_LLVM_poisoned);
-  EXPECT_EQ(ElemsRef[1], dwarf::DW_OP_LLVM_fragment);
-  EXPECT_EQ(ElemsRef[2], 8u);
-  EXPECT_EQ(ElemsRef[3], 16u);
-
-  // Verify that we canonicalize poisoned DIExpressions.
-  auto ExpectCanonical = [&](std::vector<uint64_t> Ops,
-                             std::vector<uint64_t> CanonOps) {
-    DIExpression *Expr = DIExpression::get(Context, Ops);
-    DIExpression *CanonExpr = DIExpression::get(Context, CanonOps);
-    EXPECT_TRUE(Expr->holdsOldElements());
-    EXPECT_EQ(Expr, CanonExpr);
-    for (unsigned I = 0; I < CanonOps.size(); ++I)
-      EXPECT_EQ(Expr->getElements()[I], CanonOps[I]);
-  };
-
-  ExpectCanonical(
-      {dwarf::DW_OP_lit0, dwarf::DW_OP_LLVM_poisoned, dwarf::DW_OP_lit1},
-      {dwarf::DW_OP_LLVM_poisoned});
-  ExpectCanonical(
-      {dwarf::DW_OP_lit0, dwarf::DW_OP_LLVM_poisoned, dwarf::DW_OP_lit1,
-       dwarf::DW_OP_LLVM_fragment, 1, 2},
-      {dwarf::DW_OP_LLVM_poisoned, dwarf::DW_OP_LLVM_fragment, 1, 2});
-  // Just avoid a crash on invalid.
-  ExpectCanonical({dwarf::DW_OP_LLVM_poisoned, dwarf::DW_OP_LLVM_fragment, 1},
-                  {dwarf::DW_OP_LLVM_poisoned});
-  ExpectCanonical({dwarf::DW_OP_LLVM_fragment, 1, 2},
-                  {dwarf::DW_OP_LLVM_fragment, 1, 2});
-
-  // Verify that we handle sub-fragments of poisoned fragments correctly.
-  uint64_t POps[] = {dwarf::DW_OP_LLVM_poisoned, dwarf::DW_OP_LLVM_fragment, 16,
-                     32};
-  DIExpression *PoisonedFrag = DIExpression::get(Context, POps);
-  DIExpression *PoisonedSubFrag =
-      *DIExpression::createFragmentExpression(PoisonedFrag, 8, 8);
-  uint64_t SubFragOps[] = {dwarf::DW_OP_LLVM_poisoned,
-                           dwarf::DW_OP_LLVM_fragment, 24, 8};
-  EXPECT_EQ(PoisonedSubFrag->getElements(), ArrayRef<uint64_t>(SubFragOps));
 }
 
 TEST_F(DIExpressionTest, convertToUndefExpression) {
@@ -5240,8 +5188,7 @@ TEST_F(DIPropertyTest, get) {
   auto GetMember = [&](StringRef Name) {
     return DIDerivedType::getDistinct(
         Context, dwarf::DW_TAG_member, Name, nullptr, 0, nullptr,
-        getBasicType("basictype"), 8, 8, 0, std::nullopt,
-        dwarf::DW_MSPACE_LLVM_none, {}, DINode::FlagZero);
+        getBasicType("basictype"), 8, 8, 0, std::nullopt, {}, DINode::FlagZero);
   };
 
   StringRef Name = "x";
@@ -5787,11 +5734,9 @@ TEST_F(DebugVariableTest, DenseMap) {
   DILocation *InlinedLoc = DILocation::get(Context, 2, 7, Scope);
 
   DILocalVariable *VarA =
-      DILocalVariable::get(Context, Scope, "A", File, 5, Type, 2, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+      DILocalVariable::get(Context, Scope, "A", File, 5, Type, 2, Flags, 8, nullptr);
   DILocalVariable *VarB =
-      DILocalVariable::get(Context, Scope, "B", File, 7, Type, 3, Flags,
-                           dwarf::DW_MSPACE_LLVM_none, 8, nullptr);
+      DILocalVariable::get(Context, Scope, "B", File, 7, Type, 3, Flags, 8, nullptr);
 
   DebugVariable DebugVariableA(VarA, std::nullopt, nullptr);
   DebugVariable DebugVariableInlineA(VarA, std::nullopt, InlinedLoc);

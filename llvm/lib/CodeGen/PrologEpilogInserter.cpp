@@ -1401,25 +1401,6 @@ bool PEIImpl::replaceFrameIndexDebugInstr(MachineFunction &MF, MachineInstr &MI,
                                           unsigned OpIdx, int SPAdj) {
   const TargetFrameLowering *TFI = MF.getSubtarget().getFrameLowering();
   const TargetRegisterInfo &TRI = *MF.getSubtarget().getRegisterInfo();
-
-  if (MI.isDebugValue() && MI.getDebugExpression()->holdsNewElements()) {
-    MachineOperand &Op = MI.getOperand(OpIdx);
-    Register Reg;
-    unsigned FrameIdx = Op.getIndex();
-    StackOffset Offset = TFI->getFrameIndexReference(MF, FrameIdx, Reg);
-
-    if (Reg) {
-      Op.ChangeToRegister(Reg, false /*isDef*/);
-      Op.setIsDebug();
-    } else {
-      Op.ChangeToImmediate(0);
-    }
-
-    MI.getDebugExpressionOp().setMetadata(TFI->lowerFIArgToFPArg(
-        MF, MI.getDebugExpression(), MI.getDebugOperandIndex(&Op), Offset));
-    return true;
-  }
-
   if (MI.isDebugValue()) {
 
     MachineOperand &Op = MI.getOperand(OpIdx);
@@ -1451,6 +1432,16 @@ bool PEIImpl::replaceFrameIndexDebugInstr(MachineFunction &MF, MachineInstr &MI,
       // location expression. Also after doing this we change the DBG_VALUE
       // to be direct.
       if (MI.isIndirectDebugValue() && DIExpr->isImplicit()) {
+        // DW_OP_deref_size may not read more than the size of an address.
+        if (Size > MF.getDataLayout().getPointerSize()) {
+          LLVM_DEBUG(dbgs() << "Dropping location of object larger than an "
+                               "address: "
+                            << MI);
+          MI.setDebugValueUndef();
+          return true;
+        }
+        assert(isUInt<8>(Size) &&
+               "DW_OP_deref_size operand must fit in a byte");
         SmallVector<uint64_t, 2> Ops = {dwarf::DW_OP_deref_size, Size};
         bool WithStackValue = true;
         DIExpr = DIExpression::prependOpcodes(DIExpr, Ops, WithStackValue);

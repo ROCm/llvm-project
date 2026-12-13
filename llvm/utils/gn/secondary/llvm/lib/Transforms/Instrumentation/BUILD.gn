@@ -28,7 +28,6 @@ static_library("Instrumentation") {
     "ControlHeightReduction.cpp",
     "CopyProf.cpp",
     "DataFlowSanitizer.cpp",
-    "RegionEncodedAddressSanitizer.cpp",
     "GCOVProfiling.cpp",
     "HWAddressSanitizer.cpp",
     "IndirectCallPromotion.cpp",

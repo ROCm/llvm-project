@@ -10,7 +10,6 @@
 
 #include "OpenMP/Mapping.h"
 
-#include "OpenMP/AMDGPUSupport.h"
 #include "PluginManager.h"
 #include "Requirements.h"
 #include "Shared/Debug.h"
@@ -267,48 +266,26 @@ TargetPointerResultTy MappingInfoTy::getTargetPointer(
       MESSAGE("device mapping required by 'present' map type modifier does not "
               "exist for host address " DPxMOD " (%" PRId64 " bytes)",
               DPxPTR(HstPtrBegin), Size);
-  } else if (((Device.PM->getRequirements() & OMPX_REQ_AUTO_ZERO_COPY) ||
-              (Device.PM->getRequirements() & OMP_REQ_UNIFIED_SHARED_MEMORY)) &&
-             (!HasCloseModifier)) {
-    // If unified shared memory is active, implicitly mapped variables that
-    // are not privatized use host address. Any explicitly mapped variables
-    // also use host address where correctness is not impeded. In all other
-    // cases maps are respected. In addition to the mapping rules above, the
-    // close map modifier forces the mapping of the variable to the device.
-    if (Size) {
-      // For MI200, when allocating under unified_shared_memory, amdgpu plugin
-      // can optimize memory access latency by registering allocated
-      // memory as coarse-grained. This is enabled by setting the env-var
-      // OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS=1.
-      if (HstPtrBegin && Device.getConfig().SupportsCoarseGrainMemory &&
-          llvm::offload::tmp::__ol_tgt_IsGfx90aCoarseGrainUsmMapEnabled(
-              Device.DeviceHandle)) {
-        llvm::offload::tmp::__ol_tgt_SetCoarseGrainMemRegion(
-            Device.DeviceHandle, HstPtrBegin, Size);
-        INFO(OMP_INFOTYPE_MAPPING_CHANGED, Device.DeviceID)
-            << "Memory pages for HstPtrBegin " << HstPtrBegin
-            << " Size=" << Size << " switched to coarse grain";
-      }
+  } else if ((Device.PM->getRequirements() & OMP_REQ_UNIFIED_SHARED_MEMORY &&
+              !HasCloseModifier) ||
+             (Device.PM->getRequirements() & OMPX_REQ_AUTO_ZERO_COPY)) {
 
-      // If we are here, it means that we are either in auto zero-copy or USM.
-      // Enable GPU page table prefaulting if selected by the user. This feature
-      // is only enabled for APUs.
-      if (Device.PM->getRequirements() & OMPX_REQ_EAGER_ZERO_COPY_MAPS) {
-        llvm::offload::tmp::__ol_tgt_PrepopulatePageTable(Device.DeviceHandle,
-                                                          HstPtrBegin, Size);
-        INFO(OMP_INFOTYPE_MAPPING_CHANGED, Device.DeviceID)
-            << "Prefaulted " << HstPtrBegin << " Size=" << Size
-            << " on GPU page table";
-      }
+    // If unified shared memory is active, implicitly mapped variables that are
+    // not privatized use host address. Any explicitly mapped variables also use
+    // host address where correctness is not impeded. In all other cases maps
+    // are respected.
+    // In addition to the mapping rules above, the close map modifier forces the
+    // mapping of the variable to the device.
+    if (Size) {
+      INFO(OMP_INFOTYPE_MAPPING_CHANGED, Device.DeviceID)
+          << "Return HstPtrBegin " << HstPtrBegin << " Size=" << Size
+          << " for unified shared memory";
+      ODBG(ODT_Mapping) << "Return HstPtrBegin " << HstPtrBegin
+                        << " Size=" << Size << " for unified shared memory";
+      LR.TPR.Flags.IsPresent = false;
+      LR.TPR.Flags.IsHostPointer = true;
+      LR.TPR.TargetPointer = HstPtrBegin;
     }
-    INFO(OMP_INFOTYPE_MAPPING_CHANGED, Device.DeviceID)
-        << "Return HstPtrBegin " << HstPtrBegin << " Size=" << Size
-        << " for unified shared memory";
-    ODBG(ODT_Mapping) << "Return HstPtrBegin " << HstPtrBegin
-                      << " Size=" << Size << " for unified shared memory";
-    LR.TPR.Flags.IsPresent = false;
-    LR.TPR.Flags.IsHostPointer = true;
-    LR.TPR.TargetPointer = HstPtrBegin;
   } else if (HasPresentModifier) {
     ODBG(ODT_Mapping) << "Mapping required by 'present' map type modifier does "
                       << "not exist for HstPtrBegin=" << HstPtrBegin
@@ -319,7 +296,6 @@ TargetPointerResultTy MappingInfoTy::getTargetPointer(
   } else if (Size) {
     // If it is not contained and Size > 0, we should create a new entry for it.
     LR.TPR.Flags.IsNewEntry = true;
-
     uintptr_t TgtAllocBegin =
         (uintptr_t)Device.allocData(TgtPadding + Size, HstPtrBegin);
     uintptr_t TgtPtrBegin = TgtAllocBegin + TgtPadding;
@@ -453,9 +429,8 @@ TargetPointerResultTy MappingInfoTy::getTgtPtrBegin(
 
   LR.TPR.Flags.IsPresent = true;
 
-  if ((LR.Flags.IsContained ||
-       (!MustContain && (LR.Flags.ExtendsBefore || LR.Flags.ExtendsAfter)))) {
-
+  if (LR.Flags.IsContained ||
+      (!MustContain && (LR.Flags.ExtendsBefore || LR.Flags.ExtendsAfter))) {
     LR.TPR.Flags.IsLast =
         LR.TPR.getEntry()->decShouldRemove(UseHoldRefCount, ForceDelete);
 

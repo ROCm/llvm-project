@@ -633,7 +633,7 @@ static void checkZOptions(Ctx &ctx, opt::InputArgList &args) {
 
 constexpr const char *saveTempsValues[] = {
     "resolution", "preopt",     "promote", "internalize",  "import",
-    "opt",        "precodegen", "prelink", "combinedindex", "asm" };
+    "opt",        "precodegen", "prelink", "combinedindex"};
 
 LinkerDriver::LinkerDriver(Ctx &ctx) : ctx(ctx) {}
 
@@ -1583,25 +1583,12 @@ static void readConfigs(Ctx &ctx, opt::InputArgList &args) {
     // --save-temps implies saving all temps.
     ctx.arg.saveTempsArgs.insert_range(saveTempsValues);
   } else {
-    llvm::DenseSet<llvm::StringRef> toRemove;
     for (auto *arg : args.filtered(OPT_save_temps_eq)) {
-      llvm::DenseSet<llvm::StringRef> *set = &ctx.arg.saveTempsArgs;
       StringRef s = arg->getValue();
-      if (s.consume_front("no-")) {
-        set = &toRemove;
-      }
       if (llvm::is_contained(saveTempsValues, s))
-        set->insert(s);
+        ctx.arg.saveTempsArgs.insert(s);
       else
         ErrAlways(ctx) << "unknown --save-temps value: " << s;
-    }
-    // All subtractive values implies starting with all temps
-    if (ctx.arg.saveTempsArgs.empty() && !toRemove.empty()) {
-      for (const char *s : saveTempsValues)
-        ctx.arg.saveTempsArgs.insert(s);
-    }
-    for (auto rm : toRemove) {
-      ctx.arg.saveTempsArgs.erase(rm);
     }
   }
 
@@ -3512,16 +3499,6 @@ template <class ELFT> void LinkerDriver::link(opt::InputArgList &args) {
   // Apply symbol renames for --wrap and combine foo@v1 and foo@@v1.
   redirectSymbols(ctx, wrapped);
 
-  // Read target properties before creating the Target instance. Some targets
-  // use these properties to select their TargetInfo implementation.
-  readSecurityNotes(ctx);
-  setTarget(ctx);
-  ctx.arg.eflags = ctx.target->calcEFlags();
-
-  ctx.target->finalizeSymbols();
-  if (errCount(ctx))
-    return;
-
   // Replace common symbols with regular symbols.
   replaceCommonSymbols(ctx);
 
@@ -3568,6 +3545,16 @@ template <class ELFT> void LinkerDriver::link(opt::InputArgList &args) {
   if (!ctx.arg.dependencyFile.empty())
     writeDependencyFile(ctx);
 
+  // Read .note.gnu.property sections from input object files which
+  // contain a hint to tweak linker's and loader's behaviors.
+  readSecurityNotes(ctx);
+
+  // The Target instance handles target-specific stuff, such as applying
+  // relocations or writing a PLT section. It also contains target-dependent
+  // values such as a default image base address.
+  setTarget(ctx);
+
+  ctx.arg.eflags = ctx.target->calcEFlags();
   // maxPageSize (sometimes called abi page size) is the maximum page size that
   // the output can be run on. For example if the OS can use 4k or 64k page
   // sizes then maxPageSize must be 64k for the output to be useable on both.

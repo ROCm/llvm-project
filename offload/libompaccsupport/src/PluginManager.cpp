@@ -12,20 +12,14 @@
 
 #include "PluginManager.h"
 #include "OmpAccError.h"
-#include "OpenMP/AMDGPUSupport.h"
-#include "OpenMP/OMPT/Callback.h"
 #include "OpenMP/OMPT/Interface.h"
-#include "OpenMP/OMPT/OmptCommonDefs.h"
-#include "OpenMP/OMPT/OmptTracing.h"
-#ifdef OMPT_SUPPORT
-#include "OmptDeviceTracing.h"
-#endif
 #include "OpenMP/OffloadRTL.h"
 #include "Profile.h"
 #include "Shared/Debug.h"
 #include "Shared/Environment.h"
 #include "device.h"
 
+#include "llvm/ADT/SmallString.h"
 #include "llvm/Support/Error.h"
 #include "llvm/Support/ErrorHandling.h"
 #include <algorithm>
@@ -66,15 +60,6 @@ void PluginManager::init() {
           this))
     REPORT() << "Failed to iterate platforms: " << toString(std::move(Err));
 
-// At this point, we don't know whether OMPT tracing will be turned ON.
-// So we create the top-level tracing manager as long as OMPT is built in --
-// the construction itself is inexpensive.
-#ifdef OMPT_SUPPORT
-  assert(TraceRecordManager == nullptr &&
-         "Expected trace record manager to be null");
-  TraceRecordManager = new OmptTracingBufferMgr();
-#endif
-
   ODBG(ODT_Init) << "RTLs loaded!";
 }
 
@@ -88,15 +73,6 @@ void PluginManager::deinitDevices() {
       REPORT() << "Failed to deinitialize device " << Device.DeviceID << ": "
                << toString(std::move(Err));
   }
-
-  // Delete only after device_finalize: tools typically flush their trace
-  // buffers from that callback, which goes through the trace record manager.
-#ifdef OMPT_SUPPORT
-  assert(TraceRecordManager != nullptr &&
-         "Trace record manager should have been non-null");
-  delete TraceRecordManager;
-  TraceRecordManager = nullptr;
-#endif
 
   Platforms.clear();
 }
@@ -308,7 +284,6 @@ void PluginManager::registerLib(__tgt_bin_desc *Desc) {
     addDeviceImage(*Desc, Desc->DeviceImages[i]);
 
   // Register the images with the RTLs that understand them, if any.
-  bool FoundCompatibleImage = false;
   llvm::SmallVector<ol_device_handle_t> UsedDevices;
   for (int32_t i = 0; i < Desc->NumDeviceImages; ++i) {
     // Obtain the image and information that was previously extracted.
@@ -334,75 +309,23 @@ void PluginManager::registerLib(__tgt_bin_desc *Desc) {
             &State))
       REPORT() << "Failed to iterate compatible devices: " << Res->Details;
 
-    if (!State.FoundRTL) {
+    if (!State.FoundRTL)
       ODBG(ODT_Init) << "No RTL found for image " << Img->ImageStart << "!";
-    } else {
-      FoundCompatibleImage = true;
-    }
   }
-
-  // Check if I can report any XNACK related image failures. The report
-  // should happen only when we have not found a compatible RTL with
-  // matching XNACK and we were expecting to have a match (i.e. the
-  // image was hoping to find an RTL for an AMD GPU with XNACK support).
-  if (!FoundCompatibleImage) {
-    for (DeviceImageTy &DI : deviceImages()) {
-      __tgt_device_image *Img = &DI.getExecutableImage();
-      for (auto &[Platform, P] : Platforms) {
-        ol_platform_backend_t Backend = OL_PLATFORM_BACKEND_UNKNOWN;
-        if (!olGetPlatformInfo(Platform, OL_PLATFORM_INFO_BACKEND,
-                               sizeof(Backend), &Backend) &&
-            llvm::omp::target::BackendConfig::get(Backend)
-                .ExplainsIncompatibleImages)
-          llvm::offload::tmp::__ol_tgt_CheckInvalidImage(Platform, Img);
-      }
-    }
-  }
-
   RTLsMtx.unlock();
 
-  bool IsAPU = false;
-
   bool UseAutoZeroCopy = false;
+
   auto ExclusiveDevicesAccessor = getExclusiveDevicesAccessor();
   // APUs are homogeneous set of GPUs. Check the first device for
   // configuring Auto Zero-Copy.
   if (ExclusiveDevicesAccessor->size() > 0) {
     auto &Device = *(*ExclusiveDevicesAccessor)[0];
     UseAutoZeroCopy = Device.useAutoZeroCopy();
-    IsAPU = Device.getConfig().SupportsEagerZeroCopyMaps &&
-            llvm::offload::tmp::__ol_tgt_IsAPU(Device.DeviceHandle);
   }
 
   if (UseAutoZeroCopy)
     addRequirements(OMPX_REQ_AUTO_ZERO_COPY);
-
-  bool EagerMapsRequested = BoolEnvar("OMPX_EAGER_ZERO_COPY_MAPS", false).get();
-
-  // Eager Zero-Copy Maps makes a "copy" execution turn into
-  // an automatic zero-copy. It also applies to unified_shared_memory.
-  // It is only available on APUs.
-  if (IsAPU && EagerMapsRequested) {
-    addRequirements(OMPX_REQ_EAGER_ZERO_COPY_MAPS);
-    if (!(getRequirements() & OMP_REQ_UNIFIED_SHARED_MEMORY))
-      addRequirements(OMPX_REQ_AUTO_ZERO_COPY);
-  }
-
-  // Sanity checks for zero-copy depend on specific devices: request it here
-  if ((ExclusiveDevicesAccessor->size() > 0) &&
-      ((getRequirements() & OMP_REQ_UNIFIED_SHARED_MEMORY) ||
-       (getRequirements() & OMPX_REQ_AUTO_ZERO_COPY))) {
-    // APUs are assumed to be a homogeneous set of GPUs: ask
-    // the first device in the system to run a sanity check.
-    auto &Device = *(*ExclusiveDevicesAccessor)[0];
-    // just skip checks if no devices are found in the system
-    if (Device.getConfig().ChecksZeroCopyConfig)
-      llvm::offload::tmp::__ol_tgt_ZeroCopySanityChecksAndDiag(
-          Device.DeviceHandle,
-          (getRequirements() & OMP_REQ_UNIFIED_SHARED_MEMORY),
-          (getRequirements() & OMPX_REQ_AUTO_ZERO_COPY),
-          (getRequirements() & OMPX_REQ_EAGER_ZERO_COPY_MAPS));
-  }
 
   ODBG(ODT_Init) << "Done registering entries!";
 }
@@ -430,11 +353,6 @@ void PluginManager::unloadPrograms(const void *Key, TranslationTable &TT) {
 
 void PluginManager::unregisterLib(__tgt_bin_desc *Desc) {
   ODBG(ODT_Deinit) << "Unloading target library!";
-
-  // Flush in-process OMPT trace records and shut down helper threads
-  // before unloading the library.
-  OMPT_IF_TRACING_ENABLED(
-      getTraceRecordManager()->flushAndShutdownHelperThreads(););
 
   Desc = upgradeLegacyEntries(Desc);
 
@@ -562,42 +480,26 @@ int PluginManager::loadImagesOntoDevice(DeviceTy &Device) {
             DeviceEntry.Address = KernelSym;
 
             // Read this kernel's launch-geometry properties once, from its
-            // "<name>_kernel_environment" global, and cache them on
-            // the device for use at launch time.
-
-            // Downstream, these constant globals are read from the ELF image
-            // on the host rather than copied back from device memory. That
-            // avoids a device-to-host transfer per global and keeps the reads
-            // out of the plugin API trace (LIBOMPTARGET_KERNEL_TRACE).
-            auto ReadImageGlobal = [&](const char *Suffix, void *Dst,
-                                       uint32_t Size) {
-              std::string Name = std::string(Entry.SymbolName) + Suffix;
-              if (auto Err =
-                      Program.readGlobalFromImage(Name.c_str(), Dst, Size)) {
-                // Not all kernels have all of these globals.
-                [[maybe_unused]] std::string ErrStr = toString(std::move(Err));
-                ODBG(ODT_Mapping)
-                    << "Failed to read " << Name << ": " << ErrStr;
-                return false;
-              }
-              return true;
-            };
-
+            // "<name>_kernel_environment" global, and cache them on the device
+            // for use at launch time.
+            SmallString<128> EnvName(Entry.SymbolName);
+            EnvName += "_kernel_environment";
             KernelEnvironmentTy KernelEnv{};
-            if (!ReadImageGlobal("_kernel_environment", &KernelEnv,
-                                 sizeof(KernelEnv))) {
+            // Read the kernel environment from the image on the host; it is
+            // constant, so no device access is needed.
+            if (auto Err = Program.readGlobalFromImage(
+                    EnvName.c_str(), &KernelEnv, sizeof(KernelEnv))) {
+              std::string ErrStr = toString(std::move(Err));
               KernelEnv = KernelEnvironmentTy{};
               KernelEnv.Configuration.ExecMode =
                   llvm::omp::OMP_TGT_EXEC_MODE_BARE;
-              // Images built before the fork's no-loop and big-jump-loop
-              // kernels had a kernel environment carry their mode here.
-              uint8_t ExecModeVal = 0;
-              if (ReadImageGlobal("_exec_mode", &ExecModeVal,
-                                  sizeof(ExecModeVal)))
-                KernelEnv.Configuration.ExecMode = ExecModeVal;
               ODBG(ODT_Mapping)
-                  << "No kernel environment for '" << Entry.SymbolName
-                  << "', using default launch configuration";
+                  << "Failed to read kernel environment for '"
+                  << Entry.SymbolName << "' (" << ErrStr << "), using default "
+                  << KernelLaunchInfoTy::getExecutionModeName(
+                         static_cast<llvm::omp::OMPTgtExecModeFlags>(
+                             KernelEnv.Configuration.ExecMode))
+                  << " execution mode";
             }
             uint32_t StaticBlockMemSize = 0;
             uint32_t KernelMaxThreads = 0;
@@ -613,17 +515,11 @@ int PluginManager::loadImagesOntoDevice(DeviceTy &Device) {
                        << ": " << Res->Details;
 
             const auto &Cfg = KernelEnv.Configuration;
-            auto ExecMode =
-                static_cast<llvm::omp::OMPTgtExecModeFlags>(Cfg.ExecMode);
-            ODBG(ODT_Mapping)
-                << "Kernel '" << Entry.SymbolName << "' uses "
-                << KernelLaunchInfoTy::getExecutionModeName(ExecMode)
-                << " execution mode";
-
             KernelLaunchInfoTy LaunchInfo;
             LaunchInfo.Name = Entry.SymbolName;
             LaunchInfo.Program = &Program;
-            LaunchInfo.Mode = ExecMode;
+            LaunchInfo.Mode =
+                static_cast<llvm::omp::OMPTgtExecModeFlags>(Cfg.ExecMode);
             LaunchInfo.ReductionDataSize = Cfg.ReductionDataSize;
             LaunchInfo.StaticBlockMemSize = StaticBlockMemSize;
             // Max = Config.Max > 0 ? min(Config.Max, Device.Max) : Device.Max,
@@ -640,31 +536,6 @@ int PluginManager::loadImagesOntoDevice(DeviceTy &Device) {
                 Cfg.MinThreads > 0
                     ? std::max<uint64_t>(Cfg.MinThreads, DefaultNumThreads)
                     : DefaultNumThreads;
-
-            // Downstream, "<name>_wg_size" (AMDGPU only) holds the block size
-            // CodeGen compiled the kernel for. If present, use it as the
-            // preferred and max number of threads to get the exact value for
-            // kernel launch, up to the device limit. The kernel environment
-            // holds the default number of threads as its max unless something
-            // set a lower one, which then stays a cap: OpenMPOpt limits kernels
-            // it executes with a single thread per team to one thread there.
-            // Exception: In generic-spmd mode, the preferred number is the
-            // default blocksize since the WG size may include the main thread,
-            // which is not required.
-            uint16_t ConstWGSize = 0;
-            if (ReadImageGlobal("_wg_size", &ConstWGSize,
-                                sizeof(ConstWGSize))) {
-              LaunchInfo.PreferredNumThreads = LaunchInfo.isGenericSPMDMode()
-                                                   ? DefaultNumThreads
-                                                   : ConstWGSize;
-              uint32_t MaxNumThreads =
-                  std::min(uint64_t(ConstWGSize), Device.getThreadLimit());
-              if (Cfg.MaxThreads > 0 &&
-                  uint32_t(Cfg.MaxThreads) < DefaultNumThreads)
-                MaxNumThreads =
-                    std::min(MaxNumThreads, uint32_t(Cfg.MaxThreads));
-              LaunchInfo.MaxNumThreads = MaxNumThreads;
-            }
 
             Device.setKernelLaunchInfo(DeviceEntry.Address, LaunchInfo);
           }
@@ -777,24 +648,6 @@ Expected<DeviceTy &> PluginManager::getDevice(uint32_t DeviceNo) {
                          "failed to load images on device '%i'", DeviceNo);
   return *DevicePtr;
 }
-
-#ifdef OMPT_SUPPORT
-
-#include "OmptProfiler.h"
-
-std::unique_ptr<llvm::offload::plugin::GenericProfilerTy>
-getProfilerToAttach() {
-  return std::make_unique<llvm::omp::target::ompt::OmptProfilerTy>();
-}
-
-#else
-
-std::unique_ptr<llvm::offload::plugin::GenericProfilerTy>
-getProfilerToAttach() {
-  return std::make_unique<llvm::offload::plugin::GenericProfilerTy>();
-}
-
-#endif
 
 int PluginManager::getNumActivePlugins() const {
   if (!LibOffloadInitialized)

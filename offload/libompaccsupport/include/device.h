@@ -67,10 +67,6 @@ struct KernelLaunchInfoTy {
   bool isNoLoopMode() const {
     return Mode == llvm::omp::OMP_TGT_EXEC_MODE_SPMD_NO_LOOP;
   }
-  /// Downstream: the AMD-only Big-Jump-Loop mode.
-  bool isBigJumpLoopMode() const {
-    return Mode == llvm::omp::OMP_TGT_EXEC_MODE_SPMD_BIG_JUMP_LOOP;
-  }
 
   static const char *getExecutionModeName(llvm::omp::OMPTgtExecModeFlags Mode) {
     switch (Mode) {
@@ -84,9 +80,6 @@ struct KernelLaunchInfoTy {
       return "Generic-SPMD";
     case llvm::omp::OMP_TGT_EXEC_MODE_SPMD_NO_LOOP:
       return "SPMD-No-Loop";
-    // Downstream: the AMD-only Big-Jump-Loop mode.
-    case llvm::omp::OMP_TGT_EXEC_MODE_SPMD_BIG_JUMP_LOOP:
-      return "SPMD-Big-Jump-Loop";
     }
     return "Unknown";
   }
@@ -120,11 +113,6 @@ struct DeviceGeometryPropsTy {
 };
 
 struct PluginManager;
-// Downstream: OMPT profiler and the plugin device it times.
-namespace llvm::offload::plugin {
-struct GenericDeviceTy;
-class GenericProfilerTy;
-} // namespace llvm::offload::plugin
 namespace llvm::omp::target::rr {
 struct RecordReplayTy;
 } // namespace llvm::omp::target::rr
@@ -136,10 +124,6 @@ struct DeviceTy {
   ol_device_handle_t DeviceHandle;
   PluginManager *PM;
   ol_context_handle_t Context = nullptr;
-
-  /// Flag to force synchronous data transfers
-  /// Controlled via environment flag OMPX_FORCE_SYNC_REGIONS
-  bool ForceSynchronousTargetRegions = false;
 
   DeviceTy(int32_t DeviceID, ol_platform_handle_t Platform,
            ol_device_handle_t DeviceHandle, PluginManager *PM);
@@ -326,11 +310,6 @@ struct DeviceTy {
 
   /// Destroy the event.
   int32_t destroyEvent(void *Event);
-
-  /// The physical number of processors that may concurrently execute a team
-  /// For cuda, this is number of SMs, for amdgcn, this is number of CUs.
-  /// Used by ompx_get_team_procs(devid).
-  int32_t getTeamProcs() const { return GeometryProps.NumComputeUnits; }
   /// }
 
   /// Print all offload entries to stderr.
@@ -339,16 +318,6 @@ struct DeviceTy {
   /// Ask the device whether the runtime should use auto zero-copy.
   bool useAutoZeroCopy();
 
-  /// The OMPT profiler of this device's plugin.
-  llvm::offload::plugin::GenericProfilerTy *getProfiler() const {
-    return Profiler;
-  }
-
-  /// The plugin device, which OMPT uses as the ompt_device_t handle and the
-  /// profiler as the timed device.
-  llvm::offload::plugin::GenericDeviceTy *getPluginDevice() const {
-    return PluginDevice;
-  }
   /// Ask the device whether the storage is accessible.
   bool isAccessiblePtr(const void *Ptr, size_t Size);
 
@@ -459,10 +428,6 @@ private:
 
   /// Kernel record/replay state, if enabled.
   std::unique_ptr<RecordReplayTy> RecordReplay;
-
-  /// Downstream: see getProfiler() and getPluginDevice().
-  llvm::offload::plugin::GenericProfilerTy *Profiler = nullptr;
-  llvm::offload::plugin::GenericDeviceTy *PluginDevice = nullptr;
 
   /// The backend of this device.
   ol_platform_backend_t Backend = OL_PLATFORM_BACKEND_UNKNOWN;

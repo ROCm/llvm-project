@@ -41,14 +41,14 @@ int kind_outside(void);
 int vendor_outside(void);
 #pragma omp declare variant(kind_outside) match(device={kind(KIND)})
 #pragma omp declare variant(vendor_outside)                                    \
-    match(implementation={vendor(score(3): amd)})
+    match(implementation={vendor(score(3): llvm)})
 int weight_outside(void);
 
 int kind_inside(void);
 int vendor_inside(void);
 #pragma omp declare variant(kind_inside) match(device={kind(KIND)})
 #pragma omp declare variant(vendor_inside)                                     \
-    match(implementation={vendor(score(3): amd)})
+    match(implementation={vendor(score(3): llvm)})
 int weight_inside(void);
 
 void outside_weight(void) {

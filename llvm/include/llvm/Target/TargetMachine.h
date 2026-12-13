@@ -15,7 +15,6 @@
 
 #include "llvm/ADT/StringMap.h"
 #include "llvm/ADT/StringRef.h"
-#include "llvm/BinaryFormat/Dwarf.h"
 #include "llvm/IR/DataLayout.h"
 #include "llvm/IR/PassManager.h"
 #include "llvm/Support/Allocator.h"
@@ -414,15 +413,6 @@ public:
   virtual bool isNoopAddrSpaceCast(const DataLayout &DL, unsigned SrcAS,
                                    unsigned DestAS) const {
     return false;
-  }
-
-  /// Returns the DWARF address space corresponding to the given LLVM address
-  /// space, or None if no such mapping exists.
-  virtual std::optional<dwarf::AddressSpace>
-  mapToDWARFAddrSpace(unsigned LLVMAddrSpace) const {
-    if (LLVMAddrSpace == DL.getDefaultGlobalsAddressSpace())
-      return dwarf::AddressSpace::DW_ASPACE_LLVM_none;
-    return std::nullopt;
   }
 
   void setPGOOption(std::optional<PGOOptions> PGOOpt) { PGOOption = PGOOpt; }
