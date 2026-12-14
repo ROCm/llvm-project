@@ -1020,7 +1020,7 @@ TEST_F(CIRControlFlowTest, TryOpResumeInBodyWithoutHandlers) {
 
   verifyControlFlowInterfaceConsistency(tryOp);
 }
-#if 0
+
 TEST_F(CIRControlFlowTest, CoroutineOp) {
   OwningOpRef<ModuleOp> module = parse(R"CIR(
     cir.func coroutine @f(%arg0 : !cir.bool) {
@@ -1162,4 +1162,3 @@ TEST_F(CIRControlFlowTest, AwaitOp) {
 
   verifyControlFlowInterfaceConsistency(awaitOp);
 }
-#endif

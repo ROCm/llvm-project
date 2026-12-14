@@ -23,8 +23,6 @@
 #include <variant>
 #include <vector>
 
-// Downstream: __tgt_async_info is defined in APITypes.h.
-#include "APITypes.h"
 #include "Shared/Debug.h"
 #include "Shared/EnvironmentVar.h"
 #include "Shared/ExclusiveAccess.h"
@@ -47,11 +45,29 @@
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/TargetParser/Triple.h"
 
-extern std::unique_ptr<llvm::offload::plugin::GenericProfilerTy>
-getProfilerToAttach();
-
 using namespace llvm::offload::debug;
-using namespace llvm::omp::target::debug;
+
+/// This struct contains information exchanged between different asynchronous
+/// operations for device-dependent optimization and potential synchronization
+struct __tgt_async_info {
+  // A pointer to a queue-like structure where offloading operations are issued.
+  // We assume to use this structure to do synchronization. In CUDA backend, it
+  // is CUstream.
+  void *Queue = nullptr;
+
+  /// A collection of allocations that are associated with this stream and that
+  /// should be freed after finalization. Also store the type of the allocation.
+  llvm::SmallVector<std::pair<void *, ol_alloc_type_t>, 2>
+      AssociatedAllocations;
+
+  /// Mutex to guard access to AssociatedAllocations and the Queue.
+  std::mutex Mutex;
+
+  /// Opaque handle for profiler-specific data (e.g., OMPT trace record info).
+  /// Owned by the profiler; the runtime threads this pointer through the plugin
+  /// layer to associate async operations with trace records.
+  void *ProfilerData = nullptr;
+};
 
 namespace llvm {
 namespace offload {
@@ -342,18 +358,12 @@ struct KernelLaunchArgsTy {
   /// Size of the argument data in bytes, one entry per \p Args element,
   /// possibly null.
   int64_t *ArgSizes = nullptr;
-  /// Downstream: tripcount for the teams / distribute loop, 0 otherwise. Only
-  /// the AMDGPU kernel trace (LIBOMPTARGET_KERNEL_TRACE) uses it.
-  uint64_t Tripcount = 0;
   /// Amount of dynamic cgroup memory requested.
   uint32_t DynCGroupMem = 0;
   /// User-requested number of blocks (for x,y,z dimension).
   uint32_t UserNumBlocks[3] = {0, 0, 0};
   /// User-requested number of threads (for x,y,z dimension).
   uint32_t UserThreadLimit[3] = {0, 0, 0};
-  /// Downstream: the kernel's execution mode, which the AMDGPU kernel trace
-  /// prints. It is passed through olLaunchKernel's OMP_EXEC_MODE property.
-  omp::OMPTgtExecModeFlags ExecMode = omp::OMP_TGT_EXEC_MODE_BARE;
   struct {
     uint64_t Cooperative : 1; // Was this kernel spawned as cooperative.
     uint64_t Unused : 63;
@@ -411,26 +421,6 @@ struct GenericKernelTy {
     return std::numeric_limits<uint32_t>::max();
   }
 
-  /// Compute kernel occupancy
-  /// This function computes the max(upperbound) occupancy for a lanuched kernel
-  /// based on the given hardware resources e.g. the number of registers, size
-  /// of the local memory, etc.
-  virtual unsigned computeMaxOccupancy(GenericDeviceTy &Device) const {
-    // This function should be overridden in the derived class.
-    return MaxOccupancy;
-  }
-
-  /// Compute achieved occupancy
-  /// This function computes the achieved occupancy for a launched kernel based
-  /// on the number of threads, number of teams and the max occupancy of this
-  /// kernel. It returns in ratio representing the occupancy for each CU(SM).
-  virtual unsigned computeAchievedOccupancy(GenericDeviceTy &Device,
-                                            uint32_t numThreads,
-                                            uint64_t numTeams) const {
-    // This function should be overridden in the derived class.
-    return AchievedOccupancy;
-  }
-
 protected:
   /// Prints generic kernel launch information.
   Error printLaunchInfo(GenericDeviceTy &GenericDevice,
@@ -451,14 +441,6 @@ private:
 protected:
   /// The static memory sized per block.
   uint32_t StaticBlockMemSize = 0;
-
-  /// Upper-bound for the launched kernel occupancy.
-  /// 0 indicates an invalid result.
-  mutable unsigned MaxOccupancy = 0;
-
-  /// Achieved occupancy for the launched kernel.
-  /// 0 indications an invalid result.
-  mutable unsigned AchievedOccupancy = 0;
 };
 
 /// Information about an allocation, when it has been allocated, and when/if it
@@ -1115,39 +1097,6 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
     return Plugin::success();
   }
 
-  // Switch memory region to coarse grain mode
-  Error setCoarseGrainMemory(void *ptr, int64_t size);
-  virtual Error setCoarseGrainMemoryImpl(void *ptr, int64_t size,
-                                         bool set_attr = true) {
-    return Error::success();
-  }
-
-  // Query if memory region is coarse grained
-  uint32_t queryCoarseGrainMemory(const void *ptr, int64_t size);
-  virtual uint32_t queryCoarseGrainMemoryImpl(const void *ptr, int64_t size) {
-    return 0;
-  }
-
-  // Prepopulate GPU page table
-  Error prepopulatePageTable(void *ptr, int64_t size);
-  virtual Error prepopulatePageTableImpl(void *ptr, int64_t size) {
-    return Error::success();
-  }
-
-  // Returns true if the system is equipped with an APU.
-  // moved in from plugin
-  bool hasAPUDevice();
-  virtual bool hasAPUDeviceImpl() { return false; }
-
-  // Returns true if the device is a gfx90a.
-  bool hasGfx90aDevice();
-  virtual bool hasGfx90aDeviceImpl() { return false; }
-
-  // Returns true if coarse graining of mapped variables is
-  // enabled on MI200 GPUs.
-  bool IsGfx90aCoarseGrainUsmMapEnabled();
-  virtual bool IsGfx90aCoarseGrainUsmMapEnabledImpl() { return false; }
-
   /// Enqueue a host call to AsyncInfo
   Error enqueueHostCall(void (*Callback)(void *), void *UserData,
                         __tgt_async_info *AsyncInfo);
@@ -1228,9 +1177,6 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   /// Get target compute unit kind (e.g., sm_80, or gfx908).
   virtual std::string getComputeUnitKind() const { return "unknown"; }
 
-  /// Get the number of compute units
-  virtual uint32_t getNumComputeUnits() const { return 0; }
-
   /// Post processing after jit backend. The ownership of \p MB will be taken.
   virtual Expected<std::unique_ptr<MemoryBuffer>>
   doJITPostProcessing(std::unique_ptr<MemoryBuffer> MB) const {
@@ -1279,15 +1225,6 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   /// and unified_shared_memory was not requested by the program.
   bool useAutoZeroCopy();
   virtual bool useAutoZeroCopyImpl() { return false; }
-
-  /// Performs sanity checks on zero-copy options and prints diagnostic info.
-  Error zeroCopySanityChecksAndDiag(bool isUnifiedSharedMemory,
-                                    bool isAutoZeroCopy, bool isEagerMaps);
-  virtual Error zeroCopySanityChecksAndDiagImpl(bool isUnifiedSharedMemory,
-                                                bool isAutoZeroCopy,
-                                                bool isEagerMaps) {
-    return Error::success();
-  }
 
   /// Returns true if the plugin can guarantee that the associated
   /// storage is accessible
@@ -1373,12 +1310,6 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   BoolEnvar OMPX_TrackAllocationTraces =
       BoolEnvar("OFFLOAD_TRACK_ALLOCATION_TRACES", false);
 
-  bool enableKernelDurationTracing() const {
-    return OMPX_KernelDurationTracing;
-  }
-
-  uint32_t getAndIncrementLaunchId() { return LaunchId.fetch_add(1); }
-
   /// Environment flag that forces every device operation to be synchronized,
   /// draining the queue after each operation. Debugging escape hatch.
   BoolEnvar OF_ForceSyncOps = BoolEnvar("OFFLOAD_FORCE_BLOCKING", false);
@@ -1410,9 +1341,6 @@ private:
   /// Environment variables defined by the LLVM OpenMP implementation.
   UInt64Envar OMPX_TargetStackSize;
   UInt64Envar OMPX_TargetHeapSize;
-
-  /// Variable to track kernel launch for a device.
-  std::atomic<uint32_t> LaunchId = 0;
 
 protected:
   /// Environment variables defined by the LLVM OpenMP implementation
@@ -1459,9 +1387,6 @@ protected:
   /// This is used to run the RPC server during task synchronization.
   RPCServerTy *RPCServer;
 
-  /// Variable to enable kernel duration tracing.
-  BoolEnvar OMPX_KernelDurationTracing;
-
   /// The total per-block native shared memory that a kernel may use.
   size_t MaxBlockSharedMemSize = 0;
 };
@@ -1473,8 +1398,7 @@ struct GenericPluginTy {
 
   /// Construct a plugin instance.
   GenericPluginTy(Triple::ArchType TA)
-      : GlobalHandler(nullptr), JIT(TA), RPCServer(nullptr),
-        Profiler(getProfilerToAttach()) {}
+      : GlobalHandler(nullptr), JIT(TA), RPCServer(nullptr) {}
 
   virtual ~GenericPluginTy() {}
 
@@ -1588,11 +1512,6 @@ struct GenericPluginTy {
   virtual Expected<bool> isELFCompatible(uint32_t DeviceID,
                                          StringRef Image) const = 0;
 
-  /// Method allows to check why the method isImageCompatibelCheck returned
-  /// 'false' for a specific target image. The method is called from inside
-  /// __tgt_rtl_exists_valid_binary_for_RTL.
-  virtual void checkInvalidImage(__tgt_device_image *TgtImage) {}
-
   /// Indicate if an image is compatible with the plugin. This is called if
   /// the image is not recognized as compatible by the common layer. This gives
   /// the plugin a chance to inspect the image and decide if it is compatible.
@@ -1611,13 +1530,7 @@ struct GenericPluginTy {
     return isImageCompatible(Image);
   }
 
-  /// Return a pointer to the profiler instance
-  GenericProfilerTy *getProfiler() const { return Profiler.get(); }
-
-  /// Create a plugin-side context grouping the given devices. The default
-  /// implementation returns a plain PluginContextTy that only tracks the
-  /// device set. Plugins that own native context state (e.g. Level Zero)
-  /// override this to instantiate a plugin-specific subclass.
+  /// Create a plugin-side context grouping the given devices.
   virtual Expected<std::unique_ptr<PluginContextTy>>
   createPluginContext(llvm::ArrayRef<GenericDeviceTy *> Devices) = 0;
 
@@ -1640,38 +1553,7 @@ public:
   /// Returns non-zero if the \p Image is compatible with the device.
   int32_t isDeviceCompatible(int32_t DeviceId, StringRef Image);
 
-  /// Checks if the image is not supported.
-  void check_invalid_image(__tgt_device_image *InvalidImage);
 
-  /// Returns if this device is an APU.
-  bool has_apu_device(int32_t DeviceId);
-
-  /// Returns if this discrete GPU is a gfx90a.
-  bool is_gfx90a(int32_t DeviceId);
-
-  /// Returns if GFX90A coarse graining of OpenMP mapped
-  /// variables is enabled under unified shared memory.
-  bool is_gfx90a_coarse_grain_usm_map_enabled(int32_t DeviceId);
-
-  /// Sets the region of memory that is considered coarse grained.
-  int set_coarse_grain_mem_region(int32_t DeviceId, void *ptr, int64_t size);
-
-  /// Populates the device page table.
-  int prepopulate_page_table(int32_t DeviceId, void *ptr, int64_t size);
-
-  /// Gets the coarse grained memory region.
-  int32_t query_coarse_grain_mem_region(int32_t DeviceId, const void *ptr,
-                                        int64_t size);
-
-  /// Set coarse_grain memory for omp_register_coarse_grain_mem
-  void set_coarse_grain_mem(int32_t DeviceId, const void *ptr, int64_t size,
-                            bool set_attr);
-
-  /// Perform some checks when using automatic zero copy.
-  int32_t zero_copy_sanity_checks_and_diag(int32_t DeviceId,
-                                           bool isUnifiedSharedMemory,
-                                           bool isAutoZeroCopy,
-                                           bool isEagerMaps);
 
 private:
   /// Indicates if the platform runtime has been fully initialized.
@@ -1697,9 +1579,6 @@ private:
 
   /// The interface between the plugin and the GPU for host services.
   RPCServerTy *RPCServer;
-
-  /// The Profiler instance
-  std::unique_ptr<GenericProfilerTy> Profiler;
 };
 
 /// Auxiliary interface class for GenericDeviceResourceManagerTy. This class

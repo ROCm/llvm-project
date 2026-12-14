@@ -169,7 +169,6 @@ syn keyword llvmKeyword
       \ safestack
       \ sanitize_address
       \ sanitize_alloc_token
-      \ sanitize_region_encoded_address
       \ sanitize_hwaddress
       \ sanitize_memory
       \ sanitize_memtag

@@ -187,12 +187,6 @@ def warn_drv_hexagon_reserved_caller_saved_reg : Warning<
 def warn_drv_unsupported_openmp_library : Warning<
   "the library '%0=%1' is not supported, OpenMP will not be enabled">,
   InGroup<OptionIgnored>;
-def warn_openacc_experimental : Warning<
-  "OpenACC is NOT supported for AMDGPU">;
-
-def warn_openmp_default_allocate_experimental : Warning<
-  "-fopenmp-default-allocate= is an experimental feature">;
-
 def warn_openmp_impl_incomplete : Warning<
   "OpenMP support for version %0 in flang is still incomplete">,
   InGroup<ExperimentalOption>;
@@ -243,10 +237,6 @@ def err_drv_invalid_diagnotics_misexpect_tolerance : Error<
   "invalid argument in '%0', only integers are supported">;
 def err_drv_missing_argument : Error<
   "argument to '%0' is missing (expected %1 value%s1)">;
-def err_drv_missing_Xopenmptarget_or_march : Error<
-  "option -fopenmp-targets= requires additional options "
-  "-Xopenmp-target= and -march=">,
-  DefaultFatal;
 def err_drv_invalid_Xarch_argument_with_args : Error<
   "invalid Xarch argument: '%0', options requiring arguments are unsupported">;
 def err_drv_Xopenmp_target_missing_triple : Error<

@@ -871,19 +871,6 @@ void AsmPrinter::emitGlobalVariable(const GlobalVariable *GV,
       Alignment = *AlignmentGranule;
   }
 
-  // Identify globals with "SanitizedPaddedGlobal" attribute and extract
-  // the actual global variable size.
-  uint64_t ActualSize = 0;
-  if (GV->hasAttribute(Attribute::SanitizedPaddedGlobal)) {
-    StructType *ST = dyn_cast<StructType>(GV->getValueType());
-    if (ST && ST->getNumElements() == 2) {
-      auto *ET0 = ST->getElementType(0);
-      if (ET0 && isa<ArrayType>(ST->getElementType(1))) {
-        ActualSize = DL.getTypeAllocSize(ET0);
-      }
-    }
-  }
-
   for (auto &Handler : Handlers)
     Handler->setSymbolSize(GVSym, Size);
 
@@ -988,32 +975,15 @@ void AsmPrinter::emitGlobalVariable(const GlobalVariable *GV,
   }
 
   MCSymbol *EmittedInitSym = GVSym;
-  MCSymbol *SanitizedSym = nullptr;
-
-  if (GV->hasAttribute(Attribute::SanitizedPaddedGlobal)) {
-    SanitizedSym = OutContext.getOrCreateSymbol(
-        GVSym->getName() + Twine("__sanitized_padded_global"));
-    emitVisibility(SanitizedSym, GV->getVisibility(), !GV->isDeclaration());
-  }
 
   OutStreamer->switchSection(TheSection);
 
   emitLinkage(GV, EmittedInitSym);
   emitAlignment(Alignment, GV);
 
-  // Emit both original and sanitized symbols after alignment
-  if (SanitizedSym) {
-    OutStreamer->emitLabel(EmittedInitSym);
-    if (MAI.hasDotTypeDotSizeDirective())
-      OutStreamer->emitELFSize(EmittedInitSym,
-                               MCConstantExpr::create(ActualSize, OutContext));
-    EmittedInitSym = SanitizedSym;
-  }
-
   OutStreamer->emitLabel(EmittedInitSym);
   MCSymbol *LocalAlias = getSymbolPreferLocal(*GV);
-  if ((LocalAlias != EmittedInitSym) &&
-      !GV->hasAttribute(Attribute::SanitizedPaddedGlobal))
+  if (LocalAlias != EmittedInitSym)
     OutStreamer->emitLabel(LocalAlias);
 
   emitGlobalConstant(GV->getDataLayout(), GV->getInitializer());
@@ -1445,27 +1415,6 @@ static bool emitDebugLabelComment(const MachineInstr *MI, AsmPrinter &AP) {
   // NOTE: Want this comment at start of line, don't emit with AddComment.
   AP.OutStreamer->emitRawComment(OS.str());
   return true;
-}
-
-/// This method handles the target-independent form
-/// of DBG_DEF, returning true if it was able to do so.  A false return
-/// means the target will need to handle MI in EmitInstruction.
-bool AsmPrinter::emitDebugComment(const MachineInstr *MI) {
-  assert(MI->isDebugInstr());
-
-  if (!isVerbose())
-    return true;
-
-  switch(MI->getOpcode()) {
-      case TargetOpcode::DBG_VALUE:
-      case TargetOpcode::DBG_VALUE_LIST:
-        return emitDebugValueComment(MI, *this);
-      case TargetOpcode::DBG_LABEL:
-        return emitDebugLabelComment(MI, *this);
-      default:
-        break;
-  }
-  return false;
 }
 
 AsmPrinter::CFISection
@@ -2291,9 +2240,9 @@ void AsmPrinter::emitFunctionBody() {
         break;
       case TargetOpcode::DBG_VALUE:
       case TargetOpcode::DBG_VALUE_LIST:
-      case TargetOpcode::DBG_LABEL:
-        if(!emitDebugComment(&MI)) {
-          emitInstruction(&MI);
+        if (isVerbose()) {
+          if (!emitDebugValueComment(&MI, *this))
+            emitInstruction(&MI);
         }
         break;
       case TargetOpcode::DBG_INSTR_REF:
@@ -2304,6 +2253,12 @@ void AsmPrinter::emitFunctionBody() {
       case TargetOpcode::DBG_PHI:
         // This instruction is only used to label a program point, it's purely
         // meta information.
+        break;
+      case TargetOpcode::DBG_LABEL:
+        if (isVerbose()) {
+          if (!emitDebugLabelComment(&MI, *this))
+            emitInstruction(&MI);
+        }
         break;
       case TargetOpcode::IMPLICIT_DEF:
         if (isVerbose()) emitImplicitDef(&MI);

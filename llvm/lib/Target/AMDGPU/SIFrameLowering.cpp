@@ -103,10 +103,6 @@ void SIFrameLowering::emitDefCFA(MachineBasicBlock &MBB,
   const GCNSubtarget &ST = MF.getSubtarget<GCNSubtarget>();
   const SIRegisterInfo *TRI = ST.getRegisterInfo();
 
-  // For MIR test cases without MFI we just skip emitting. These
-  // shouldn't be testing CFI anyway.
-  if (StackPtrReg == AMDGPU::SP_REG)
-    return;
   int64_t DwarfStackPtrReg = TRI->getDwarfRegNum(StackPtrReg, false);
   MCCFIInstruction CFIInst =
       ST.hasFlatScratchEnabled()
@@ -1750,14 +1746,15 @@ void SIFrameLowering::processFunctionBeforeFrameFinalized(
     // To track the spill frame indices handled in this pass.
     BitVector SpillFIs(MFI.getObjectIndexEnd(), false);
     BitVector NonVGPRSpillFIs(MFI.getObjectIndexEnd(), false);
-    SmallVector<MachineInstr *> DbgInstrs;
+
+    bool SeenDbgInstr = false;
 
     for (MachineBasicBlock &MBB : MF) {
       for (MachineInstr &MI : llvm::make_early_inc_range(MBB)) {
-        if (MI.isDebugValue())
-          DbgInstrs.push_back(&MI);
-
         int FrameIndex;
+        if (MI.isDebugInstr())
+          SeenDbgInstr = true;
+
         if (TII->isVGPRSpill(MI)) {
           // Try to eliminate stack used by VGPR spills before frame
           // finalization.
@@ -1796,11 +1793,10 @@ void SIFrameLowering::processFunctionBeforeFrameFinalized(
         MBB.addLiveIn(Reg);
 
       MBB.sortUniqueLiveIns();
-    }
 
-    if (!SpillFIs.empty() && !DbgInstrs.empty())
-      for (MachineInstr *MI : DbgInstrs)
-        updateDbgValueForSISpill(MF, *MI, SpillFIs, SISpillKind::VGPRToAGPR);
+      if (!SpillFIs.empty() && SeenDbgInstr)
+        clearDebugInfoForSpillFIs(MFI, MBB, SpillFIs);
+    }
   }
 
   // At this point we've already allocated all spilled SGPRs to VGPRs if we

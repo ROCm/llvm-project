@@ -17,7 +17,6 @@ add_library(LLVMOffloadPluginCommon OBJECT
   src/RPC.cpp
   src/OffloadError.cpp
   src/Utils/ELF.cpp
-  src/GenericProfiler.cpp
 )
 add_dependencies(LLVMOffloadPluginCommon intrinsics_gen LLVMOffloadPluginErrcodes OffloadAPI)
 
@@ -37,27 +36,6 @@ endforeach()
 include(FindLibcCommonUtils)
 target_link_libraries(LLVMOffloadPluginCommon PRIVATE llvm-libc-common-utilities)
 
-if (OMPT_TARGET_DEFAULT AND LIBOMPTARGET_OMPT_SUPPORT)
-  add_library(PluginOmpt STATIC OMPT/OmptTracing.cpp OMPT/OmptProfiler.cpp)
-  target_include_directories(PluginOmpt PUBLIC
-    OMPT
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_BINARY_DIR}/include
-    ${CMAKE_CURRENT_BINARY_DIR}/../../API
-    ${LIBOMPTARGET_LLVM_INCLUDE_DIRS}
-    ${LIBOMPACCSUPPORT_INCLUDE_DIR}
-    ${LIBOMPTARGET_INCLUDE_DIR}
-  )
-  target_compile_options(PluginOmpt PUBLIC ${offload_compile_flags} -fPIC )
-  target_link_options(PluginOmpt PUBLIC ${offload_link_flags})
-  target_compile_definitions(PluginOmpt PRIVATE
-    TARGET_NAME="Profiler"
-    DEBUG_PREFIX="OMPT"
-  )
-  add_dependencies(PluginOmpt LLVMOffloadPluginErrcodes OffloadAPI)
-
-endif()
-
 # Define the TARGET_NAME and DEBUG_PREFIX.
 target_compile_definitions(LLVMOffloadPluginCommon PRIVATE
   TARGET_NAME=PluginInterface
@@ -73,8 +51,6 @@ target_include_directories(LLVMOffloadPluginCommon PUBLIC
   ${CMAKE_CURRENT_BINARY_DIR}/../../API
   ${LIBOMPTARGET_LLVM_INCLUDE_DIRS}
   ${LIBOMPTARGET_INCLUDE_DIR}
-  # Downstream: APITypes.h for __tgt_async_info in PluginInterface.h.
-  ${LIBOMPACCSUPPORT_INCLUDE_DIR}
 )
 
 set_target_properties(LLVMOffloadPluginCommon PROPERTIES POSITION_INDEPENDENT_CODE ON)

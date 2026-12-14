@@ -13,8 +13,6 @@
 #ifndef __OMPT_INTERNAL_H__
 #define __OMPT_INTERNAL_H__
 
-#include "kmp_platform.h"
-
 #include "ompt-event-specific.h"
 #include "omp-tools.h"
 

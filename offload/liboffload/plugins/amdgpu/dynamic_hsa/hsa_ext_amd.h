@@ -19,10 +19,9 @@
    minimum. */
 /*
  * - 1.0 - initial version
- * - 1.2 - hsa_amd_memory_async_copy_on_engine
  */
 #define HSA_AMD_INTERFACE_VERSION_MAJOR 1
-#define HSA_AMD_INTERFACE_VERSION_MINOR 2
+#define HSA_AMD_INTERFACE_VERSION_MINOR 0
 
 #ifdef __cplusplus
 extern "C" {
@@ -103,8 +102,6 @@ typedef enum hsa_amd_agent_info_s {
   HSA_AMD_AGENT_INFO_COOPERATIVE_QUEUES = 0xA010,
   HSA_AMD_AGENT_INFO_UUID = 0xA011,
   HSA_AMD_AGENT_INFO_TIMESTAMP_FREQUENCY = 0xA016,
-  HSA_AMD_AGENT_INFO_NUM_SDMA_ENG = 0xA10A,
-  HSA_AMD_AGENT_INFO_NUM_SDMA_XGMI_ENG = 0xA10B,
   HSA_AMD_AGENT_INFO_NEAREST_CPU = 0xA113,
   HSA_AMD_AGENT_INFO_MEMORY_PROPERTIES = 0xA114,
 } hsa_amd_agent_info_t;
@@ -192,11 +189,11 @@ hsa_status_t hsa_amd_agents_allow_access(uint32_t num_agents,
                                          const uint32_t *flags,
                                          const void *ptr);
 
-hsa_status_t hsa_amd_memory_lock(void *host_ptr, size_t size,
-                                 hsa_agent_t *agents, int num_agent,
-                                 void **agent_ptr);
+hsa_status_t hsa_amd_memory_lock(void* host_ptr, size_t size,
+                                hsa_agent_t* agents, int num_agent,
+                                void** agent_ptr);
 
-hsa_status_t hsa_amd_memory_unlock(void *host_ptr);
+hsa_status_t hsa_amd_memory_unlock(void* host_ptr);
 
 hsa_status_t hsa_amd_memory_fill(void *ptr, uint32_t value, size_t count);
 
@@ -244,8 +241,8 @@ typedef enum {
 typedef struct hsa_amd_pointer_info_s {
   uint32_t size;
   hsa_amd_pointer_type_t type;
-  void *agentBaseAddress;
-  void *hostBaseAddress;
+  void* agentBaseAddress;
+  void* hostBaseAddress;
   size_t sizeInBytes;
   void *userData;
   hsa_agent_t agentOwner;
@@ -265,20 +262,16 @@ typedef struct hsa_amd_memory_access_desc_s {
   hsa_agent_t agent_handle;
 } hsa_amd_memory_access_desc_t;
 
-hsa_status_t hsa_amd_pointer_info(const void *ptr, hsa_amd_pointer_info_t *info,
-                                  void *(*alloc)(size_t),
-                                  uint32_t *num_agents_accessible,
-                                  hsa_agent_t **accessible);
+hsa_status_t hsa_amd_pointer_info(const void* ptr,
+                                          hsa_amd_pointer_info_t* info,
+                                          void* (*alloc)(size_t),
+                                          uint32_t* num_agents_accessible,
+                                          hsa_agent_t** accessible);
 
 typedef struct hsa_amd_profiling_dispatch_time_s {
   uint64_t start;
   uint64_t end;
 } hsa_amd_profiling_dispatch_time_t;
-
-typedef struct hsa_amd_profiling_async_copy_time_s {
-  uint64_t start;
-  uint64_t end;
-} hsa_amd_profiling_async_copy_time_t;
 
 hsa_status_t
 hsa_amd_profiling_get_dispatch_time(hsa_agent_t agent, hsa_signal_t signal,
@@ -287,7 +280,10 @@ hsa_amd_profiling_get_dispatch_time(hsa_agent_t agent, hsa_signal_t signal,
 hsa_status_t hsa_amd_profiling_set_profiler_enabled(hsa_queue_t *queue,
                                                     int enable);
 
-hsa_status_t hsa_amd_profiling_async_copy_enable(bool enable);
+typedef struct hsa_amd_profiling_async_copy_time_s {
+  uint64_t start;
+  uint64_t end;
+} hsa_amd_profiling_async_copy_time_t;
 
 hsa_status_t hsa_amd_profiling_get_async_copy_time(
     hsa_signal_t signal, hsa_amd_profiling_async_copy_time_t *time);
@@ -314,25 +310,6 @@ hsa_status_t hsa_amd_vmem_unmap(void *va, size_t size);
 hsa_status_t hsa_amd_vmem_set_access(void *va, size_t size,
                                      const hsa_amd_memory_access_desc_t *desc,
                                      size_t desc_cnt);
-
-typedef enum {
-  HSA_AMD_SVM_GLOBAL_FLAG_COARSE_GRAINED = 1,
-} hsa_amd_svm_model_t;
-
-typedef enum hsa_amd_svm_attribute_s {
-  HSA_AMD_SVM_ATTRIB_GLOBAL_FLAG = 0,
-  HSA_AMD_SVM_ATTRIB_AGENT_ACCESSIBLE_IN_PLACE = 0x201,
-} hsa_amd_svm_attribute_t;
-
-typedef struct {
-  uint64_t attribute;
-  uint64_t value;
-} hsa_amd_svm_attribute_pair_t;
-
-hsa_status_t
-hsa_amd_svm_attributes_set(void *ptr, size_t size,
-                           hsa_amd_svm_attribute_pair_t *attribute_list,
-                           size_t attribute_count);
 
 #ifdef __cplusplus
 }

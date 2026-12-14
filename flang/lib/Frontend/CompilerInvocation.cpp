@@ -216,7 +216,7 @@ static bool parseDoConcurrentMapping(Fortran::frontend::CodeGenOptions &opts,
                                      llvm::opt::ArgList &args,
                                      clang::DiagnosticsEngine &diags) {
   llvm::opt::Arg *arg =
-      args.getLastArg(clang::options::OPT_fdo_concurrent_EQ);
+      args.getLastArg(clang::options::OPT_fdo_concurrent_to_openmp_EQ);
   if (!arg)
     return true;
 
@@ -587,17 +587,6 @@ static void parseCodeGenArgs(Fortran::frontend::CodeGenOptions &opts,
                    clang::options::OPT_funderscoring, false)) {
     opts.Underscoring = 0;
   }
-
-  if (args.hasFlag(clang::options::OPT_foffload_global_filtering,
-                   clang::options::OPT_fno_offload_global_filtering, false)) {
-    opts.OffloadGlobalFiltering = 1;
-  }
-
-  parseDoConcurrentMapping(opts, args, diags);
-
-  opts.DeferDescriptorMapping =
-      args.hasFlag(clang::options::OPT_fdefer_desc_map,
-                   clang::options::OPT_fno_defer_desc_map, true);
 
   opts.ImplicitDefaultMapperAllocatableMembers = args.hasFlag(
       clang::options::OPT_fimplicit_default_mapper_allocatable_members,
@@ -1039,19 +1028,6 @@ static bool parseFrontendArgs(FrontendOptions &opts, llvm::opt::ArgList &args,
                                     clang::options::OPT_fno_save_main_program,
                                     false));
 
-  // -fopenmp-default-allocate={target,host}
-  if (const auto *arg =
-          args.getLastArg(clang::options::OPT_fopenmp_default_allocate_EQ)) {
-    llvm::StringRef val = arg->getValue();
-    if (val == "target") {
-      opts.features.Enable(
-          Fortran::common::LanguageFeature::OpenMPDefaultAllocator);
-    } else if (val != "host") {
-      diags.Report(clang::diag::err_drv_invalid_value)
-          << arg->getAsString(args) << val;
-    }
-  }
-
   if (args.hasArg(clang::options::OPT_falternative_parameter_statement)) {
     opts.features.Enable(Fortran::common::LanguageFeature::OldStyleParameter);
   }
@@ -1154,26 +1130,6 @@ static bool parseSemaArgs(CompilerInvocation &res, llvm::opt::ArgList &args,
   }
   if (moduleDirList.size() == 1)
     res.setModuleDir(moduleDirList[0]);
-
-  // -fmodule-mismatch-check=<value>
-  if (const auto *arg =
-          args.getLastArg(clang::options::OPT_fmodule_mismatch_check_EQ)) {
-    using ModuleMismatchCheckTy =
-        Fortran::common::LangOptions::ModuleMismatchCheckTy;
-    auto check = llvm::StringSwitch<std::optional<ModuleMismatchCheckTy>>(
-                     arg->getValue())
-                     .Case("on", Fortran::common::LangOptions::MMC_On)
-                     .Case("warn", Fortran::common::LangOptions::MMC_Warn)
-                     .Case("non-intrinsic",
-                           Fortran::common::LangOptions::MMC_NonIntrinsic)
-                     .Default(std::nullopt);
-    if (check) {
-      res.getLangOpts().setModuleMismatchCheck(*check);
-    } else {
-      diags.Report(clang::diag::err_drv_invalid_value)
-          << arg->getAsString(args) << arg->getValue();
-    }
-  }
 
   // -fdebug-module-writer option
   if (args.hasArg(clang::options::OPT_fdebug_module_writer)) {
@@ -1402,8 +1358,7 @@ static bool parseOpenMPArgs(CompilerInvocation &res, llvm::opt::ArgList &args,
 
   llvm::Triple t(res.getTargetOpts().triple);
 
-  constexpr unsigned newestFullySupported = 52;
-  // By default OpenMP is set to 5.2 version
+  constexpr unsigned newestFullySupported = 31;
   constexpr unsigned latestFinalized = 61;
   // By default OpenMP is set to the most recent fully supported version
   res.getLangOpts().OpenMPVersion = newestFullySupported;
@@ -1434,12 +1389,10 @@ static bool parseOpenMPArgs(CompilerInvocation &res, llvm::opt::ArgList &args,
       if (llvm::is_contained(ompVersions, version)) {
         res.getLangOpts().OpenMPVersion = version;
 
-#if ENABLED_FOR_STAGING
         if (version > latestFinalized)
           diags.Report(clang::diag::warn_openmp_spec_incomplete) << version;
         else if (version > newestFullySupported)
           diags.Report(clang::diag::warn_openmp_impl_incomplete) << version;
-#endif
       } else if (llvm::is_contained(oldVersions, version)) {
         const unsigned diagID =
             diags.getCustomDiagID(clang::DiagnosticsEngine::Warning,
@@ -1541,7 +1494,6 @@ static bool parseOpenMPArgs(CompilerInvocation &res, llvm::opt::ArgList &args,
         res.getLangOpts().OMPTargetTriples.push_back(tt);
     }
   }
-
   return !diags.hasUncompilableErrorOccurred();
 }
 
@@ -2083,7 +2035,6 @@ void CompilerInvocation::setDefaultPredefinitions() {
   auto &fortranOptions = getFortranOpts();
   const auto &frontendOptions = getFrontendOpts();
   // Populate the macro list with version numbers and other predefinitions.
-  fortranOptions.predefinitions.emplace_back("__amdflang__", "1");
   fortranOptions.predefinitions.emplace_back("__flang__", "1");
   fortranOptions.predefinitions.emplace_back("__flang_major__",
                                              FLANG_VERSION_MAJOR_STRING);

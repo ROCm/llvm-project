@@ -879,7 +879,7 @@ def ConvertMathToLLVMPass : ConversionPass<"convert-math-to-llvm"> {
 }
 
 //===----------------------------------------------------------------------===//
-// MathToROCDL
+// MathToLibm
 //===----------------------------------------------------------------------===//
 
 def ConvertMathToROCDL : ConversionPass<"convert-math-to-rocdl", "ModuleOp"> {

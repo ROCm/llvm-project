@@ -1286,7 +1286,7 @@ void ObjFile<ELFT>::initializeSymbols(const object::ELFFile<ELFT> &obj) {
 
     Symbol *sym = symbols[i];
     sym->isUsedInRegularObj = true;
-    if (LLVM_UNLIKELY(eSym.isCommon(this->emachine))) {
+    if (LLVM_UNLIKELY(eSym.st_shndx == SHN_COMMON)) {
       if (value == 0 || value >= UINT32_MAX)
         Err(ctx) << this << ": common symbol '" << sym->getName()
                  << "' has invalid alignment: " << value;
@@ -1461,7 +1461,7 @@ template <class ELFT> void ObjFile<ELFT>::postParse() {
     if (!sym.isDefined() || secIdx == SHN_UNDEF)
       continue;
     if (LLVM_UNLIKELY(secIdx >= SHN_LORESERVE)) {
-      if (eSym.isCommon(this->emachine))
+      if (secIdx == SHN_COMMON)
         continue;
       if (secIdx == SHN_XINDEX)
         secIdx = check(getExtendedSymbolTableIndex<ELFT>(eSym, i, shndxTable));

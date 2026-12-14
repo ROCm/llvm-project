@@ -10,8 +10,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "L0Program.h"
 #include "L0Plugin.h"
+#include "L0Program.h"
 
 #include "llvm/Object/OffloadBinary.h"
 
@@ -301,15 +301,33 @@ Error L0ProgramBuilderTy::buildModules(const std::string_view BuildOptions) {
                            static_cast<int>(ImageKind));
 
     // Load module into Level Zero
-    return addModule(ImageData.size(), ImgBegin, Options, ModuleFormat);
+    auto Err = addModule(ImageData.size(), ImgBegin, Options, ModuleFormat);
+    if (Err)
+      return Err;
+
+    if (RequiresModuleLink) {
+      ODBG(OLDT_Module) << "Linking modules after adding OffloadBinary image";
+      if (auto Err = linkModules())
+        return Err;
+    }
+    return Plugin::success();
   }
 
   if (identify_magic(Image.getBuffer()) == file_magic::spirv_object) {
     ODBG(OLDT_Module) << "Processing raw SPIR-V image";
     const uint8_t *ImgBegin =
         reinterpret_cast<const uint8_t *>(Image.getBufferStart());
-    return addModule(Image.getBufferSize(), ImgBegin, BuildOptions,
-                     ZE_MODULE_FORMAT_IL_SPIRV);
+    auto Err = addModule(Image.getBufferSize(), ImgBegin, BuildOptions,
+                         ZE_MODULE_FORMAT_IL_SPIRV);
+    if (Err)
+      return Err;
+
+    if (RequiresModuleLink) {
+      ODBG(OLDT_Module) << "Linking modules after adding SPIR-V image";
+      if (auto Err = linkModules())
+        return Err;
+    }
+    return Plugin::success();
   }
 
   return Plugin::error(ErrorCode::INVALID_BINARY,

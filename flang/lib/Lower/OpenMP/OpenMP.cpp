@@ -1679,13 +1679,10 @@ getImplicitMapTypeAndKind(fir::FirOpBuilder &firOpBuilder,
     mlir::omp::DeclareTargetAttr declareTargetAttr =
         declareTargetOp ? declareTargetOp.getDeclareTarget() : nullptr;
     if (declareTargetAttr) {
-      // OpenMP 6.0, Section 7.9.3, Line Numbers: 12-14
-      // If a variable appears in an enter or link clause on a declare target
-      // directive that does not have a device_type clause with the nohost
-      // device-type-description then it is treated as if it had appeared in
-      // a map clause with a map-type of tofrom
-      if (declareTargetAttr.getDeviceType() !=
-          mlir::omp::DeclareTargetDeviceType::nohost) {
+      if (declareTargetAttr.getCaptureClause() ==
+              mlir::omp::DeclareTargetCaptureClause::link &&
+          declareTargetAttr.getDeviceType() !=
+              mlir::omp::DeclareTargetDeviceType::nohost) {
         mapFlag |= mlir::omp::ClauseMapFlags::to;
         mapFlag |= mlir::omp::ClauseMapFlags::from;
       }
@@ -2222,11 +2219,9 @@ static void genBodyOfTargetOp(
     ConstructQueue::const_iterator item, DataSharingProcessor &dsp) {
   fir::FirOpBuilder &firOpBuilder = converter.getFirOpBuilder();
   auto argIface = llvm::cast<mlir::omp::BlockArgOpenMPOpInterface>(*targetOp);
-  genEntryBlock(firOpBuilder, args.asEntryBlockArgs(), targetOp.getRegion());
 
-  if (!enableDelayedPrivatization)
-    dsp.processStep1();
-
+  mlir::Region &region = targetOp.getRegion();
+  genEntryBlock(firOpBuilder, args.asEntryBlockArgs(), region);
   mlir::SaveStateStack<OpenMPContextFrame> context{
       converter.getStateStack(), eval, llvm::omp::Directive::OMPD_target};
   bindEntryBlockArgs(converter, targetOp, args);
@@ -2623,6 +2618,7 @@ static void genSingleClauses(lower::AbstractConverter &converter,
   cp.processAllocate(clauseOps);
   cp.processCopyprivate(loc, clauseOps);
   cp.processNowait(clauseOps);
+  // TODO Support delayed privatization.
 }
 
 static void
@@ -3906,8 +3902,8 @@ genSectionsOp(lower::AbstractConverter &converter, lower::SymMap &symTable,
     }
 
     ConstructQueue sectionQueue{buildConstructQueue(
-        builder.getModule(), semaCtx, nestedEval, sectionConstruct->source,
-        llvm::omp::Directive::OMPD_section, {})};
+        converter.getFirOpBuilder().getModule(), semaCtx, nestedEval,
+        sectionConstruct->source, llvm::omp::Directive::OMPD_section, {})};
 
     builder.setInsertionPoint(terminator);
 
@@ -4342,10 +4338,11 @@ genTargetOp(lower::AbstractConverter &converter, lower::SymMap &symTable,
           return;
     }
 
-    // If we come across a symbol without a symbol address, we return as we
-    // cannot process it, this is intended as a catch all early exit for
-    // symbols that do not have a corresponding extended value. Such as
-    // subroutines, interfaces and named blocks.
+    // If we come across a symbol without a symbol address, we
+    // return as we cannot process it, this is intended as a
+    // catch all early exit for symbols that do not have a
+    // corresponding extended value. Such as subroutines,
+    // interfaces and named blocks.
     if (!converter.getSymbolAddress(sym))
       return;
 
@@ -5399,8 +5396,7 @@ static mlir::omp::ParallelOp genStandaloneParallel(
   parallelArgs.reduction.vars = parallelClauseOps.reductionVars;
   return genParallelOp(converter, symTable, semaCtx, eval, loc, queue, item,
                        parallelClauseOps, parallelArgs,
-                       enableDelayedPrivatization ? &dsp.value() : nullptr,
-                /*isComposite=*/false);
+                       enableDelayedPrivatization ? &dsp.value() : nullptr);
 }
 
 static mlir::omp::SimdOp genStandaloneSimd(
@@ -5748,7 +5744,6 @@ static mlir::omp::DistributeOp genCompositeDistributeSimd(
   llvm::SmallVector<const semantics::Symbol *> simdLinearSyms;
   genSimdClauses(converter, semaCtx, simdItem->clauses, loc, simdClauseOps,
                  simdReductionObjects, simdLinearSyms);
-
 
   DataSharingProcessor distributeItemDSP(
       converter, semaCtx, distributeItem->clauses, eval,

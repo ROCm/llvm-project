@@ -789,12 +789,6 @@ void Linux::AddClangSystemIncludeArgs(const ArgList &DriverArgs,
   if (DriverArgs.hasArg(options::OPT_nostdinc))
     return;
 
-  if (DriverArgs.hasArg(clang::options::OPT_fopenmp)) {
-    // Look for system files in our compiler AOMP/include dir first
-    addSystemInclude(DriverArgs, CC1Args,
-                     DriverArgs.MakeArgString(D.Dir + "/../include"));
-  }
-
   // Add 'include' in the resource directory, which is similar to
   // GCC_INCLUDE_DIR (private headers) in GCC. Note: the include directory
   // contains some files conflicting with system /usr/include. musl systems
@@ -1047,8 +1041,6 @@ Linux::getSupportedSanitizers(BoundArch BA,
     Res |= SanitizerKind::Concurrency;
   if (IsX86_64 || IsAArch64 || IsSystemZ || IsHexagon)
     Res |= SanitizerKind::Type;
-  if (IsX86_64 || IsAArch64 || IsPowerPC64)
-    Res |= SanitizerKind::RegionEncodedAddress;
   if (IsX86_64 || IsSystemZ || IsPowerPC64)
     Res |= SanitizerKind::KernelMemory;
   if (IsX86_64 || IsMIPS64 || IsAArch64 || IsX86 || IsMIPS || IsArmArch ||

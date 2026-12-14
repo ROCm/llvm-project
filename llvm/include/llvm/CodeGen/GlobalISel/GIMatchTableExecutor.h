@@ -267,12 +267,6 @@ enum {
   /// - SizeInBits(ULEB128) - The size of the pointer value in bits.
   GIM_CheckPointerToAny,
 
-  /// Check the machine type of the specified operand
-  /// - InsnID(ULEB128) - Instruction ID
-  /// - OpIdx(ULEB128) - Operand index
-  /// - MachineOperandType(ULEB128) - Expected type
-  GIM_CheckMachineOperandType,
-
   /// Check the type of a pointer to any address space where the size of the
   /// pointer depends on the HwMode.
   /// - InsnID(ULEB128) - Instruction ID

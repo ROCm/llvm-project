@@ -182,9 +182,6 @@ public:
   bool isFrameOffsetLegal(const MachineInstr *MI, Register BaseReg,
                           int64_t Offset) const override;
 
-  std::optional<unsigned> getDwarfRegLaneSize(int64_t DwarfReg,
-                                              bool isEH) const override;
-
   /// Returns a legal register class to copy a register in the specified class
   /// to or from. If it is possible to copy the register directly without using
   /// a cross register class copy, return the specified RC. Returns NULL if it

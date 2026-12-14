@@ -81,11 +81,11 @@ enum tgt_map_type : uint64_t {
   OMP_TGT_MAPTYPE_OMPX_HOLD = 0x2000,
   // Attach pointer and pointee, after processing all other maps.
   // Applicable to map-entering directives. Does not change ref-count.
-  OMP_TGT_MAPTYPE_ATTACH = 0x8000,
+  OMP_TGT_MAPTYPE_ATTACH = 0x4000,
   // When a lookup fails, fall back to using null as the translated pointer,
   // instead of preserving the original pointer's value. Currently only
   // useful in conjunction with RETURN_PARAM.
-  OMP_TGT_MAPTYPE_FB_NULLIFY = 0x10000,
+  OMP_TGT_MAPTYPE_FB_NULLIFY = 0x8000,
   // descriptor for non-contiguous target-update
   OMP_TGT_MAPTYPE_NON_CONTIG = 0x100000000000,
   // member of struct, member given by [16 MSBs] - 1
@@ -158,10 +158,6 @@ public:
   KernelLaunchEnvironmentTy &getKernelLaunchEnvironment() {
     return KernelLaunchEnvironment;
   }
-
-  /// Downstream: the queue's __tgt_async_info, used for OMPT device tracing
-  /// and forced synchronous execution.
-  operator __tgt_async_info *();
 
   /// Get the underlying queue handle.
   ol_queue_handle_t getQueue() const { return Queue; }
@@ -296,8 +292,6 @@ struct __tgt_target_non_contig {
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-int ompx_get_team_procs(int device_num);
 
 /// The OpenMP access group type. The criterion for grouping tasks using a
 /// specific grouping property.

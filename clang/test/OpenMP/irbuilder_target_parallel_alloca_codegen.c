@@ -38,10 +38,9 @@ void foo(void) {
 // CHECK-SAME: ptr noalias noundef [[TID_ADDR_ASCAST:%.*]], ptr noalias noundef [[ZERO_ADDR_ASCAST:%.*]]) #[[ATTR1:[0-9]+]] {
 // CHECK-NEXT:  [[OMP_PAR_ENTRY:.*:]]
 // CHECK-NEXT:    [[TID_ADDR_LOCAL:%.*]] = alloca i32, align 4, addrspace(5)
-// CHECK-NEXT:    [[TID_ADDR_LOCAL_ACAST:%.*]] = addrspacecast ptr addrspace(5) [[TID_ADDR_LOCAL]] to ptr
 // CHECK-NEXT:    [[TMP0:%.*]] = load i32, ptr [[TID_ADDR_ASCAST]], align 4
 // CHECK-NEXT:    store i32 [[TMP0]], ptr addrspace(5) [[TID_ADDR_LOCAL]], align 4
-// CHECK-NEXT:    [[TID:%.*]] = load i32, ptr [[TID_ADDR_LOCAL_ACAST]], align 4
+// CHECK-NEXT:    [[TID:%.*]] = load i32, ptr addrspace(5) [[TID_ADDR_LOCAL]], align 4
 // CHECK-NEXT:    [[X:%.*]] = alloca i32, align 4, addrspace(5)
 // CHECK-NEXT:    [[X_ASCAST:%.*]] = addrspacecast ptr addrspace(5) [[X]] to ptr
 // CHECK-NEXT:    br label %[[OMP_PAR_REGION:.*]]

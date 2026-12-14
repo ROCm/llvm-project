@@ -72,7 +72,6 @@ defm real_8_real_16 : BooleanFFlag<"real-8-real-16">, Group<gfortran_Group>;
 defm real_8_real_4 : BooleanFFlag<"real-8-real-4">, Group<gfortran_Group>;
 defm recursive : BooleanFFlag<"recursive">, Group<gfortran_Group>;
 defm second_underscore : BooleanFFlag<"second-underscore">, Group<gfortran_Group>;
-defm offload_global_filtering : OptInFC1FFlag<"offload-global-filtering", "Enable/disable OpenMP global filtering pass">;
 defm sign_zero : BooleanFFlag<"sign-zero">, Group<gfortran_Group>;
 defm whole_file : BooleanFFlag<"whole-file">, Group<gfortran_Group>;
 
@@ -137,18 +136,6 @@ def module_dir : JoinedOrSeparate<["-"], "module-dir">, MetaVarName<"<dir>">,
   DocBrief<[{This option specifies where to put .mod files for compiled modules.
 It is also added to the list of directories to be searched by an USE statement.
 The default is the current directory.}]>;
-def fmodule_mismatch_check_EQ : Joined<["-"], "fmodule-mismatch-check=">,
-  Group<f_Group>,
-  HelpText<"Check consistency of used modules (option: on, non-intrinsic, warn)">,
-  DocBrief<[{Normally, when loading a .mod file, Flang checks whether the
-modules it itself depends on are the same modules from when the .mod file was
-created. If there is a mismatch, compilation fails. The option converts this
-error into a warning instead. The warning can be silenced using
--Wno-module-file-mismatch and thus mismatches are completely ignored.
--fmodule-mismatch-check=non-intrinsic still keeps the error for user modules
-where mismatches hint towards a build dependency problem. Mismatches of
-intrinsic modules are expected after a compiler upgrade. Upgraded intrinsic
-modules are supposed to be backwards-compatible.}]>;
 
 def ffixed_form : Flag<["-"], "ffixed-form">, Group<f_Group>,
   HelpText<"Process source files in fixed form">;
@@ -326,18 +313,9 @@ using such aliases may exhibit unexpected behavior.}]>;
 def fhermetic_module_files : Flag<["-"], "fhermetic-module-files">, Group<f_Group>,
   HelpText<"Emit hermetic module files (no nested USE association)">;
 
-def fdo_concurrent_EQ : Joined<["-"], "fdo-concurrent=">,
+def fdo_concurrent_to_openmp_EQ : Joined<["-"], "fdo-concurrent-to-openmp=">,
   HelpText<"Try to map `do concurrent` loops to OpenMP [none|host|device]">,
       Values<"none, host, device">;
-def fdo_concurrent_to_openmp_EQ : Joined<["-"], "fdo-concurrent-to-openmp=">, Flags<[HelpHidden]>, HelpText<"Alias for -fdo-concurrent">, Alias<fdo_concurrent_EQ>;
-
-def fdefer_desc_map : Flag<["-"], "fdefer-desc-map">, Group<f_Group>,
-  HelpText<"Enable deferred descriptor mapping, which puts off top-level descriptor "
-    "mapping until target regions, this is the default behaviour">;
-
-def fno_defer_desc_map : Flag<["-"], "fno-defer-desc-map">, Group<f_Group>,
-  HelpText<"Disable deferred deferred descriptor mapping, which puts off top-level "
-          " descriptor mapping till target regions">;
 
 def fimplicit_default_mapper_allocatable_members : Flag<["-"], "fimplicit-default-mapper-allocatable-members">,
   Group<f_Group>, HelpText<"Enable implicit allocatable member maps in compiler-generated OpenMP default mappers">;
@@ -370,7 +348,7 @@ defm fp_sum_reassociation
           PosFlag<SetTrue, [], [],
                   "Enable Fortran-standard compliant reassociation within "
                   "individual REAL and COMPLEX sum expressions. This may "
-                  "change exact floating-point results">,
+                  "change exact floating-point results. Enabled by default">,
           NegFlag<SetFalse, [], [],
                   "Disable reassociation within individual REAL and COMPLEX "
                   "sum expressions">>,

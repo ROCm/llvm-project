@@ -1119,16 +1119,6 @@ bool SIRegisterInfo::isFrameOffsetLegal(const MachineInstr *MI,
                                 AMDGPU::FlatAddrSpace::FlatScratch);
 }
 
-std::optional<unsigned> SIRegisterInfo::getDwarfRegLaneSize(int64_t DwarfReg,
-                                                            bool IsEH) const {
-  if (std::optional<MCRegister> Reg = getLLVMRegNum(DwarfReg, IsEH)) {
-    const TargetRegisterClass *RC = getPhysRegBaseClass(*Reg);
-    if (RC == &AMDGPU::VGPR_32RegClass || RC == &AMDGPU::AGPR_32RegClass)
-      return 4;
-  }
-  return std::nullopt;
-}
-
 const TargetRegisterClass *
 SIRegisterInfo::getCrossCopyRegClass(const TargetRegisterClass *RC) const {
   return RC == &AMDGPU::SCC_CLASSRegClass ? &AMDGPU::SReg_32RegClass : RC;

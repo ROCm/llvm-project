@@ -140,7 +140,6 @@ public:
 
   /// First separator used between the initial two parts of a name.
   std::optional<StringRef> FirstSeparator;
-
   /// Separator used between all of the rest consecutive parts of s name.
   std::optional<StringRef> Separator;
 
@@ -2634,17 +2633,6 @@ public:
   LLVM_ABI FunctionCallee getOrCreateRuntimeFunction(Module &M,
                                                      omp::RuntimeFunction FnID);
 
-  /// Return the function declaration for atomic CAS runtime function
-  /// with name \p FunName. Used for unsigned types as basic .def machinery
-  /// does not support unsigned integer types in the API.
-  /// \param FunName Name of the function to get or create
-  /// \param RetType Type of function return parameter
-  /// \param AddrTy Type of atomic target pointer
-  /// \param UpdateTy Type of atomic update expression
-  LLVM_ABI FunctionCallee unsignedGetOrCreateAtomicCASRuntimeFunction(
-      Module &M, const StringRef &FunName, Type *RetType, Type *AddrTy,
-      Type *UpdateTy);
-
   LLVM_ABI Function *getOrCreateRuntimeFunctionPtr(omp::RuntimeFunction FnID);
 
   LLVM_ABI CallInst *createRuntimeFunctionCall(FunctionCallee Callee,
@@ -4449,7 +4437,7 @@ public:
   /// \param Name Name of the variable.
   LLVM_ABI GlobalVariable *
   getOrCreateInternalVariable(Type *Ty, const StringRef &Name,
-                              std::optional<unsigned> AddressSpace = 0);
+                              std::optional<unsigned> AddressSpace = {});
 
   using IteratorBodyGenTy = llvm::function_ref<llvm::Error(
       InsertPointTy BodyIP, llvm::Value *LinearIV)>;

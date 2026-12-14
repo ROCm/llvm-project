@@ -30,15 +30,11 @@
 #include "llvm/ADT/TypeSwitch.h"
 #include "llvm/Analysis/TargetLibraryInfo.h"
 #include "llvm/Frontend/OpenMP/OMPConstants.h"
-#include "llvm/Frontend/OpenMP/OMPDeviceConstants.h"
 #include "llvm/Frontend/OpenMP/OMPIRBuilder.h"
 #include "llvm/IR/Constants.h"
-#include "llvm/IR/DebugInfo.h"
 #include "llvm/IR/DebugInfoMetadata.h"
 #include "llvm/IR/DerivedTypes.h"
-#include "llvm/IR/GlobalValue.h"
 #include "llvm/IR/IRBuilder.h"
-#include "llvm/IR/InstIterator.h"
 #include "llvm/IR/MDBuilder.h"
 #include "llvm/IR/ReplaceConstant.h"
 #include "llvm/Support/AMDGPUAddrSpace.h"
@@ -49,7 +45,6 @@
 #include "llvm/Support/SaveAndRestore.h"
 #include "llvm/Support/VirtualFileSystem.h"
 #include "llvm/TargetParser/Triple.h"
-#include "llvm/Transforms/Utils/BasicBlockUtils.h"
 #include "llvm/Transforms/Utils/ModuleUtils.h"
 
 #include <cassert>
@@ -312,48 +307,11 @@ private:
   }
 
 public:
-  void registerType(llvm::Type *ty) { linearVarTypes.push_back(ty); }
-
   // Register type for the linear variables
   void registerType(LLVM::ModuleTranslation &moduleTranslation,
-                    mlir::Attribute ty) {
-    registerType(moduleTranslation.convertType(
+                    mlir::Attribute &ty) {
+    linearVarTypes.push_back(moduleTranslation.convertType(
         mlir::cast<mlir::TypeAttr>(ty).getValue()));
-  }
-
-  LogicalResult registerTypes(LLVM::ModuleTranslation &moduleTranslation,
-                              ValueRange linearVars,
-                              std::optional<ArrayAttr> linearVarTypesAttr,
-                              Operation *op) {
-    if (linearVarTypesAttr) {
-      for (Attribute linearVarType : *linearVarTypesAttr)
-        registerType(moduleTranslation, linearVarType);
-      return success();
-    }
-
-    for (Value linearVar : linearVars) {
-      llvm::Value *llvmVar = moduleTranslation.lookupValue(linearVar);
-      if (!llvmVar) {
-        op->emitError("missing translation for linear variable");
-        return failure();
-      }
-
-      if (auto *alloca = dyn_cast<llvm::AllocaInst>(llvmVar)) {
-        registerType(alloca->getAllocatedType());
-        continue;
-      }
-
-      if (auto *global = dyn_cast<llvm::GlobalValue>(llvmVar)) {
-        registerType(global->getValueType());
-        continue;
-      }
-
-      op->emitError(
-          "linear_var_types attribute required to deduce linear variable type");
-      return failure();
-    }
-
-    return success();
   }
 
   // Register a linear var, allocating space for its start value at `allocaIP`
@@ -4445,7 +4403,7 @@ convertOmpTaskloopContextOp(omp::TaskloopContextOp contextOp,
     LLVM::ModuleTranslation::SaveStack<OpenMPAllocStackFrame> frame(
         moduleTranslation, allocaIP.getNodeParent(), deallocBlocks);
 
-    // translate the body of the task:
+    // translate the body of the taskloop:
     builder.restoreIP(codegenIP);
 
     llvm::BasicBlock *privInitBlock = nullptr;
@@ -4481,7 +4439,7 @@ convertOmpTaskloopContextOp(omp::TaskloopContextOp contextOp,
       privateVarsInfo.vars[i].llvmVar = llvmPrivVar;
     }
 
-    // Find and map the addresses of each variable within the task context
+    // Find and map the addresses of each variable within the taskloop context
     // structure
     for (PrivateVarsInfo::VarInfo &var : privateVarsInfo.vars) {
       // This was handled above.
@@ -4579,8 +4537,8 @@ convertOmpTaskloopContextOp(omp::TaskloopContextOp contextOp,
     if (failed(cleanupPrivateVars(contextOp, builder, moduleTranslation,
                                   contextOp.getLoc(), privateVarsInfo)))
       return llvm::make_error<PreviouslyReportedError>();
-
-    // Free heap allocated task context structure at the end of the task.
+    // Similarly, the task context structure freed inside the task is the
+    // per-task copy after task duplication.
     taskStructMgr.freeStructPtr();
 
     return llvm::Error::success();
@@ -5291,10 +5249,9 @@ convertOmpWsloop(Operation &opInst, llvm::IRBuilderBase &builder,
   LinearClauseProcessor linearClauseProcessor;
 
   if (!wsloopOp.getLinearVars().empty()) {
-    if (failed(linearClauseProcessor.registerTypes(
-            moduleTranslation, wsloopOp.getLinearVars(),
-            wsloopOp.getLinearVarTypes(), &opInst)))
-      return failure();
+    auto linearVarTypes = wsloopOp.getLinearVarTypes().value();
+    for (mlir::Attribute linearVarType : linearVarTypes)
+      linearClauseProcessor.registerType(moduleTranslation, linearVarType);
 
     for (auto [idx, linearVar] : llvm::enumerate(wsloopOp.getLinearVars())) {
       size_t privIdx = privateVarsInfo.numPrivateVars + idx;
@@ -6097,12 +6054,6 @@ convertOmpLoopNest(Operation &opInst, llvm::IRBuilderBase &builder,
   // Generator of the canonical loop body.
   SmallVector<llvm::CanonicalLoopInfo *> loopInfos;
   SmallVector<llvm::OpenMPIRBuilder::InsertPointTy> bodyInsertPoints;
-  std::optional<LLVM::ModuleTranslation::SaveStack<OpenMPAllocStackFrame>>
-      allocFrame;
-
-  bool parentIsDistribute =
-      llvm::isa_and_present<omp::DistributeOp>(loopOp->getParentOp());
-
   auto bodyGen = [&](llvm::OpenMPIRBuilder::InsertPointTy ip,
                      llvm::Value *iv) -> llvm::Error {
     // Make sure further conversions know about the induction variable.
@@ -8195,7 +8146,6 @@ static void collectMapDataFromMapOperands(
         isAttachStyleMap ? moduleTranslation.lookupValue(mapOp.getVarPtrPtr())
                          : mapData.OriginalValue.back());
 
-    // if is declare target link OR to/enter in USM mode
     if (llvm::Value *refPtr =
             getRefPtrIfDeclareTarget(offloadPtr, moduleTranslation)) {
       mapData.IsDeclareTarget.push_back(true);
@@ -8235,7 +8185,6 @@ static void collectMapDataFromMapOperands(
         mapOp.getLoc(), *getOpenMPBuilder(moduleTranslation),
         getMapClauseName(mapOp)));
     mapData.DevicePointers.push_back(llvm::OpenMPIRBuilder::DeviceInfoTy::None);
-
     if (mapOp.getMapperId())
       mapData.Mappers.push_back(
           SymbolTable::lookupNearestSymbolFrom<omp::DeclareMapperOp>(
@@ -8332,10 +8281,12 @@ static void collectMapDataFromMapOperands(
     mapData.BasePointers.push_back(origValue);
     mapData.Pointers.push_back(origValue);
     mapData.IsDeclareTarget.push_back(false);
+
     mlir::Type baseTy = mapOp.getVarPtrPtr() ? mapOp.getVarPtrPtrType().value()
                                              : mapOp.getVarPtrType();
     mapData.BaseType.push_back(moduleTranslation.convertType(baseTy));
     mapData.Sizes.push_back(builder.getInt64(dl.getTypeSize(baseTy)));
+
     mapData.MapClause.push_back(mapOp.getOperation());
     if (llvm::to_underlying(mapType & mapTypeAlways)) {
       // Descriptors are mapped with the ALWAYS flag, since they can get
@@ -8397,17 +8348,9 @@ static void sortMapIndices(llvm::SmallVectorImpl<size_t> &indices,
         auto memberIndicesA = cast<ArrayAttr>(indexAttr[a]);
         auto memberIndicesB = cast<ArrayAttr>(indexAttr[b]);
 
-        size_t smallestMember = memberIndicesA.size() < memberIndicesB.size()
-                                    ? memberIndicesA.size()
-                                    : memberIndicesB.size();
-
-        for (size_t i = 0; i < smallestMember; ++i) {
-          int64_t aIndex =
-              mlir::cast<mlir::IntegerAttr>(memberIndicesA.getValue()[i])
-                  .getInt();
-          int64_t bIndex =
-              mlir::cast<mlir::IntegerAttr>(memberIndicesB.getValue()[i])
-                  .getInt();
+        for (auto it : llvm::zip(memberIndicesA, memberIndicesB)) {
+          int64_t aIndex = mlir::cast<IntegerAttr>(std::get<0>(it)).getInt();
+          int64_t bIndex = mlir::cast<IntegerAttr>(std::get<1>(it)).getInt();
 
           if (aIndex == bIndex)
             continue;
@@ -8422,7 +8365,12 @@ static void sortMapIndices(llvm::SmallVectorImpl<size_t> &indices,
         // Iterated up until the end of the smallest member and
         // they were found to be equal up to that point, so select
         // the member with the lowest index count, so the "parent"
-        return memberIndicesA.size() < memberIndicesB.size();
+        bool memberAParent = memberIndicesA.size() < memberIndicesB.size();
+        if (memberAParent)
+          occludedChildren.push_back(b);
+        else
+          occludedChildren.push_back(a);
+        return memberAParent;
       });
 
   for (auto v : occludedChildren)
@@ -8435,12 +8383,8 @@ static omp::MapInfoOp getFirstOrLastMappedMemberPtr(omp::MapInfoOp mapInfo,
   ArrayAttr indexAttr = mapInfo.getMembersIndexAttr();
   // Only 1 member has been mapped, we can return it.
   if (indexAttr.size() == 1)
-    if (auto mapOp =
-            dyn_cast<omp::MapInfoOp>(mapInfo.getMembers()[0].getDefiningOp()))
-      return mapOp;
-
-  llvm::SmallVector<size_t> indices;
-  indices.resize(indexAttr.size());
+    return cast<omp::MapInfoOp>(mapInfo.getMembers()[0].getDefiningOp());
+  llvm::SmallVector<size_t> indices(indexAttr.size());
   std::iota(indices.begin(), indices.end(), 0);
   sortMapIndices(indices, mapInfo, first);
   return llvm::cast<omp::MapInfoOp>(
@@ -8568,8 +8512,9 @@ static void getAsIntegers(ArrayAttr values, llvm::SmallVector<int64_t> &ints) {
 
 // Gathers members that are overlapping in the parent, excluding members that
 // themselves overlap, keeping the top-most (closest to parents level) map.
-static void getOverlappedMembers(llvm::SmallVector<size_t> &overlapMapDataIdxs,
-                                 omp::MapInfoOp parentOp) {
+static void
+getOverlappedMembers(llvm::SmallVectorImpl<size_t> &overlapMapDataIdxs,
+                     omp::MapInfoOp parentOp) {
   // No members mapped, no overlaps.
   if (parentOp.getMembers().empty())
     return;
@@ -8612,20 +8557,6 @@ static void getOverlappedMembers(llvm::SmallVector<size_t> &overlapMapDataIdxs,
   for (size_t i = 0; i < numMembers; ++i)
     if (!skipIndices.contains(i))
       overlapMapDataIdxs.push_back(i);
-}
-
-static bool isUseDevicePtrItem(omp::MapInfoOp mapInfoOp) {
-  assert(mapInfoOp->hasOneUse() &&
-         "Expected only one use of omp.map_info item");
-  if (auto dataOp =
-          dyn_cast<omp::TargetDataOp>(mapInfoOp->use_begin()->getOwner())) {
-    SmallVector<Value> useDevicePtrVars = dataOp.getUseDevicePtrVars();
-    for (auto it : useDevicePtrVars)
-      if (it == mapInfoOp) {
-        return true;
-      }
-  }
-  return false;
 }
 
 /// Describe a bounded update as a set of contiguous pieces. Bounds follow the
@@ -8787,14 +8718,15 @@ static void processIndividualMap(
     mapFlag |= llvm::omp::OpenMPOffloadMappingFlags::OMP_MAP_TARGET_PARAM;
 
   if (mapInfoOp.getMapCaptureType() == omp::VariableCaptureKind::ByCopy &&
-      !isPtrTy && !isUseDevicePtrItem(mapInfoOp))
+      !isPtrTy)
     mapFlag |= llvm::omp::OpenMPOffloadMappingFlags::OMP_MAP_LITERAL;
-  // if we have a pointer and it's part of a MEMBER_OF mapping we do not apply
+
+  // If we have a pointer and it's part of a MEMBER_OF mapping we do not apply
   // MEMBER_OF, as the runtime currently has a work-around that utilises
   // MEMBER_OF to prevent reference updating in certain scenarios instead of
-  // target_param, however, this causes a noticable issue in cases where we
+  // target_param. However, this causes a noticeable issue in cases where we
   // map some data (Fortran descriptor primarily at the moment), alter it on
-  // the host, and then expect it to not be updated in a subsequent impliict map
+  // the host, and then expect it to not be updated in a subsequent implicit map
   // (such as an implicit map on a target).
   if (memberOfFlag != llvm::omp::OpenMPOffloadMappingFlags::OMP_MAP_NONE) {
     if (!isPtrTy && !isAttachMap)
@@ -8892,42 +8824,6 @@ static void mapParentWithMembers(
       llvm::cast<omp::MapInfoOp>(mapData.MapClause[mapDataIndex]);
   auto *parentMapper = mapData.Mappers[mapDataIndex];
 
-  auto getLowAndHighAddr = [&builder, &mapData,
-                            &moduleTranslation](omp::MapInfoOp mapOp) {
-    llvm::Value *lowAddr, *highAddr;
-    int firstMemberIdx = getMapDataMemberIdx(
-        mapData, getFirstOrLastMappedMemberPtr(mapOp, true));
-    lowAddr = builder.CreatePointerCast(mapData.BasePointers[firstMemberIdx],
-                                        builder.getPtrTy());
-
-    int lastMemberIdx = getMapDataMemberIdx(
-        mapData, getFirstOrLastMappedMemberPtr(mapOp, false));
-    auto lastMemberMapInfo =
-        cast<omp::MapInfoOp>(mapData.MapClause[lastMemberIdx]);
-
-    // NOTE: Currently, for RefPtee the BaseType is set to the varPtrPtr field,
-    // which is the pointer datas type and not the member within the structure
-    // that it's part of, so we have to make sure we use the member type in this
-    // case when calculating the parents size offsets.
-    // TODO: May be good to extend MapInfoData to support tracking of both
-    // VarPtr/VarPtrPtr BaseType's to better distinguish what's being used more
-    // consistently.
-    bool isRefPteeMap = bitEnumContainsAll(lastMemberMapInfo.getMapType(),
-                                           omp::ClauseMapFlags::ref_ptee) &&
-                        !bitEnumContainsAll(lastMemberMapInfo.getMapType(),
-                                            omp::ClauseMapFlags::ref_ptr);
-    llvm::Type *castType = mapData.BaseType[lastMemberIdx];
-    if (isRefPteeMap)
-      castType =
-          moduleTranslation.convertType(lastMemberMapInfo.getVarPtrType());
-    highAddr = builder.CreatePointerCast(
-        builder.CreateGEP(castType, mapData.BasePointers[lastMemberIdx],
-                          builder.getInt64(1)),
-        builder.getPtrTy());
-    return std::make_pair(std::make_pair(lowAddr, firstMemberIdx),
-                          std::make_pair(highAddr, lastMemberIdx));
-  };
-
   // Map the first segment of the parent. If a user-defined mapper is attached,
   // include the parent's to/from-style bits (and common modifiers) in this
   // base entry so the mapper receives correct copy semantics via its 'type'
@@ -8989,11 +8885,37 @@ static void mapParentWithMembers(
         builder.getPtrTy());
     combinedInfo.Pointers.emplace_back(mapData.Pointers[mapDataIndex]);
   } else {
-    auto lowAndHigh = getLowAndHighAddr(parentClause);
-    highAddr = std::get<0>(std::get<1>(lowAndHigh));
-    lowAddr = std::get<0>(std::get<0>(lowAndHigh));
-    combinedInfo.Pointers.emplace_back(
-        mapData.BasePointers[std::get<1>(std::get<0>(lowAndHigh))]);
+    auto mapOp = dyn_cast<omp::MapInfoOp>(mapData.MapClause[mapDataIndex]);
+    int firstMemberIdx = getMapDataMemberIdx(
+        mapData, getFirstOrLastMappedMemberPtr(mapOp, true));
+    lowAddr = builder.CreatePointerCast(mapData.BasePointers[firstMemberIdx],
+                                        builder.getPtrTy());
+
+    int lastMemberIdx = getMapDataMemberIdx(
+        mapData, getFirstOrLastMappedMemberPtr(mapOp, false));
+    auto lastMemberMapInfo =
+        cast<omp::MapInfoOp>(mapData.MapClause[lastMemberIdx]);
+
+    // NOTE: Currently, for RefPtee the BaseType is set to the varPtrPtr field,
+    // which is the pointer datas type and not the member within the structure
+    // that it's part of, so we have to make sure we use the member type in this
+    // case when calculating the parents size offsets.
+    // TODO: May be good to extend MapInfoData to support tracking of both
+    // VarPtr/VarPtrPtr BaseType's to better distinguish what's being used more
+    // consistently.
+    bool isRefPteeMap = bitEnumContainsAll(lastMemberMapInfo.getMapType(),
+                                           omp::ClauseMapFlags::ref_ptee) &&
+                        !bitEnumContainsAll(lastMemberMapInfo.getMapType(),
+                                            omp::ClauseMapFlags::ref_ptr);
+    llvm::Type *castType = mapData.BaseType[lastMemberIdx];
+    if (isRefPteeMap)
+      castType =
+          moduleTranslation.convertType(lastMemberMapInfo.getVarPtrType());
+    highAddr = builder.CreatePointerCast(
+        builder.CreateGEP(castType, mapData.BasePointers[lastMemberIdx],
+                          builder.getInt64(1)),
+        builder.getPtrTy());
+    combinedInfo.Pointers.emplace_back(mapData.BasePointers[firstMemberIdx]);
   }
 
   llvm::Value *size = builder.CreateIntCast(
@@ -9018,18 +8940,17 @@ static void mapParentWithMembers(
                        MapFlags::OMP_MAP_CLOSE;
     ompBuilder.setCorrectMemberOfFlag(mapFlag, memberOfFlag);
 
-    // Find all of the members that "overlap", i.e. occlude other members that
-    // were mapped alongside the parent, e.g. member [0], occludes
     llvm::SmallVector<size_t> overlapIdxs;
+    // Find all of the members that "overlap", i.e. occlude other members that
+    // were mapped alongside the parent, e.g. member [0], occludes [0,1] and
+    // [0,2], but not [1,0].
     getOverlappedMembers(overlapIdxs, parentClause);
 
     // When we only have one overlap we skip the case that tries to segment the
-    // mapping as best it can without creating holes. This is because in these
-    // scenarios we have a singular map, so can reduce the complexity of the
-    // map or we have a pointer/descriptor map, in which case segmenting the
-    // map based on pointee record members doesn't make sense and will cause
-    // runtime issues. TODO: For the latter case we need a clearer method of
-    // checking this, the method is a tad overkill and non-obvious.
+    // mapping as best it can without creating holes, as the calculation is more
+    // likely to have more overhead than anything we gain from mapping a smaller
+    // chunk of data. This can be seen in cases where we are mapping Fortran
+    // descriptors which are a special case of record type mapping.
     //
     // The cases for close and update are unique edge cases where the segmenting
     // does not play well with the runtime currently.
@@ -9040,7 +8961,6 @@ static void mapParentWithMembers(
       combinedInfo.HasAttachPtr.emplace_back(false);
       combinedInfo.DevicePointers.emplace_back(
           mapData.DevicePointers[mapDataIndex]);
-      combinedInfo.Mappers.emplace_back(nullptr);
       combinedInfo.Names.emplace_back(LLVM::createMappingInformation(
           mapData.MapClause[mapDataIndex]->getLoc(), ompBuilder,
           getMapClauseName(
@@ -9049,7 +8969,19 @@ static void mapParentWithMembers(
           mapData.BasePointers[mapDataIndex]);
       combinedInfo.Pointers.emplace_back(mapData.Pointers[mapDataIndex]);
       combinedInfo.Sizes.emplace_back(mapData.Sizes[mapDataIndex]);
+      combinedInfo.Mappers.emplace_back(nullptr);
     } else {
+      // We need to make sure the overlapped members are sorted in order of
+      // lowest address to highest address.
+      sortMapIndices(overlapIdxs, parentClause);
+
+      lowAddr = builder.CreatePointerCast(mapData.Pointers[mapDataIndex],
+                                          builder.getPtrTy());
+      highAddr = builder.CreatePointerCast(
+          builder.CreateConstGEP1_32(mapData.BaseType[mapDataIndex],
+                                     mapData.Pointers[mapDataIndex], 1),
+          builder.getPtrTy());
+
       // Currently, the return parameter should be the over-riding parent in
       // cases where we have a return parameter that is echoed to all members,
       // the main case of this currently is with fortran descriptors. It may
@@ -9057,18 +8989,62 @@ static void mapParentWithMembers(
       // members of derived types.
       mapFlag &= ~llvm::omp::OpenMPOffloadMappingFlags::OMP_MAP_RETURN_PARAM;
 
+      // TODO: We may want to skip arrays/array sections in this as Clang does.
+      // It appears to be an optimisation rather than a necessity though,
+      // but this requires further investigation. However, we would have to make
+      // sure to not exclude maps with bounds that ARE pointers, as these are
+      // processed as separate components, i.e. pointer + data.
+      for (auto v : overlapIdxs) {
+        auto mapDataOverlapIdx = getMapDataMemberIdx(
+            mapData,
+            cast<omp::MapInfoOp>(parentClause.getMembers()[v].getDefiningOp()));
+        auto isPtrMap = checkIfPointerMap(
+            llvm::cast<omp::MapInfoOp>(mapData.MapClause[mapDataOverlapIdx]));
+        combinedInfo.Types.emplace_back(mapFlag);
+        // TODO: set HasAttachPtr from Flang for pointee-storage entries.
+        combinedInfo.HasAttachPtr.emplace_back(false);
+        combinedInfo.DevicePointers.emplace_back(
+            llvm::OpenMPIRBuilder::DeviceInfoTy::None);
+        combinedInfo.Names.emplace_back(LLVM::createMappingInformation(
+            mapData.MapClause[mapDataIndex]->getLoc(), ompBuilder,
+            getMapClauseName(
+                cast<omp::MapInfoOp>(mapData.MapClause[mapDataIndex]))));
+        combinedInfo.BasePointers.emplace_back(
+            mapData.BasePointers[mapDataIndex]);
+        combinedInfo.Mappers.emplace_back(nullptr);
+        combinedInfo.Pointers.emplace_back(lowAddr);
+        auto sizeCalc = builder.CreateIntCast(
+            builder.CreatePtrDiff(builder.getInt8Ty(),
+                                  mapData.OriginalValue[mapDataOverlapIdx],
+                                  lowAddr),
+            builder.getInt64Ty(), /*isSigned=*/true);
+        // In certain cases, we'll generate a size of 0 if we're not careful
+        // (e.g. if lowAddr happens to be the first member), which isn't
+        // correct, even if the runtimes is sometimes fine with it so, in these
+        // scenarios we select the types size instead.
+        llvm::DataLayout dataLayout = builder.getDataLayout();
+        auto sizeSel = builder.CreateSelect(
+            builder.CreateICmpNE(builder.getInt64(0), sizeCalc), sizeCalc,
+            isPtrMap ? builder.getInt64(dataLayout.getPointerSize())
+                     : mapData.Sizes[mapDataOverlapIdx]);
+        combinedInfo.Sizes.emplace_back(sizeSel);
+        lowAddr = builder.CreateConstGEP1_32(
+            isPtrMap ? builder.getPtrTy() : mapData.BaseType[mapDataOverlapIdx],
+            mapData.BasePointers[mapDataOverlapIdx], 1);
+      }
+
       combinedInfo.Types.emplace_back(mapFlag);
       // TODO: set HasAttachPtr from Flang for pointee-storage entries.
       combinedInfo.HasAttachPtr.emplace_back(false);
       combinedInfo.DevicePointers.emplace_back(
           llvm::OpenMPIRBuilder::DeviceInfoTy::None);
-      combinedInfo.Mappers.emplace_back(nullptr);
       combinedInfo.Names.emplace_back(LLVM::createMappingInformation(
           mapData.MapClause[mapDataIndex]->getLoc(), ompBuilder,
           getMapClauseName(
               cast<omp::MapInfoOp>(mapData.MapClause[mapDataIndex]))));
       combinedInfo.BasePointers.emplace_back(
           mapData.BasePointers[mapDataIndex]);
+      combinedInfo.Mappers.emplace_back(nullptr);
       combinedInfo.Pointers.emplace_back(lowAddr);
       combinedInfo.Sizes.emplace_back(builder.CreateIntCast(
           builder.CreatePtrDiff(builder.getInt8Ty(), highAddr, lowAddr),
@@ -9589,7 +9565,7 @@ emitUserDefinedMapper(Operation *op, llvm::IRBuilderBase &builder,
     }
 
     genMapInfos(builder, moduleTranslation, dl, combinedInfo, mapData,
-                TargetDirectiveEnumTy::None);
+                targetDirective);
 
     llvm::omp::OpenMPOffloadMappingFlags iteratedMemberOf =
         llvm::omp::OpenMPOffloadMappingFlags::OMP_MAP_NONE;
@@ -9847,6 +9823,7 @@ convertOmpTargetData(Operation *op, llvm::IRBuilderBase &builder,
           llvm::function_ref<llvm::Value *(llvm::Value *)> mapper = nullptr) {
         for (auto [arg, useDevVar] :
              llvm::zip_equal(blockArgs, useDeviceVars)) {
+
           auto getMapBasePtr = [](omp::MapInfoOp mapInfoOp) {
             return mapInfoOp.getVarPtrPtr() ? mapInfoOp.getVarPtrPtr()
                                             : mapInfoOp.getVarPtr();
@@ -9900,14 +9877,9 @@ convertOmpTargetData(Operation *op, llvm::IRBuilderBase &builder,
                        return info.DevicePtrInfoMap[basePointer].second;
                      });
 
-        SmallVector<llvm::PHINode *> phis;
-        llvm::Expected<llvm::BasicBlock *> continuationBlock =
-            convertOmpOpRegions(region, "omp.data.region", builder,
-                                moduleTranslation, &phis);
-        if (!continuationBlock)
-          return continuationBlock.takeError();
-        builder.SetInsertPoint(*continuationBlock,
-                               (*continuationBlock)->getFirstInsertionPt());
+        if (failed(inlineConvertOmpRegions(region, "omp.data.region", builder,
+                                           moduleTranslation)))
+          return llvm::make_error<PreviouslyReportedError>();
       }
       break;
     case BodyGenTy::DupNoPriv:
@@ -10155,75 +10127,6 @@ static void getTargetEntryUniqueInfo(llvm::TargetRegionEntryInfo &targetInfo,
       ompBuilder.getTargetEntryUniqueInfo(fileInfoCallBack, vfs, parentName);
 }
 
-/// Build the DIOp based expression for a variable that is located by \p loc.
-/// When \p isAddress is set, \p loc holds the address of the variable, which
-/// is described together with the type of the variable. That type is
-/// \p varType when it is known from the source of the variable, for example
-/// the type carried by a map clause, and null when it has to be deduced from
-/// the IR. Otherwise \p loc is the value of the variable.
-static llvm::DIExpression *getVariableExpression(llvm::LLVMContext &context,
-                                                 llvm::Value *loc,
-                                                 bool isAddress,
-                                                 llvm::Type *varType) {
-  llvm::DIExprBuilder exprBuilder(context);
-  exprBuilder.append<llvm::DIOp::Arg>(0u, loc->getType());
-  if (!isAddress)
-    return exprBuilder.intoExpression();
-
-  assert(loc->getType()->isPointerTy() &&
-         "the address of a variable must be a pointer");
-  if (!varType) {
-    // An alloca knows what it holds. Anything else is an opaque pointer by
-    // this point, so fall back to describing it as one.
-    if (auto *allocaInst =
-            llvm::dyn_cast<llvm::AllocaInst>(loc->stripPointerCasts()))
-      varType = allocaInst->getAllocatedType();
-    else
-      // FIXME: This is wrong for every variable that reaches including the
-      // dummy arguments of a declare target function. It describes the
-      // pointer rather than what the pointer points at. It is harmless today
-      // because the DWARF emitted for DIOpArg(0, ptr), DIOpDeref(T) depends
-      // only on the address space of the pointer and not on T, but it will
-      // matter as soon as an expression reads through the dereference. The
-      // fix is to carry the type from the frontend, which means teaching both
-      // flang and the MLIR debug attributes about DIOps. That is best done
-      // once DIOp is available upstream.
-      varType = loc->getType();
-  }
-  exprBuilder.append<llvm::DIOp::Deref>(varType);
-  return exprBuilder.intoExpression();
-}
-
-/// Types of the variables located by the arguments of a target kernel, which
-/// are known from the map clauses rather than from the IR.
-using VariableTypeMap = llvm::DenseMap<llvm::Value *, llvm::Type *>;
-
-/// Add DIOp based expressions to the debug records of \p func for the AMDGPU
-/// target. A record that already carries an expression is left alone.
-static void updateDebugInfoForFunction(
-    llvm::Function *func, const VariableTypeMap &varTypes = VariableTypeMap{}) {
-  if (!llvm::Triple(func->getParent()->getTargetTriple()).isAMDGPU())
-    return;
-
-  auto addExpression = [&](llvm::DbgVariableRecord *record) {
-    llvm::DIExpression *old = record->getExpression();
-    if ((old != nullptr) && (old->getNumElements() != 0))
-      return;
-    // FIXME: Could this be an assert?
-    if (record->getNumVariableLocationOps() != 1u)
-      return;
-    llvm::Value *loc = record->getVariableLocationOp(0u);
-    record->setExpression(getVariableExpression(func->getContext(), loc,
-                                                record->isAddressOfVariable(),
-                                                varTypes.lookup(loc)));
-  };
-
-  for (llvm::Instruction &inst : llvm::instructions(func))
-    for (llvm::DbgVariableRecord &record :
-         llvm::filterDbgVars(inst.getDbgRecordRange()))
-      addExpression(&record);
-}
-
 // The createDeviceArgumentAccessor function generates
 // instructions for retrieving (acessing) kernel
 // arguments inside of the device kernel for use by
@@ -10270,8 +10173,7 @@ static llvm::IRBuilderBase::InsertPoint createDeviceArgumentAccessor(
     LLVM::ModuleTranslation &moduleTranslation,
     llvm::IRBuilderBase::InsertPoint allocaIP,
     llvm::IRBuilderBase::InsertPoint codeGenIP,
-    llvm::ArrayRef<llvm::IRBuilderBase::InsertPoint> deallocIPs,
-    VariableTypeMap &varTypes) {
+    llvm::ArrayRef<llvm::IRBuilderBase::InsertPoint> deallocIPs) {
   assert(ompBuilder.Config.isTargetDevice() &&
          "function only supported for target device codegen");
   builder.restoreIP(allocaIP);
@@ -10280,9 +10182,6 @@ static llvm::IRBuilderBase::InsertPoint createDeviceArgumentAccessor(
   LLVM::TypeToLLVMIRTranslator typeToLLVMIRTranslator(
       ompBuilder.M.getContext());
   unsigned alignmentValue = 0;
-  // Type of the mapped variable, which the debug records of the kernel need
-  // and which cannot be recovered from the IR once the kernel is built.
-  llvm::Type *varType = nullptr;
   BlockArgument mlirArg;
   SmallVector<std::pair<Value, BlockArgument>> blockArgsPairs;
   cast<omp::BlockArgOpenMPOpInterface>(*targetOp).getBlockArgsPairs(
@@ -10295,7 +10194,6 @@ static llvm::IRBuilderBase::InsertPoint createDeviceArgumentAccessor(
       // Get information of alignment of mapped object
       alignmentValue = typeToLLVMIRTranslator.getPreferredAlignment(
           mapOp.getVarPtrType(), ompBuilder.M.getDataLayout());
-      varType = typeToLLVMIRTranslator.translateType(mapOp.getVarPtrType());
 
       // Find the corresponding entry block argument, which can be associated to
       // a map, use_device* or has_device* clause.
@@ -10388,9 +10286,6 @@ static llvm::IRBuilderBase::InsertPoint createDeviceArgumentAccessor(
     assert(false && "Currently unsupported capture kind");
     break;
   }
-
-  if (varType)
-    varTypes[retVal] = varType;
 
   return builder.saveIP();
 }
@@ -10489,8 +10384,7 @@ static std::optional<int64_t> extractConstInteger(Value value) {
   if (!value)
     return std::nullopt;
 
-  if (auto constOp =
-          dyn_cast_if_present<LLVM::ConstantOp>(value.getDefiningOp()))
+  if (auto constOp = value.getDefiningOp<LLVM::ConstantOp>())
     if (auto constAttr = dyn_cast<IntegerAttr>(constOp.getValue()))
       return constAttr.getInt();
 
@@ -11083,11 +10977,6 @@ convertOmpTarget(Operation &opInst, llvm::IRBuilderBase &builder,
     return combinedInfos;
   };
 
-  // Types of the mapped variables and the kernel they are mapped into, which
-  // the debug records of the kernel need once it has been built.
-  VariableTypeMap varTypes;
-  llvm::Function *kernelFunc = nullptr;
-
   auto argAccessorCB = [&](llvm::Argument &arg, llvm::Value *input,
                            llvm::Value *&retVal, InsertPointTy allocaIP,
                            InsertPointTy codeGenIP,
@@ -11105,10 +10994,9 @@ convertOmpTarget(Operation &opInst, llvm::IRBuilderBase &builder,
       return codeGenIP;
     }
 
-    kernelFunc = arg.getParent();
-    return createDeviceArgumentAccessor(
-        targetOp, mapData, arg, input, retVal, builder, *ompBuilder,
-        moduleTranslation, allocaIP, codeGenIP, deallocIPs, varTypes);
+    return createDeviceArgumentAccessor(targetOp, mapData, arg, input, retVal,
+                                        builder, *ompBuilder, moduleTranslation,
+                                        allocaIP, codeGenIP, deallocIPs);
   };
 
   llvm::OpenMPIRBuilder::TargetKernelRuntimeAttrs runtimeAttrs;
@@ -11165,11 +11053,11 @@ convertOmpTarget(Operation &opInst, llvm::IRBuilderBase &builder,
   llvm::OpenMPIRBuilder::InsertPointTy allocaIP =
       findAllocInsertPoints(builder, moduleTranslation, &deallocBlocks);
 
-  llvm::OpenMPIRBuilder::DependenciesInfo dependencies;
+  llvm::OpenMPIRBuilder::DependenciesInfo dds;
   if (failed(buildDependData(
           targetOp.getDependVars(), targetOp.getDependKinds(),
           targetOp.getDependIterated(), targetOp.getDependIteratedKinds(),
-          builder, moduleTranslation, dependencies)))
+          builder, moduleTranslation, dds)))
     return failure();
 
   llvm::OpenMPIRBuilder::LocationDescription ompLoc(builder);
@@ -11215,46 +11103,19 @@ convertOmpTarget(Operation &opInst, llvm::IRBuilderBase &builder,
           ->createTarget(ompLoc, isOffloadEntry, allocaIP, builder.saveIP(),
                          deallocBlocks, info, entryInfo, defaultAttrs,
                          runtimeAttrs, ifCond, kernelInput, genMapInfoCB,
-                         bodyCB, argAccessorCB, customMapperCB, dependencies,
+                         bodyCB, argAccessorCB, customMapperCB, dds,
                          targetOp.getNowait(), dynSizeVal, fallbackType,
                          outlinedFnDbgLoc, rtLocOverride);
 
   if (failed(handleError(afterIP, opInst)))
     return failure();
 
-  if (kernelFunc)
-    updateDebugInfoForFunction(kernelFunc, varTypes);
-
   builder.restoreIP(*afterIP);
 
-  if (dependencies.DepArray)
-    builder.CreateFree(dependencies.DepArray);
+  if (dds.DepArray)
+    builder.CreateFree(dds.DepArray);
 
   return success();
-}
-
-// Add DIOp based expression in the declare target variables for AMDGPU target.
-static void updateDebugInfoForDeclareTargetVariables(
-    LLVM::GlobalOp globalOp, LLVM::ModuleTranslation &moduleTranslation) {
-  llvm::Module *M = moduleTranslation.getLLVMModule();
-  if (!llvm::Triple(M->getTargetTriple()).isAMDGPU())
-    return;
-
-  llvm::GlobalVariable *GV = M->getGlobalVariable(globalOp.getSymName());
-  if (GV) {
-    llvm::SmallVector<llvm::DIGlobalVariableExpression *> GVEs;
-    GV->getDebugInfo(GVEs);
-    GV->eraseMetadata(llvm::LLVMContext::MD_dbg);
-    llvm::DIExpression *expr = getVariableExpression(
-        M->getContext(), GV, /*isAddress=*/true, GV->getValueType());
-    for (auto *GVE : GVEs) {
-      llvm::DIExpression *Old = GVE->getExpression();
-      assert((Old == nullptr) || (Old->getNumElements() == 0));
-      auto *newGVE = llvm::DIGlobalVariableExpression::get(
-          M->getContext(), GVE->getVariable(), expr);
-      GV->addDebugInfo(newGVE);
-    }
-  }
 }
 
 static LogicalResult
@@ -11276,9 +11137,9 @@ convertDeclareTargetAttr(Operation *op, mlir::omp::DeclareTargetAttr attribute,
 
       omp::DeclareTargetDeviceType declareType = attribute.getDeviceType();
 
-      llvm::Function *llvmFunc =
-          moduleTranslation.lookupFunction(funcOp.getName());
       if (declareType == omp::DeclareTargetDeviceType::host) {
+        llvm::Function *llvmFunc =
+            moduleTranslation.lookupFunction(funcOp.getName());
         llvmFunc->dropAllReferences();
         llvmFunc->eraseFromParent();
 
@@ -11286,9 +11147,8 @@ convertDeclareTargetAttr(Operation *op, mlir::omp::DeclareTargetAttr attribute,
         // a deleted block.
         ompBuilder->Builder.ClearInsertionPoint();
         ompBuilder->Builder.SetCurrentDebugLocation(llvm::DebugLoc());
-      } else if (llvmFunc) {
-        updateDebugInfoForFunction(llvmFunc);
-
+      } else if (llvm::Function *llvmFunc =
+                     moduleTranslation.lookupFunction(funcOp.getName())) {
         // Device-side declare target functions are externally visible by
         // default so they can be referenced from other device translation
         // units. That also prevents the offload LTO from internalizing and
@@ -11309,7 +11169,6 @@ convertDeclareTargetAttr(Operation *op, mlir::omp::DeclareTargetAttr attribute,
 
   if (LLVM::GlobalOp gOp = dyn_cast<LLVM::GlobalOp>(op)) {
     llvm::Module *llvmModule = moduleTranslation.getLLVMModule();
-    updateDebugInfoForDeclareTargetVariables(gOp, moduleTranslation);
     if (auto *gVal = llvmModule->getNamedValue(gOp.getSymName())) {
       auto *gVar = cast<llvm::GlobalVariable>(gVal);
       llvm::OpenMPIRBuilder *ompBuilder = getOpenMPBuilder(moduleTranslation);
