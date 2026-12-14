@@ -1,5 +1,5 @@
-; RUN: llc -global-isel=0 -mtriple=amdgpu6.00 < %s | FileCheck -check-prefixes=CHECK,CHECK-SDAG %s
-; RUN: llc -global-isel=1 -mtriple=amdgpu6.00 < %s | FileCheck -check-prefixes=CHECK,CHECK-GISEL %s
+; RUN: llc -amdgpu-late-wave-transform=1 -global-isel=0 -mtriple=amdgpu6.00 < %s | FileCheck -check-prefixes=CHECK,CHECK-SDAG %s
+; RUN: llc -amdgpu-late-wave-transform=0 -global-isel=1 -mtriple=amdgpu6.00 < %s | FileCheck -check-prefixes=CHECK,CHECK-GISEL %s
 
 ; CHECK-LABEL: {{^}}test1:
 ; CHECK: s_mov_b64 s[0:1], exec
@@ -20,10 +20,8 @@ define amdgpu_ps float @test1() #0 {
 
 ; CHECK-LABEL: {{^}}test2:
 ; CHECK: s_mov_b64 [[LIVE:s\[[0-9]+:[0-9]+\]]], exec
-; Following copy should go away:
-; CHECK: s_mov_b64 [[COPY:s\[[0-9]+:[0-9]+\]]], [[LIVE]]
 ; CHECK-DAG: s_wqm_b64 exec, exec
-; CHECK-DAG: v_cndmask_b32_e64 [[VAR:v[0-9]+]], 0, 1, [[COPY]]
+; CHECK-DAG: v_cndmask_b32_e64 [[VAR:v[0-9]+]], 0, 1, s[{{[0-9]+:[0-9]+}}]
 ; CHECK-SDAG: image_sample v0, [[VAR]], s[0:7], s[0:3] dmask:0x1
 ; CHECK-GISEL: image_sample v[0:3], [[VAR]], s[0:7], s[0:3] dmask:0xf
 define amdgpu_ps float @test2() #0 {
@@ -36,12 +34,14 @@ define amdgpu_ps float @test2() #0 {
 }
 
 ; CHECK-LABEL: {{^}}test3:
-; CHECK: s_mov_b64 [[LIVE:s\[[0-9]+:[0-9]+\]]], exec
-; CHECK-DAG: s_wqm_b64 exec, exec
-; CHECK-SDAG-DAG: s_xor_b64 [[HELPER:s\[[0-9]+:[0-9]+\]]], [[LIVE]], -1
+; CHECK-SDAG: s_wqm_b64 exec, exec
+; CHECK-SDAG: s_and_b64 [[PRIMARY:s\[[0-9]+:[0-9]+\]]], exec, s[0:1]
+; CHECK-SDAG: s_xor_b64 [[DEAD:s\[[0-9]+:[0-9]+\]]], [[PRIMARY]], exec
+; CHECK-SDAG: s_mov_b64 exec, [[DEAD]]
+; CHECK-GISEL: s_mov_b64 [[LIVE:s\[[0-9]+:[0-9]+\]]], exec
+; CHECK-GISEL: s_wqm_b64 exec, exec
 ; CHECK-GISEL-DAG: s_mov_b64 [[EXEC_COPY:s\[[0-9]+:[0-9]+\]]], exec
-; CHECK-GISEL-DAG: s_xor_b64 [[HELPER:s\[[0-9]+:[0-9]+\]]], [[LIVE]], [[EXEC_COPY]]
-; CHECK-DAG: s_and_saveexec_b64 [[SAVED:s\[[0-9]+:[0-9]+\]]], [[HELPER]]
+; CHECK-GISEL-DAG: s_xor_b64 {{s\[[0-9]+:[0-9]+\]}}, [[LIVE]], [[EXEC_COPY]]
 ; CHECK: ; %dead
 define amdgpu_ps float @test3(i32 %in) #0 {
 entry:

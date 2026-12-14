@@ -3,7 +3,7 @@
 ; RUN: llc -global-isel=0 -mtriple=amdgpu7.04 < %s | FileCheck %s -check-prefix=SI
 ; RUN: llc -global-isel=0 -mtriple=amdgpu8.03 < %s | FileCheck %s -check-prefixes=GFX89,GFX89-SDAG
 ; RUN: llc -global-isel=0 -mtriple=amdgpu9.00 < %s | FileCheck %s -check-prefixes=GFX89,GFX89-SDAG
-; RUN: llc -global-isel=1 -mtriple=amdgpu9.00 < %s | FileCheck %s -check-prefixes=GFX89,GFX9-GISEL
+; RUN: llc -amdgpu-late-wave-transform=1 -global-isel=1 -mtriple=amdgpu9.00 < %s | FileCheck %s -check-prefixes=GFX89,GFX9-GISEL
 
 define amdgpu_ps <2 x i16> @s_cvt_pknorm_i16_f32(float inreg %x, float inreg %y) #0 {
 ; SI-LABEL: s_cvt_pknorm_i16_f32:

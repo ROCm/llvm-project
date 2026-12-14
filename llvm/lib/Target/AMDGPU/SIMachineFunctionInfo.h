@@ -23,6 +23,7 @@
 #include "llvm/ADT/SetVector.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/CodeGen/MIRYamlMapping.h"
+#include "llvm/CodeGen/MachineUniformityAnalysis.h"
 #include "llvm/CodeGen/PseudoSourceValue.h"
 #include "llvm/Support/raw_ostream.h"
 #include <optional>
@@ -303,6 +304,7 @@ struct SIMachineFunctionInfo final : public yaml::MachineFunctionInfo {
   StringValue LongBranchReservedReg;
 
   bool HasInitWholeWave = false;
+  bool IsWaveCFG = true;
   bool IsWholeWaveFunction = false;
 
   std::optional<unsigned> DynamicVGPRBlockSize;
@@ -366,6 +368,7 @@ template <> struct MappingTraits<SIMachineFunctionInfo> {
     YamlIO.mapOptional("longBranchReservedReg", MFI.LongBranchReservedReg,
                        StringValue());
     YamlIO.mapOptional("hasInitWholeWave", MFI.HasInitWholeWave, false);
+    YamlIO.mapOptional("isWaveCFG", MFI.IsWaveCFG, true);
     YamlIO.mapOptional("dynamicVGPRBlockSize", MFI.DynamicVGPRBlockSize);
     YamlIO.mapOptional("scratchReservedForDynamicVGPRs",
                        MFI.ScratchReservedForDynamicVGPRs, 0);
@@ -421,6 +424,14 @@ struct VGPRBlock2IndexFunctor {
 class SIMachineFunctionInfo final : public AMDGPUMachineFunctionInfo,
                                     private MachineRegisterInfo::Delegate {
   friend class GCNTargetMachine;
+
+  // State of the MIR control-flow for this machine function.
+  // TODO-WAVETRANSFORM: right now it is default to true assuming not using
+  // WaveTransform. We really want to default it to false, then set to true
+  // based upon when we convert control-flow into the whole-wave mode,
+  // however that breaks a bunch of existing tests, for example, on register
+  // coalescer.
+  bool IsWaveCFG = true;
 
   // State of MODE register, assumed FP mode.
   SIModeRegisterDefaults Mode;
@@ -616,6 +627,12 @@ private:
   // frame, so save it here and add it to the RegScavenger later.
   std::optional<int> ScavengeFI;
 
+  // AMDGPUWaveTransform pass depends on MachineUniformityInfo computed in SSA
+  // form. Currently, there is no better way than adding MFI field as a placeholder
+  // for UA so that analysis can be computed during AMDGPUPreWaveTransform and reused in
+  // AMDGPUWaveTransform.
+  // TODO-WAVETRANSFORM: This is a workaround until we have a better solution.
+  MachineUniformityInfo *MUI = nullptr;
   // Ordinary SGPR spills fell back to memory because no WWM VGPR pool was
   // available. This path may require additional nested VGPR scavenging slots
   // during frame-index elimination.
@@ -1168,6 +1185,10 @@ public:
     PSInputEnable |= 1 << Index;
   }
 
+  bool isWaveCFG() const { return IsWaveCFG; }
+
+  void setWaveCFG(bool WCFG) { IsWaveCFG = WCFG; }
+
   bool returnsVoid() const {
     return ReturnsVoid;
   }
@@ -1253,6 +1274,10 @@ public:
   unsigned getMaxNumWorkGroupsY() const { return MaxNumWorkGroups[1]; }
   unsigned getMaxNumWorkGroupsZ() const { return MaxNumWorkGroups[2]; }
 
+  void setMachineUniformityInfo(MachineUniformityInfo *MachineUniformityInfo) {
+    MUI = MachineUniformityInfo;
+  }
+  MachineUniformityInfo *getMachineUniformityInfo() const { return MUI; }
   AMDGPU::ClusterDimsAttr getClusterDims() const { return ClusterDims; }
 };
 

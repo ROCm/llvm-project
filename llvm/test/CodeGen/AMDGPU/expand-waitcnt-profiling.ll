@@ -135,7 +135,6 @@ define amdgpu_kernel void @test_lgkmcnt_scalar_loads(ptr addrspace(4) %ptr_a, pt
 ; GFX12-NOEXPAND-NEXT:    v_dual_mov_b32 v0, 0 :: v_dual_mov_b32 v1, s0
 ; GFX12-NOEXPAND-NEXT:    global_store_b32 v0, v1, s[6:7]
 ; GFX12-NOEXPAND-NEXT:    s_endpgm
-
   %val_a = load i32, ptr addrspace(4) %ptr_a, align 4
   %val_b = load i32, ptr addrspace(4) %ptr_b, align 4
   %val_c = load i32, ptr addrspace(4) %ptr_c, align 4
@@ -146,6 +145,7 @@ define amdgpu_kernel void @test_lgkmcnt_scalar_loads(ptr addrspace(4) %ptr_a, pt
 }
 
 define amdgpu_kernel void @test_vmcnt_global_loads(ptr addrspace(1) %buf, ptr addrspace(1) %out) #0 {
+  ; Use thread ID to create thread-varying addresses -> forces vector loads
 ; GFX9-EXPAND-LABEL: test_vmcnt_global_loads:
 ; GFX9-EXPAND:       ; %bb.0:
 ; GFX9-EXPAND-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x24
@@ -271,8 +271,6 @@ define amdgpu_kernel void @test_vmcnt_global_loads(ptr addrspace(1) %buf, ptr ad
 ; GFX12-NOEXPAND-NEXT:    v_add3_u32 v1, v1, v2, v3
 ; GFX12-NOEXPAND-NEXT:    global_store_b32 v0, v1, s[2:3]
 ; GFX12-NOEXPAND-NEXT:    s_endpgm
-
-  ; Use thread ID to create thread-varying addresses -> forces vector loads
   %tid = call i32 @llvm.amdgcn.workitem.id.x()
   %tid64 = zext i32 %tid to i64
 
@@ -433,7 +431,6 @@ define amdgpu_kernel void @test_lgkmcnt_lds_operations(ptr addrspace(3) %lds_ptr
 ; GFX12-NOEXPAND-NEXT:    v_add_nc_u32_e32 v0, v0, v2
 ; GFX12-NOEXPAND-NEXT:    global_store_b32 v1, v0, s[0:1]
 ; GFX12-NOEXPAND-NEXT:    s_endpgm
-
   %ptr0 = getelementptr i32, ptr addrspace(3) %lds_ptr, i32 0
   %ptr1 = getelementptr i32, ptr addrspace(3) %lds_ptr, i32 1
   %ptr2 = getelementptr i32, ptr addrspace(3) %lds_ptr, i32 2
@@ -564,7 +561,6 @@ define amdgpu_kernel void @test_combined_vmcnt_lgkmcnt(ptr addrspace(4) %scalar_
 ; GFX12-NOEXPAND-NEXT:    v_dual_mov_b32 v0, 0 :: v_dual_mov_b32 v1, s0
 ; GFX12-NOEXPAND-NEXT:    global_store_b32 v0, v1, s[4:5]
 ; GFX12-NOEXPAND-NEXT:    s_endpgm
-
   %scalar_val1 = load i32, ptr addrspace(4) %scalar_ptr_a, align 4
   %scalar_val2 = load i32, ptr addrspace(4) %scalar_ptr_b, align 4
 
@@ -705,7 +701,6 @@ define amdgpu_kernel void @test_outoforder_lds_and_smem(ptr addrspace(3) %lds_pt
 ; GFX12-NOEXPAND-NEXT:    v_add_nc_u32_e32 v0, s0, v0
 ; GFX12-NOEXPAND-NEXT:    global_store_b32 v1, v0, s[2:3]
 ; GFX12-NOEXPAND-NEXT:    s_endpgm
-
   %lds_val1 = load i32, ptr addrspace(3) %lds_ptr, align 4
   %smem_val = load i32, ptr addrspace(4) %smem_ptr, align 4
   %lds_ptr2 = getelementptr i32, ptr addrspace(3) %lds_ptr, i32 1

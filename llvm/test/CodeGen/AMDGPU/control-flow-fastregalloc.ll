@@ -1,5 +1,5 @@
-; RUN: llc -O0 -mtriple=amdgpu7.00--amdhsa -amdgpu-spill-sgpr-to-vgpr=0 < %s | FileCheck -enable-var-scope -check-prefix=VMEM -check-prefix=GCN %s
-; RUN: llc -O0 -mtriple=amdgpu7.00--amdhsa -amdgpu-spill-sgpr-to-vgpr=1 < %s | FileCheck -enable-var-scope -check-prefix=VGPR -check-prefix=GCN %s
+; RUN: llc -amdgpu-late-wave-transform=1 -O0 -mtriple=amdgpu7.00--amdhsa -amdgpu-spill-sgpr-to-vgpr=0 < %s | FileCheck -enable-var-scope -check-prefix=VMEM -check-prefix=GCN %s
+; RUN: llc -amdgpu-late-wave-transform=1 -O0 -mtriple=amdgpu7.00--amdhsa -amdgpu-spill-sgpr-to-vgpr=1 < %s | FileCheck -enable-var-scope -check-prefix=VGPR -check-prefix=GCN %s
 
 ; Verify registers used for tracking exec mask changes when all
 ; registers are spilled at the end of the block. The SGPR spill
@@ -17,46 +17,55 @@
 
 ; Spill load
 ; GCN: buffer_store_dword [[LOAD0]], off, s[0:3], 0 offset:[[LOAD0_OFFSET:[0-9]+]] ; 4-byte Folded Spill
-; GCN: v_cmp_eq_u32_e64 [[CMP0:s\[[0-9]+:[0-9]\]]], v{{[0-9]+}}, s{{[0-9]+}}
+; GCN: v_cmp_eq_u32_e64 [[CMP0:s\[[0-9]+:[0-9]+\]]], v{{[0-9]+}}, s{{[0-9]+}}
 
-; Spill saved exec
-; GCN: s_mov_b64 s[[[SAVEEXEC_LO:[0-9]+]]:[[SAVEEXEC_HI:[0-9]+]]], exec
-; VGPR: v_writelane_b32 [[SPILL_VGPR:v[0-9]+]], s[[SAVEEXEC_LO]], [[SAVEEXEC_LO_LANE:[0-9]+]]
-; VGPR: v_writelane_b32 [[SPILL_VGPR]], s[[SAVEEXEC_HI]], [[SAVEEXEC_HI_LANE:[0-9]+]]
+; Spill phi default value
+; GCN: buffer_store_dword {{v[0-9]+}}, off, s[0:3], 0 offset:[[VAL_OFFSET:[0-9]+]] ; 4-byte Folded Spill
 
-; VMEM: v_writelane_b32 v[[V_SAVEEXEC:[0-9]+]], s[[SAVEEXEC_LO]], 0
-; VMEM: v_writelane_b32 v[[V_SAVEEXEC]], s[[SAVEEXEC_HI]], 1
-; VMEM: buffer_store_dword v[[V_SAVEEXEC]], off, s[0:3], 0 ; 4-byte Folded Spill
+; Compute lanes to reactivate at merge (xor of exec and cmp result)
+; GCN: s_xor_b64 s[[[XOR_LO:[0-9]+]]:[[XOR_HI:[0-9]+]]], exec, [[CMP0]]
 
-; GCN: s_and_b64 s[[[ANDEXEC_LO:[0-9]+]]:[[ANDEXEC_HI:[0-9]+]]], s[[[SAVEEXEC_LO]]:[[SAVEEXEC_HI]]], [[CMP0]]
-; GCN: s_mov_b64 exec, s[[[ANDEXEC_LO]]:[[ANDEXEC_HI]]]
+; Spill xor result (lanes to reactivate)
+; VGPR: v_writelane_b32 [[SPILL_VGPR:v[0-9]+]], s[[XOR_LO]], [[XOR_LO_LANE:[0-9]+]]
+; VGPR: v_writelane_b32 [[SPILL_VGPR]], s[[XOR_HI]], [[XOR_HI_LANE:[0-9]+]]
+; VGPR: s_or_saveexec_b64 s[{{[0-9]+:[0-9]+}}], -1
+; VGPR: buffer_store_dword [[SPILL_VGPR]], off, s[0:3], 0 ; 4-byte Folded Spill
+
+; VMEM: v_writelane_b32 v[[V_XOR:[0-9]+]], s[[XOR_LO]], 0
+; VMEM: v_writelane_b32 v[[V_XOR]], s[[XOR_HI]], 1
+; VMEM: buffer_store_dword v[[V_XOR]], off, s[0:3], 0 ; 4-byte Folded Spill
+
+; Set exec to cmp result (lanes entering the if-block)
+; GCN: s_mov_b64 exec, [[CMP0]]
 
 ; GCN: s_cbranch_execz [[ENDIF:.LBB[0-9]+_[0-9]+]]
 
-; GCN-NEXT: s_branch [[IF:.LBB[0-9]+_[0-9]+]]
-; GCN-NEXT: [[IF]]: ; %if
+; GCN: {{.LBB[0-9]+_[0-9]+}}: ; %if
 ; GCN: buffer_load_dword [[RELOAD_LOAD0:v[0-9]+]], off, s[0:3], 0 offset:[[LOAD0_OFFSET]] ; 4-byte Folded Reload
 ; GCN: s_mov_b32 m0, -1
 ; GCN: ds_read_b32 [[LOAD1:v[0-9]+]]
 ; GCN: s_waitcnt vmcnt(0) lgkmcnt(0)
 
-
 ; Spill val register
 ; GCN: v_add_i32_e32 [[VAL:v[0-9]+]], vcc, [[RELOAD_LOAD0]], [[LOAD1]]
-; GCN: buffer_store_dword [[VAL]], off, s[0:3], 0 offset:[[VAL_OFFSET:[0-9]+]] ; 4-byte Folded Spill
+; GCN: buffer_store_dword [[VAL]], off, s[0:3], 0 offset:[[VAL_OFFSET]] ; 4-byte Folded Spill
 
-; VMEM: [[ENDIF]]:
+; GCN: [[ENDIF]]:
 
 ; Reload and restore exec mask
-; VGPR: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_LO:[0-9]+]], [[SPILL_VGPR]], [[SAVEEXEC_LO_LANE]]
-; VGPR: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_HI:[0-9]+]], [[SPILL_VGPR]], [[SAVEEXEC_HI_LANE]]
+; VGPR: s_or_saveexec_b64 s[{{[0-9]+:[0-9]+}}], -1
+; VGPR: buffer_load_dword [[SPILL_VGPR:v[0-9]+]], off, s[0:3], 0 ; 4-byte Folded Reload
+; VGPR: s_mov_b64 exec, s[{{[0-9]+:[0-9]+}}]
+; VGPR: s_waitcnt vmcnt(0)
+; VGPR: v_readlane_b32 s[[S_RELOAD_XOR_LO:[0-9]+]], [[SPILL_VGPR]], [[XOR_LO_LANE]]
+; VGPR: v_readlane_b32 s[[S_RELOAD_XOR_HI:[0-9]+]], [[SPILL_VGPR]], [[XOR_HI_LANE]]
 
-; VMEM: buffer_load_dword v[[V_RELOAD_SAVEEXEC:[0-9]+]], off, s[0:3], 0 ; 4-byte Folded Reload
+; VMEM: buffer_load_dword v[[V_RELOAD_XOR:[0-9]+]], off, s[0:3], 0 ; 4-byte Folded Reload
 ; VMEM: s_waitcnt vmcnt(0)
-; VMEM: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_LO:[0-9]+]], v[[V_RELOAD_SAVEEXEC]], 0
-; VMEM: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_HI:[0-9]+]], v[[V_RELOAD_SAVEEXEC]], 1
+; VMEM: v_readlane_b32 s[[S_RELOAD_XOR_LO:[0-9]+]], v[[V_RELOAD_XOR]], 0
+; VMEM: v_readlane_b32 s[[S_RELOAD_XOR_HI:[0-9]+]], v[[V_RELOAD_XOR]], 1
 
-; GCN: s_or_b64 exec, exec, s[[[S_RELOAD_SAVEEXEC_LO]]:[[S_RELOAD_SAVEEXEC_HI]]]
+; GCN: s_or_b64 exec, exec, s[[[S_RELOAD_XOR_LO]]:[[S_RELOAD_XOR_HI]]]
 
 ; Restore val
 ; GCN: buffer_load_dword [[RELOAD_VAL:v[0-9]+]], off, s[0:3], 0 offset:[[VAL_OFFSET]] ; 4-byte Folded Reload
@@ -92,50 +101,55 @@ endif:
 
 ; Spill load
 ; GCN: buffer_store_dword [[LOAD0]], off, s[0:3], 0 offset:[[LOAD0_OFFSET:[0-9]+]] ; 4-byte Folded Spill
-; GCN: s_mov_b64 s[[[SAVEEXEC_LO:[0-9]+]]:[[SAVEEXEC_HI:[0-9]+]]], exec
 
-; Spill saved exec
-; VGPR: v_writelane_b32 [[SPILL_VGPR:v[0-9]+]], s[[SAVEEXEC_LO]], [[SAVEEXEC_LO_LANE:[0-9]+]]
-; VGPR: v_writelane_b32 [[SPILL_VGPR]], s[[SAVEEXEC_HI]], [[SAVEEXEC_HI_LANE:[0-9]+]]
+; Compute lanes to reactivate at merge (xor of exec and cmp result)
+; GCN: s_xor_b64 s[[[XOR_LO:[0-9]+]]:[[XOR_HI:[0-9]+]]], exec, [[CMP0]]
 
-; VMEM: v_writelane_b32 v[[V_SAVEEXEC:[0-9]+]], s[[SAVEEXEC_LO]], 0
-; VMEM: v_writelane_b32 v[[V_SAVEEXEC]], s[[SAVEEXEC_HI]], 1
-; VMEM: buffer_store_dword v[[V_SAVEEXEC]], off, s[0:3], 0 ; 4-byte Folded Spill
+; Spill xor result (lanes to reactivate)
+; VGPR: v_writelane_b32 [[SPILL_VGPR:v[0-9]+]], s[[XOR_LO]], [[XOR_LO_LANE:[0-9]+]]
+; VGPR: v_writelane_b32 [[SPILL_VGPR]], s[[XOR_HI]], [[XOR_HI_LANE:[0-9]+]]
+; VGPR: s_or_saveexec_b64 s[{{[0-9]+:[0-9]+}}], -1
+; VGPR: buffer_store_dword [[SPILL_VGPR]], off, s[0:3], 0 ; 4-byte Folded Spill
 
+; VMEM: v_writelane_b32 v[[V_XOR:[0-9]+]], s[[XOR_LO]], 0
+; VMEM: v_writelane_b32 v[[V_XOR]], s[[XOR_HI]], 1
+; VMEM: buffer_store_dword v[[V_XOR]], off, s[0:3], 0 ; 4-byte Folded Spill
 
-; GCN: s_and_b64 s[[[ANDEXEC_LO:[0-9]+]]:[[ANDEXEC_HI:[0-9]+]]], s[[[SAVEEXEC_LO:[0-9]+]]:[[SAVEEXEC_HI:[0-9]+]]], [[CMP0]]
-; GCN: s_mov_b64 exec, s[[[ANDEXEC_LO]]:[[ANDEXEC_HI]]]
+; Set exec to cmp result (lanes entering the loop)
+; GCN: s_mov_b64 exec, [[CMP0]]
+; GCN-NEXT: ; divergent control-flow edge
 ; GCN-NEXT: s_cbranch_execz [[END:.LBB[0-9]+_[0-9]+]]
-
 
 ; GCN: [[LOOP:.LBB[0-9]+_[0-9]+]]:
 ; GCN: buffer_load_dword v[[VAL_LOOP_RELOAD:[0-9]+]], off, s[0:3], 0 offset:[[LOAD0_OFFSET]] ; 4-byte Folded Reload
 ; GCN: v_sub_i32_e32 v[[VAL_LOOP_RELOAD]], vcc, v[[VAL_LOOP_RELOAD]], v{{[0-9]+}}
-; GCN: v_cmp_{{lg|eq}}_u32
-; VMEM: buffer_store_dword
-; VMEM: buffer_store_dword
-; VMEM: buffer_store_dword
-; GCN: buffer_store_dword v[[VAL_LOOP_RELOAD]], off, s[0:3], 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
-; GCN: s_cbranch_execnz [[LOOP]]
-
+; GCN: v_cmp_ne_u32_e64 {{s\[[0-9]+:[0-9]+\]}}, s{{[0-9]+}}, v{{[0-9]+}}
+; GCN: buffer_store_dword v{{[0-9]+}}, off, s[0:3], 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
 ; GCN: buffer_store_dword v[[VAL_LOOP_RELOAD]], off, s[0:3], 0 offset:[[VAL_SUB_OFFSET:[0-9]+]] ; 4-byte Folded Spill
+; GCN: s_cbranch_execz [[END]]
 
 ; GCN: [[END]]:
-; VGPR: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_LO:[0-9]+]], [[SPILL_VGPR]], [[SAVEEXEC_LO_LANE]]
-; VGPR: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_HI:[0-9]+]], [[SPILL_VGPR]], [[SAVEEXEC_HI_LANE]]
 
-; VMEM: buffer_load_dword v[[V_RELOAD_SAVEEXEC:[0-9]+]], off, s[0:3], 0 ; 4-byte Folded Reload
+; Reload and restore exec mask
+; VGPR: s_or_saveexec_b64 s[{{[0-9]+:[0-9]+}}], -1
+; VGPR: buffer_load_dword [[SPILL_VGPR:v[0-9]+]], off, s[0:3], 0 ; 4-byte Folded Reload
+; VGPR: s_mov_b64 exec, s[{{[0-9]+:[0-9]+}}]
+; VGPR: s_waitcnt vmcnt(0)
+; VGPR: v_readlane_b32 s[[S_RELOAD_XOR_LO:[0-9]+]], [[SPILL_VGPR]], [[XOR_LO_LANE]]
+; VGPR: v_readlane_b32 s[[S_RELOAD_XOR_HI:[0-9]+]], [[SPILL_VGPR]], [[XOR_HI_LANE]]
+
+; VMEM: buffer_load_dword v[[V_RELOAD_XOR:[0-9]+]], off, s[0:3], 0 ; 4-byte Folded Reload
 ; VMEM: s_waitcnt vmcnt(0)
-; VMEM: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_LO:[0-9]+]], v[[V_RELOAD_SAVEEXEC]], 0
-; VMEM: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_HI:[0-9]+]], v[[V_RELOAD_SAVEEXEC]], 1
+; VMEM: v_readlane_b32 s[[S_RELOAD_XOR_LO:[0-9]+]], v[[V_RELOAD_XOR]], 0
+; VMEM: v_readlane_b32 s[[S_RELOAD_XOR_HI:[0-9]+]], v[[V_RELOAD_XOR]], 1
 
-; GCN: s_or_b64 exec, exec, s[[[S_RELOAD_SAVEEXEC_LO]]:[[S_RELOAD_SAVEEXEC_HI]]]
+; GCN: s_or_b64 exec, exec, s[[[S_RELOAD_XOR_LO]]:[[S_RELOAD_XOR_HI]]]
 
 ; GCN: buffer_load_dword v[[VAL_END:[0-9]+]], off, s[0:3], 0 offset:[[VAL_SUB_OFFSET]] ; 4-byte Folded Reload
 
 ; GCN: flat_store_dword v{{\[[0-9]+:[0-9]+\]}}, v[[VAL_END]]
 
-; VGPR: .amdhsa_private_segment_fixed_size 24
+; VGPR: .amdhsa_private_segment_fixed_size 20
 define amdgpu_kernel void @divergent_loop(ptr addrspace(1) %out) #0 {
 entry:
   %tid = call i32 @llvm.amdgcn.workitem.id.x()
@@ -169,88 +183,114 @@ end:
 ; GCN: buffer_store_dword [[LOAD0]], off, s[0:3], 0 offset:[[LOAD0_OFFSET:[0-9]+]] ; 4-byte Folded Spill
 
 ; GCN: s_mov_b32 [[ZERO:s[0-9]+]], 0
-; GCN: v_cmp_ne_u32_e64 [[CMP0:s\[[0-9]+:[0-9]\]]], v{{[0-9]+}}, [[ZERO]]
+; GCN: v_cmp_eq_u32_e64 [[CMP0:s\[[0-9]+:[0-9]+\]]], v{{[0-9]+}}, [[ZERO]]
 
-; GCN: s_mov_b64 s[[[SAVEEXEC_LO:[0-9]+]]:[[SAVEEXEC_HI:[0-9]+]]], exec
-; GCN: s_and_b64 s[[[ANDEXEC_LO:[0-9]+]]:[[ANDEXEC_HI:[0-9]+]]], s[[[SAVEEXEC_LO:[0-9]+]]:[[SAVEEXEC_HI:[0-9]+]]], [[CMP0]]
-; GCN: s_xor_b64 s[[[SAVEEXEC_LO]]:[[SAVEEXEC_HI]]], s[[[ANDEXEC_LO]]:[[ANDEXEC_HI]]], s[[[SAVEEXEC_LO]]:[[SAVEEXEC_HI]]]
+; Compute xor of cmp result and exec (else-first lanes)
+; GCN: s_xor_b64 [[XOR:s\[[0-9]+:[0-9]+\]]], [[CMP0]], exec
 
-; Spill saved exec
-; VGPR: v_writelane_b32 [[SPILL_VGPR:v[0-9]+]], s[[SAVEEXEC_LO]], [[SAVEEXEC_LO_LANE:[0-9]+]]
-; VGPR: v_writelane_b32 [[SPILL_VGPR]], s[[SAVEEXEC_HI]], [[SAVEEXEC_HI_LANE:[0-9]+]]
+; Spill cmp result
+; VGPR: v_writelane_b32 [[SPILL_VGPR:v[0-9]+]], s{{[0-9]+}}, [[CMP0_LO_LANE:[0-9]+]]
+; VGPR: v_writelane_b32 [[SPILL_VGPR]], s{{[0-9]+}}, [[CMP0_HI_LANE:[0-9]+]]
+; VGPR: s_or_saveexec_b64 s[{{[0-9]+:[0-9]+}}], -1
 ; VGPR: buffer_store_dword [[SPILL_VGPR]], off, s[0:3], 0 ; 4-byte Folded Spill
 
-; VMEM: v_writelane_b32 v[[V_SAVEEXEC:[0-9]+]], s[[SAVEEXEC_LO]], 0
-; VMEM: v_writelane_b32 v[[V_SAVEEXEC]], s[[SAVEEXEC_HI]], 1
-; VMEM: buffer_store_dword v[[V_SAVEEXEC]], off, s[0:3], 0 ; 4-byte Folded Spill
+; VMEM: v_writelane_b32 v[[V_CMP:[0-9]+]], s{{[0-9]+}}, 0
+; VMEM: v_writelane_b32 v[[V_CMP]], s{{[0-9]+}}, 1
+; VMEM: buffer_store_dword v[[V_CMP]], off, s[0:3], 0 ; 4-byte Folded Spill
 
-; GCN: s_mov_b64 exec, [[CMP0]]
+; Set exec to xor result
+; GCN: s_mov_b64 exec, [[XOR]]
 
-; FIXME: It makes no sense to put this skip here
 ; GCN: s_cbranch_execz [[FLOW:.LBB[0-9]+_[0-9]+]]
-; GCN-NEXT: s_branch [[ELSE:.LBB[0-9]+_[0-9]+]]
+; GCN: s_branch [[ELSE:.LBB[0-9]+_[0-9]+]]
 
-; GCN: [[FLOW]]: ; %Flow
+; GCN: [[FLOW]]:
+; Reload cmp result at flow block
+; VGPR: s_or_saveexec_b64 s[{{[0-9]+:[0-9]+}}], -1
 ; VGPR: buffer_load_dword [[SPILL_VGPR:v[0-9]+]], off, s[0:3], 0 ; 4-byte Folded Reload
-; VGPR: v_readlane_b32 s[[FLOW_S_RELOAD_SAVEEXEC_LO:[0-9]+]], [[SPILL_VGPR]], [[SAVEEXEC_LO_LANE]]
-; VGPR: v_readlane_b32 s[[FLOW_S_RELOAD_SAVEEXEC_HI:[0-9]+]], [[SPILL_VGPR]], [[SAVEEXEC_HI_LANE]]
+; VGPR: s_mov_b64 exec, s[{{[0-9]+:[0-9]+}}]
+; VGPR: s_waitcnt vmcnt(0)
+; VGPR: v_readlane_b32 s[[FLOW_S_RELOAD_CMP_LO:[0-9]+]], [[SPILL_VGPR]], {{[0-9]+}}
+; VGPR: v_readlane_b32 s[[FLOW_S_RELOAD_CMP_HI:[0-9]+]], [[SPILL_VGPR]], {{[0-9]+}}
+; VGPR: s_or_b64 exec, exec, s[[[FLOW_S_RELOAD_CMP_LO]]:[[FLOW_S_RELOAD_CMP_HI]]]
+; VGPR: v_readlane_b32 s[[FLOW_XOR_IN_LO:[0-9]+]], [[SPILL_VGPR]], {{[0-9]+}}
+; VGPR: v_readlane_b32 s[[FLOW_XOR_IN_HI:[0-9]+]], [[SPILL_VGPR]], {{[0-9]+}}
+; VGPR: s_xor_b64 s[[[FLOW_XOR2_LO:[0-9]+]]:[[FLOW_XOR2_HI:[0-9]+]]], exec, s[[[FLOW_XOR_IN_LO]]:[[FLOW_XOR_IN_HI]]]
 
-; VMEM: buffer_load_dword v[[FLOW_V_RELOAD_SAVEEXEC:[0-9]+]], off, s[0:3], 0
+; VMEM: buffer_load_dword v[[FLOW_V_RELOAD_CMP:[0-9]+]], off, s[0:3], 0
 ; VMEM: s_waitcnt vmcnt(0)
-; VMEM: v_readlane_b32 s[[FLOW_S_RELOAD_SAVEEXEC_LO:[0-9]+]], v[[FLOW_V_RELOAD_SAVEEXEC]], 0
-; VMEM: v_readlane_b32 s[[FLOW_S_RELOAD_SAVEEXEC_HI:[0-9]+]], v[[FLOW_V_RELOAD_SAVEEXEC]], 1
+; VMEM: v_readlane_b32 s[[FLOW_S_RELOAD_CMP_LO:[0-9]+]], v[[FLOW_V_RELOAD_CMP]], 0
+; VMEM: v_readlane_b32 s[[FLOW_S_RELOAD_CMP_HI:[0-9]+]], v[[FLOW_V_RELOAD_CMP]], 1
+; VMEM: s_or_b64 exec, exec, s[[[FLOW_S_RELOAD_CMP_LO]]:[[FLOW_S_RELOAD_CMP_HI]]]
+; VMEM: v_readlane_b32 s[[FLOW_XOR_IN_LO:[0-9]+]], v{{[0-9]+}}, 0
+; VMEM: v_readlane_b32 s[[FLOW_XOR_IN_HI:[0-9]+]], v{{[0-9]+}}, 1
+; VMEM: s_mov_b64 exec, s[{{[0-9]+:[0-9]+}}]
+; VMEM: s_xor_b64 s[[[FLOW_XOR2_LO:[0-9]+]]:[[FLOW_XOR2_HI:[0-9]+]]], exec, s[[[FLOW_XOR_IN_LO]]:[[FLOW_XOR_IN_HI]]]
 
-; GCN: s_or_saveexec_b64 s[[[FLOW_S_RELOAD_SAVEEXEC_LO_SAVEEXEC:[0-9]+]]:[[FLOW_S_RELOAD_SAVEEXEC_HI_SAVEEXEC:[0-9]+]]], s[[[FLOW_S_RELOAD_SAVEEXEC_LO]]:[[FLOW_S_RELOAD_SAVEEXEC_HI]]]
+; Spill flow xor result (lanes to reactivate at endif)
+; VGPR: v_writelane_b32 [[SPILL_VGPR]], s[[FLOW_XOR2_LO]], [[FLOW_XOR2_LO_LANE:[0-9]+]]
+; VGPR: v_writelane_b32 [[SPILL_VGPR]], s[[FLOW_XOR2_HI]], [[FLOW_XOR2_HI_LANE:[0-9]+]]
+; VGPR: s_or_saveexec_b64 s[{{[0-9]+:[0-9]+}}], -1
+; VGPR: buffer_store_dword [[SPILL_VGPR]], off, s[0:3], 0 ; 4-byte Folded Spill
+; VGPR: s_mov_b64 exec, s[{{[0-9]+:[0-9]+}}]
+; VGPR: s_mov_b64 exec, s[[[FLOW_XOR_IN_LO]]:[[FLOW_XOR_IN_HI]]]
+; VGPR: s_cbranch_execz [[ENDIF:.LBB[0-9]+_[0-9]+]]
 
-; GCN: buffer_load_dword [[FLOW_VAL:v[0-9]+]], off, s[0:3], 0 offset:[[FLOW_VAL_OFFSET:[0-9]+]] ; 4-byte Folded Reload
+; VMEM: v_writelane_b32 v[[FLOW_V_XOR2:[0-9]+]], s[[FLOW_XOR2_LO]], 0
+; VMEM: v_writelane_b32 v[[FLOW_V_XOR2]], s[[FLOW_XOR2_HI]], 1
+; VMEM: buffer_store_dword v[[FLOW_V_XOR2]], off, s[0:3], 0 offset:[[FLOW_SAVEEXEC_OFFSET:[0-9]+]] ; 4-byte Folded Spill
+; VMEM: s_mov_b64 exec, s[[[FLOW_XOR_IN_LO]]:[[FLOW_XOR_IN_HI]]]
+; VMEM: s_cbranch_execz [[ENDIF:.LBB[0-9]+_[0-9]+]]
 
-; Regular spill value restored after exec modification
-; Followed by spill
-; GCN: buffer_store_dword [[FLOW_VAL]], off, s[0:3], 0 offset:[[RESULT_OFFSET:[0-9]+]] ; 4-byte Folded Spill
-
-; GCN: s_and_b64 s[[[FLOW_AND_EXEC_LO:[0-9]+]]:[[FLOW_AND_EXEC_HI:[0-9]+]]], exec, s[[[FLOW_S_RELOAD_SAVEEXEC_LO_SAVEEXEC]]:[[FLOW_S_RELOAD_SAVEEXEC_HI_SAVEEXEC]]]
-
-; Spill saved exec
-; VGPR: v_writelane_b32 [[SPILL_VGPR]], s[[FLOW_AND_EXEC_LO]], [[FLOW_SAVEEXEC_LO_LANE:[0-9]+]]
-; VGPR: v_writelane_b32 [[SPILL_VGPR]], s[[FLOW_AND_EXEC_HI]], [[FLOW_SAVEEXEC_HI_LANE:[0-9]+]]
-
-; VMEM: v_writelane_b32 v[[FLOW_V_SAVEEXEC:[0-9]+]], s[[FLOW_AND_EXEC_LO]], 0
-; VMEM: v_writelane_b32 v[[FLOW_V_SAVEEXEC]], s[[FLOW_AND_EXEC_HI]], 1
-; VMEM: buffer_store_dword v[[FLOW_V_SAVEEXEC]], off, s[0:3], 0 offset:[[FLOW_SAVEEXEC_OFFSET:[0-9]+]] ; 4-byte Folded Spill
-
-; GCN: s_xor_b64 exec, exec, s[[[FLOW_AND_EXEC_LO]]:[[FLOW_AND_EXEC_HI]]]
-; GCN-NEXT: s_cbranch_execz [[ENDIF:.LBB[0-9]+_[0-9]+]]
-
-
-; GCN-NEXT: s_branch [[IF:.LBB[0-9]+_[0-9]+]]
-; GCN-NEXT: [[IF]]: ; %if
+; GCN: {{.LBB[0-9]+_[0-9]+}}: ; %if
 ; GCN: buffer_load_dword v[[LOAD0_RELOAD:[0-9]+]], off, s[0:3], 0 offset:[[LOAD0_OFFSET]] ; 4-byte Folded Reload
 ; GCN: ds_read_b32
 ; GCN: v_add_i32_e32 v[[LOAD0_RELOAD]], vcc, v[[LOAD0_RELOAD]], [[ADD:v[0-9]+]]
-; GCN: buffer_store_dword v[[LOAD0_RELOAD]], off, s[0:3], 0 offset:[[RESULT_OFFSET]] ; 4-byte Folded Spill
-; GCN-NEXT: s_branch [[ENDIF:.LBB[0-9]+_[0-9]+]]
+; GCN: buffer_store_dword v[[LOAD0_RELOAD]], off, s[0:3], 0 offset:[[RESULT_OFFSET:[0-9]+]] ; 4-byte Folded Spill
+; GCN: s_branch [[ENDIF]]
 
 ; GCN: [[ELSE]]: ; %else
-; GCN: buffer_load_dword v[[LOAD0_RELOAD:[0-9]+]], off, s[0:3], 0 offset:[[LOAD0_OFFSET]] ; 4-byte Folded Reload
-; GCN: v_sub_i32_e32 v[[LOAD0_RELOAD]], vcc, v[[LOAD0_RELOAD]], v{{[0-9]+}}
-; GCN: buffer_store_dword v[[LOAD0_RELOAD]], off, s[0:3], 0 offset:[[FLOW_RESULT_OFFSET:[0-9]+]] ; 4-byte Folded Spill
-; GCN-NEXT: s_branch [[FLOW]]
+; GCN: buffer_load_dword v[[LOAD0_RELOAD2:[0-9]+]], off, s[0:3], 0 offset:[[LOAD0_OFFSET]] ; 4-byte Folded Reload
+; GCN: v_sub_i32_e32 v[[LOAD0_RELOAD2]], vcc, v[[LOAD0_RELOAD2]], v{{[0-9]+}}
+; GCN: buffer_store_dword v[[LOAD0_RELOAD2]], off, s[0:3], 0 offset:[[RESULT_OFFSET]] ; 4-byte Folded Spill
+; GCN: s_branch [[FLOW]]
 
 ; GCN: [[ENDIF]]:
-; VGPR: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_LO:[0-9]+]], [[SPILL_VGPR]], [[FLOW_SAVEEXEC_LO_LANE]]
-; VGPR: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_HI:[0-9]+]], [[SPILL_VGPR]], [[FLOW_SAVEEXEC_HI_LANE]]
+; Reload flow xor result and restore exec
+; VGPR: s_or_saveexec_b64 s[{{[0-9]+:[0-9]+}}], -1
+; VGPR: buffer_load_dword [[SPILL_VGPR]], off, s[0:3], 0 ; 4-byte Folded Reload
+; VGPR: s_mov_b64 exec, s[{{[0-9]+:[0-9]+}}]
+; VGPR: s_waitcnt vmcnt(0)
+; VGPR: v_readlane_b32 s[[S_RELOAD_FLOW_XOR2_LO:[0-9]+]], [[SPILL_VGPR]], [[FLOW_XOR2_LO_LANE]]
+; VGPR: v_readlane_b32 s[[S_RELOAD_FLOW_XOR2_HI:[0-9]+]], [[SPILL_VGPR]], [[FLOW_XOR2_HI_LANE]]
+; VGPR: s_or_b64 exec, exec, s[[[S_RELOAD_FLOW_XOR2_LO]]:[[S_RELOAD_FLOW_XOR2_HI]]]
+; VGPR: v_readlane_b32 s[[PTR_LO:[0-9]+]], [[SPILL_VGPR]], {{[0-9]+}}
+; VGPR: v_readlane_b32 s[[PTR_HI:[0-9]+]], [[SPILL_VGPR]], {{[0-9]+}}
+; VGPR: buffer_load_dword v2, off, s[0:3], 0 offset:[[RESULT_OFFSET]] ; 4-byte Folded Reload
+; VGPR: v_mov_b32_e32 v0, s[[PTR_LO]]
+; VGPR: v_mov_b32_e32 v1, s[[PTR_HI]]
+; VGPR: flat_store_dword v[0:1], v2
 
-
-; VMEM: buffer_load_dword v[[V_RELOAD_SAVEEXEC:[0-9]+]], off, s[0:3], 0 offset:[[FLOW_SAVEEXEC_OFFSET]] ; 4-byte Folded Reload
+; VMEM: s_mov_b64 s[{{[0-9]+:[0-9]+}}], exec
+; VMEM: s_mov_b64 exec, 3
+; VMEM: buffer_store_dword v0, off, s[0:3], 0 offset:40
+; VMEM: buffer_load_dword v[[V_RELOAD_FLOW_XOR2:[0-9]+]], off, s[0:3], 0 offset:[[FLOW_SAVEEXEC_OFFSET]] ; 4-byte Folded Reload
 ; VMEM: s_waitcnt vmcnt(0)
-; VMEM: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_LO:[0-9]+]], v[[V_RELOAD_SAVEEXEC]], 0
-; VMEM: v_readlane_b32 s[[S_RELOAD_SAVEEXEC_HI:[0-9]+]], v[[V_RELOAD_SAVEEXEC]], 1
+; VMEM: v_readlane_b32 s[[S_RELOAD_FLOW_XOR2_LO:[0-9]+]], v[[V_RELOAD_FLOW_XOR2]], 0
+; VMEM: v_readlane_b32 s[[S_RELOAD_FLOW_XOR2_HI:[0-9]+]], v[[V_RELOAD_FLOW_XOR2]], 1
+; VMEM: s_mov_b64 exec, s[{{[0-9]+:[0-9]+}}]
+; VMEM: s_or_b64 exec, exec, s[[[S_RELOAD_FLOW_XOR2_LO]]:[[S_RELOAD_FLOW_XOR2_HI]]]
+; VMEM: s_mov_b64 s[{{[0-9]+:[0-9]+}}], exec
+; VMEM: buffer_load_dword v[[V_PTR:[0-9]+]], off, s[0:3], 0 offset:[[PTR_OFFSET:[0-9]+]] ; 4-byte Folded Reload
+; VMEM: s_waitcnt vmcnt(0)
+; VMEM: v_readlane_b32 s[[PTR_LO:[0-9]+]], v[[V_PTR]], 0
+; VMEM: v_readlane_b32 s[[PTR_HI:[0-9]+]], v[[V_PTR]], 1
+; VMEM: buffer_load_dword v2, off, s[0:3], 0 offset:[[RESULT_OFFSET]] ; 4-byte Folded Reload
+; VMEM: v_mov_b32_e32 v0, s[[PTR_LO]]
+; VMEM: v_mov_b32_e32 v1, s[[PTR_HI]]
+; VMEM: s_waitcnt vmcnt(0)
+; VMEM: flat_store_dword v[0:1], v2
 
-; GCN: s_or_b64 exec, exec, s[[[S_RELOAD_SAVEEXEC_LO]]:[[S_RELOAD_SAVEEXEC_HI]]]
-
-; GCN: buffer_load_dword v[[RESULT:[0-9]+]], off, s[0:3], 0 offset:[[RESULT_OFFSET]] ; 4-byte Folded Reload
-
-; GCN: flat_store_dword v{{\[[0-9]+:[0-9]+\]}}, v[[RESULT]]
 define amdgpu_kernel void @divergent_if_else_endif(ptr addrspace(1) %out) #0 {
 entry:
   %tid = call i32 @llvm.amdgcn.workitem.id.x()

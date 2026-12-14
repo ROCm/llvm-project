@@ -1,8 +1,8 @@
-; RUN: llc -mtriple=amdgpu6.00-- < %s | FileCheck -check-prefix=GCN -check-prefix=GCNMESA -check-prefix=SIMESA %s
-; RUN: llc -mtriple=amdgpu8.03-- -mattr=-flat-for-global < %s | FileCheck -check-prefix=GCN -check-prefix=GCNMESA -check-prefix=VIMESA %s
-; RUN: llc -mtriple=amdgpu9.00-- -mattr=-flat-for-global < %s | FileCheck -check-prefix=GCN -check-prefix=GCNMESA -check-prefix=GFX9MESA %s
-; RUN: llc  -mtriple=amdgpu7.01-unknown-amdhsa < %s | FileCheck -check-prefix=GCN -check-prefix=HSA %s
-; RUN: llc  -mtriple=amdgpu8.03-unknown-amdhsa < %s | FileCheck -check-prefix=GCN -check-prefix=HSA %s
+; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu6.00-- < %s | FileCheck -check-prefix=GCN -check-prefix=GCNMESA -check-prefix=SIMESA %s
+; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu8.03-- -mattr=-flat-for-global < %s | FileCheck -check-prefix=GCN -check-prefix=GCNMESA -check-prefix=VIMESA %s
+; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu9.00-- -mattr=-flat-for-global < %s | FileCheck -check-prefix=GCN -check-prefix=GCNMESA -check-prefix=GFX9MESA %s
+; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu7.01-unknown-amdhsa < %s | FileCheck -check-prefix=GCN -check-prefix=HSA %s
+; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu8.03-unknown-amdhsa < %s | FileCheck -check-prefix=GCN -check-prefix=HSA %s
 
 ; This ends up using all available VGPRs and spills. With the default
 ; maximum flat workgroup size of 1024, the VGPR budget is 64.
@@ -15,41 +15,40 @@
 ; GCN-LABEL: {{^}}spill_vgpr_compute:
 ; GCN-NOT: flat_scr
 
-; GCNMESA-DAG: s_mov_b32 s[[#RSRC:]], SCRATCH_RSRC_DWORD0
-; GCNMESA-DAG: s_mov_b32 s[[#RSRC+1]], SCRATCH_RSRC_DWORD1
-; GCNMESA-DAG: s_mov_b32 s[[#RSRC+2]], -1
-; SIMESA-DAG: s_mov_b32 s[[#RSRC+3]], 0xe8f000
-; VIMESA-DAG: s_mov_b32 s[[#RSRC+3]], 0xe80000
-; GFX9MESA-DAG: s_mov_b32 s[[#RSRC+3]], 0xe00000
-; GCNMESA-DAG: s_add_u32 s[[#RSRC]], s[[#RSRC]], s{{[0-9]+}}
-; GCNMESA-DAG: s_addc_u32 s[[#RSRC+1]], s[[#RSRC+1]], 0
+; GCNMESA-DAG: s_mov_b32 s{{[0-9]+}}, SCRATCH_RSRC_DWORD0
+; GCNMESA-DAG: s_mov_b32 s{{[0-9]+}}, SCRATCH_RSRC_DWORD1
+; GCNMESA-DAG: s_mov_b32 s{{[0-9]+}}, -1
+; SIMESA-DAG: s_mov_b32 s15, 0xe8f000
+; VIMESA-DAG: s_mov_b32 s15, 0xe80000
+; GFX9MESA-DAG: s_mov_b32 s19, 0xe00000
+; GCNMESA-DAG: s_add_u32 s{{[0-9]+}}, s{{[0-9]+}}, s{{[0-9]+}}
+; GCNMESA-DAG: s_addc_u32 s{{[0-9]+}}, s{{[0-9]+}}, 0
 
-; GCNMESA: buffer_store_dword v0, off, s{{\[}}[[#RSRC]]:[[#RSRC+3]]{{\]}}, 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
-; GCNMESA: v_mov_b32_e32 v0, 0
-; GCNMESA-NEXT: buffer_store_dword v0, off, s{{\[}}[[#RSRC]]:[[#RSRC+3]]{{\]}}, 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
-; GCNMESA: v_mov_b32_e32 v0, 0
-; GCNMESA-NEXT: buffer_store_dword v0, off, s{{\[}}[[#RSRC]]:[[#RSRC+3]]{{\]}}, 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
-; GCNMESA: buffer_load_dword {{v[0-9]+}}, off, s{{\[}}[[#RSRC]]:[[#RSRC+3]]{{\]}}, 0 offset:{{[0-9]+}} ; 4-byte Folded Reload
+; GCNMESA: buffer_store_dword v{{[0-9]+}}, off, s[{{[0-9]+}}:{{[0-9]+}}], 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
+; GCNMESA: v_mov_b32_e32 v{{[0-9]+}}, 0
+; GCNMESA: buffer_store_dword v{{[0-9]+}}, off, s[{{[0-9]+}}:{{[0-9]+}}], 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
+; GCNMESA: v_mov_b32_e32 v{{[0-9]+}}, 0
+; GCNMESA: buffer_store_dword v{{[0-9]+}}, off, s[{{[0-9]+}}:{{[0-9]+}}], 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
+; GCNMESA: buffer_load_dword {{v[0-9]+}}, off, s[{{[0-9]+}}:{{[0-9]+}}], 0 offset:{{[0-9]+}} ; 4-byte Folded Reload
 
 ; HSA: s_add_u32 s0, s0, s{{[0-9]+}}
 ; HSA-NEXT: s_addc_u32 s1, s1, 0
-; HSA: buffer_store_dword v0, off, s[0:3], 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
-; HSA: v_mov_b32_e32 [[ZERO:v[0-9]+]], 0
-; HSA: buffer_store_dword [[ZERO]], off, s[0:3], 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
-; HSA: v_mov_b32_e32 [[ZERO:v[0-9]+]], 0
-; HSA: buffer_store_dword [[ZERO]], off, s[0:3], 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
+; HSA: v_mov_b32_e32 [[SPILLREG:v[0-9]+]], 0
+; HSA-NEXT: buffer_store_dword [[SPILLREG]], off, s[0:3], 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
+; HSA: v_mov_b32_e32 [[SPILLREG2:v[0-9]+]], 0
+; HSA-NEXT: buffer_store_dword [[SPILLREG2]], off, s[0:3], 0 offset:{{[0-9]+}} ; 4-byte Folded Spill
 ; HSA: buffer_load_dword {{v[0-9]+}}, off, s[0:3], 0 offset:{{[0-9]+}} ; 4-byte Folded Reload
 
 ; GCN-NOT: flat_scr
 ; GCN: s_endpgm
 
-; HSA: .amdhsa_private_segment_fixed_size 1408
+; HSA: .amdhsa_private_segment_fixed_size 896
 ; HSA: .amdhsa_user_sgpr_private_segment_buffer 1
 ; HSA: .amdhsa_user_sgpr_flat_scratch_init 0
 ; HSA: .amdhsa_system_sgpr_private_segment_wavefront_offset 1
 
 ; GCN: NumVgprs: 64
-; GCN: ScratchSize: 1408
+; GCN: ScratchSize: 896
 
 define amdgpu_kernel void @spill_vgpr_compute(<4 x float> %arg6, ptr addrspace(1) %arg, i32 %arg1, i32 %arg2, float %arg3, float %arg4, float %arg5) #0 {
 bb:

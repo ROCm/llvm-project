@@ -134,16 +134,20 @@ add_llvm_target(AMDGPUCodeGen
   GCNHazardRecognizer.cpp
   GCNILPSched.cpp
   GCNIterativeScheduler.cpp
+  AMDGPULaneMaskUtils.cpp
   GCNMinRegStrategy.cpp
   GCNNSAReassign.cpp
   GCNPreRAAntiHints.cpp
   GCNPreRAOptimizations.cpp
   GCNPreRALongBranchReg.cpp
+  AMDGPUPreWaveTransform.cpp
+  AMDGPUFinalizeISelWaveTransform.cpp
   GCNRegPressure.cpp
   GCNRematStrategy.cpp
   GCNRewritePartialRegUses.cpp
   GCNSchedStrategy.cpp
   GCNSubtarget.cpp
+  AMDGPUWaveTransform.cpp
   GCNVOPDUtils.cpp
   R600AsmPrinter.cpp
   R600ClauseMergePass.cpp

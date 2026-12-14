@@ -1,6 +1,6 @@
 ; RUN: opt -S -passes=lower-switch %s | opt -mtriple=amdgpu6.00-- -S -amdgpu-unify-divergent-exit-nodes -structurizecfg -si-annotate-control-flow -verify-each | FileCheck -check-prefix=IR %s
 ; RUN: opt -S -passes=lower-switch %s | opt -mtriple=amdgpu11.00-- -mattr=+wavefrontsize64 -S -amdgpu-unify-divergent-exit-nodes -structurizecfg -si-annotate-control-flow -verify-each | FileCheck -check-prefix=IR %s
-; RUN: llc -mtriple=amdgpu6.00 < %s | FileCheck -check-prefix=GCN %s
+; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu6.00 < %s | FileCheck -check-prefix=GCN %s
 
 ; Add an extra verifier runs. There were some cases where invalid IR
 ; was produced but happened to be fixed by the later passes.
@@ -61,39 +61,48 @@
 
 ; GCN-LABEL: {{^}}multi_divergent_region_exit_ret_ret:
 
+; First divergent branch
+; GCN-DAG:  v_cmp_lt_i32_e32    [[CMP:vcc]], 1,
 ; GCN-DAG:  s_mov_b64           [[EXIT0:s\[[0-9]+:[0-9]+\]]], 0
-; GCN-DAG:  v_cmp_lt_i32_e32    vcc, 1,
 ; GCN-DAG:  s_mov_b64           [[EXIT1:s\[[0-9]+:[0-9]+\]]], 0
-; GCN-DAG:  s_and_saveexec_b64
-; GCN-DAG:  s_xor_b64
+; GCN:      s_xor_b64           {{s\[[0-9]+:[0-9]+\]}}, [[CMP]], exec
+; GCN:      s_mov_b64           exec, [[CMP]]
+; GCN-NEXT: ; divergent control-flow edge
+; GCN-NEXT: s_cbranch_execz
 
 ; GCN: ; %LeafBlock1
-; GCN-NEXT: s_mov_b64           [[EXIT0]], exec
-; GCN-NEXT: v_cmp_ne_u32_e64    [[EXIT1]], 2,
+; GCN-NEXT: v_cmp_ne_u32_e64    [[EXIT0]], 2, v0
+; GCN-NEXT: s_xor_b64           [[EXIT1]], [[EXIT0]], exec
 
-; GCN: ; %Flow
-; GCN-NEXT: s_andn2_saveexec_b64
+; Second reconverge
+; GCN:      s_or_b64            exec, exec, [[SAVE1:s\[[0-9]+:[0-9]+\]]]
+; GCN-NEXT: s_xor_b64           [[SAVE2:s\[[0-9]+:[0-9]+\]]], exec, [[SAVE1]]
+; GCN-NEXT: s_mov_b64           exec, [[SAVE1]]
+; GCN-NEXT: ; divergent control-flow edge
+; GCN-NEXT: s_cbranch_execz
 
 ; GCN: ; %LeafBlock
-; GCN-DAG:  v_cmp_eq_u32_e32    vcc, 1,
-; GCN-DAG:  v_cmp_ne_u32_e64    [[INV:s\[[0-9]+:[0-9]+\]]], 1,
-; GCN-DAG:  s_andn2_b64         [[EXIT0]], [[EXIT0]], exec
-; GCN-DAG:  s_andn2_b64         [[EXIT1]], [[EXIT1]], exec
-; GCN-DAG:  s_or_b64            [[EXIT0]], [[EXIT0]], vcc
-; GCN-DAG:  s_or_b64            [[EXIT1]], [[EXIT1]], [[INV]]
+; GCN-NEXT: v_cmp_eq_u32_e32    vcc, 1, v0
+; GCN-NEXT: s_xor_b64           [[TMP0:s\[[0-9]+:[0-9]+\]]], vcc, exec
+; GCN-NEXT: s_or_b64            [[EXIT0]], [[EXIT0]], [[TMP0]]
+; GCN-NEXT: s_or_b64            [[EXIT1]], [[EXIT1]], vcc
 
-; GCN: ; %Flow4
-; GCN-NEXT: s_or_b64            exec, exec,
-; GCN-NEXT: s_and_saveexec_b64  {{s\[[0-9]+:[0-9]+\]}}, [[EXIT1]]
-; GCN-NEXT: s_xor_b64
+; Third reconverge
+; GCN:      s_or_b64            exec, exec, [[SAVE2]]
+; GCN-NEXT: s_xor_b64           [[SAVE3:s\[[0-9]+:[0-9]+\]]], exec, [[EXIT0]]
+; GCN-NEXT: s_mov_b64           exec, [[EXIT0]]
+; GCN-NEXT: ; divergent control-flow edge
+; GCN-NEXT: s_cbranch_execz
 
 ; GCN: ; %exit1
-; GCN-DAG:  ds_write_b32
-; GCN-DAG:  s_andn2_b64         [[EXIT0]], [[EXIT0]], exec
+; GCN:      ds_write_b32
 
-; GCN: ; %Flow5
-; GCN-NEXT: s_or_b64            exec, exec,
-; GCN-NEXT: s_and_saveexec_b64  {{s\[[0-9]+:[0-9]+\]}}, [[EXIT0]]
+; Fourth reconverge
+; GCN:      s_or_b64            exec, exec, [[SAVE3]]
+; GCN-NEXT: s_xor_b64           {{s\[[0-9]+:[0-9]+\]}}, exec, [[EXIT1]]
+; GCN-NEXT: s_mov_b64           exec, [[EXIT1]]
+; GCN-NEXT: ; divergent control-flow edge
+; GCN-NEXT: s_cbranch_execz
 
 ; GCN: ; %exit0
 ; GCN:      buffer_store_dword
@@ -151,10 +160,10 @@ exit1:                                     ; preds = %LeafBlock, %LeafBlock1
 ; IR-NEXT: unreachable
 
 
-; FIXME: Probably should insert an s_endpgm anyway.
 ; GCN-LABEL: {{^}}multi_divergent_region_exit_unreachable_unreachable:
-; GCN: ; %UnifiedUnreachableBlock
-; GCN-NEXT: .Lfunc_end
+; GCN: ; %exit0
+; GCN: ; %exit1
+; GCN: .Lfunc_end
 define amdgpu_kernel void @multi_divergent_region_exit_unreachable_unreachable(ptr addrspace(1) nocapture %arg0, ptr addrspace(1) nocapture %arg1, ptr addrspace(1) nocapture %arg2) #0 {
 entry:
   %tmp = tail call i32 @llvm.amdgcn.workitem.id.x() #1
@@ -356,19 +365,24 @@ exit1:                                     ; preds = %LeafBlock, %LeafBlock1
 
 ; GCN-LABEL: {{^}}uniform_branch_to_multi_divergent_region_exit_ret_ret_return_value:
 ; GCN: s_cmp_gt_i32 s0, 1
-; GCN: s_cbranch_scc0 [[FLOW:.LBB[0-9]+_[0-9]+]]
+; GCN: s_cbranch_scc1
 
-; GCN: v_cmp_ne_u32_e64 s{{\[[0-9]+:[0-9]+\]}}, 7, v0
+; GCN: ; %LeafBlock
+; GCN-NEXT: v_cmp_eq_u32_e64    {{s\[[0-9]+:[0-9]+\]}}, 3, v{{[0-9]+}}
 
-; GCN: {{^}}[[FLOW]]:
+; GCN: ; %LeafBlock1
+; GCN:      v_cmp_ne_u32_e{{32|64}} {{s\[[0-9]+:[0-9]+\]|vcc}}, 7, v{{[0-9]+}}
 
-; GCN: s_or_b64 exec, exec
-; GCN: v_mov_b32_e32 v0, 2.0
-; GCN-NOT: s_and_b64 exec, exec
-; GCN: v_mov_b32_e32 v0, 1.0
+; GCN: ; %exit1
+; GCN:      ds_write_b32
+; GCN:      v_mov_b32_e32 v0, 2.0
 
-; GCN: {{^.LBB[0-9]+_[0-9]+}}: ; %UnifiedReturnBlock
-; GCN-NEXT: s_or_b64 exec, exec
+; GCN: ; %exit0
+; GCN:      buffer_store_dword
+; GCN:      v_mov_b32_e32 v0, 1.0
+
+; GCN: ; %UnifiedReturnBlock
+; GCN-NEXT: s_or_b64 exec, exec,
 ; GCN-NEXT: s_waitcnt vmcnt(0) lgkmcnt(0)
 ; GCN-NEXT: ; return
 

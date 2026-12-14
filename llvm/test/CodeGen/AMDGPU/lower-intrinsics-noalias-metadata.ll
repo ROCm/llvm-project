@@ -126,7 +126,7 @@ define amdgpu_kernel void @cluster_barrier_multi_wave(ptr addrspace(1) %arg) {
 ; NOCLOBBER-NEXT:  bb:
 ; NOCLOBBER-NEXT:    [[TMP0:%.*]] = call i1 @llvm.amdgcn.s.barrier.signal.isfirst(i32 -1), !tbaa [[TBAA0]], !alias.scope [[META4]], !noalias [[META7]]
 ; NOCLOBBER-NEXT:    call void @llvm.amdgcn.s.barrier.wait(i16 -1), !tbaa [[TBAA0]], !alias.scope [[META4]], !noalias [[META7]]
-; NOCLOBBER-NEXT:    br i1 [[TMP0]], label [[TMP1:%.*]], label [[TMP2:%.*]], !amdgpu.uniform [[META9]]
+; NOCLOBBER-NEXT:    br i1 [[TMP0]], label [[TMP1:%.*]], label [[TMP2:%.*]]
 ; NOCLOBBER:       1:
 ; NOCLOBBER-NEXT:    call void @llvm.amdgcn.s.barrier.signal(i32 -3), !tbaa [[TBAA0]], !alias.scope [[META4]], !noalias [[META7]]
 ; NOCLOBBER-NEXT:    br label [[TMP2]]

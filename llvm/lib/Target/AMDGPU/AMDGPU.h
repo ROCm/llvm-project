@@ -59,11 +59,17 @@ public:
   PreservedAnalyses run(MachineFunction &MF,
                         MachineFunctionAnalysisManager &MFAM);
 };
-FunctionPass *createAMDGPUGlobalISelDivergenceLoweringPass();
+FunctionPass *createAMDGPUGlobalISelDivergenceLoweringPass(
+    bool EnableLateWaveTransform = false);
 
 class AMDGPUGlobalISelDivergenceLoweringPass
     : public RequiredPassInfoMixin<AMDGPUGlobalISelDivergenceLoweringPass> {
+  bool EnableLateWaveTransform;
+
 public:
+  AMDGPUGlobalISelDivergenceLoweringPass(bool EnableLateWaveTransform = false)
+      : EnableLateWaveTransform(EnableLateWaveTransform) {}
+
   PreservedAnalyses run(MachineFunction &MF,
                         MachineFunctionAnalysisManager &MFAM);
 };
@@ -660,6 +666,42 @@ extern char &GCNRewritePartialRegUsesID;
 void initializeAMDGPUWaitSGPRHazardsLegacyPass(PassRegistry &);
 extern char &AMDGPUWaitSGPRHazardsLegacyID;
 
+FunctionPass *createAMDGPUWaveTransformPass();
+void initializeAMDGPUWaveTransformLegacyPass(PassRegistry &);
+extern char &AMDGPUWaveTransformID;
+
+class AMDGPUWaveTransformPass
+    : public RequiredPassInfoMixin<AMDGPUWaveTransformPass> {
+public:
+  PreservedAnalyses run(MachineFunction &MF,
+                        MachineFunctionAnalysisManager &MFAM);
+
+  MachineFunctionProperties getClearedProperties() const {
+    return MachineFunctionProperties().setIsSSA().setNoVRegs();
+  }
+};
+
+FunctionPass *createAMDGPUPreWaveTransformPass();
+void initializeAMDGPUPreWaveTransformLegacyPass(PassRegistry &);
+extern char &AMDGPUPreWaveTransformID;
+
+class AMDGPUPreWaveTransformPass
+    : public RequiredPassInfoMixin<AMDGPUPreWaveTransformPass> {
+public:
+  PreservedAnalyses run(MachineFunction &MF,
+                        MachineFunctionAnalysisManager &MFAM);
+};
+
+FunctionPass *createAMDGPUFinalizeISelWaveTransformPass();
+void initializeAMDGPUFinalizeISelWaveTransformLegacyPass(PassRegistry &);
+extern char &AMDGPUFinalizeISelWaveTransformID;
+
+class AMDGPUFinalizeISelWaveTransformPass
+    : public OptionalPassInfoMixin<AMDGPUFinalizeISelWaveTransformPass> {
+public:
+  PreservedAnalyses run(MachineFunction &MF,
+                        MachineFunctionAnalysisManager &MFAM);
+};
 class AMDGPURewriteAGPRCopyMFMAPass
     : public OptionalPassInfoMixin<AMDGPURewriteAGPRCopyMFMAPass> {
 public:

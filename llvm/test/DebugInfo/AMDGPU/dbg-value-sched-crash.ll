@@ -1,4 +1,4 @@
-; RUN: llc -mtriple=amdgpu8.03-amd-amdhsa < %s | FileCheck %s
+; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu8.03-amd-amdhsa < %s | FileCheck %s
 
 ; Make sure we do not crash during scheduling when DBG_VALUE is the first
 ; instruction in the basic block.

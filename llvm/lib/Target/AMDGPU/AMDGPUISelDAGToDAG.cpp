@@ -183,11 +183,18 @@ FunctionPass *llvm::createAMDGPUISelDag(TargetMachine &TM,
 
 AMDGPUDAGToDAGISel::AMDGPUDAGToDAGISel(TargetMachine &TM,
                                        CodeGenOptLevel OptLevel)
-    : SelectionDAGISel(TM, OptLevel) {}
+    : SelectionDAGISel(TM, OptLevel) {
+  EnableLateWaveTransform = AMDGPUTargetMachine::EnableLateWaveTransform;
+}
 
 bool AMDGPUDAGToDAGISel::runOnMachineFunction(MachineFunction &MF) {
   Subtarget = &MF.getSubtarget<GCNSubtarget>();
   Subtarget->checkSubtargetFeatures(MF.getFunction());
+
+  // When the late wave transform is enabled, set the following state initially
+  // to false before ISel, then set it to true after the wave transform is done.
+  if (EnableLateWaveTransform)
+    MF.getInfo<SIMachineFunctionInfo>()->setWaveCFG(false);
   return SelectionDAGISel::runOnMachineFunction(MF);
 }
 
@@ -979,8 +986,7 @@ bool AMDGPUDAGToDAGISel::isSDWAOperand(const SDNode *N) const {
 bool AMDGPUDAGToDAGISel::isUniformBr(const SDNode *N) const {
   const BasicBlock *BB = FuncInfo->MBB->getBasicBlock();
   const Instruction *Term = BB->getTerminator();
-  return Term->getMetadata("amdgpu.uniform") ||
-         Term->getMetadata("structurizecfg.uniform");
+  return !CurDAG->getUniformityInfo()->isDivergentAtDef(Term);
 }
 
 bool AMDGPUDAGToDAGISel::isVRegIdxFoldableAdd(const SDNode *N,
@@ -3014,6 +3020,14 @@ void AMDGPUDAGToDAGISel::SelectBRCOND(SDNode *N) {
   if (Cond.isUndef()) {
     CurDAG->SelectNodeTo(N, AMDGPU::SI_BR_UNDEF, MVT::Other,
                          N->getOperand(2), N->getOperand(0));
+    return;
+  }
+
+  if (EnableLateWaveTransform && Cond->isDivergent()) {
+    CurDAG->SelectNodeTo(N, AMDGPU::SI_BRCOND, MVT::Other,
+                         N->getOperand(2),  // true basic block
+                         Cond,              // condition
+                         N->getOperand(0)); // chain
     return;
   }
 

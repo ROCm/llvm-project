@@ -1,8 +1,10 @@
-# RUN: llc -mtriple=amdgpu9.0a-amd-amdhsa -run-pass=si-opt-vgpr-liverange -o - %s | FileCheck %s
-# RUN: llc -mtriple=amdgpu9.0a-amd-amdhsa -passes=si-opt-vgpr-liverange -o - %s | FileCheck %s
+# RUN: llc -amdgpu-late-wave-transform=0 -mtriple=amdgpu9.0a-amd-amdhsa -run-pass=si-opt-vgpr-liverange -o - %s | FileCheck %s
+# RUN: llc -amdgpu-late-wave-transform=0 -mtriple=amdgpu9.0a-amd-amdhsa -passes=si-opt-vgpr-liverange -o - %s | FileCheck %s
 # Run again using LiveIntervals instead of LiveVariables
-# RUN: llc -mtriple=amdgpu9.0a-amd-amdhsa -run-pass=liveintervals,si-opt-vgpr-liverange -o - %s | FileCheck %s
+# RUN: llc -amdgpu-late-wave-transform=0 -mtriple=amdgpu9.0a-amd-amdhsa -run-pass=liveintervals,si-opt-vgpr-liverange -o - %s | FileCheck %s
 #
+# TODO-WAVETRANSFORM: This testcase will become broken when WaveTransform feature would be set enabled as default. As, In WaveTransform
+# mode, SI_IF/SI_ELSE psuedo-instructions are not introduced anymore. So, this test need to be removed in the future.
 # This is a very rare case which comes from llvm-reduce. The SI_IF/SI_ELSE usage is quite different from normal.
 #
 # CHECK-LABEL: name: unusual_if_else

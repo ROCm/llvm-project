@@ -281,6 +281,13 @@ static cl::opt<WWMRegisterRegAlloc::FunctionPassCtor, false,
                 cl::init(&useDefaultRegisterAllocator),
                 cl::desc("Register allocator to use for WWM registers"));
 
+// Option to enable the late wave-transform Machine Function pass instead of the
+// early transform using the IR level structurizer pass.
+static cl::opt<bool, true> LateWaveTransform(
+    "amdgpu-late-wave-transform",
+    cl::desc("Enable wave transform control flow implementation"),
+    cl::location(AMDGPUTargetMachine::EnableLateWaveTransform), cl::init(false),
+    cl::Hidden);
 // New pass manager register allocator options for AMDGPU
 static cl::opt<RegAllocType, false, RegAllocTypeParser> SGPRRegAllocNPM(
     "sgpr-regalloc-npm", cl::Hidden, cl::init(RegAllocType::Default),
@@ -571,6 +578,9 @@ extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void LLVMInitializeAMDGPUTarget() {
   initializeAMDGPUPreloadKernelArgumentsLegacyPass(*PR);
   initializeAMDGPUUniformIntrinsicCombineLegacyPass(*PR);
   initializeSIPostRA16BitMovFoldingLegacyPass(*PR);
+  initializeAMDGPUWaveTransformLegacyPass(*PR);
+  initializeAMDGPUPreWaveTransformLegacyPass(*PR);
+  initializeAMDGPUFinalizeISelWaveTransformLegacyPass(*PR);
 }
 
 static std::unique_ptr<TargetLoweringObjectFile> createTLOF(const Triple &TT) {
@@ -748,6 +758,7 @@ AMDGPUTargetMachine::AMDGPUTargetMachine(const Target &T, const Triple &TT,
 bool AMDGPUTargetMachine::EnableFunctionCalls = false;
 bool AMDGPUTargetMachine::EnableObjectLinking = false;
 bool AMDGPUTargetMachine::EnableLowerModuleLDS = true;
+bool AMDGPUTargetMachine::EnableLateWaveTransform = false;
 
 AMDGPUTargetMachine::~AMDGPUTargetMachine() = default;
 
@@ -1329,6 +1340,7 @@ public:
   void addPreRegAlloc() override;
   void addFastRegAlloc() override;
   void addOptimizedRegAlloc() override;
+  // void addPreRegAlloc() override;
 
   FunctionPass *createSGPRAllocPass(bool Optimized);
   FunctionPass *createVGPRAllocPass(bool Optimized);
@@ -1557,20 +1569,33 @@ bool GCNPassConfig::addPreISel() {
 
   // Merge divergent exit nodes. StructurizeCFG won't recognize the multi-exit
   // regions formed by them.
+  // TODO: Unify should be intergrated into AMDGPUWaveTransform
   addPass(&AMDGPUUnifyDivergentExitNodesID);
+
+  // In late wave-transform mode, we still want to run the following two passes.
+  // That should help simplify the control-flow that wave-transform has to
+  // deal with.
+  // TODO-WAVETRANSFORM: these two passes need to understand where we expect
+  // the divergent control-flow to converge.
   addPass(createFixIrreduciblePass());
   addPass(createUnifyLoopExitsPass());
+  if (!LateWaveTransform)
   addPass(createStructurizeCFGPass(/*SkipUniformRegions=*/true));
   if (getOptLevel() != CodeGenOptLevel::None)
     addPass(createHoistZeroCostConditionalValuesPass());
 
   addPass(createAMDGPUAnnotateUniformValuesLegacy());
-  addPass(createSIAnnotateControlFlowLegacyPass());
-  // TODO: Move this right after structurizeCFG to avoid extra divergence
-  // analysis. This depends on stopping SIAnnotateControlFlow from making
-  // control flow modifications.
-  addPass(createAMDGPURewriteUndefForPHILegacyPass());
 
+  if (!LateWaveTransform) {
+    addPass(createSIAnnotateControlFlowLegacyPass());
+    // TODO: Move this right after structurizeCFG to avoid extra divergence
+    // analysis. This depends on stopping SIAnnotateControlFlow from making
+    // control flow modifications.
+    addPass(createAMDGPURewriteUndefForPHILegacyPass());
+  }
+
+  // TODO-WAVETRANSFORM: wave transform should handle this based on cycle info?
+  // Is this TODO necessary if we have FixeIrreducible and UnifyLoopExits?
   // SDAG requires LCSSA, GlobalISel does not. Disable LCSSA for -global-isel
   // without any of the fallback options.
   if (getCGPassBuilderOption(*TM).EnableGlobalISelOption !=
@@ -1619,7 +1644,10 @@ bool GCNPassConfig::addILPOpts() {
 bool GCNPassConfig::addInstSelector() {
   AMDGPUPassConfig::addInstSelector();
   addPass(&SIFixSGPRCopiesLegacyID);
-  addPass(createSILowerI1CopiesLegacyPass());
+  if (!LateWaveTransform)
+    addPass(createSILowerI1CopiesLegacyPass());
+  else
+    addPass(&AMDGPUFinalizeISelWaveTransformID);
   return false;
 }
 
@@ -1642,7 +1670,8 @@ bool GCNPassConfig::addLegalizeMachineIR() {
 void GCNPassConfig::addPreRegBankSelect() {
   bool IsOptNone = getOptLevel() == CodeGenOptLevel::None;
   addPass(createAMDGPUPostLegalizeCombinerLegacy(IsOptNone));
-  addPass(createAMDGPUGlobalISelDivergenceLoweringPass());
+  // This pass behaves differently with late wave-transform flow.
+  addPass(createAMDGPUGlobalISelDivergenceLoweringPass(LateWaveTransform));
 }
 
 bool GCNPassConfig::addRegBankSelect() {
@@ -1665,10 +1694,17 @@ void GCNPassConfig::addFastRegAlloc() {
   // FIXME: We have to disable the verifier here because of PHIElimination +
   // TwoAddressInstructions disabling it.
 
-  // This must be run immediately after phi elimination and before
-  // TwoAddressInstructions, otherwise the processing of the tied operand of
-  // SI_ELSE will introduce a copy of the tied operand source after the else.
-  insertPass(&PHIEliminationID, &SILowerControlFlowLegacyID);
+  if (!LateWaveTransform) {
+    // This must be run immediately after phi elimination and before
+    // TwoAddressInstructions, otherwise the processing of the tied operand of
+    // SI_ELSE will introduce a copy of the tied operand source after the else.
+    insertPass(&PHIEliminationID, &SILowerControlFlowLegacyID);
+  } else {
+    // WaveTransform replaces the Structurizer + SILowerControlFlow.
+    // Schedule after TwoAddressInstruction.
+    insertPass(&TwoAddressInstructionPassID, &AMDGPUPreWaveTransformID);
+    insertPass(&TwoAddressInstructionPassID, &AMDGPUWaveTransformID);
+  }
 
   insertPass(&TwoAddressInstructionPassID, &SIWholeQuadModeID);
 
@@ -1676,7 +1712,7 @@ void GCNPassConfig::addFastRegAlloc() {
 }
 
 void GCNPassConfig::addPreRegAlloc() {
-  if (getOptLevel() != CodeGenOptLevel::None)
+  if (!LateWaveTransform && (getOptLevel() != CodeGenOptLevel::None))
     addPass(&AMDGPUPrepareAGPRAllocLegacyID);
 }
 
@@ -1687,10 +1723,19 @@ void GCNPassConfig::addOptimizedRegAlloc() {
   if (CLOpts.opt_vgpr_liverange)
     insertPass(&MachineLoopInfoID, &SIOptimizeVGPRLiveRangeLegacyID);
 
-  // This must be run immediately after phi elimination and before
-  // TwoAddressInstructions, otherwise the processing of the tied operand of
-  // SI_ELSE will introduce a copy of the tied operand source after the else.
-  insertPass(&PHIEliminationID, &SILowerControlFlowLegacyID);
+  if (!LateWaveTransform) {
+    // This must be run immediately after phi elimination and before
+    // TwoAddressInstructions, otherwise the processing of the tied operand of
+    // SI_ELSE will introduce a copy of the tied operand source after the else.
+    insertPass(&PHIEliminationID, &SILowerControlFlowLegacyID);
+  } else {
+    // WaveTransform replaces the Structurizer + SILowerControlFlow.
+    // Schedule after TwoAddressInstruction.
+    insertPass(&TwoAddressInstructionPassID, &AMDGPUPreWaveTransformID);
+    insertPass(&TwoAddressInstructionPassID, &AMDGPUWaveTransformID);
+
+    insertPass(&TwoAddressInstructionPassID, &AMDGPUPrepareAGPRAllocLegacyID);
+  }
 
   if (CLOpts.enable_rewrite_partial_reg_uses)
     insertPass(&RenameIndependentSubregsID, &GCNRewritePartialRegUsesID);
@@ -1785,12 +1830,13 @@ void GCNPassConfig::addRegAssignAndRewriteFast() {
 
   addPass(&GCNPreRALongBranchRegID);
 
+  // SGPR allocation.
   addPass(createSGPRAllocPass(false));
 
   // Equivalent of PEI for SGPRs.
   addPass(&SILowerSGPRSpillsLegacyID);
 
-  // To Allocate wwm registers used in whole quad mode operations (for shaders).
+  // Pre-allocate WWM registers used in WQM operations (for shaders).
   addPass(&SIPreAllocateWWMRegsLegacyID);
 
   // For allocating other wwm register operands.
@@ -1809,23 +1855,19 @@ void GCNPassConfig::addRegAssignAndRewriteOptimized() {
 
   addPass(&GCNPreRALongBranchRegID);
 
+  // SGPR allocation.
   addPass(createSGPRAllocPass(true));
 
-  // Commit allocated register changes. This is mostly necessary because too
-  // many things rely on the use lists of the physical registers, such as the
-  // verifier. This is only necessary with allocators which use LiveIntervals,
-  // since FastRegAlloc does the replacements itself.
+  // Commit allocated register changes.
   addPass(createVirtRegRewriter(false));
 
-  // At this point, the sgpr-regalloc has been done and it is good to have the
-  // stack slot coloring to try to optimize the SGPR spill stack indices before
-  // attempting the custom SGPR spill lowering.
+  // Optimize SGPR spill stack indices before custom SGPR spill lowering.
   addPass(&StackSlotColoringID);
 
   // Equivalent of PEI for SGPRs.
   addPass(&SILowerSGPRSpillsLegacyID);
 
-  // To Allocate wwm registers used in whole quad mode operations (for shaders).
+  // Pre-allocate WWM registers used in WQM operations (for shaders).
   addPass(&SIPreAllocateWWMRegsLegacyID);
 
   // For allocating other whole wave mode registers.
@@ -1836,7 +1878,6 @@ void GCNPassConfig::addRegAssignAndRewriteOptimized() {
 
   // For allocating per-thread VGPRs.
   addPass(createVGPRAllocPass(true));
-
   addPreRewrite();
   addPass(&VirtRegRewriterID);
 
@@ -2342,18 +2383,21 @@ void AMDGPUCodeGenPassBuilder::addPreISel(PassManagerWrapper &PMW) {
   addFunctionPass(AMDGPUUnifyDivergentExitNodesPass(), PMW);
   addFunctionPass(FixIrreduciblePass(), PMW);
   addFunctionPass(UnifyLoopExitsPass(), PMW);
+  if (!LateWaveTransform)
   addFunctionPass(StructurizeCFGPass(/*SkipUniformRegions=*/true), PMW);
   if (getOptLevel() != CodeGenOptLevel::None)
     addFunctionPass(HoistZeroCostConditionalValuesPass(), PMW);
 
   addFunctionPass(AMDGPUAnnotateUniformValuesPass(), PMW);
 
-  addFunctionPass(SIAnnotateControlFlowPass(getTM()), PMW);
+  if (!LateWaveTransform) {
+    addFunctionPass(SIAnnotateControlFlowPass(getTM()), PMW);
 
-  // TODO: Move this right after structurizeCFG to avoid extra divergence
-  // analysis. This depends on stopping SIAnnotateControlFlow from making
-  // control flow modifications.
-  addFunctionPass(AMDGPURewriteUndefForPHIPass(), PMW);
+    // TODO: Move this right after structurizeCFG to avoid extra divergence
+    // analysis. This depends on stopping SIAnnotateControlFlow from making
+    // control flow modifications.
+    addFunctionPass(AMDGPURewriteUndefForPHIPass(), PMW);
+  }
 
   if (getCGPassBuilderOption(TM).EnableGlobalISelOption !=
           cl::boolOrDefault::BOU_TRUE ||
@@ -2389,7 +2433,10 @@ void AMDGPUCodeGenPassBuilder::addAsmPrinterEnd(PassManagerWrapper &PMW) {
 Error AMDGPUCodeGenPassBuilder::addInstSelector(PassManagerWrapper &PMW) {
   addMachineFunctionPass(AMDGPUISelDAGToDAGPass(TM), PMW);
   addMachineFunctionPass(SIFixSGPRCopiesPass(), PMW);
-  addMachineFunctionPass(SILowerI1CopiesPass(), PMW);
+  if (!LateWaveTransform)
+    addMachineFunctionPass(SILowerI1CopiesPass(), PMW);
+  else
+    addMachineFunctionPass(AMDGPUFinalizeISelWaveTransformPass(), PMW);
   return Error::success();
 }
 
@@ -2460,7 +2507,13 @@ void AMDGPUCodeGenPassBuilder::addMachineSSAOptimization(
 }
 
 Error AMDGPUCodeGenPassBuilder::addFastRegAlloc(PassManagerWrapper &PMW) {
-  insertPass<PHIEliminationPass>(SILowerControlFlowPass());
+  if (!LateWaveTransform) {
+    insertPass<PHIEliminationPass>(SILowerControlFlowPass());
+  } else {
+    // WaveTransform replaces the Structurizer + SILowerControlFlow.
+    insertPass<TwoAddressInstructionPass>(AMDGPUPreWaveTransformPass());
+    insertPass<TwoAddressInstructionPass>(AMDGPUWaveTransformPass());
+  }
 
   insertPass<TwoAddressInstructionPass>(SIWholeQuadModePass());
 
@@ -2474,7 +2527,7 @@ Error AMDGPUCodeGenPassBuilder::addRegAssignAndRewriteFast(
 
   addMachineFunctionPass(GCNPreRALongBranchRegPass(), PMW);
 
-  // SGPR allocation - default to fast at -O0.
+  // SGPR allocation.
   if (SGPRRegAllocNPM == RegAllocType::Greedy)
     addMachineFunctionPass(RAGreedyPass({onlyAllocateSGPRs, "sgpr"}), PMW);
   else
@@ -2484,10 +2537,10 @@ Error AMDGPUCodeGenPassBuilder::addRegAssignAndRewriteFast(
   // Equivalent of PEI for SGPRs.
   addMachineFunctionPass(SILowerSGPRSpillsPass(), PMW);
 
-  // To Allocate wwm registers used in whole quad mode operations (for shaders).
+  // Pre-allocate WWM registers used in WQM operations (for shaders).
   addMachineFunctionPass(SIPreAllocateWWMRegsPass(), PMW);
 
-  // WWM allocation - default to fast at -O0.
+  // WWM allocation.
   if (WWMRegAllocNPM == RegAllocType::Greedy)
     addMachineFunctionPass(RAGreedyPass({onlyAllocateWWMRegs, "wwm"}), PMW);
   else
@@ -2497,7 +2550,7 @@ Error AMDGPUCodeGenPassBuilder::addRegAssignAndRewriteFast(
   addMachineFunctionPass(SILowerWWMCopiesPass(), PMW);
   addMachineFunctionPass(AMDGPUReserveWWMRegsPass(), PMW);
 
-  // VGPR allocation - default to fast at -O0.
+  // Perlane VGPR allocation.
   if (VGPRRegAllocNPM == RegAllocType::Greedy)
     addMachineFunctionPass(RAGreedyPass({onlyAllocateVGPRs, "vgpr"}), PMW);
   else
@@ -2514,10 +2567,18 @@ Error AMDGPUCodeGenPassBuilder::addOptimizedRegAlloc(PassManagerWrapper &PMW) {
     insertPass<RequireAnalysisPass<MachineLoopAnalysis, MachineFunction>>(
         SIOptimizeVGPRLiveRangePass());
 
-  // This must be run immediately after phi elimination and before
-  // TwoAddressInstructions, otherwise the processing of the tied operand of
-  // SI_ELSE will introduce a copy of the tied operand source after the else.
-  insertPass<PHIEliminationPass>(SILowerControlFlowPass());
+  if (!LateWaveTransform) {
+    // This must be run immediately after phi elimination and before
+    // TwoAddressInstructions, otherwise the processing of the tied operand of
+    // SI_ELSE will introduce a copy of the tied operand source after the else.
+    insertPass<PHIEliminationPass>(SILowerControlFlowPass());
+  } else {
+    // WaveTransform replaces the Structurizer + SILowerControlFlow.
+    insertPass<TwoAddressInstructionPass>(AMDGPUPreWaveTransformPass());
+    insertPass<TwoAddressInstructionPass>(AMDGPUWaveTransformPass());
+
+    insertPass<TwoAddressInstructionPass>(AMDGPUPrepareAGPRAllocPass());
+  }
 
   if (CLOpts.enable_rewrite_partial_reg_uses)
     insertPass<RenameIndependentSubregsPass>(GCNRewritePartialRegUsesPass());
@@ -2550,7 +2611,7 @@ Error AMDGPUCodeGenPassBuilder::addOptimizedRegAlloc(PassManagerWrapper &PMW) {
 }
 
 void AMDGPUCodeGenPassBuilder::addPreRegAlloc(PassManagerWrapper &PMW) {
-  if (getOptLevel() != CodeGenOptLevel::None)
+  if (!LateWaveTransform && (getOptLevel() != CodeGenOptLevel::None))
     addMachineFunctionPass(AMDGPUPrepareAGPRAllocPass(), PMW);
 }
 
@@ -2561,31 +2622,26 @@ Error AMDGPUCodeGenPassBuilder::addRegAssignAndRewriteOptimized(
 
   addMachineFunctionPass(GCNPreRALongBranchRegPass(), PMW);
 
-  // SGPR allocation - default to greedy at -O1 and above.
+  // SGPR allocation.
   if (SGPRRegAllocNPM == RegAllocType::Fast)
     addMachineFunctionPass(RegAllocFastPass({onlyAllocateSGPRs, "sgpr", false}),
                            PMW);
   else
     addMachineFunctionPass(RAGreedyPass({onlyAllocateSGPRs, "sgpr"}), PMW);
 
-  // Commit allocated register changes. This is mostly necessary because too
-  // many things rely on the use lists of the physical registers, such as the
-  // verifier. This is only necessary with allocators which use LiveIntervals,
-  // since FastRegAlloc does the replacements itself.
+  // Commit allocated register changes.
   addMachineFunctionPass(VirtRegRewriterPass(false), PMW);
 
-  // At this point, the sgpr-regalloc has been done and it is good to have the
-  // stack slot coloring to try to optimize the SGPR spill stack indices before
-  // attempting the custom SGPR spill lowering.
+  // Optimize SGPR spill stack indices.
   addMachineFunctionPass(StackSlotColoringPass(), PMW);
 
   // Equivalent of PEI for SGPRs.
   addMachineFunctionPass(SILowerSGPRSpillsPass(), PMW);
 
-  // To Allocate wwm registers used in whole quad mode operations (for shaders).
+  // Pre-allocate WWM registers used in WQM operations (for shaders).
   addMachineFunctionPass(SIPreAllocateWWMRegsPass(), PMW);
 
-  // WWM allocation - default to greedy at -O1 and above.
+  // WWM allocation.
   if (WWMRegAllocNPM == RegAllocType::Fast)
     addMachineFunctionPass(
         RegAllocFastPass({onlyAllocateWWMRegs, "wwm", false}), PMW);
@@ -2595,7 +2651,7 @@ Error AMDGPUCodeGenPassBuilder::addRegAssignAndRewriteOptimized(
   addMachineFunctionPass(VirtRegRewriterPass(false), PMW);
   addMachineFunctionPass(AMDGPUReserveWWMRegsPass(), PMW);
 
-  // VGPR allocation - default to greedy at -O1 and above.
+  // Perlane VGPR allocation.
   if (VGPRRegAllocNPM == RegAllocType::Fast)
     addMachineFunctionPass(RegAllocFastPass({onlyAllocateVGPRs, "vgpr"}), PMW);
   else

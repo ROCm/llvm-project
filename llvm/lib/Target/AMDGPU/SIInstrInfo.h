@@ -134,7 +134,9 @@ private:
     VCCNZ = 2,
     VCCZ = -2,
     EXECNZ = -3,
-    EXECZ = 3
+    EXECZ = 3,
+    DIVERGE_NZ = 4,
+    DIVERGE_Z = -4
   };
 
   using SetVectorType = SmallSetVector<MachineInstr *, 32>;

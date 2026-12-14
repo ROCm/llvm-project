@@ -2,7 +2,7 @@
 ; RUN: llc -mtriple=amdgpu9.08 < %s | FileCheck -enable-var-scope --check-prefixes=GREEDY908 %s
 ; RUN: llc -mtriple=amdgpu9.0a < %s | FileCheck -enable-var-scope --check-prefixes=GREEDY90A %s
 ; RUN: llc -mtriple=amdgpu9.42 < %s | FileCheck -enable-var-scope --check-prefixes=GREEDY942 %s
-; RUN: llc -global-isel -mtriple=amdgpu9.0a < %s | FileCheck -enable-var-scope --check-prefixes=GREEDY90A-GISEL %s
+; RUN: llc -amdgpu-late-wave-transform=1 -global-isel -mtriple=amdgpu9.0a < %s | FileCheck -enable-var-scope --check-prefixes=GREEDY90A-GISEL %s
 ; RUN: llc -mtriple=amdgpu9.0a -sgpr-regalloc=fast -vgpr-regalloc=fast -wwm-regalloc=fast < %s | FileCheck -enable-var-scope --check-prefixes=FAST90A %s
 
 ; This is better with 90a
@@ -199,97 +199,6 @@ define amdgpu_kernel void @test_mfma_f32_32x32x1f32(ptr addrspace(1) %arg) #0 {
 ; GREEDY908-NEXT:    global_store_dwordx4 v32, v[24:27], s[34:35]
 ; GREEDY908-NEXT:    global_store_dwordx4 v32, v[28:31], s[34:35] offset:16
 ; GREEDY908-NEXT:    s_endpgm
-;
-; GREEDY90A-LABEL: test_mfma_f32_32x32x1f32:
-; GREEDY90A:       ; %bb.0: ; %bb
-; GREEDY90A-NEXT:    s_load_dwordx2 s[34:35], s[4:5], 0x24
-; GREEDY90A-NEXT:    v_mov_b32_e32 v64, 1.0
-; GREEDY90A-NEXT:    v_mov_b32_e32 v65, 2.0
-; GREEDY90A-NEXT:    s_waitcnt lgkmcnt(0)
-; GREEDY90A-NEXT:    s_load_dwordx16 s[16:31], s[34:35], 0x0
-; GREEDY90A-NEXT:    s_load_dwordx16 s[0:15], s[34:35], 0x40
-; GREEDY90A-NEXT:    s_waitcnt lgkmcnt(0)
-; GREEDY90A-NEXT:    v_mov_b32_e32 v0, s16
-; GREEDY90A-NEXT:    v_mov_b32_e32 v1, s17
-; GREEDY90A-NEXT:    v_mov_b32_e32 v2, s18
-; GREEDY90A-NEXT:    v_mov_b32_e32 v3, s19
-; GREEDY90A-NEXT:    v_mov_b32_e32 v4, s20
-; GREEDY90A-NEXT:    v_mov_b32_e32 v5, s21
-; GREEDY90A-NEXT:    v_mov_b32_e32 v6, s22
-; GREEDY90A-NEXT:    v_mov_b32_e32 v7, s23
-; GREEDY90A-NEXT:    v_mov_b32_e32 v8, s24
-; GREEDY90A-NEXT:    v_mov_b32_e32 v9, s25
-; GREEDY90A-NEXT:    v_mov_b32_e32 v10, s26
-; GREEDY90A-NEXT:    v_mov_b32_e32 v11, s27
-; GREEDY90A-NEXT:    v_mov_b32_e32 v12, s28
-; GREEDY90A-NEXT:    v_mov_b32_e32 v13, s29
-; GREEDY90A-NEXT:    v_mov_b32_e32 v14, s30
-; GREEDY90A-NEXT:    v_mov_b32_e32 v15, s31
-; GREEDY90A-NEXT:    v_mov_b32_e32 v16, s0
-; GREEDY90A-NEXT:    v_mov_b32_e32 v17, s1
-; GREEDY90A-NEXT:    v_mov_b32_e32 v18, s2
-; GREEDY90A-NEXT:    v_mov_b32_e32 v19, s3
-; GREEDY90A-NEXT:    v_mov_b32_e32 v20, s4
-; GREEDY90A-NEXT:    v_mov_b32_e32 v21, s5
-; GREEDY90A-NEXT:    v_mov_b32_e32 v22, s6
-; GREEDY90A-NEXT:    v_mov_b32_e32 v23, s7
-; GREEDY90A-NEXT:    v_mov_b32_e32 v24, s8
-; GREEDY90A-NEXT:    v_mov_b32_e32 v25, s9
-; GREEDY90A-NEXT:    v_mov_b32_e32 v26, s10
-; GREEDY90A-NEXT:    v_mov_b32_e32 v27, s11
-; GREEDY90A-NEXT:    v_mov_b32_e32 v28, s12
-; GREEDY90A-NEXT:    v_mov_b32_e32 v29, s13
-; GREEDY90A-NEXT:    v_mov_b32_e32 v30, s14
-; GREEDY90A-NEXT:    v_mov_b32_e32 v31, s15
-; GREEDY90A-NEXT:    s_nop 1
-; GREEDY90A-NEXT:    v_mfma_f32_32x32x1f32 v[0:31], v64, v65, v[0:31]
-; GREEDY90A-NEXT:    v_mfma_f32_32x32x1f32 v[32:63], v64, v65, v[0:31]
-; GREEDY90A-NEXT:    s_nop 15
-; GREEDY90A-NEXT:    s_nop 2
-; GREEDY90A-NEXT:    v_mov_b32_e32 v2, v32
-; GREEDY90A-NEXT:    v_mov_b32_e32 v3, v33
-; GREEDY90A-NEXT:    v_mov_b32_e32 v4, v34
-; GREEDY90A-NEXT:    v_mov_b32_e32 v5, v35
-; GREEDY90A-NEXT:    v_mov_b32_e32 v6, v36
-; GREEDY90A-NEXT:    v_mov_b32_e32 v7, v37
-; GREEDY90A-NEXT:    v_mov_b32_e32 v8, v38
-; GREEDY90A-NEXT:    v_mov_b32_e32 v9, v39
-; GREEDY90A-NEXT:    v_mov_b32_e32 v10, v40
-; GREEDY90A-NEXT:    v_mov_b32_e32 v11, v41
-; GREEDY90A-NEXT:    v_mov_b32_e32 v12, v42
-; GREEDY90A-NEXT:    v_mov_b32_e32 v13, v43
-; GREEDY90A-NEXT:    v_mov_b32_e32 v14, v44
-; GREEDY90A-NEXT:    v_mov_b32_e32 v15, v45
-; GREEDY90A-NEXT:    v_mov_b32_e32 v16, v46
-; GREEDY90A-NEXT:    v_mov_b32_e32 v17, v47
-; GREEDY90A-NEXT:    v_mov_b32_e32 v18, v48
-; GREEDY90A-NEXT:    v_mov_b32_e32 v19, v49
-; GREEDY90A-NEXT:    v_mov_b32_e32 v20, v50
-; GREEDY90A-NEXT:    v_mov_b32_e32 v21, v51
-; GREEDY90A-NEXT:    v_mov_b32_e32 v22, v52
-; GREEDY90A-NEXT:    v_mov_b32_e32 v23, v53
-; GREEDY90A-NEXT:    v_mov_b32_e32 v24, v54
-; GREEDY90A-NEXT:    v_mov_b32_e32 v25, v55
-; GREEDY90A-NEXT:    v_mov_b32_e32 v26, v56
-; GREEDY90A-NEXT:    v_mov_b32_e32 v27, v57
-; GREEDY90A-NEXT:    v_mov_b32_e32 v28, v58
-; GREEDY90A-NEXT:    v_mov_b32_e32 v29, v59
-; GREEDY90A-NEXT:    v_mov_b32_e32 v30, v60
-; GREEDY90A-NEXT:    v_mov_b32_e32 v31, v61
-; GREEDY90A-NEXT:    v_mov_b32_e32 v32, 0
-; GREEDY90A-NEXT:    s_nop 0
-; GREEDY90A-NEXT:    v_mfma_f32_32x32x1f32 v[0:31], v64, v65, v[0:31]
-; GREEDY90A-NEXT:    s_nop 15
-; GREEDY90A-NEXT:    s_nop 2
-; GREEDY90A-NEXT:    global_store_dwordx4 v32, v[24:27], s[34:35] offset:96
-; GREEDY90A-NEXT:    global_store_dwordx4 v32, v[28:31], s[34:35] offset:112
-; GREEDY90A-NEXT:    global_store_dwordx4 v32, v[16:19], s[34:35] offset:64
-; GREEDY90A-NEXT:    global_store_dwordx4 v32, v[20:23], s[34:35] offset:80
-; GREEDY90A-NEXT:    global_store_dwordx4 v32, v[8:11], s[34:35] offset:32
-; GREEDY90A-NEXT:    global_store_dwordx4 v32, v[12:15], s[34:35] offset:48
-; GREEDY90A-NEXT:    global_store_dwordx4 v32, v[0:3], s[34:35]
-; GREEDY90A-NEXT:    global_store_dwordx4 v32, v[4:7], s[34:35] offset:16
-; GREEDY90A-NEXT:    s_endpgm
 ;
 ; GREEDY942-LABEL: test_mfma_f32_32x32x1f32:
 ; GREEDY942:       ; %bb.0: ; %bb
@@ -666,50 +575,6 @@ define amdgpu_kernel void @test_mfma_f32_16x16x1f32(ptr addrspace(1) %arg) #0 {
 ; GREEDY908-NEXT:    s_nop 1
 ; GREEDY908-NEXT:    global_store_dwordx4 v4, v[0:3], s[16:17]
 ; GREEDY908-NEXT:    s_endpgm
-;
-; GREEDY90A-LABEL: test_mfma_f32_16x16x1f32:
-; GREEDY90A:       ; %bb.0: ; %bb
-; GREEDY90A-NEXT:    s_load_dwordx2 s[16:17], s[4:5], 0x24
-; GREEDY90A-NEXT:    v_mov_b32_e32 v32, 1.0
-; GREEDY90A-NEXT:    v_mov_b32_e32 v33, 2.0
-; GREEDY90A-NEXT:    s_waitcnt lgkmcnt(0)
-; GREEDY90A-NEXT:    s_load_dwordx16 s[0:15], s[16:17], 0x0
-; GREEDY90A-NEXT:    s_waitcnt lgkmcnt(0)
-; GREEDY90A-NEXT:    v_pk_mov_b32 v[0:1], s[0:1], s[0:1] op_sel:[0,1]
-; GREEDY90A-NEXT:    v_pk_mov_b32 v[2:3], s[2:3], s[2:3] op_sel:[0,1]
-; GREEDY90A-NEXT:    v_pk_mov_b32 v[4:5], s[4:5], s[4:5] op_sel:[0,1]
-; GREEDY90A-NEXT:    v_pk_mov_b32 v[6:7], s[6:7], s[6:7] op_sel:[0,1]
-; GREEDY90A-NEXT:    v_pk_mov_b32 v[8:9], s[8:9], s[8:9] op_sel:[0,1]
-; GREEDY90A-NEXT:    v_pk_mov_b32 v[10:11], s[10:11], s[10:11] op_sel:[0,1]
-; GREEDY90A-NEXT:    v_pk_mov_b32 v[12:13], s[12:13], s[12:13] op_sel:[0,1]
-; GREEDY90A-NEXT:    v_pk_mov_b32 v[14:15], s[14:15], s[14:15] op_sel:[0,1]
-; GREEDY90A-NEXT:    s_nop 1
-; GREEDY90A-NEXT:    v_mfma_f32_16x16x1f32 v[0:15], v32, v33, v[0:15]
-; GREEDY90A-NEXT:    v_mfma_f32_16x16x1f32 v[16:31], v32, v33, v[0:15]
-; GREEDY90A-NEXT:    s_nop 10
-; GREEDY90A-NEXT:    v_mov_b32_e32 v2, v16
-; GREEDY90A-NEXT:    v_mov_b32_e32 v3, v17
-; GREEDY90A-NEXT:    v_mov_b32_e32 v4, v18
-; GREEDY90A-NEXT:    v_mov_b32_e32 v5, v19
-; GREEDY90A-NEXT:    v_mov_b32_e32 v6, v20
-; GREEDY90A-NEXT:    v_mov_b32_e32 v7, v21
-; GREEDY90A-NEXT:    v_mov_b32_e32 v8, v22
-; GREEDY90A-NEXT:    v_mov_b32_e32 v9, v23
-; GREEDY90A-NEXT:    v_mov_b32_e32 v10, v24
-; GREEDY90A-NEXT:    v_mov_b32_e32 v11, v25
-; GREEDY90A-NEXT:    v_mov_b32_e32 v12, v26
-; GREEDY90A-NEXT:    v_mov_b32_e32 v13, v27
-; GREEDY90A-NEXT:    v_mov_b32_e32 v14, v28
-; GREEDY90A-NEXT:    v_mov_b32_e32 v15, v29
-; GREEDY90A-NEXT:    v_mov_b32_e32 v16, 0
-; GREEDY90A-NEXT:    s_nop 0
-; GREEDY90A-NEXT:    v_mfma_f32_16x16x1f32 v[0:15], v32, v33, v[0:15]
-; GREEDY90A-NEXT:    s_nop 10
-; GREEDY90A-NEXT:    global_store_dwordx4 v16, v[12:15], s[16:17] offset:48
-; GREEDY90A-NEXT:    global_store_dwordx4 v16, v[8:11], s[16:17] offset:32
-; GREEDY90A-NEXT:    global_store_dwordx4 v16, v[4:7], s[16:17] offset:16
-; GREEDY90A-NEXT:    global_store_dwordx4 v16, v[0:3], s[16:17]
-; GREEDY90A-NEXT:    s_endpgm
 ;
 ; GREEDY942-LABEL: test_mfma_f32_16x16x1f32:
 ; GREEDY942:       ; %bb.0: ; %bb

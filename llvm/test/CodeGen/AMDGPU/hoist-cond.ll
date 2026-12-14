@@ -1,15 +1,16 @@
-; RUN: llc -mtriple=amdgpu6.00 -disable-block-placement < %s | FileCheck %s
+; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu6.00 -disable-block-placement < %s | FileCheck %s
 
 ; Check that invariant compare is hoisted out of the loop.
 ; At the same time condition shall not be serialized into a VGPR and deserialized later
-; using another v_cmp + v_cndmask, but used directly in s_and_saveexec_b64.
+; using another v_cmp + v_cndmask, but used for the exec mask manipulation.
 
 ; CHECK: v_cmp_{{..}}_u32_e{{32|64}} [[COND:s\[[0-9]+:[0-9]+\]|vcc]]
+; CHECK: v_cndmask_b32_e64 {{v[0-9]+}}, 0, -1, [[COND]]
 ; CHECK: BB0_1:
-; CHECK-NOT: v_cmp
-; CHECK-NOT: v_cndmask
-; CHECK: s_and_saveexec_b64 s[{{[0-9]+:[0-9]+}}], [[COND]]
-; CHECK: ; %bb.2:
+; CHECK: v_cmp_ne_u32_e{{32|64}} [[TRUE_MASK:s\[[0-9]+:[0-9]+\]|vcc]], 0, v0
+; CHECK: s_xor_b64 s[{{[0-9]+:[0-9]+}}], exec, [[TRUE_MASK]]
+; CHECK: s_mov_b64 exec, [[TRUE_MASK]]
+; CHECK: BB0_2:
 
 define amdgpu_kernel void @hoist_cond(ptr addrspace(1) nocapture %arg, ptr addrspace(1) noalias nocapture readonly %arg1, i32 %arg3, i32 %arg4) {
 bb:
