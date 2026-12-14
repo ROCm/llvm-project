@@ -1539,11 +1539,13 @@ bool GCNTTIImpl::isAlwaysUniform(const Value *V) const {
   // size is a power of 2. Note, however, if the X dimension's maximum
   // size is a power of 2 < the wavefront size, division by the wavefront
   // size is guaranteed to yield 0, so this is also a no-reset case.
-  bool XDimDoesntResetWithinWaves = false;
-  if (auto *I = dyn_cast<Instruction>(V)) {
-    const Function *F = I->getFunction();
-    XDimDoesntResetWithinWaves = ST->hasWavefrontsEvenlySplittingXDim(*F);
-  }
+  //
+  // Only query this lazily: it does a metadata lookup and this function is
+  // called for every value by uniformity analysis.
+  auto XDimDoesntResetWithinWaves = [&]() {
+    const auto *I = dyn_cast<Instruction>(V);
+    return I && ST->hasWavefrontsEvenlySplittingXDim(*I->getFunction());
+  };
   using namespace llvm::PatternMatch;
   uint64_t C;
   auto MatchTidXCall = m_Intrinsic<Intrinsic::amdgcn_workitem_id_x>();
@@ -1553,7 +1555,7 @@ bool GCNTTIImpl::isAlwaysUniform(const Value *V) const {
   auto MaybeMaskedCastTidX =
       m_CombineOr(m_c_And(MaybeCastTidX, m_Constant()), MaybeCastTidX);
   if (match(V, m_LShr(MaybeMaskedCastTidX, m_ConstantInt(C))))
-    return C >= ST->getWavefrontSizeLog2() && XDimDoesntResetWithinWaves;
+    return C >= ST->getWavefrontSizeLog2() && XDimDoesntResetWithinWaves();
 
   Constant *Mask;
   if (match(V, m_c_And(
@@ -1561,7 +1563,7 @@ bool GCNTTIImpl::isAlwaysUniform(const Value *V) const {
                    m_Constant(Mask)))) {
     return computeKnownBits(Mask, DL).countMinTrailingZeros() >=
                ST->getWavefrontSizeLog2() &&
-           XDimDoesntResetWithinWaves;
+           XDimDoesntResetWithinWaves();
   }
 
   const ExtractValueInst *ExtValue = dyn_cast<ExtractValueInst>(V);
