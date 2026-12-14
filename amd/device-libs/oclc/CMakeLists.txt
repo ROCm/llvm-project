@@ -78,7 +78,6 @@ set(OCLC_ISA_TARGETS
   "12-5-generic|12500"
   # GFX13
   "1310|13100"
-  "13-generic|13100"
 )
 
 # ABI versions (version in name equals value)
