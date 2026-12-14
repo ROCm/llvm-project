@@ -1772,14 +1772,14 @@ InstructionCost GCNTTIImpl::getShuffleCost(
                                SubTp);
 }
 
-/// Whether it is profitable to sink the operands of an
-/// Instruction I to the basic block of I.
-/// This helps using several modifiers (like abs and neg) more often.
 static cl::opt<bool> SinkScalarSplats(
     "amdgpu-sink-scalar-splats", cl::Hidden, cl::init(false),
     cl::desc("Sink a loop-invariant splat of a scalar into the block of its "
              "packed user, so a uniform operand is read from an SGPR"));
 
+/// Whether it is profitable to sink the operands of an
+/// Instruction I to the basic block of I.
+/// This helps using several modifiers (like abs and neg) more often.
 bool GCNTTIImpl::isProfitableToSinkOperands(Instruction *I,
                                             SmallVectorImpl<Use *> &Ops) const {
   using namespace PatternMatch;
