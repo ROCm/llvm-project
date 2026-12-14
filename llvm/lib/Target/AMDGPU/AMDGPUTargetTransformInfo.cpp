@@ -1775,6 +1775,11 @@ InstructionCost GCNTTIImpl::getShuffleCost(
 /// Whether it is profitable to sink the operands of an
 /// Instruction I to the basic block of I.
 /// This helps using several modifiers (like abs and neg) more often.
+static cl::opt<bool> SinkScalarSplats(
+    "amdgpu-sink-scalar-splats", cl::Hidden, cl::init(false),
+    cl::desc("Sink a loop-invariant splat of a scalar into the block of its "
+             "packed user, so a uniform operand is read from an SGPR"));
+
 bool GCNTTIImpl::isProfitableToSinkOperands(Instruction *I,
                                             SmallVectorImpl<Use *> &Ops) const {
   using namespace PatternMatch;
@@ -1798,6 +1803,23 @@ bool GCNTTIImpl::isProfitableToSinkOperands(Instruction *I,
     if (match(&Op, m_FAbs(m_Value())) || match(&Op, m_FNeg(m_Value()))) {
       Ops.push_back(&Op);
       continue;
+    }
+
+    // A splat of a scalar (insertelement at 0 + zero-mask shufflevector) made
+    // outside the loop reaches ISel as an opaque 64-bit register, which a
+    // packed f32 op can then only read from VGPRs. Sunk next to its user,
+    // ISel sees the scalar and reads it once, with op_sel_hi, from an SGPR.
+    if (SinkScalarSplats) {
+      auto *Shuffle = dyn_cast<ShuffleVectorInst>(Op.get());
+      if (Shuffle && Shuffle->isZeroEltSplat() &&
+          Shuffle->getParent() != I->getParent()) {
+        if (auto *Ins = dyn_cast<InsertElementInst>(Shuffle->getOperand(0)))
+          if (match(Ins->getOperand(2), m_ZeroInt())) {
+            Ops.push_back(&Shuffle->getOperandUse(0));
+            Ops.push_back(&Op);
+            continue;
+          }
+      }
     }
 
     // Check for zero-cost multiple use InsertElement/ExtractElement
