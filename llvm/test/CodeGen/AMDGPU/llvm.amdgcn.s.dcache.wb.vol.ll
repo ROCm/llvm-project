@@ -1,4 +1,5 @@
-; RUN: llc -mtriple=amdgpu8.03 -show-mc-encoding < %s | FileCheck -check-prefix=VI %s
+; RUN: llc -global-isel=0 -mtriple=amdgpu8.03 -show-mc-encoding < %s | FileCheck -check-prefix=VI %s
+; RUN: llc -amdgpu-late-wave-transform=0 -global-isel=1 -mtriple=amdgpu8.03 -show-mc-encoding < %s | FileCheck -check-prefix=VI %s
 
 declare void @llvm.amdgcn.s.dcache.wb.vol() #0
 declare void @llvm.amdgcn.s.waitcnt(i32) #0

@@ -18,8 +18,8 @@ html_theme = "rocm_docs_theme"
 html_title = "HIPIFY Documentation"
 html_theme_options = {
     "flavor": "rocm",
-    "repository_url": "https://github.com/ROCm/HIPIFY",
-    "path_to_docs": "docs",
+    "repository_url": "https://github.com/ROCm/llvm-project",
+    "path_to_docs": "amd/hipify/docs",
     "use_repository_button": True,
     "use_issues_button": True,
     "use_download_button": True,

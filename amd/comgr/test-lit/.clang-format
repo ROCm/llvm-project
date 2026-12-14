@@ -1,0 +1,3 @@
+BasedOnStyle: InheritParentConfig
+# lit and FileCheck directives must remain on separate lines.
+CommentPragmas: '^ *(IWYU pragma|[A-Z][A-Z0-9_-]*):'

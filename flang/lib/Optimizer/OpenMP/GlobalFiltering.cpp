@@ -21,10 +21,8 @@
 #include "mlir/IR/BuiltinOps.h"
 #include "llvm/ADT/SmallVector.h"
 
-namespace flangomp {
 #define GEN_PASS_DEF_GLOBALFILTERINGPASS
 #include "flang/Optimizer/OpenMP/Passes.h.inc"
-} // namespace flangomp
 
 using namespace mlir;
 
