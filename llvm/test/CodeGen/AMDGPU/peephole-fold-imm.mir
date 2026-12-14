@@ -832,7 +832,7 @@ body:             |
     ; GCN-NEXT: {{  $}}
     ; GCN-NEXT: [[COPY:%[0-9]+]]:vgpr_32 = COPY $vgpr0
     ; GCN-NEXT: [[S_MOV_B32_:%[0-9]+]]:sreg_32 = S_MOV_B32 1
-    ; GCN-NEXT: [[V_ADD_U32_e64_:%[0-9]+]]:vgpr_32 = V_ADD_U32_e64 [[COPY]], 1, 0, implicit $exec
+    ; GCN-NEXT: [[V_ADD_U32_e64_:%[0-9]+]]:vgpr_32 = V_ADD_U32_e64 [[COPY]], [[S_MOV_B32_]], 0, implicit $exec
     ; GCN-NEXT: SI_RETURN_TO_EPILOG [[V_ADD_U32_e64_]]
     %0:vgpr_32 = COPY $vgpr0
     %1:sreg_32 = S_MOV_B32 1
@@ -852,7 +852,7 @@ body:             |
     ; GCN-NEXT: {{  $}}
     ; GCN-NEXT: [[COPY:%[0-9]+]]:vgpr_32 = COPY $vgpr0
     ; GCN-NEXT: [[S_MOV_B32_:%[0-9]+]]:sreg_32 = S_MOV_B32 1
-    ; GCN-NEXT: [[V_ADD_U32_e64_:%[0-9]+]]:vgpr_32 = V_ADD_U32_e64 1, [[COPY]], 0, implicit $exec
+    ; GCN-NEXT: [[V_ADD_U32_e64_:%[0-9]+]]:vgpr_32 = V_ADD_U32_e64 [[S_MOV_B32_]], [[COPY]], 0, implicit $exec
     ; GCN-NEXT: SI_RETURN_TO_EPILOG [[V_ADD_U32_e64_]]
     %0:vgpr_32 = COPY $vgpr0
     %1:sreg_32 = S_MOV_B32 1
@@ -868,7 +868,7 @@ body:             |
 
     ; GCN-LABEL: name: fold_s_mov_b32_inline_imm_valu_inst_with_multi_uses
     ; GCN: [[S_MOV_B32_:%[0-9]+]]:sreg_32 = S_MOV_B32 1
-    ; GCN-NEXT: [[V_ADD_U32_e64_:%[0-9]+]]:vgpr_32 = V_ADD_U32_e64 1, 1, 0, implicit $exec
+    ; GCN-NEXT: [[V_ADD_U32_e64_:%[0-9]+]]:vgpr_32 = V_ADD_U32_e64 [[S_MOV_B32_]], [[S_MOV_B32_]], 0, implicit $exec
     ; GCN-NEXT: SI_RETURN_TO_EPILOG [[V_ADD_U32_e64_]]
     %0:sreg_32 = S_MOV_B32 1
     %1:vgpr_32 = V_ADD_U32_e64 %0, %0, 0, implicit $exec
@@ -883,7 +883,7 @@ body:             |
 
     ; GCN-LABEL: name: fold_s_mov_b64_inline_imm_valu_inst_with_multi_uses
     ; GCN: [[S_MOV_B64_:%[0-9]+]]:sreg_64 = S_MOV_B64 1
-    ; GCN-NEXT: [[V_ADD_U32_e64_:%[0-9]+]]:vgpr_32 = V_ADD_U32_e64 1, 0, 0, implicit $exec
+    ; GCN-NEXT: [[V_ADD_U32_e64_:%[0-9]+]]:vgpr_32 = V_ADD_U32_e64 [[S_MOV_B64_]].sub0, [[S_MOV_B64_]].sub1, 0, implicit $exec
     ; GCN-NEXT: SI_RETURN_TO_EPILOG [[V_ADD_U32_e64_]]
     %0:sreg_64 = S_MOV_B64 1
     %1:vgpr_32 = V_ADD_U32_e64 %0.sub0, %0.sub1, 0, implicit $exec
@@ -898,7 +898,7 @@ body:             |
 
     ; GCN-LABEL: name: fold_s_mov_b64_imm_subregs_partial_inline_imm_one_inst
     ; GCN: [[S_MOV_B:%[0-9]+]]:sreg_64 = S_MOV_B64_IMM_PSEUDO 4096
-    ; GCN-NEXT: [[V_ADD_U32_e64_:%[0-9]+]]:vgpr_32 = V_ADD_U32_e64 [[S_MOV_B]].sub0, 0, 0, implicit $exec
+    ; GCN-NEXT: [[V_ADD_U32_e64_:%[0-9]+]]:vgpr_32 = V_ADD_U32_e64 [[S_MOV_B]].sub0, [[S_MOV_B]].sub1, 0, implicit $exec
     ; GCN-NEXT: SI_RETURN_TO_EPILOG [[V_ADD_U32_e64_]]
     %0:sreg_64 = S_MOV_B64_IMM_PSEUDO 4096
     %1:vgpr_32 = V_ADD_U32_e64 %0.sub0, %0.sub1, 0, implicit $exec

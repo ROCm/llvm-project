@@ -4650,6 +4650,14 @@ bool SIInstrInfo::foldImmediate(MachineInstr &UseMI, MachineInstr &DefMI,
 
     unsigned UseOpIdx = UseMO.getOperandNo();
 
+    // Downstream: only fold into operands that accept nothing but inline
+    // constants, matching the restriction in SIFoldOperands::tryToFoldACImm
+    // (downstream revert of #127563). LCOMPILER-3065, LCOMPILER-3478.
+    const MCInstrDesc &UseDesc = UseMI.getDesc();
+    if (UseOpIdx >= UseDesc.getNumOperands() ||
+        !AMDGPU::isSISrcInlinableOperand(UseDesc, UseOpIdx))
+      continue;
+
     int64_t ImmVal = Imm;
     if (unsigned UseSubReg = UseMO.getSubReg()) {
       std::optional<int64_t> SubImm = extractSubregFromImm(Imm, UseSubReg);
