@@ -45,9 +45,6 @@ public:
   };
 
 private:
-  /// Parallel outlined function work for workers to execute.
-  llvm::SmallVector<llvm::Function *, 16> Work;
-
   struct EntryFunctionState {
     SourceLocation Loc;
   };
@@ -180,22 +177,11 @@ public:
   /// Initialization for a specialized kernel.
   llvm::Value *initSpecializedKernel(CodeGenFunction &CGF);
 
-  /// Emit the kernel environment for a specialized kernel.
-  void emitSpecializedKernelEnvironment(CodeGenFunction &CGF,
+  /// Emit the kernel environment for a specialized kernel of the target
+  /// directive \p D.
+  void emitSpecializedKernelEnvironment(const OMPExecutableDirective &D,
+                                        CodeGenFunction &CGF,
                                         llvm::omp::OMPTgtExecModeFlags Mode);
-
-  // Returns whether the hint expressions for an architecture should be
-  // evaluated to decide which kind of atomic ops should be generated.
-  bool needsHintsForFastFPAtomics() override final;
-
-  /// Returns whether the current architecture supports fast FP atomics
-  bool supportFastFPAtomics() override;
-
-  // Emit call to fast FP intrinsics
-  std::pair<bool, RValue> emitFastFPAtomicCall(CodeGenFunction &CGF, LValue X,
-                                               RValue Update,
-                                               BinaryOperatorKind BO,
-                                               bool IsXBinopExpr) override;
 
   // Emit call to CAS loop
   std::pair<bool, RValue> emitAtomicCASLoop(CodeGenFunction &CGF, LValue X,
@@ -363,6 +349,7 @@ public:
 
   /// Emits call of the outlined function with the provided arguments,
   /// translating these arguments to correct target-specific arguments.
+  using CGOpenMPRuntime::emitOutlinedFunctionCall;
   void
   emitOutlinedFunctionCall(CodeGenFunction &CGF, SourceLocation Loc,
                            llvm::FunctionCallee OutlinedFn,

@@ -30,6 +30,7 @@
 #include "llvm/IR/Function.h"
 #include "llvm/IR/ValueHandle.h"
 #include "llvm/Support/AtomicOrdering.h"
+#include "llvm/TargetParser/AtomicScope.h"
 
 namespace llvm {
 class ArrayType;
@@ -51,6 +52,8 @@ class OMPDeclareReductionDecl;
 
 namespace CodeGen {
 class Address;
+class CallArgList;
+class CGFunctionInfo;
 class CodeGenFunction;
 class CodeGenModule;
 
@@ -1156,8 +1159,11 @@ public:
   /// \param Vars List of variables to flush.
   /// \param AO Memory ordering of the flush, or NotAtomic for a flush with a
   /// list (a strong flush).
+  /// \param Scope Memory scope of the flush, as given by the 'memscope'
+  /// clause.
   virtual void emitFlush(CodeGenFunction &CGF, ArrayRef<const Expr *> Vars,
-                         SourceLocation Loc, llvm::AtomicOrdering AO);
+                         SourceLocation Loc, llvm::AtomicOrdering AO,
+                         llvm::AtomicScope Scope);
 
   /// Emit task region for the task directive. The task region is
   /// emitted in several steps:
@@ -1611,6 +1617,14 @@ public:
                            llvm::FunctionCallee OutlinedFn,
                            ArrayRef<llvm::Value *> Args = {}) const;
 
+  /// Emits call of the outlined function \p OutlinedFn, defined with \p FnInfo,
+  /// passing \p Args in their original types through the regular call lowering
+  /// so that the target ABI (coercion, expansion, indirection) is applied.
+  void emitOutlinedFunctionCall(CodeGenFunction &CGF, SourceLocation Loc,
+                                llvm::Function *OutlinedFn,
+                                const CGFunctionInfo &FnInfo,
+                                const CallArgList &Args) const;
+
   /// Emits OpenMP-specific function prolog.
   /// Required for device constructs.
   virtual void emitFunctionProlog(CodeGenFunction &CGF, const Decl *D);
@@ -1742,22 +1756,6 @@ public:
 
   /// Returns true if the variable is a local variable in untied task.
   bool isLocalVarInUntiedTask(CodeGenFunction &CGF, const VarDecl *VD) const;
-
-  // Returns whether the hint expressions for an architecture should be
-  // evaluated to decide which kind of atomic ops should be generated.
-  virtual bool needsHintsForFastFPAtomics() { return false; }
-
-  /// Returns whether the current architecture supports fast FP atomics
-  virtual bool supportFastFPAtomics() { return false; }
-
-  /// Used for AMDGPU architectures where certain fast FP atomics are defined as
-  /// instrinsic functions.
-  virtual std::pair<bool, RValue> emitFastFPAtomicCall(CodeGenFunction &CGF,
-                                                       LValue X, RValue Update,
-                                                       BinaryOperatorKind BO,
-                                                       bool IsXBinopExpr) {
-    return std::make_pair(false, RValue::get(nullptr));
-  }
 
   /// Used for AMDGPU architectures where certain atomics must be lowered
   /// to a CAS loop.
@@ -2070,7 +2068,8 @@ public:
   /// Emit flush of the variables specified in 'omp flush' directive.
   /// \param Vars List of variables to flush.
   void emitFlush(CodeGenFunction &CGF, ArrayRef<const Expr *> Vars,
-                 SourceLocation Loc, llvm::AtomicOrdering AO) override;
+                 SourceLocation Loc, llvm::AtomicOrdering AO,
+                 llvm::AtomicScope Scope) override;
 
   /// Emit task region for the task directive. The task region is
   /// emitted in several steps:
@@ -2404,29 +2403,6 @@ public:
                                     const VarDecl *VD) override {
     return Address::invalid();
   }
-};
-
-class HintClause {
-public:
-  /// Hint enum values for atomic and critical constructs (these enumerators are
-  /// taken from the enum omp_sync_hint_t in omp.h).
-  enum OpenMPSyncHintExpr {
-    OMP_sync_hint_none = 0,
-    OMP_lock_hint_none = OMP_sync_hint_none,
-    OMP_sync_hint_uncontended = 1,
-    OMP_lock_hint_uncontended = OMP_sync_hint_uncontended,
-    OMP_sync_hint_contended = (1 << 1),
-    OMP_lock_hint_contended = OMP_sync_hint_contended,
-    OMP_sync_hint_nonspeculative = (1 << 2),
-    OMP_lock_hint_nonspeculative = OMP_sync_hint_nonspeculative,
-    OMP_sync_hint_speculative = (1 << 3),
-    OMP_lock_hint_speculative = OMP_sync_hint_speculative,
-    kmp_lock_hint_hle = (1 << 16),
-    kmp_lock_hint_rtm = (1 << 17),
-    kmp_lock_hint_adaptive = (1 << 18),
-    AMD_fast_fp_atomics = (1 << 19),
-    AMD_safe_fp_atomics = (1 << 20)
-  };
 };
 
 } // namespace CodeGen

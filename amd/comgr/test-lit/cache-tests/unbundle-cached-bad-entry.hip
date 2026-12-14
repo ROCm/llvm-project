@@ -17,14 +17,13 @@
 //
 // Make the size of the first unbundled output larger than the entry. The
 // entry still deserializes, but its output does not split into the outputs.
-// RUN: printf '\377\377\377\377' | dd of=$(ls %t.cache/llvmcache-*) bs=1 \
-// RUN:    seek=8 conv=notrunc 2>/dev/null
+// RUN: %python %S/Inputs/corrupt-cache-entry.py bad-size %t.cache/llvmcache-*
 // RUN: unbundle %t.compressed-bundle.bc hip-amdgcn-amd-amdhsa-unknown-gfx900 \
 // RUN:    %t.bad-size.bc
 // RUN: cmp %t.miss.bc %t.bad-size.bc
 //
 // Truncate the entry so that it does not deserialize.
-// RUN: truncate -s 4 $(ls %t.cache/llvmcache-*)
+// RUN: %python %S/Inputs/corrupt-cache-entry.py truncate %t.cache/llvmcache-*
 // RUN: unbundle %t.compressed-bundle.bc hip-amdgcn-amd-amdhsa-unknown-gfx900 \
 // RUN:    %t.truncated.bc
 // RUN: cmp %t.miss.bc %t.truncated.bc

@@ -13,6 +13,11 @@ hipcc:
     - any-glob-to-any-file:
       - amd/hipcc/**
 
+hipify:
+  - changed-files:
+    - any-glob-to-any-file:
+      - amd/hipify/**
+
 flang:
   - changed-files:
     - any-glob-to-any-file:

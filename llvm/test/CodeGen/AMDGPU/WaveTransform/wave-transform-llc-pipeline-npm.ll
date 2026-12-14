@@ -278,6 +278,7 @@
 ; GCN-O3-NEXT:       amdgpu-wait-sgpr-hazards
 ; GCN-O3-NEXT:       amdgpu-lower-vgpr-encoding
 ; GCN-O3-NEXT:       amdgpu-insert-delay-alu
+; GCN-O3-NEXT:       amdgpu-align-wide-valu-runs
 ; GCN-O3-NEXT:       branch-relaxation
 ; GCN-O3-NEXT:       reg-usage-collector
 ; GCN-O3-NEXT:       remove-loads-into-fake-uses

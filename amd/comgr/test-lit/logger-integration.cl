@@ -7,7 +7,7 @@
 
 // COM: Debug level (4): the debug header must appear in BOTH the redirect file
 // COM: and the caller's returned log (copy, not move).
-// RUN: AMD_COMGR_LOG_LEVEL=4 AMD_COMGR_REDIRECT_LOGS=%t.debug.log \
+// RUN: env AMD_COMGR_LOG_LEVEL=4 AMD_COMGR_REDIRECT_LOGS=%t.debug.log \
 // RUN:   logger-redirect %s 1.2 %t.debug.returned.log
 // RUN: FileCheck %s < %t.debug.log
 // RUN: FileCheck %s < %t.debug.returned.log
@@ -16,19 +16,19 @@
 // COM: Non-debug levels info (3), warning (2), and error (1): the debug header
 // COM: is suppressed from both destinations, but the compiler diagnostic still
 // COM: reaches both (proving the sink is live below level 4, not merely empty).
-// RUN: AMD_COMGR_LOG_LEVEL=3 AMD_COMGR_REDIRECT_LOGS=%t.info.log \
+// RUN: env AMD_COMGR_LOG_LEVEL=3 AMD_COMGR_REDIRECT_LOGS=%t.info.log \
 // RUN:   logger-redirect %s 1.2 %t.info.returned.log
 // RUN: FileCheck --check-prefix=SUPPRESSED --implicit-check-not='amd_comgr_do_action:' \
 // RUN:   %s < %t.info.log
 // RUN: FileCheck --check-prefix=SUPPRESSED --implicit-check-not='amd_comgr_do_action:' \
 // RUN:   %s < %t.info.returned.log
-// RUN: AMD_COMGR_LOG_LEVEL=2 AMD_COMGR_REDIRECT_LOGS=%t.warning.log \
+// RUN: env AMD_COMGR_LOG_LEVEL=2 AMD_COMGR_REDIRECT_LOGS=%t.warning.log \
 // RUN:   logger-redirect %s 1.2 %t.warning.returned.log
 // RUN: FileCheck --check-prefix=SUPPRESSED --implicit-check-not='amd_comgr_do_action:' \
 // RUN:   %s < %t.warning.log
 // RUN: FileCheck --check-prefix=SUPPRESSED --implicit-check-not='amd_comgr_do_action:' \
 // RUN:   %s < %t.warning.returned.log
-// RUN: AMD_COMGR_LOG_LEVEL=1 AMD_COMGR_REDIRECT_LOGS=%t.error.log \
+// RUN: env AMD_COMGR_LOG_LEVEL=1 AMD_COMGR_REDIRECT_LOGS=%t.error.log \
 // RUN:   logger-redirect %s 1.2 %t.error.returned.log
 // RUN: FileCheck --check-prefix=SUPPRESSED --implicit-check-not='amd_comgr_do_action:' \
 // RUN:   %s < %t.error.log
@@ -40,7 +40,7 @@
 // COM: destination, the diagnostic must reach the caller's returned comgr.log
 // COM: unconditionally, even at level 0 where ordinary logs are suppressed.
 // RUN: rm -rf %t.nodir
-// RUN: AMD_COMGR_LOG_LEVEL=0 AMD_COMGR_REDIRECT_LOGS=%t.nodir/redirect.log \
+// RUN: env AMD_COMGR_LOG_LEVEL=0 AMD_COMGR_REDIRECT_LOGS=%t.nodir/redirect.log \
 // RUN:   logger-redirect %s 1.2 %t.openfail.returned.log
 // RUN: FileCheck --check-prefix=OPENFAIL %s < %t.openfail.returned.log
 // OPENFAIL: unable to redirect log to file

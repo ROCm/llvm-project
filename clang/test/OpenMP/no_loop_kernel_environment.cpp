@@ -32,7 +32,7 @@ void kernels(int *array) {
 // no-loop
 // CHECK-DAG: @{{.*}}_Z7kernelsPi_l16_kernel_environment = {{.*}} { i8 0, i8 1, i8 6, i32 0, i32 0, i32 0, i32 0, i32 0 }
 // big-jump-loop
-// CHECK-DAG: @{{.*}}_Z7kernelsPi_l20_kernel_environment = {{.*}} { i8 1, i8 1, i8 7, i32 0, i32 0, i32 0, i32 0, i32 0 }
+// CHECK-DAG: @{{.*}}_Z7kernelsPi_l20_kernel_environment = {{.*}} { i8 1, i8 1, i8 7, i32 0, i32 0, i32 4, i32 4, i32 0 }
 // call in the body, promoted by the target_init path instead
 // CHECK-DAG: @{{.*}}_Z7kernelsPi_l26_kernel_environment = {{.*}} { i8 0, i8 1, i8 6,
 

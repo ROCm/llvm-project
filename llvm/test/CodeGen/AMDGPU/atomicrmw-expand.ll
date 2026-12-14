@@ -488,8 +488,10 @@ define i64 @optnone_atomicrmw_add_i64_expand(i64 %val) #1 {
 ; GFX908-NEXT:    v_mov_b32_e32 v2, s4
 ; GFX908-NEXT:    v_mov_b32_e32 v3, s5
 ; GFX908-NEXT:    flat_atomic_add_x2 v[0:1], v[2:3], v[0:1] glc
+; GFX908-NEXT:    s_branch .LBB4_3
 ; GFX908-NEXT:  .LBB4_3: ; %atomicrmw.phi
-; GFX908-NEXT:  ; %bb.4: ; %atomicrmw.end
+; GFX908-NEXT:    s_branch .LBB4_4
+; GFX908-NEXT:  .LBB4_4: ; %atomicrmw.end
 ; GFX908-NEXT:    s_mov_b32 s4, 32
 ; GFX908-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
 ; GFX908-NEXT:    v_lshrrev_b64 v[1:2], s4, v[0:1]
@@ -522,8 +524,10 @@ define i64 @optnone_atomicrmw_add_i64_expand(i64 %val) #1 {
 ; GFX90A-NEXT:    s_addc_u32 s5, s5, global@rel32@hi+12
 ; GFX90A-NEXT:    v_pk_mov_b32 v[2:3], s[4:5], s[4:5] op_sel:[0,1]
 ; GFX90A-NEXT:    flat_atomic_add_x2 v[0:1], v[2:3], v[0:1] glc
+; GFX90A-NEXT:    s_branch .LBB4_3
 ; GFX90A-NEXT:  .LBB4_3: ; %atomicrmw.phi
-; GFX90A-NEXT:  ; %bb.4: ; %atomicrmw.end
+; GFX90A-NEXT:    s_branch .LBB4_4
+; GFX90A-NEXT:  .LBB4_4: ; %atomicrmw.end
 ; GFX90A-NEXT:    s_mov_b32 s4, 32
 ; GFX90A-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
 ; GFX90A-NEXT:    v_lshrrev_b64 v[2:3], s4, v[0:1]
@@ -554,8 +558,10 @@ define i64 @optnone_atomicrmw_add_i64_expand(i64 %val) #1 {
 ; GFX942-NEXT:    s_addc_u32 s1, s1, global@rel32@hi+12
 ; GFX942-NEXT:    v_mov_b64_e32 v[2:3], s[0:1]
 ; GFX942-NEXT:    flat_atomic_add_x2 v[0:1], v[2:3], v[0:1] sc0
+; GFX942-NEXT:    s_branch .LBB4_3
 ; GFX942-NEXT:  .LBB4_3: ; %atomicrmw.phi
-; GFX942-NEXT:  ; %bb.4: ; %atomicrmw.end
+; GFX942-NEXT:    s_branch .LBB4_4
+; GFX942-NEXT:  .LBB4_4: ; %atomicrmw.end
 ; GFX942-NEXT:    s_mov_b32 s0, 32
 ; GFX942-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
 ; GFX942-NEXT:    v_lshrrev_b64 v[2:3], s0, v[0:1]
@@ -589,8 +595,10 @@ define i64 @optnone_atomicrmw_add_i64_expand(i64 %val) #1 {
 ; GFX1100-NEXT:    v_mov_b32_e32 v3, s1
 ; GFX1100-NEXT:    v_mov_b32_e32 v2, s0
 ; GFX1100-NEXT:    flat_atomic_add_u64 v[0:1], v[2:3], v[0:1] glc
+; GFX1100-NEXT:    s_branch .LBB4_3
 ; GFX1100-NEXT:  .LBB4_3: ; %atomicrmw.phi
-; GFX1100-NEXT:  ; %bb.4: ; %atomicrmw.end
+; GFX1100-NEXT:    s_branch .LBB4_4
+; GFX1100-NEXT:  .LBB4_4: ; %atomicrmw.end
 ; GFX1100-NEXT:    s_mov_b32 s0, 32
 ; GFX1100-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
 ; GFX1100-NEXT:    v_lshrrev_b64 v[1:2], s0, v[0:1]
@@ -636,8 +644,10 @@ define i64 @optnone_atomicrmw_add_i64_expand(i64 %val) #1 {
 ; GFX1200-NEXT:    v_mov_b32_e32 v3, s1
 ; GFX1200-NEXT:    v_mov_b32_e32 v2, s0
 ; GFX1200-NEXT:    flat_atomic_add_u64 v[0:1], v[2:3], v[0:1] th:TH_ATOMIC_RETURN scope:SCOPE_DEV
+; GFX1200-NEXT:    s_branch .LBB4_3
 ; GFX1200-NEXT:  .LBB4_3: ; %atomicrmw.phi
-; GFX1200-NEXT:  ; %bb.4: ; %atomicrmw.end
+; GFX1200-NEXT:    s_branch .LBB4_4
+; GFX1200-NEXT:  .LBB4_4: ; %atomicrmw.end
 ; GFX1200-NEXT:    s_mov_b32 s0, 32
 ; GFX1200-NEXT:    s_wait_loadcnt_dscnt 0x0
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0) depctr_va_sdst(0)
@@ -676,6 +686,7 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX908-NEXT:    v_mov_b32_e32 v2, s6
 ; GFX908-NEXT:    v_mov_b32_e32 v3, s7
 ; GFX908-NEXT:    flat_load_dwordx2 v[3:4], v[2:3]
+; GFX908-NEXT:    s_branch .LBB5_3
 ; GFX908-NEXT:  .LBB5_3: ; %atomicrmw.start
 ; GFX908-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GFX908-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
@@ -698,8 +709,10 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX908-NEXT:    s_branch .LBB5_3
 ; GFX908-NEXT:  .LBB5_4: ; %atomicrmw.end1
 ; GFX908-NEXT:    s_or_b64 exec, exec, s[4:5]
+; GFX908-NEXT:    s_branch .LBB5_5
 ; GFX908-NEXT:  .LBB5_5: ; %atomicrmw.phi
-; GFX908-NEXT:  ; %bb.6: ; %atomicrmw.end
+; GFX908-NEXT:    s_branch .LBB5_6
+; GFX908-NEXT:  .LBB5_6: ; %atomicrmw.end
 ; GFX908-NEXT:    s_mov_b32 s4, 32
 ; GFX908-NEXT:    v_lshrrev_b64 v[1:2], s4, v[3:4]
 ; GFX908-NEXT:    v_mov_b32_e32 v0, v3
@@ -743,6 +756,7 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX90A-NEXT:    s_add_u32 s6, s6, global@rel32@lo+4
 ; GFX90A-NEXT:    s_addc_u32 s7, s7, global@rel32@hi+12
 ; GFX90A-NEXT:    global_load_dwordx2 v[4:5], v2, s[6:7]
+; GFX90A-NEXT:    s_branch .LBB5_5
 ; GFX90A-NEXT:  .LBB5_5: ; %atomicrmw.start
 ; GFX90A-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GFX90A-NEXT:    s_waitcnt vmcnt(0)
@@ -763,8 +777,10 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX90A-NEXT:    s_branch .LBB5_5
 ; GFX90A-NEXT:  .LBB5_6: ; %atomicrmw.end1
 ; GFX90A-NEXT:    s_or_b64 exec, exec, s[4:5]
+; GFX90A-NEXT:    s_branch .LBB5_7
 ; GFX90A-NEXT:  .LBB5_7: ; %atomicrmw.phi
-; GFX90A-NEXT:  ; %bb.8: ; %atomicrmw.end
+; GFX90A-NEXT:    s_branch .LBB5_8
+; GFX90A-NEXT:  .LBB5_8: ; %atomicrmw.end
 ; GFX90A-NEXT:    s_mov_b32 s4, 32
 ; GFX90A-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX90A-NEXT:    v_lshrrev_b64 v[2:3], s4, v[4:5]
@@ -808,6 +824,7 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX942-NEXT:    s_add_u32 s2, s2, global@rel32@lo+4
 ; GFX942-NEXT:    s_addc_u32 s3, s3, global@rel32@hi+12
 ; GFX942-NEXT:    global_load_dwordx2 v[4:5], v2, s[2:3]
+; GFX942-NEXT:    s_branch .LBB5_5
 ; GFX942-NEXT:  .LBB5_5: ; %atomicrmw.start
 ; GFX942-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GFX942-NEXT:    s_waitcnt vmcnt(0)
@@ -828,8 +845,10 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX942-NEXT:    s_branch .LBB5_5
 ; GFX942-NEXT:  .LBB5_6: ; %atomicrmw.end1
 ; GFX942-NEXT:    s_or_b64 exec, exec, s[0:1]
+; GFX942-NEXT:    s_branch .LBB5_7
 ; GFX942-NEXT:  .LBB5_7: ; %atomicrmw.phi
-; GFX942-NEXT:  ; %bb.8: ; %atomicrmw.end
+; GFX942-NEXT:    s_branch .LBB5_8
+; GFX942-NEXT:  .LBB5_8: ; %atomicrmw.end
 ; GFX942-NEXT:    s_mov_b32 s0, 32
 ; GFX942-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX942-NEXT:    v_lshrrev_b64 v[2:3], s0, v[4:5]
@@ -863,6 +882,7 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX1100-NEXT:    v_mov_b32_e32 v2, s2
 ; GFX1100-NEXT:    v_mov_b32_e32 v3, s3
 ; GFX1100-NEXT:    flat_load_b64 v[3:4], v[2:3]
+; GFX1100-NEXT:    s_branch .LBB5_3
 ; GFX1100-NEXT:  .LBB5_3: ; %atomicrmw.start
 ; GFX1100-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GFX1100-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
@@ -885,8 +905,10 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX1100-NEXT:    s_branch .LBB5_3
 ; GFX1100-NEXT:  .LBB5_4: ; %atomicrmw.end1
 ; GFX1100-NEXT:    s_or_b32 exec_lo, exec_lo, s0
+; GFX1100-NEXT:    s_branch .LBB5_5
 ; GFX1100-NEXT:  .LBB5_5: ; %atomicrmw.phi
-; GFX1100-NEXT:  ; %bb.6: ; %atomicrmw.end
+; GFX1100-NEXT:    s_branch .LBB5_6
+; GFX1100-NEXT:  .LBB5_6: ; %atomicrmw.end
 ; GFX1100-NEXT:    s_mov_b32 s0, 32
 ; GFX1100-NEXT:    v_lshrrev_b64 v[1:2], s0, v[3:4]
 ; GFX1100-NEXT:    v_mov_b32_e32 v0, v3
@@ -929,6 +951,7 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    v_mov_b32_e32 v3, s3
 ; GFX1200-NEXT:    flat_load_b64 v[3:4], v[2:3]
+; GFX1200-NEXT:    s_branch .LBB5_3
 ; GFX1200-NEXT:  .LBB5_3: ; %atomicrmw.start
 ; GFX1200-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GFX1200-NEXT:    s_wait_loadcnt_dscnt 0x0
@@ -956,8 +979,10 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX1200-NEXT:    s_branch .LBB5_3
 ; GFX1200-NEXT:  .LBB5_4: ; %atomicrmw.end1
 ; GFX1200-NEXT:    s_or_b32 exec_lo, exec_lo, s0
+; GFX1200-NEXT:    s_branch .LBB5_5
 ; GFX1200-NEXT:  .LBB5_5: ; %atomicrmw.phi
-; GFX1200-NEXT:  ; %bb.6: ; %atomicrmw.end
+; GFX1200-NEXT:    s_branch .LBB5_6
+; GFX1200-NEXT:  .LBB5_6: ; %atomicrmw.end
 ; GFX1200-NEXT:    s_mov_b32 s0, 32
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    v_lshrrev_b64 v[1:2], s0, v[3:4]

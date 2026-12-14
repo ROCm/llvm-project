@@ -162,7 +162,7 @@ int main()
 // CHECK-NEXT:    [[TMP31:%.*]] = load i32, ptr [[I_ASCAST]], align 4
 // CHECK-NEXT:    [[ADD35:%.*]] = add nsw i32 [[MUL34]], [[TMP31]]
 // CHECK-NEXT:    [[IDXPROM:%.*]] = sext i32 [[ADD35]] to i64
-// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [100000000 x double], ptr [[TMP0]], i64 0, i64 [[IDXPROM]]
+// CHECK-NEXT:    [[ARRAYIDX:%.*]] = getelementptr inbounds [8 x i8], ptr [[TMP0]], i64 [[IDXPROM]]
 // CHECK-NEXT:    [[TMP32:%.*]] = load double, ptr [[ARRAYIDX]], align 8
 // CHECK-NEXT:    [[INC:%.*]] = fadd double [[TMP32]], 1.000000e+00
 // CHECK-NEXT:    store double [[INC]], ptr [[ARRAYIDX]], align 8

@@ -307,63 +307,42 @@ implemented by the tool.
 
 ### Floating point atomic operations
 
-The MI200-series GPUs support the generation of hardware floating-point atomics
-using the OpenMP atomic pragma. The support includes single- and
-double-precision floating-point atomic operations. The programmer must ensure
-that the memory subjected to the atomic operation is in coarse-grain memory by
-mapping it explicitly with the help of map clauses when not implicitly mapped by
-the compiler as per the [OpenMP
-specifications](https://www.openmp.org/specifications/). This makes these
-hardware floating-point atomic instructions “fast,” as they are faster than
-using a default compare-and-swap loop scheme, but at the same time “unsafe,” as
-they are not supported on fine-grain memory. The operation in
-`unified_shared_memory` mode also requires programmers to map the memory
-explicitly when not implicitly mapped by the compiler.
+OpenMP `atomic` constructs in target regions use device scope, the OpenMP 6.0
+default when no `memscope` clause is given.
 
-To request fast floating-point atomic instructions at the file level, use
-compiler flag `-munsafe-fp-atomics` or a hint clause on a specific pragma:
+By default, the compiler assumes that atomically accessed memory is neither
+fine-grained nor remote (for example, host memory accessed over PCIe), which
+lets it use the hardware floating-point atomic instructions where the GPU has
+them. If an atomic may access such memory, for example host memory under
+`unified_shared_memory` on MI200-series GPUs, build with
+`-fatomic-fine-grained-memory -fatomic-remote-memory`. The compiler then uses
+compare-and-swap loops for operations that the hardware cannot perform on that
+memory.
 
-```bash
-double a = 0.0;
-#pragma omp atomic hint(AMD_fast_fp_atomics)
-a = a + 1.0;
+On MI200-series GPUs, the hardware single-precision atomic add flushes
+denormals. By default, the compiler keeps IEEE denormal behavior and uses a
+compare-and-swap loop instead. `-munsafe-fp-atomics` allows the hardware
+instruction for the whole file, and `-mno-unsafe-fp-atomics` disallows it.
+
+The `ompx_fast_fp_atomics` and `ompx_safe_fp_atomics` hints override this flag
+for a single construct. They only select the denormal behavior and do not
+change the memory assumptions described above. For example, with
+`-mno-unsafe-fp-atomics`:
+
+```c
+float a = 0.0f, b = 0.0f;
+#pragma omp atomic hint(ompx_fast_fp_atomics)
+a = a + 1.0f; // hardware atomic add, flushes denormals
+#pragma omp atomic
+b = b + 1.0f; // follows the flag: compare-and-swap loop
 ```
 
 :::{note}
-`AMD_unsafe_fp_atomics` is an alias for `AMD_fast_fp_atomics`, and
-`AMD_safe_fp_atomics` is implemented with a compare-and-swap loop.
+`ompx_unsafe_fp_atomics` and `AMD_fast_fp_atomics` (and its alias
+`AMD_unsafe_fp_atomics`) are aliases for `ompx_fast_fp_atomics`, and
+`AMD_safe_fp_atomics` is an alias for `ompx_safe_fp_atomics`. If both hints are
+given, the safe hint takes precedence.
 :::
-
-To disable the generation of fast floating-point atomic instructions at the file
-level, build using the option `-msafe-fp-atomics` or use a hint clause on a
-specific pragma:
-
-```bash
-double a = 0.0;
-#pragma omp atomic hint(AMD_safe_fp_atomics)
-a = a + 1.0;
-```
-
-The hint clause value always has a precedence over the compiler flag, which
-allows programmers to create atomic constructs with a different behavior than
-the rest of the file.
-
-See the example below, where the user builds the program using
-`-msafe-fp-atomics` to select a file-wide “safe atomic” compilation. However,
-the fast atomics hint clause over variable “a” takes precedence and operates on
-“a” using a fast/unsafe floating-point atomic, while the variable “b” in the
-absence of a hint clause is operated upon using safe floating-point atomics as
-per the compiler flag.
-
-```bash
-double a = 0.0;.
-#pragma omp atomic hint(AMD_fast_fp_atomics)
-a = a + 1.0;
-
-double b = 0.0;
-#pragma omp atomic
-b = b + 1.0;
-```
 
 ### AddressSanitizer tool
 
