@@ -16,6 +16,7 @@
 #include "AMDGPUInstrInfo.h"
 #include "AMDGPULaneMaskUtils.h"
 #include "AMDGPUMachineInstrs.h"
+#include "AMDGPUTargetMachine.h"
 #include "GCNHazardRecognizer.h"
 #include "GCNSubtarget.h"
 #include "SIMachineFunctionInfo.h"
@@ -3693,6 +3694,14 @@ bool SIInstrInfo::reverseBranchCondition(
   }
 
   return true;
+}
+
+bool SIInstrInfo::shouldTailDupPreserveCycleEntries(
+    const MachineFunction &MF) const {
+  // The wave transform cannot handle irreducible cycles; they are only fixed
+  // at the IR level, so tail duplication before it must not create new ones.
+  return AMDGPUTargetMachine::EnableLateWaveTransform &&
+         MF.getRegInfo().isSSA();
 }
 
 namespace {
