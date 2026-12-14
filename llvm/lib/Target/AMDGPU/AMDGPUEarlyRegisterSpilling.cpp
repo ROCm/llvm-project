@@ -1668,39 +1668,66 @@ void AMDGPUEarlyRegisterSpilling::spill(MachineInstr *CurMI,
         if (DG.size() == 1)
           continue;
 
+        if (Head == CurMI)
+          continue;
+
+        if (DG.getWhereToRestore() != DomGroup::RestorePlacement::BeforeHead)
+          continue;
+
         MachineInstr *OrigRestore = DG.getRestore();
-        SetVectorType UsesDominatedByCurMI;
+        if (DT->dominates(OrigRestore, Head))
+          continue;
+
+        SmallVector<MachineInstr *> UsesDominatedByCurMI;
         for (MachineInstr *U : DG.getUses()) {
           MachineBasicBlock *UMBB = U->getParent();
 
-          if (HeadMBB == UMBB)
+          if (U == Head)
             continue;
 
+          assert(CurMBB == UMBB &&
+                 "The restore is live at the same basic block as CurMBB");
+
           if (U == CurMI) {
-            UsesDominatedByCurMI.insert(U);
+            UsesDominatedByCurMI.push_back(U);
           } else if (CurMBB == UMBB && DT->dominates(CurMI, U)) {
-            UsesDominatedByCurMI.insert(U);
-          } else if (CurMBB != UMBB && DT->dominates(CurMBB, UMBB)) {
-            UsesDominatedByCurMI.insert(U);
+            UsesDominatedByCurMI.push_back(U);
           }
         }
 
         if (UsesDominatedByCurMI.empty())
           continue;
 
-        // Assign groups to the uses.
-        std::vector<DomGroup> GroupOfUses;
-        assignUsesToGroups(CandidateReg, CurMI, UsesDominatedByCurMI,
-                           GroupOfUses, MLI);
-        groupUsesInBlock(CurLoop, GroupOfUses);
+        // Sort in descending slot index order: [furthest, ...,
+        // closest-to-begin]. pop_back() yields the use with the smallest slot
+        // index, i.e. the use closest to the beginning of the block.
+        llvm::sort(UsesDominatedByCurMI.begin(), UsesDominatedByCurMI.end(),
+                   [&](MachineInstr *A, MachineInstr *B) {
+                     return Indexes->getInstructionIndex(*A) >
+                            Indexes->getInstructionIndex(*B);
+                   });
+
+        // Remove from the current the uses that will be added to the new group.
+        DG.removeUses(UsesDominatedByCurMI);
+
+        // Create the new group.
+        std::vector<DomGroup> NewGroup;
+        SetVectorType NewUses;
+        MachineInstr *NewHead = UsesDominatedByCurMI.back();
+        UsesDominatedByCurMI.pop_back();
+        NewUses.insert(NewHead);
+        // Create the new DomGroup and decide its restore placement policy.
+        assignUsesToGroups(CandidateReg, CurMI, NewUses, NewGroup, MLI);
+        DomGroup NDG = NewGroup.back();
+        for (MachineInstr *U : UsesDominatedByCurMI)
+          NDG.addUse(U);
 
         auto Candidate = std::make_unique<RestoreCandidate>(
             OrigRestore->getOperand(0).getReg(), Mask,
             RestoreCandidate::CodeGenPlan::EmitNewRestoreBeforeUse, TRI, MRI,
             TII, FrameInfo, LIS, Indexes, DT, MLI, NUA);
 
-        for (DomGroup &G : GroupOfUses)
-          Candidate->addGroup(G);
+        Candidate->addGroup(NDG);
 
         // Calculate restore cost.
         int64_t RC = Candidate->calculateRestoreCost();

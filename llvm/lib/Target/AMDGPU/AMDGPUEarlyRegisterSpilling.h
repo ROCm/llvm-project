@@ -95,6 +95,21 @@ public:
   }
   const auto &getUses() const { return Uses; }
   const auto &getUseBlocks() const { return UseBlocks; }
+  void addUse(MachineInstr *U) {
+    Uses.push_back(U);
+    UseBlocks.push_back(U->getParent());
+  }
+  void removeUses(ArrayRef<MachineInstr *> ToRemove) {
+    SmallPtrSet<MachineInstr *, 8> ToRemoveSet(ToRemove.begin(), ToRemove.end());
+    for (int I = (int)Uses.size() - 1; I >= 0; --I) {
+      if (!ToRemoveSet.contains(Uses[I]))
+        continue;
+      if (Uses[I]->isPHI())
+        PHIInstrToRestoreBlock.erase(Uses[I]);
+      Uses.erase(Uses.begin() + I);
+      UseBlocks.erase(UseBlocks.begin() + I);
+    }
+  }
   size_t size() const { return Uses.size(); }
   void setCommonDominator(MachineBasicBlock *CD) { CommonDominator = CD; }
   MachineBasicBlock *getCommonDominator() const { return CommonDominator; }
