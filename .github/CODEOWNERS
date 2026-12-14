@@ -15,4 +15,5 @@
 /amd/comgr/ @lamb-j @chinmaydd
 /amd/device-libs/ @b-sumner
 /amd/hipcc/ @david-salinas @lamb-j
+/amd/hipify/ @kzhuravl @ranapratap55
 /amd/docs/ @ROCm/rocm-documentation

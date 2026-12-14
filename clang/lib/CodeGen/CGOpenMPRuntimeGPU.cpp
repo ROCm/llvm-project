@@ -1046,15 +1046,16 @@ void CGOpenMPRuntimeGPU::emitSPMDKernel(const OMPExecutableDirective &D,
 }
 
 void CGOpenMPRuntimeGPU::emitSpecializedKernelEnvironment(
-    CodeGenFunction &CGF, llvm::omp::OMPTgtExecModeFlags Mode) {
-  // Specialized kernels never call __kmpc_target_init. Zero bounds leave the
-  // launch configuration to the runtime.
+    const OMPExecutableDirective &D, CodeGenFunction &CGF,
+    llvm::omp::OMPTgtExecModeFlags Mode) {
+  // Specialized kernels never call __kmpc_target_init. Zero thread bounds leave
+  // the block size to the runtime. The teams bounds come from the directive, as
+  // for SPMD kernels.
   llvm::OpenMPIRBuilder::TargetKernelDefaultAttrs Attrs;
+  computeMinAndMaxThreadsAndTeams(D, CGF, Attrs);
   Attrs.ExecFlags = Mode;
   Attrs.MinThreads = {0};
   Attrs.MaxThreads = {0};
-  Attrs.MinTeams = {0};
-  Attrs.MaxTeams = {0};
   OMPBuilder.emitKernelEnvironment(CGF.Builder, Attrs);
 }
 
@@ -2321,7 +2322,7 @@ llvm::Function *CGOpenMPRuntimeGPU::createParallelDataSharingWrapper(
   if (isOpenMPLoopBoundSharingDirective(D.getDirectiveKind())) {
     Address Src = Bld.CreateConstInBoundsGEP(SharedArgListAddress, Idx);
     Address TypedAddress = Bld.CreatePointerBitCastOrAddrSpaceCast(
-        Src, Bld.getPtrTy(0), CGF.SizeTy);
+        Src, CGF.DefaultPtrTy, CGF.SizeTy);
     llvm::Value *LB = CGF.EmitLoadOfScalar(
         TypedAddress,
         /*Volatile=*/false,
@@ -2330,8 +2331,8 @@ llvm::Function *CGOpenMPRuntimeGPU::createParallelDataSharingWrapper(
     Args.emplace_back(LB);
     ++Idx;
     Src = Bld.CreateConstInBoundsGEP(SharedArgListAddress, Idx);
-    TypedAddress = Bld.CreatePointerBitCastOrAddrSpaceCast(Src, Bld.getPtrTy(0),
-                                                           CGF.SizeTy);
+    TypedAddress = Bld.CreatePointerBitCastOrAddrSpaceCast(
+        Src, CGF.DefaultPtrTy, CGF.SizeTy);
     llvm::Value *UB = CGF.EmitLoadOfScalar(
         TypedAddress,
         /*Volatile=*/false,
@@ -2682,73 +2683,6 @@ llvm::Value *CGOpenMPRuntimeGPU::getGPUNumBlocks(CodeGenFunction &CGF) {
 llvm::Value *CGOpenMPRuntimeGPU::initSpecializedKernel(CodeGenFunction &CGF) {
   return CGF.EmitRuntimeCall(OMPBuilder.getOrCreateRuntimeFunction(
       CGM.getModule(), OMPRTL___kmpc_specialized_kernel_init));
-}
-
-static OffloadArch getOffloadArch(const CodeGenModule &CGM) {
-  // FIXME: This should not require parsing
-  return StringToOffloadArch(CGM.getTarget().getTargetOpts().CPU);
-}
-
-bool CGOpenMPRuntimeGPU::needsHintsForFastFPAtomics() {
-  return OffloadArchToString(getOffloadArch(CGM)).starts_with("gfx90a");
-}
-
-bool CGOpenMPRuntimeGPU::supportFastFPAtomics() {
-  OffloadArch Arch = getOffloadArch(CGM);
-  return OffloadArchToString(Arch).starts_with("gfx90a") ||
-         OffloadArchToString(Arch).starts_with("gfx942");
-}
-
-std::pair<bool, RValue>
-CGOpenMPRuntimeGPU::emitFastFPAtomicCall(CodeGenFunction &CGF, LValue X,
-                                         RValue Update, BinaryOperatorKind BO,
-                                         bool IsXBinopExpr) {
-  CGBuilderTy &Bld = CGF.Builder;
-  llvm::AtomicRMWInst::BinOp Kind = llvm::AtomicRMWInst::FAdd;
-  switch (BO) {
-  case BO_Sub:
-    Kind = llvm::AtomicRMWInst::FSub;
-    break;
-  case BO_Add:
-    Kind = llvm::AtomicRMWInst::FAdd;
-    break;
-  case BO_LT:
-    Kind = IsXBinopExpr ? llvm::AtomicRMWInst::FMax : llvm::AtomicRMWInst::FMin;
-    break;
-  case BO_GT:
-    Kind = IsXBinopExpr ? llvm::AtomicRMWInst::FMin : llvm::AtomicRMWInst::FMax;
-    break;
-  default:
-    // remaining operations are not supported yet
-    return std::make_pair(false, RValue::get(nullptr));
-  }
-
-  llvm::Value *UpdateVal = Update.getScalarVal();
-
-  // The scope of the atomic, currently set to 'agent'. By default, if this
-  // scope is not specified the scope will be 'system' scope.
-  llvm::SyncScope::ID SSID =
-      CGM.getLLVMContext().getOrInsertSyncScopeID("agent");
-  llvm::AtomicRMWInst *CallInst = Bld.CreateAtomicRMW(
-      Kind, X.getAddress(), UpdateVal, llvm::AtomicOrdering::Monotonic, SSID);
-
-  // The following settings are used to get the atomicrmw instruction to
-  // be closer in spirit to the previous use of the intrinsic.
-  // Setting of amdgpu.no.fine.grained.memory property
-  llvm::MDTuple *EmptyMD = llvm::MDNode::get(CGM.getLLVMContext(), {});
-  CallInst->setMetadata("amdgpu.no.fine.grained.memory", EmptyMD);
-
-  // Setting of atomic.ignore.denormal.mode, which the fp atomics hints may
-  // override for this construct.
-  if (Kind == llvm::AtomicRMWInst::FAdd && UpdateVal->getType()->isFloatTy() &&
-      CGM.getAtomicOpts().ignore_denormal_mode)
-    CallInst->setMetadata(llvm::LLVMContext::MD_atomic_ignore_denormal_mode,
-                          EmptyMD);
-
-  // Note: breaks fp_atomics test so volatile cannot be used
-  // CallInst->setVolatile(true);
-
-  return std::make_pair(true, RValue::get(CallInst));
 }
 
 std::pair<bool, RValue>

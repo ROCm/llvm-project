@@ -179,9 +179,8 @@ bool CodeGenAction::beginSourceFileAction() {
   // one.
   if (llvmModule)
     llvmModule.reset(nullptr);
-  llvmCtx = std::make_unique<llvm::LLVMContext>();
   CompilerInstance &ci = this->getInstance();
-  llvmCtx->getLibraryOptions().assign(ci.getLibraryOptions());
+  llvmCtx = std::make_unique<llvm::LLVMContext>(&ci.getLibraryOptions());
   mlir::DefaultTimingManager &timingMgr = ci.getTimingManager();
   mlir::TimingScope &timingScopeRoot = ci.getTimingScopeRoot();
 
@@ -309,7 +308,12 @@ bool CodeGenAction::beginSourceFileAction() {
   }
 
   // Create a parse tree and lower it to FIR
-  parseAndLowerTree(ci, lb);
+  if (!parseAndLowerTree(ci, lb)) {
+    unsigned diagID = ci.getDiagnostics().getCustomDiagID(
+        clang::DiagnosticsEngine::Error, "Lowering to FIR failed");
+    ci.getDiagnostics().Report(diagID);
+    return false;
+  }
 
   // Fetch module from lb, so we can set
   mlirModule = lb.getModuleAndRelease();
@@ -843,6 +847,11 @@ void CodeGenAction::generateLLVMIR() {
     ci.getDiagnostics().Report(diagID);
     return;
   }
+
+  // Use the input file as the module's source file name instead of the
+  // generic "FIRModule".
+  if (!getCurrentInput().isEmpty())
+    llvmModule->setSourceFileName(getCurrentFile());
 
   // Set PIC/PIE level LLVM module flags.
   if (opts.PICLevel > 0) {

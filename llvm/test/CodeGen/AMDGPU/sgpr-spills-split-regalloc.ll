@@ -728,6 +728,7 @@ define void @spill_sgpr_with_sgpr_uses() #0 {
 ; GCN-NEXT:    ;;#ASMSTART
 ; GCN-NEXT:    ; use s4
 ; GCN-NEXT:    ;;#ASMEND
+; GCN-NEXT:    s_branch .LBB3_2
 ; GCN-NEXT:  .LBB3_2: ; %ret
 ; GCN-NEXT:    buffer_load_dword v251, off, s[0:3], s32 ; 4-byte Folded Reload
 ; GCN-NEXT:    buffer_load_dword v250, off, s[0:3], s32 offset:4 ; 4-byte Folded Reload

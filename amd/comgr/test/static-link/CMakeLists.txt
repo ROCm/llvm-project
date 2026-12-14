@@ -37,6 +37,15 @@ add_library(late_alias ALIAS late)
 add_library(dependencies INTERFACE)
 target_link_libraries(dependencies INTERFACE "$<LINK_ONLY:late_alias>")
 target_link_libraries(first PRIVATE dependencies)
+# LLVM links each COMPILE_ONLY item through an INTERFACE helper wrapped in
+# BUILD_LOCAL_INTERFACE. In the build tree, a private edge nests it in
+# LINK_ONLY and a public edge leaves it bare. Exports drop both forms.
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.27)
+  add_library(compile-only-helper INTERFACE)
+  target_link_libraries(compile-only-helper INTERFACE "$<COMPILE_ONLY:LTO>")
+  target_link_libraries(first PRIVATE "$<BUILD_LOCAL_INTERFACE:compile-only-helper>")
+  target_link_libraries(late PUBLIC "$<BUILD_LOCAL_INTERFACE:compile-only-helper>")
+endif()
 comgr_collect_static_libraries(libraries first shared)
 add_executable(static-link "${CMAKE_CURRENT_BINARY_DIR}/main.c")
 target_link_libraries(static-link PRIVATE
@@ -82,7 +91,8 @@ target_link_libraries(list-dependencies INTERFACE "$<LINK_ONLY:late_alias;LLVM>"
 add_library(imported_first STATIC IMPORTED)
 set_target_properties(imported_first PROPERTIES
   IMPORTED_LOCATION "${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_STATIC_LIBRARY_PREFIX}first${CMAKE_STATIC_LIBRARY_SUFFIX}"
-  INTERFACE_LINK_LIBRARIES "dependencies;list-dependencies;$<LINK_ONLY:LLVM>")
+  # A private build-local dependency leaves an empty LINK_ONLY in the export.
+  INTERFACE_LINK_LIBRARIES "$<LINK_ONLY:>;dependencies;list-dependencies;$<LINK_ONLY:LLVM>")
 foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES)
   string(TOUPPER "${config}" upper_config)
   set_property(TARGET imported_first PROPERTY "IMPORTED_LOCATION_${upper_config}"
