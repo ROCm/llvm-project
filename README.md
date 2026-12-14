@@ -17,8 +17,10 @@ The AMD fork aims to contain all of [upstream LLVM](https://github.com/llvm/llvm
 The compiler and runtimes use LLVM `0b5d7b5dae4f`, the last upstream revision
 merged into `amd-staging` at `66c6a14cdddf`. This isolates the effect of
 removing the staging patches. The ROCm projects under `amd/` and the ROCm CI
-configuration come from that staging commit.
-[LLVM baseline](https://github.com/llvm/llvm-project/commit/0b5d7b5dae4f2663fa716b5178f11a4e921a76c9) · [ROCm staging base](https://github.com/ROCm/llvm-project/commit/66c6a14cdddf67eea2b2ca92c3df78f6f41c696b)
+configuration come from that staging commit. The assembler retains staging's
+acceptance of Fake16 operands in Real16 mode. PR #3505 tracks the upstream
+rule and its associated staging revert entry.
+[LLVM baseline](https://github.com/llvm/llvm-project/commit/0b5d7b5dae4f2663fa716b5178f11a4e921a76c9) · [ROCm staging base](https://github.com/ROCm/llvm-project/commit/66c6a14cdddf67eea2b2ca92c3df78f6f41c696b) · [Assembler reland #3505](https://github.com/ROCm/llvm-project/pull/3505)
 
 ### Shims carried on the branch
 
@@ -35,13 +37,6 @@ directory that Comgr populated.
 
 ### Observed downstream breaks
 
-- **hipBLASLt on gfx1201.** With Tensile's `+real-true16` setting, 17 of 35
-  hand-written gfx1201 kernels failed to assemble, all under `CustomKernels/vllm`.
-  All 204 gfx1150 and all 204 gfx1151 kernels tested assembled. For example,
-  `v_cvt_f32_f16_e32 v1, v43` fails and `v_cvt_f32_f16_e32 v1, v43.l`
-  assembles. This branch keeps the upstream assembler behavior. The source
-  under test is the rocm-libraries revision pinned by TheRock `24be1800052d`.
-  [Failing instruction](https://github.com/ROCm/rocm-libraries/blob/0e3ed5a9a18a7afa2183ab9ca0e1618cb64b1b9a/projects/hipblaslt/tensilelite/tensilelite/CustomKernels/vllm/wvSplitKQ_vllm_f8_f16_tn_n1_y1u4_gfx1201.s#L243) · [Tensile assembler flags](https://github.com/ROCm/rocm-libraries/blob/0e3ed5a9a18a7afa2183ab9ca0e1618cb64b1b9a/projects/hipblaslt/tensilelite/tensilelite/Toolchain/Component.py#L334-L336) · [Staging revert](https://github.com/ROCm/llvm-project/commit/b7a2f1892263)
 - **AMDGPU object linking.** The assembler rejects the staging
   `.amdgpu_occupancy` directive in the wave-size mismatch test. For HIP
   relocatable device code with LTO disabled, the driver also omits staging's
@@ -60,6 +55,11 @@ directory that Comgr populated.
   with its kernel entry point and store intact. TheRock's LLVM distribution
   targets were configured. The translator used for these checks was
   [ROCm/SPIRV-LLVM-Translator at 48059b084adf](https://github.com/ROCm/SPIRV-LLVM-Translator/commit/48059b084adfae6bc04c45ce8196968d16f77cd7).
+- With Tensile's `+real-true16` flag, all 443 pinned hipBLASLt kernels
+  assembled (204 gfx1150, 204 gfx1151, and 35 gfx1201). The stricter upstream
+  rule rejected 17 of those gfx1201 kernels. All 16 assembler tests touched
+  by the reland passed with staging's rule.
+  [Example kernel](https://github.com/ROCm/rocm-libraries/blob/0e3ed5a9a18a7afa2183ab9ca0e1618cb64b1b9a/projects/hipblaslt/tensilelite/tensilelite/CustomKernels/vllm/wvSplitKQ_vllm_f8_f16_tn_n1_y1u4_gfx1201.s#L243) · [Tensile assembler flags](https://github.com/ROCm/rocm-libraries/blob/0e3ed5a9a18a7afa2183ab9ca0e1618cb64b1b9a/projects/hipblaslt/tensilelite/tensilelite/Toolchain/Component.py#L334-L336)
 - Comgr passed 60 unit tests, 32 CTest cases, and 45 lit tests. Six lit tests
   were unsupported in this configuration.
 - A HIP kernel compiled with the branch compiler and device libraries ran on
