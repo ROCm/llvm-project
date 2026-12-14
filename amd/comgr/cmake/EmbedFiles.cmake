@@ -54,14 +54,14 @@ function(embed_files)
 
       file(WRITE "${output_s_file}"
         "${section_directive}
-        .global ${asm_prefix}_binary_${sanitized_name}_start
-        .global ${asm_prefix}_binary_${sanitized_name}_end
+        .global ${asm_prefix}_binary_${const_array_name}_start
+        .global ${asm_prefix}_binary_${const_array_name}_end
         .p2align 12
 
-        ${asm_prefix}_binary_${sanitized_name}_start:
+        ${asm_prefix}_binary_${const_array_name}_start:
         .incbin \"${abs_path}\"
         .byte 0
-        ${asm_prefix}_binary_${sanitized_name}_end:")
+        ${asm_prefix}_binary_${const_array_name}_end:")
 
       execute_process(
         COMMAND ${CMAKE_ASM_COMPILER} -c "${output_s_file}" -o "${output_o_file}"
@@ -74,12 +74,12 @@ function(embed_files)
       endif()
 
       list(APPEND _sym_declarations
-         "[[gnu::aligned(4096)]] extern const char _binary_${sanitized_name}_start[]\;"
-         "extern const char _binary_${sanitized_name}_end[]\;")
+         "[[gnu::aligned(4096)]] extern const char _binary_${const_array_name}_start[]\;"
+         "extern const char _binary_${const_array_name}_end[]\;")
 
       list(APPEND _object_files "${output_o_file}")
       list(APPEND _array_content
-        " { \"${rel_path}\", llvm::StringRef(_binary_${sanitized_name}_start, static_cast<size_t>(_binary_${sanitized_name}_end - _binary_${sanitized_name}_start) - 1)},")
+        " { \"${rel_path}\", llvm::StringRef(_binary_${const_array_name}_start, static_cast<size_t>(_binary_${const_array_name}_end - _binary_${const_array_name}_start) - 1)},")
 
     else()
       execute_process(
