@@ -176,6 +176,10 @@ struct WaveNode {
 
   Register RejoinMask;
 
+  /// Debug location of the original branch of \ref Block, carried over to the
+  /// wave-level branches that replace it.
+  DebugLoc BranchDL;
+
   WaveNode(MachineBasicBlock *Block, CycleRef Cycle)
       : Block(Block), Cycle(Cycle), LatestPostDom(this) {}
   WaveNode(CycleRef Cycle, unsigned FlowNum)
@@ -2588,10 +2592,11 @@ void ControlFlowRewriter::createSetExecSection() {
     } else {
       emit(*Rec.Block, I, LMC.MovTermOpc, LMC.ExecReg).addReg(Rec.PrimaryAcc);
     }
-    BuildMI(*Rec.Block, I, {}, TII.get(AMDGPU::SI_WAVE_CF_EDGE));
-    BuildMI(*Rec.Block, I, {}, TII.get(AMDGPU::S_CBRANCH_EXECZ))
+    const DebugLoc &DL = ReconvergeCfg.nodeForBlock(Rec.Block)->BranchDL;
+    BuildMI(*Rec.Block, I, DL, TII.get(AMDGPU::SI_WAVE_CF_EDGE));
+    BuildMI(*Rec.Block, I, DL, TII.get(AMDGPU::S_CBRANCH_EXECZ))
         .addMBB(Rec.Succ1);
-    BuildMI(*Rec.Block, I, {}, TII.get(AMDGPU::S_BRANCH)).addMBB(Rec.Succ0);
+    BuildMI(*Rec.Block, I, DL, TII.get(AMDGPU::S_BRANCH)).addMBB(Rec.Succ0);
   }
 }
 
@@ -2604,10 +2609,11 @@ void ControlFlowRewriter::createSetExecZeroSection() {
         LiveAccResetAtEndBlocks.contains({Rec.Block, Rec.PrimaryAcc}))
       emit(*Rec.Block, I, LMC.MovOpc, Rec.PrimaryAcc).addImm(0);
     emit(*Rec.Block, I, LMC.MovTermOpc, LMC.ExecReg).addImm(0);
-    BuildMI(*Rec.Block, I, {}, TII.get(AMDGPU::SI_WAVE_CF_EDGE));
-    BuildMI(*Rec.Block, I, {}, TII.get(AMDGPU::S_CBRANCH_EXECZ))
+    const DebugLoc &DL = ReconvergeCfg.nodeForBlock(Rec.Block)->BranchDL;
+    BuildMI(*Rec.Block, I, DL, TII.get(AMDGPU::SI_WAVE_CF_EDGE));
+    BuildMI(*Rec.Block, I, DL, TII.get(AMDGPU::S_CBRANCH_EXECZ))
         .addMBB(Rec.Succ1);
-    BuildMI(*Rec.Block, I, {}, TII.get(AMDGPU::S_BRANCH)).addMBB(Rec.Succ0);
+    BuildMI(*Rec.Block, I, DL, TII.get(AMDGPU::S_BRANCH)).addMBB(Rec.Succ0);
   }
 }
 
@@ -2632,11 +2638,16 @@ void ControlFlowRewriter::rewrite() {
       // (EXEC management ops), hardware-managed branches (e.g.
       // S_SUBVECTOR_LOOP) that pass through to assembly unchanged, and
       // kill terminators that will be lowered later by si-wqm.
+      // Terminators are removed back to front, so the debug location
+      // kept is that of the first one that has a location.
       while (!Node->Block->empty() && Node->Block->back().isTerminator() &&
              !isArtificialTerminator(Node->Block->back()) &&
              !isHardwareManagedBranch(Node->Block->back()) &&
-             !TII.isKillTerminator(Node->Block->back().getOpcode()))
+             !TII.isKillTerminator(Node->Block->back().getOpcode())) {
+        if (const DebugLoc &DL = Node->Block->back().getDebugLoc())
+          Node->BranchDL = DL;
         Node->Block->back().eraseFromParent();
+      }
     }
 
     if (Node->Successors.size() == 0)
@@ -2678,7 +2689,8 @@ void ControlFlowRewriter::rewrite() {
 
     if (Node->Successors.size() == 1) {
       if (Node->Block->empty() || !isArtificialTerminator(Node->Block->back()))
-        BuildMI(*Node->Block, MBBINodeEnd, {}, TII.get(AMDGPU::S_BRANCH))
+        BuildMI(*Node->Block, MBBINodeEnd, Node->BranchDL,
+                TII.get(AMDGPU::S_BRANCH))
             .addMBB(Node->Successors[0]->Block);
       continue;
     }
@@ -2715,13 +2727,15 @@ void ControlFlowRewriter::rewrite() {
       // removal and already retargeted.
       if (Info.ImplicitBranchOpc != TargetOpcode::INLINEASM_BR) {
         assert(Info.ImplicitBranchOpc && "Implicit Branch Opcode not set");
-        MachineInstr *CondBrMI = BuildMI(*Node->Block, MBBINodeEnd, {},
-                                         TII.get(Info.ImplicitBranchOpc))
-                                     .addMBB(LaneSucc->Wave->Block);
+        MachineInstr *CondBrMI =
+            BuildMI(*Node->Block, MBBINodeEnd, Node->BranchDL,
+                    TII.get(Info.ImplicitBranchOpc))
+                .addMBB(LaneSucc->Wave->Block);
         TII.fixImplicitOperands(*CondBrMI);
       }
 
-      BuildMI(*Node->Block, MBBINodeEnd, {}, TII.get(AMDGPU::S_BRANCH))
+      BuildMI(*Node->Block, MBBINodeEnd, Node->BranchDL,
+              TII.get(AMDGPU::S_BRANCH))
           .addMBB(Other->Block);
     }
   }
