@@ -8,9 +8,9 @@
 Asynchronous operations are operations whose completion is not tracked
 internally by the compiler. A thread that initiates one or more async operations
 can use execution synchronization mechanisms such as *asyncmarks* or
-*asynchronous LDS barrier arrive* operations to track their completion.
+*async-barrier-arrive* operations to track their completion.
 
-- Most {ref}`DMA operations <amdgpu-dma-operations>` are asynchronous.
+Most {ref}`DMA operations <amdgpu-dma-operations>` are asynchronous.
 
 (amdgpu-asyncmarks)=
 
@@ -29,7 +29,7 @@ The stages are:
 | Bit | Stage | Async operations |
 |---|---|---|
 | 0 | `TENSOR` | tensor loads and stores |
-| 1 | `GLOBAL_LOAD_ASYNC_TO_LDS` | async global loads to LDS |
+| 1 | `GLOBAL_LOAD_ASYNC_TO_LDS` | async global loads to LDS<br>{ref}`*async-barrier-arrive*<amdgpu-async-barrier-arrive>` |
 | 2 | `GLOBAL_LOAD_ASYNC_TO_LDS_MCAST` | multicast (cluster) async global loads to LDS |
 | 3 | `GLOBAL_STORE_ASYNC_FROM_LDS` | async global stores from LDS |
 | 5 | `BUFFER_GLOBAL_LOAD` | async buffer loads to LDS and pre-gfx1250 async global loads to LDS |
@@ -89,7 +89,7 @@ does not name are unaffected. `K` must be a constant stage mask.
 
 ### Completion of Asyncmarks
 
-An asyncmark `M`, produced by an `asyncmark` operation `X`, is *completed-at* 
+An asyncmark `M`, produced by an `asyncmark` operation `X`, is *completed-at*
 a `wait.asyncmark()` operation `Y` with mask `B` in the same function body if:
 
 - `X` is *program-ordered* before `Y`, and
@@ -97,74 +97,68 @@ a `wait.asyncmark()` operation `Y` with mask `B` in the same function body if:
 - `M` is not in the current sequence at any operation `Z` that
   immediately follows `Y` in *program-order*.
 
-(amdgpu-lds-memory-barriers)=
+(amdgpu-async-barrier-arrive)=
 
-## Asynchronous LDS Barrier Arrive
+## *async-barrier-arrive*
 
-An LDS memory barrier is a barrier that uses LDS for its state. This barrier can
-track async global loads to LDS (including tensor loads to LDS), but not global
-stores from LDS. An *asynchronous LDS barrier arrive* operation can be performed
-either by passing a barrier to a DMA instruction (for example, as part of a
-tensor descriptor) or by executing the intrinsic described below.
+An asynchronous LDS barrier arrive operation (or just *async-barrier-arrive* for
+short) can be initiated directly by invoking the intrinsic below, or indirectly
+via a tensor operation. It is used to track asynchronous DMA operations in the
+following ways.
 
 ```llvm
 void @llvm.amdgcn.ds.atomic.async.barrier.arrive.b64(ptr addrspace(3) %barrier)
 ```
 
-The intrinsic synchronizes the effects of previous async global loads to LDS
-performed by the initiating thread, through suitable barrier wait operations
-performed by other threads, and is tracked by ASYNCcnt.
+This intrinsic initiates an *async-barrier-arrive* operation that is performed
+after completing previous asynchronous DMA operations to/from LDS, initiated by
+This *async-barrier-arrive* does not track asynchronous tensor operations. the
+same compute thread. The *async-barrier-arrive* operation itself is tracked by
+the `GLOBAL_LOAD_ASYNC_TO_LDS` stage for asyncmarks.
 
-In either case, each dynamic instance `D` of an asynchronous LDS barrier arrive
+:::{note}
+- The intrinsic performs a single arrival at `%barrier`, not one arrival for
+  each preceding asynchronous DMA operation.
+- Waiting on an asyncmark that tracks `M` establishes completion of its arrival.
+  It does not establish that the barrier has received all its expected arrivals;
+  that requires a barrier wait.
+:::
+
+When an LDS memory barrier is passed to a tensor operation `T` (for example, as
+part of a tensor descriptor), `T` initiates an *async-barrier-arrive* which
+tracks the completion of `T`. This *async-barrier-arrive* does not track other
+tensor operations or other asynchronous DMA operations, and is not tracked by
+asyncmarks.
+
+In either case, each dynamic instance `M` of an *async-barrier-arrive*
 operation is expanded to the following asynchronous sequence, which executes in
 its own {ref}`anonymous thread<amdgpu-threads>`. The {ref}`execution scope
 instance<amdgpu-execution-scope>` of this anonymous thread is an anonymous scope
 instance contained in the initiating compute thread's "workgroup" scope
 instance.
 
-`async_mbar_begin<D>`
+`async_mbar_begin<M>`
 : A fictitious dynamic instance that represents the beginning of the
-  asynchronous sequence initiated by `D`.
+  asynchronous sequence initiated by `M`.
 
-`async_mbar_end<D>`
+`async_mbar_end<M>`
 : A fictitious dynamic instance that represents the end of the asynchronous
-  sequence initiated by `D`.
+  sequence initiated by `M`.
 
 ```{code-block} llvm
-async_mbar_begin<D>                                                  ; non-av acquire endpoint
+async_mbar_begin<M>                                                  ; non-av acquire endpoint
 fence syncscope("workgroup") release, !mmra !{!"amdgcn-av", !"none"} ; non-av
 barrier-arrive %barrier
-async_mbar_end<D>                                                    ; completion endpoint
+async_mbar_end<M>                                                    ; completion endpoint
 ```
 
 The operations in this sequence are *program-ordered* from top to bottom.
 
-`async_mbar_begin<D>`, the release fence, and `async_mbar_end<D>` are
+`async_mbar_begin<M>`, the release fence, and `async_mbar_end<M>` are
 synchronizing operations that can synchronize all bytes in memory. The actual
 synchronization is limited by the other operations that they synchronize with.
 None of these operations performs a *make-available* or *make-visible*
 operation.
-
-- When `D` is a DMA instruction with a barrier, `dma_end<D>`
-  *synchronizes-with\<B\>* `async_mbar_begin<D>` for each byte `B` accessed by
-  `D`.
-- When `D` is a call to `@llvm.amdgcn.ds.atomic.async.barrier.arrive.b64`:
-  - Let `I` be a dynamic instance that initiates an async global load to LDS and
-    is *program-ordered* before `D` in the initiating thread. Then `dma_end<I>`
-    *synchronizes-with\<B\>* `async_mbar_begin<D>` for each byte `B` accessed by
-    `I`.
-  - If `async_mbar_end<D>` is *completed-at* a `wait.asyncmark()` operation `Y`,
-    it *synchronizes-with\<B\>* `Y` for all bytes.
-
-:::{note}
-- No synchronization edge from a preceding async global store from LDS is
-  established by this rule.
-- The intrinsic performs one arrival at `%barrier`, not one arrival for each
-  preceding async global load to LDS.
-- Waiting on an asyncmark that tracks `D` establishes completion of its arrival.
-  It does not establish that the barrier has received all its expected arrivals;
-  that requires a barrier wait.
-:::
 
 (amdgpu-async-completed-at)=
 
@@ -189,21 +183,20 @@ if there exists an `asyncmark()` operation `X` such that:
 
 ### Using Barriers
 
-The completion of some async operations can be tracked using {ref}`asynchronous
-LDS barrier arrive<amdgpu-lds-memory-barriers>` operations as follows:
+The completion of some async operations can be tracked using
+{ref}`*async-barrier-arrive*<amdgpu-async-barrier-arrive>` operations as follows:
 
 - The tensor descriptor passed to a tensor instruction instance `D` may contain
-  a reference to a barrier. This performs an asynchronous LDS barrier arrive
-  operation tracking `D`.
-- A call `D` to
-  {ref}`@llvm.amdgcn.ds.atomic.async.barrier.arrive.b64<amdgpu-lds-memory-barriers>`
-  tracks all async global loads to LDS initiated in *program-order* before `D`,
-  by performing an asynchronous LDS barrier arrive operation.
+  a reference to a barrier. This initiates an *async-barrier-arrive* operation
+  `M` tracking `D`.
+- A call `M` to
+  {ref}`@llvm.amdgcn.ds.atomic.async.barrier.arrive.b64<amdgpu-async-barrier-arrive>`
+  tracks all asynchronous DMA operations to/from LDS (excluding tensor
+  operations) initiated in *program-order* before `M`, by performing an
+  *async-barrier-arrive* operation.
 
-In either case, `dma_end` of each tracked operation *synchronizes-with*
-`async_mbar_begin<D>`, and the release fence in the asynchronous LDS barrier
-arrive sequence can {ref}`synchronize-with through the
-barrier<amdgpu-barrier-memory-model>`.
+In either case, the release fence in the *async-barrier-arrive* sequence can
+{ref}`synchronize-with through the barrier<amdgpu-barrier-memory-model>`.
 
 ## Examples
 

@@ -9,8 +9,8 @@ DMA (or "Direct Memory Access") operations transfer data between different kinds
 of memory directly without occupying registers in the invoking wave. They are
 usually {ref}`asynchronous<amdgpu-async-operations>`, and require additional
 mechanisms to track completion such as
-{ref}`asyncmarks<amdgpu-async-operations>` or {ref}`asynchronous LDS barrier
-arrive<amdgpu-lds-memory-barriers>`.
+{ref}`asyncmarks<amdgpu-async-operations>` or
+{ref}`*async-barrier-arrive*<amdgpu-async-barrier-arrive>`.
 
 All DMA operations support the same cache modifiers as ordinary load/store
 operations from registers. They cannot be performed atomically.
@@ -91,9 +91,9 @@ The intrinsics differ in two orthogonal ways:
 
 All GFX1250 DMA operations are asynchronous and can use
 {ref}`asyncmarks<amdgpu-asyncmarks>` to track completion. Some loads and tensor
-operations can also use {ref}`asynchronous LDS barrier
-arrive<amdgpu-lds-memory-barriers>` as described below. There are no synchronous
-variants.
+operations can also use
+{ref}`*async-barrier-arrive*<amdgpu-async-barrier-arrive>` as described below.
+There are no synchronous variants.
 
 ### LDS DMA Operations
 
@@ -535,8 +535,8 @@ store-available ptr addrspace(1) %dst, %tmp, M                       ; non-atomi
 dma_end<D>
 ```
 
-When a barrier is specified, `D` additionally performs an {ref}`asynchronous LDS
-barrier arrive<amdgpu-lds-memory-barriers>` operation.
+When a barrier is specified, `D` additionally performs an
+{ref}`*async-barrier-arrive*<amdgpu-async-barrier-arrive>` operation.
 
 ### Ordering
 
@@ -546,23 +546,31 @@ related in *program-order* from top to bottom as listed, starting from
 
 `D` *synchronizes-with\<B\>* `dma_begin<D>` for each byte `B` accessed by `D`.
 
-- If `D` is a synchronous DMA instruction:
-  - `D` performs a `dma_wait<D>` operation such that:
-     - `D` is *program-ordered* before `dma_wait<D>`, and,
-     - `dma_wait<D>` is *program-ordered* before any other operation `X` that is
-       *program-ordered* after `D`.
-     [Informational note --- Thus, `dma_wait<D>` exists *between* `D` and
-     anything else performed by the same thread.]
-  - `dma_end<D>` *synchronizes-with\<B\>* `dma_wait<D>` for each byte `B`
-    accessed by `D`.
-- Otherwise, `D` is an asynchronous operation:
-  - If `dma_end<D>` is *completed-at* a `wait.asyncmark()` operation `Y`, then
-    it *synchronizes-with\<B\>* `Y` for each byte `B` accessed by `D`.
-  - If a barrier argument is supplied to `D`, `dma_end<D>`
-    *synchronizes-with\<B\>* `async_mbar_begin<D>` for each byte `B` accessed by
-    `D`, as specified in {ref}`Asynchronous LDS Barrier
-    Arrive<amdgpu-lds-memory-barriers>`.
-  - If `D` is an async global load to LDS and is *program-ordered* before a
-    dynamic instance `M` of `@llvm.amdgcn.ds.atomic.async.barrier.arrive.b64` in
-    the initiating thread, then `dma_end<D>` *synchronizes-with\<B\>*
-    `async_mbar_begin<M>` for each byte `B` accessed by `D`.
+#### Synchronous DMA
+
+If `D` is a synchronous DMA instruction, `D` performs a `dma_wait<D>` operation
+such that:
+- `D` is *program-ordered* before `dma_wait<D>`, and,
+- `dma_wait<D>` is *program-ordered* before any other operation `X` that is
+  *program-ordered* after `D`. [Informational note --- Thus, `dma_wait<D>`
+  exists *between* `D` and anything else performed by the same thread.]
+
+`dma_end<D>` *synchronizes-with\<B\>* `dma_wait<D>` for each byte `B` accessed
+by `D`.
+
+#### Asynchronous DMA
+
+The completion of an asynchronous DMA instruction `D` can be tracked as
+specified in {ref}`Completion of Async Operations<amdgpu-async-completed-at>`:
+
+- If `dma_end<D>` is *completed-at* a `wait.asyncmark()` operation `Y`, then
+  `dma_end<D>` *synchronizes-with\<B\>* `Y` for each byte `B` accessed by `D`.
+- If `D` is tracked by an
+  {ref}`*async-barrier-arrive*<amdgpu-async-barrier-arrive>` operation `M`, then:
+  - `dma_end<D>` *synchronizes-with\<B\>* `async_mbar_begin<M>` for each byte
+    `B` accessed by `D`.
+  - If `async_mbar_end<M>` is *completed-at* a `wait.asyncmark()` operation
+    `Y`, then `async_mbar_end<M>` *synchronizes-with\<B\>* `Y` for each byte
+    `B` accessed by `D`.
+  `M` may be performed either via a barrier argument supplied to `D` or via a
+  subsequent call to `@llvm.amdgcn.ds.atomic.async.barrier.arrive.b64`.
