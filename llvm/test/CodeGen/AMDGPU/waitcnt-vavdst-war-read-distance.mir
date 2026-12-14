@@ -1,0 +1,60 @@
+# RUN: llc -mtriple=amdgpu12.50 -amdgpu-expert-scheduling-mode -run-pass=si-insert-waitcnts %s -o - | FileCheck --check-prefix=OFF %s
+# RUN: llc -mtriple=amdgpu12.50 -amdgpu-expert-scheduling-mode -amdgpu-va-vdst-war-read-distance=2 -run-pass=si-insert-waitcnts %s -o - | FileCheck --check-prefix=D2 %s
+
+# An LDS load overwrites a WMMA's A source (WAR). Without the option it waits
+# for the WMMA to complete; with distance 2 two later WMMAs mean the sources
+# were read.
+---
+name: war_wmma_source_two_later_wmmas
+tracksRegLiveness: false
+body: |
+  bb.0:
+    ; OFF-LABEL: name: war_wmma_source_two_later_wmmas
+    ; OFF: S_WAITCNT_DEPCTR .VaVdst_2
+    ; OFF-NEXT: $vgpr0_vgpr1_vgpr2_vgpr3 = DS_READ_B128_gfx9 $vgpr100, 0, 0, implicit $exec
+    ; D2-LABEL: name: war_wmma_source_two_later_wmmas
+    ; D2-NOT: S_WAITCNT_DEPCTR
+    ; D2: $vgpr0_vgpr1_vgpr2_vgpr3 = DS_READ_B128_gfx9 $vgpr100, 0, 0, implicit $exec
+    $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23 = V_WMMA_F32_16X16X32_BF16_w32_twoaddr $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, 8, $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23, 0, 0, 0, 0, implicit $exec
+    $vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31 = V_WMMA_F32_16X16X32_BF16_w32_twoaddr $vgpr40_vgpr41_vgpr42_vgpr43_vgpr44_vgpr45_vgpr46_vgpr47, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, 8, $vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31, 0, 0, 0, 0, implicit $exec
+    $vgpr32_vgpr33_vgpr34_vgpr35_vgpr36_vgpr37_vgpr38_vgpr39 = V_WMMA_F32_16X16X32_BF16_w32_twoaddr $vgpr40_vgpr41_vgpr42_vgpr43_vgpr44_vgpr45_vgpr46_vgpr47, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, 8, $vgpr32_vgpr33_vgpr34_vgpr35_vgpr36_vgpr37_vgpr38_vgpr39, 0, 0, 0, 0, implicit $exec
+    $vgpr0_vgpr1_vgpr2_vgpr3 = DS_READ_B128_gfx9 $vgpr100, 0, 0, implicit $exec
+    S_ENDPGM 0
+...
+
+# Only one later WMMA: below the distance, the wait stays.
+---
+name: war_wmma_source_one_later_wmma
+tracksRegLiveness: false
+body: |
+  bb.0:
+    ; OFF-LABEL: name: war_wmma_source_one_later_wmma
+    ; OFF: S_WAITCNT_DEPCTR .VaVdst_1
+    ; OFF-NEXT: $vgpr0_vgpr1_vgpr2_vgpr3 = DS_READ_B128_gfx9 $vgpr100, 0, 0, implicit $exec
+    ; D2-LABEL: name: war_wmma_source_one_later_wmma
+    ; D2: S_WAITCNT_DEPCTR .VaVdst_1
+    ; D2-NEXT: $vgpr0_vgpr1_vgpr2_vgpr3 = DS_READ_B128_gfx9 $vgpr100, 0, 0, implicit $exec
+    $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23 = V_WMMA_F32_16X16X32_BF16_w32_twoaddr $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, 8, $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23, 0, 0, 0, 0, implicit $exec
+    $vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31 = V_WMMA_F32_16X16X32_BF16_w32_twoaddr $vgpr40_vgpr41_vgpr42_vgpr43_vgpr44_vgpr45_vgpr46_vgpr47, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, 8, $vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31, 0, 0, 0, 0, implicit $exec
+    $vgpr0_vgpr1_vgpr2_vgpr3 = DS_READ_B128_gfx9 $vgpr100, 0, 0, implicit $exec
+    S_ENDPGM 0
+...
+
+# RAW: the LDS store reads a WMMA result; the option does not apply.
+---
+name: raw_wmma_result_keeps_wait
+tracksRegLiveness: false
+body: |
+  bb.0:
+    ; OFF-LABEL: name: raw_wmma_result_keeps_wait
+    ; OFF: S_WAITCNT_DEPCTR .VaVdst_2
+    ; OFF-NEXT: DS_WRITE_B128_gfx9 $vgpr100, $vgpr16_vgpr17_vgpr18_vgpr19, 0, 0, implicit $exec
+    ; D2-LABEL: name: raw_wmma_result_keeps_wait
+    ; D2: S_WAITCNT_DEPCTR .VaVdst_2
+    ; D2-NEXT: DS_WRITE_B128_gfx9 $vgpr100, $vgpr16_vgpr17_vgpr18_vgpr19, 0, 0, implicit $exec
+    $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23 = V_WMMA_F32_16X16X32_BF16_w32_twoaddr $vgpr0_vgpr1_vgpr2_vgpr3_vgpr4_vgpr5_vgpr6_vgpr7, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, 8, $vgpr16_vgpr17_vgpr18_vgpr19_vgpr20_vgpr21_vgpr22_vgpr23, 0, 0, 0, 0, implicit $exec
+    $vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31 = V_WMMA_F32_16X16X32_BF16_w32_twoaddr $vgpr40_vgpr41_vgpr42_vgpr43_vgpr44_vgpr45_vgpr46_vgpr47, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, 8, $vgpr24_vgpr25_vgpr26_vgpr27_vgpr28_vgpr29_vgpr30_vgpr31, 0, 0, 0, 0, implicit $exec
+    $vgpr32_vgpr33_vgpr34_vgpr35_vgpr36_vgpr37_vgpr38_vgpr39 = V_WMMA_F32_16X16X32_BF16_w32_twoaddr $vgpr40_vgpr41_vgpr42_vgpr43_vgpr44_vgpr45_vgpr46_vgpr47, $vgpr8_vgpr9_vgpr10_vgpr11_vgpr12_vgpr13_vgpr14_vgpr15, 8, $vgpr32_vgpr33_vgpr34_vgpr35_vgpr36_vgpr37_vgpr38_vgpr39, 0, 0, 0, 0, implicit $exec
+    DS_WRITE_B128_gfx9 $vgpr100, $vgpr16_vgpr17_vgpr18_vgpr19, 0, 0, implicit $exec
+    S_ENDPGM 0
+...

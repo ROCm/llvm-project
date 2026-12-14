@@ -55,6 +55,24 @@ static cl::opt<bool> ForceEmitZeroLoadFlag(
     cl::desc("Force all waitcnt load counters to wait until 0"),
     cl::init(false), cl::Hidden);
 
+// In expert scheduling mode a non-VALU instruction that overwrites a VGPR a
+// VALU still reads (a WAR hazard) waits on VA_VDST until that VALU completes.
+// The VALU reads its sources long before it completes: the CDNA5 ISA lets a
+// VALU overwrite a 16-bit WMMA's A/B sources four co-execution slots after
+// the WMMA (7.12.1), a TRANS op's sources one instruction after it (5.7), and
+// a wave issues nothing else while a WMMA executes unless SCHED_MODE's
+// DISABLE_XDL_ARB_STALL is set (5.7.2.1; this pass never sets it). So once N
+// later VALUs of the reader's in-order completion pipe have issued (for a
+// WMMA: N later WMMAs; a WMMA with 8 or more destination VGPRs counts in
+// every pipe), the reader has read its sources and the WAR needs no wait.
+// RAW and WAW waits are unchanged. 0 keeps the completion wait.
+static cl::opt<unsigned> VaVdstWARReadDistance(
+    "amdgpu-va-vdst-war-read-distance",
+    cl::desc("Expert mode: skip the VA_VDST wait for a VGPR overwrite once "
+             "this many later VALUs of the reader's pipe have issued "
+             "(0: off)"),
+    cl::init(0), cl::Hidden);
+
 namespace {
 
 template <typename EmitWaitcntFn>
@@ -744,6 +762,14 @@ private:
   }
 
   void simplifyVaVdst(AMDGPU::Waitcnt &Wait) const;
+  // Whether a VALU of pipe Pipe with read score Score has read its sources
+  // (see VaVdstWARReadDistance). Only per-pipe scores count instructions of
+  // one in-order pipe.
+  bool readIsDone(VaVdstPipe Pipe, unsigned Score) const {
+    return VaVdstWARReadDistance && Context->HasOrderedVaVdstPipes &&
+           Pipe != VaVdstGeneric &&
+           VaVdstScoreUBs[Pipe] - Score >= VaVdstWARReadDistance;
+  }
   bool mergeVaVdst(const WaitcntBrackets &Other);
   static MergeInfo mergeScoreBounds(unsigned LB, unsigned &UB, unsigned OtherLB,
                                     unsigned OtherUB);
@@ -1626,7 +1652,7 @@ void WaitcntBrackets::determineWaitForVaVdst(MCRegister Reg, bool IsDef,
         return vaVdstOutOfOrder(Pipe) ? 0 : std::min(UB - Score, MaxWait);
       };
       Wait.add(AMDGPU::VA_VDST, getCount(Scores.Write));
-      if (IsDef)
+      if (IsDef && !readIsDone(Pipe, Scores.Read))
         Wait.add(AMDGPU::VA_VDST, getCount(Scores.Read));
     }
   }
