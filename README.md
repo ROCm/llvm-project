@@ -12,17 +12,66 @@ The AMD fork aims to contain all of [upstream LLVM](https://github.com/llvm/llvm
 - **amd/hipcc** - A compiler driver utility that wraps clang and passes the appropriate include and library options for the target compiler and HIP infrastructure (code owner: [@david-salinas](https://www.github.com/david-salinas))
 - **amd/sqtt-marker** - An LLVM pass plugin and C device header for inserting SQTT shaderdata markers
 
-See the README files in respective subdirectories for more information on these AMD-specific projects. While the AMD fork aims to otherwise follow upstream as closely as possible, there are several outstanding differences.
+## Compatibility shims for the amd-staging upstream experiment
 
-- *OpenMP* - The AMD fork contains several changes:
-    * Additional optimizations for OpenMP offload
-    * Host-exec services for printing on-device and doing malloc/free from device
-    * Improved support for OMPT, the OpenMP tools interface
-    * Driver improvements for multi-image and Target ID features
-    * OMPD support, implements OpenMP D interfaces.
-    * ASAN support for OpenMP.
-    * MI300A Unified Shared Memory support
+The compiler and runtimes use LLVM `0b5d7b5dae4f`, the last upstream revision
+merged into `amd-staging` at `66c6a14cdddf`. This isolates the effect of
+removing the staging patches. The ROCm projects under `amd/` and the ROCm CI
+configuration come from that staging commit. The assembler retains staging's
+acceptance of Fake16 operands in Real16 mode. PR #3505 tracks the upstream
+rule and its associated staging revert entry.
+[LLVM baseline](https://github.com/llvm/llvm-project/commit/0b5d7b5dae4f2663fa716b5178f11a4e921a76c9) · [ROCm staging base](https://github.com/ROCm/llvm-project/commit/66c6a14cdddf67eea2b2ca92c3df78f6f41c696b) · [Assembler reland #3505](https://github.com/ROCm/llvm-project/pull/3505)
 
-- *Heterogeneous Debugging* - A prototype of debug-info supporting AMDGPU targets, affecting most parts of the compiler, is implemented as documented in `docs/AMDGPULLVMExtensionsForHeterogeneousDebugging.rst` but is an ongoing work-in-progress. Fundamental changes are expected as parts of the design are adapted for upstreaming.
-- *Address Sanitizer* - Changes were added to `santizer_common` and `asan` libraries in `compiler-rt` to support AMD GPU address sanitizer error detection and reports.  These changes are intended to be upstreamed.  The instrumentation pass changes have already been upstreamed.
-- *Reverted Patches* - For upstream patches that break internal testing, we may temporarily revert these patches until the testing issues are resolved. We maintain a list of reverted upstream patches in `llvm-project/revert_patches.txt`.
+### Shims carried on the branch
+
+| Compatibility requirement | Implementation | Verification |
+| --- | --- | --- |
+| AMD driver names | `CLANG_ENABLE_AMDCLANG` builds the staging `amdllvm` driver. It dispatches `amdclang`, `amdclang++`, `amdclang-cl`, `amdclang-cpp`, `amdclang-<major>`, `amdlld`, and `amdflang` to the corresponding tool in the same directory. | Build `amdllvm` and `clang`, then run `bin/amdclang++ --version`. The `amdllvm` install component supplies all seven aliases. |
+| External SPIR-V translator | Upstream Clang looks for `llvm-spirv`. When the ROCm fork builds `amd-llvm-spirv`, LLVM also exposes it as `llvm-spirv`. TheRock's tools distribution includes both names, and the ROCm SPIR-V workflows build the alias. | Build `llvm-spirv`. Compile an OpenCL kernel with `clang --target=spirv64-amd-amdhsa -no-use-spirv-backend kernel.cl -o kernel.spv`, then translate it back with `llvm-spirv -r kernel.spv -o kernel.bc`. |
+| Comgr embedded headers | The `.incbin` path includes the resource group in each symbol name. Clang's builtin `stddef.h` and the libc++ wrapper previously resolved to the same bytes, which broke HIP compilation with system C++ headers. | With `COMGR_USE_INCBIN=ON`, run the Comgr lit tests `clang-resource-dir.hip`, `compile-hip-system-libcxx.hip`, and `compile-hip-system-libstdcxx.hip`. |
+
+The Comgr cache tests identify each unbundled GPU module by its target triple.
+Upstream can omit the per-function `target-cpu` attribute. The resource-directory
+test accepts a detected install prefix and checks that Clang searches the same
+directory that Comgr populated.
+
+### Observed downstream breaks
+
+- **AMDGPU object linking.** The assembler rejects the staging
+  `.amdgpu_occupancy` directive in the wave-size mismatch test. For HIP
+  relocatable device code with LTO disabled, the driver also omits staging's
+  `-amdgpu-enable-object-linking` option. A two-file HIP program with a
+  cross-file device call still linked and returned the expected value on
+  gfx1030 with full LTO, ThinLTO, and LTO disabled.
+  [Staging object-linking test](https://github.com/ROCm/llvm-project/blob/66c6a14cdddf67eea2b2ca92c3df78f6f41c696b/lld/test/ELF/amdgpu-object-linking-err.s)
+- **GPU sanitizers.** Upstream Clang rejects the staging driver option
+  `-fsanitize=readdress`. GPU sanitizer runtime and reporting coverage
+  requires a separate build.
+
+### Validation scope
+
+- On Linux, the branch built Clang, LLD, the ROCm translator, device libraries,
+  and Comgr. An OpenCL kernel round-tripped through the external translator
+  with its kernel entry point and store intact. TheRock's LLVM distribution
+  targets were configured. The translator used for these checks was
+  [ROCm/SPIRV-LLVM-Translator at 48059b084adf](https://github.com/ROCm/SPIRV-LLVM-Translator/commit/48059b084adfae6bc04c45ce8196968d16f77cd7).
+- With Tensile's `+real-true16` flag, all 443 pinned hipBLASLt kernels
+  assembled (204 gfx1150, 204 gfx1151, and 35 gfx1201). The stricter upstream
+  rule rejected 17 of those gfx1201 kernels. All 16 assembler tests touched
+  by the reland passed with staging's rule.
+  [Example kernel](https://github.com/ROCm/rocm-libraries/blob/0e3ed5a9a18a7afa2183ab9ca0e1618cb64b1b9a/projects/hipblaslt/tensilelite/tensilelite/CustomKernels/vllm/wvSplitKQ_vllm_f8_f16_tn_n1_y1u4_gfx1201.s#L243) · [Tensile assembler flags](https://github.com/ROCm/rocm-libraries/blob/0e3ed5a9a18a7afa2183ab9ca0e1618cb64b1b9a/projects/hipblaslt/tensilelite/tensilelite/Toolchain/Component.py#L334-L336)
+- Comgr passed 60 unit tests, 32 CTest cases, and 45 lit tests. Six lit tests
+  were unsupported in this configuration.
+- A HIP kernel compiled with the branch compiler and device libraries ran on
+  gfx1030 with the ROCm 7.2 runtime and copied `42` back to the host. A
+  separate local ROCm 7.14 installation segfaulted with both the branch
+  compiler and its own compiler. The pinned rocWMMA `simple_sgemm.cpp`
+  sample passed a gfx942 syntax check.
+- Full ROCm builds, Windows, heterogeneous debugging, OpenMP tooling, and
+  Flang offload remain untested. Staging's previous reverts identify additional
+  consumers to exercise, including rocprofiler-sdk, Composable Kernel, and
+  libhipcxx.
+  [Staging revert list](https://github.com/ROCm/llvm-project/blob/66c6a14cdddf67eea2b2ca92c3df78f6f41c696b/revert_patches.txt) · [libhipcxx revert](https://github.com/ROCm/llvm-project/commit/164abfc7fe8a7ec099e57e307c3c51914a72e129)
+
+To inspect the compiler-side shims against the LLVM baseline, run
+`git diff 0b5d7b5dae4f HEAD -- clang llvm lld compiler-rt flang flang-rt openmp offload`.

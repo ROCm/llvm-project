@@ -793,28 +793,6 @@ OpenMPIRBuilder::getOrCreateRuntimeFunction(Module &M, RuntimeFunction FnID) {
   });
 }
 
-FunctionCallee OpenMPIRBuilder::unsignedGetOrCreateAtomicCASRuntimeFunction(
-    Module &M, const StringRef &FunName, Type *RetType, Type *AddrTy,
-    Type *UpdateTy) {
-  FunctionType *FnTy = nullptr;
-  Function *Fn = nullptr;
-
-  FnTy = FunctionType::get(RetType, ArrayRef<Type *>{AddrTy, UpdateTy},
-                           /*IsVarArg=*/false);
-  Fn = M.getFunction(FunName);
-
-  if (!Fn) {
-    Fn = Function::Create(FnTy, GlobalValue::ExternalLinkage, FunName, M);
-    // do we need to add attributes?
-  }
-
-  assert(Fn && "Failed to create custom OpenMP atomic CAS runtime function");
-  // Cast the function to the expected type if necessary
-  Constant *C = ConstantExpr::getBitCast(
-      Fn, llvm::PointerType::get(Fn->getContext(), /*AddressSpace=*/0));
-  return {FnTy, C};
-}
-
 Expected<BasicBlock *>
 OpenMPIRBuilder::FinalizationInfo::getFiniBB(IRBuilderBase &Builder) {
   if (!FiniBB) {
@@ -1615,6 +1593,7 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::emitKernelLaunch(
     const LocationDescription &Loc, Value *OutlinedFnID,
     EmitFallbackCallbackTy EmitTargetCallFallbackCB, TargetKernelArgs &Args,
     Value *DeviceID, Value *RTLoc, InsertPointTy AllocaIP) {
+
   if (!updateToLocation(Loc))
     return Loc.IP;
 
@@ -1800,7 +1779,7 @@ static Function *createTargetParallelWrapper(OpenMPIRBuilder *OMPIRBuilder,
 static void targetParallelCallback(
     OpenMPIRBuilder *OMPIRBuilder, Function &OutlinedFn, Function *OuterFn,
     BasicBlock *OuterAllocaBB, Value *Ident, Value *IfCondition,
-    Value *NumThreads, Instruction *PrivTID, Value *PrivTIDAddr,
+    Value *NumThreads, Instruction *PrivTID, AllocaInst *PrivTIDAddr,
     Value *ThreadID, const SmallVector<Instruction *, 4> &ToBeDeleted) {
   assert(OutlinedFn.arg_size() >= 2 &&
          "Expected at least tid and bounded tid as arguments");
@@ -1897,7 +1876,7 @@ static void targetParallelCallback(
 static void
 hostParallelCallback(OpenMPIRBuilder *OMPIRBuilder, Function &OutlinedFn,
                      Function *OuterFn, Value *Ident, Value *IfCondition,
-                     Instruction *PrivTID, Value *PrivTIDAddr,
+                     Instruction *PrivTID, AllocaInst *PrivTIDAddr,
                      const SmallVector<Instruction *, 4> &ToBeDeleted) {
   IRBuilder<> &Builder = OMPIRBuilder->Builder;
   FunctionCallee RTLFn;
@@ -2123,9 +2102,7 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
 
   AllocaInst *PrivTIDAddr =
       Builder.CreateAlloca(Int32, nullptr, "tid.addr.local");
-  Value *PrivTIDAddrAcast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      PrivTIDAddr, Builder.getPtrTy(), PrivTIDAddr->getName() + ".acast");
-  Instruction *PrivTID = Builder.CreateLoad(Int32, PrivTIDAddrAcast, "tid");
+  Instruction *PrivTID = Builder.CreateLoad(Int32, PrivTIDAddr, "tid");
 
   // Add some fake uses for OpenMP provided arguments.
   ToBeDeleted.push_back(Builder.CreateLoad(Int32, TIDAddr, "tid.addr.use"));
@@ -2180,11 +2157,12 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
     OI->PostOutlineCB = [=, ToBeDeletedVec =
                                 std::move(ToBeDeleted)](Function &OutlinedFn) {
       hostParallelCallback(this, OutlinedFn, OuterFn, Ident, IfCondition,
-                           PrivTID, PrivTIDAddrAcast, ToBeDeletedVec);
+                           PrivTID, PrivTIDAddr, ToBeDeletedVec);
     };
   }
 
   OI->FixUpNonEntryAllocas = true;
+  OI->OuterAllocBB = OuterAllocaBlock;
   OI->EntryBB = PRegEntryBB;
   OI->ExitBB = PRegExitBB;
   OI->OuterDeallocBBs.reserve(OuterDeallocBlocks.size());
@@ -2195,44 +2173,24 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
   OI->collectBlocks(ParallelRegionBlockSet, Blocks);
 
   CodeExtractorAnalysisCache CEAC(*OuterFn);
-  std::optional<CodeExtractor> Extractor;
-  if (UsesDeviceSharedMemory) {
-    // Create calls for __kmpc_alloc/free_shared memory at the beginning
-    // and at the end of outter parallel region.
-    OI->OuterAllocBB = InsertBB;
-    Extractor.emplace(CodeExtractor(Blocks, /* DominatorTree */ nullptr,
-                                    /* AggregateArgs */ false,
-                                    /* BlockFrequencyInfo */ nullptr,
-                                    /* BranchProbabilityInfo */ nullptr,
-                                    /* AssumptionCache */ nullptr,
-                                    /* AllowVarArgs */ true,
-                                    /* AllowAlloca */ true,
-                                    /* AllocationBlock */ InsertBB,
-                                    /* DeallocationBlocks */ {PRegExitBB},
-                                    /* Suffix */ ".omp_par",
-                                    ArgsInZeroAddressSpace));
-  } else {
-    // Generate alloca instructions at the beginning of the outter function.
-    OI->OuterAllocBB = OuterAllocaBlock;
-    Extractor.emplace(CodeExtractor(Blocks, /* DominatorTree */ nullptr,
-                                    /* AggregateArgs */ false,
-                                    /* BlockFrequencyInfo */ nullptr,
-                                    /* BranchProbabilityInfo */ nullptr,
-                                    /* AssumptionCache */ nullptr,
-                                    /* AllowVarArgs */ true,
-                                    /* AllowAlloca */ true,
-                                    /* AllocationBlock */ OuterAllocaBlock,
-                                    /* DeallocationBlocks */ {},
-                                    /* Suffix */ ".omp_par",
-                                    ArgsInZeroAddressSpace));
-  }
+  CodeExtractor Extractor(Blocks, /* DominatorTree */ nullptr,
+                          /* AggregateArgs */ false,
+                          /* BlockFrequencyInfo */ nullptr,
+                          /* BranchProbabilityInfo */ nullptr,
+                          /* AssumptionCache */ nullptr,
+                          /* AllowVarArgs */ true,
+                          /* AllowAlloca */ true,
+                          /* AllocationBlock */ OuterAllocaBlock,
+                          /* DeallocationBlocks */ {},
+                          /* Suffix */ ".omp_par", ArgsInZeroAddressSpace);
+
   // Find inputs to, outputs from the code region.
   BasicBlock *CommonExit = nullptr;
   SetVector<Value *> Inputs, Outputs, SinkingCands, HoistingCands;
-  Extractor->findAllocas(CEAC, SinkingCands, HoistingCands, CommonExit);
+  Extractor.findAllocas(CEAC, SinkingCands, HoistingCands, CommonExit);
 
-  Extractor->findInputsOutputs(Inputs, Outputs, SinkingCands,
-                               /*CollectGlobalInputs=*/true);
+  Extractor.findInputsOutputs(Inputs, Outputs, SinkingCands,
+                              /*CollectGlobalInputs=*/true);
 
   Inputs.remove_if([&](Value *I) {
     if (auto *GV = dyn_cast_if_present<GlobalVariable>(I))
@@ -2269,19 +2227,22 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
       IRBuilder<>::InsertPointGuard Guard(Builder);
       LLVM_DEBUG(llvm::dbgs() << "Forwarding input as pointer: " << V << "\n");
 
+      Builder.restoreIP(OuterAllocIP);
       Value *Ptr;
       if (UsesDeviceSharedMemory) {
         // Use device shared memory instead, if needed.
-        // Create calls for __kmpc_alloc/free_shared memory at the beginning
-        // and at the end of outter parallel region.
-        Ptr = createOMPAllocShared(
-            {OI->OuterAllocBB->getFirstInsertionPt(), Loc.DL}, V.getType(),
-            V.getName() + ".reloaded");
-        createOMPFreeShared({PRegExitBB->getFirstInsertionPt(), Loc.DL}, Ptr,
-                            V.getType());
+        Ptr = createOMPAllocShared(Builder, V.getType(),
+                                   V.getName() + ".reloaded");
+        for (BasicBlock *DeallocBlock : OuterDeallocBlocks) {
+          assert(DeallocBlock->getParent() ==
+                     OuterAllocIP.getNodeParent()->getParent() &&
+                 "Dealloc block must be in the allocation's function to reuse "
+                 "its debug location");
+          createOMPFreeShared({DeallocBlock->getFirstInsertionPt(),
+                               Builder.getCurrentDebugLocation()},
+                              Ptr, V.getType());
+        }
       } else {
-        // Generate alloca instructions at the beginning of the outter function.
-        Builder.restoreIP(OuterAllocIP);
         Ptr = Builder.CreateAlloca(V.getType(), nullptr,
                                    V.getName() + ".reloaded");
       }
@@ -5448,9 +5409,9 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createReductions(
   Switch->addCase(Builder.getInt32(1), NonAtomicRedBlock);
   Switch->addCase(Builder.getInt32(2), AtomicRedBlock);
 
-  // Populate the non-atomic reduction using the elementwise reduction
-  // function. This loads the elements from the global and private variables
-  // and reduces them before storing back the result to the global variable.
+  // Populate the non-atomic reduction using the elementwise reduction function.
+  // This loads the elements from the global and private variables and reduces
+  // them before storing back the result to the global variable.
   Builder.SetInsertPoint(NonAtomicRedBlock);
   for (auto En : enumerate(ReductionInfos)) {
     const ReductionInfo &RI = En.value();
@@ -6422,8 +6383,7 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::applyStaticWorkshareLoop(
   }
   Value *LowerBound = Builder.CreateLoad(IVTy, PLowerBound);
   Value *InclusiveUpperBound = Builder.CreateLoad(IVTy, PUpperBound);
-  Value *TripCountMinusOne =
-      Builder.CreateSub(InclusiveUpperBound, LowerBound, "trip_count_minus1");
+  Value *TripCountMinusOne = Builder.CreateSub(InclusiveUpperBound, LowerBound);
   Value *TripCount = Builder.CreateAdd(TripCountMinusOne, One);
   if (CLI->VirtualCollapse) {
     bindCollapsedRange(CLI, LowerBound, TripCount);
@@ -8908,10 +8868,6 @@ Constant *OpenMPIRBuilder::emitKernelEnvironment(
     assert(Kernel && "Expected the real kernel to exist");
   }
 
-  // Set the grid value in the config needed for lowering later on
-  if (hasGridValue(T))
-    Config.setGridValue(getGridValue(T, Kernel));
-
   // Manifest the launch configuration in the metadata matching the kernel
   // environment.
   bool UnidimTeams = Attrs.MinTeams.size() == 1 && Attrs.MaxTeams.size() == 1;
@@ -9210,6 +9166,7 @@ Error OpenMPIRBuilder::emitTargetRegionFunction(
     TargetRegionEntryInfo &EntryInfo,
     FunctionGenCallback &GenerateFunctionCallback, bool IsOffloadEntry,
     Function *&OutlinedFn, Constant *&OutlinedFnID) {
+
   SmallString<64> EntryFnName;
   OffloadInfoManager.getTargetRegionEntryFnName(EntryFnName, EntryInfo);
 
@@ -9524,8 +9481,7 @@ static void FixupDebugInfoForOutlinedFunction(
     NewVar = llvm::DILocalVariable::get(
         Builder.getContext(), OldVar->getScope(), OldVar->getName(),
         OldVar->getFile(), OldVar->getLine(), OldVar->getType(), arg,
-        OldVar->getFlags(), OldVar->getDWARFMemorySpace(),
-        OldVar->getAlignInBits(), OldVar->getAnnotations());
+        OldVar->getFlags(), OldVar->getAlignInBits(), OldVar->getAnnotations());
     return NewVar;
   };
 
@@ -9539,7 +9495,6 @@ static void FixupDebugInfoForOutlinedFunction(
         ArgNo = std::get<1>(Iter->second) + 1;
       }
     }
-
     if (ArgNo != 0)
       DR->setVariable(GetUpdatedDIVariable(OldVar, ArgNo));
   };
@@ -9927,7 +9882,6 @@ static Function *emitTargetTaskProxyFunction(
 static Type *getOffloadingArrayType(Value *V) {
   return cast<AllocaInst>(V)->getAllocatedType();
 }
-
 // This function returns a struct that has at most two members.
 // The first member is always %struct.kmp_task_ompbuilder_t, that is the task
 // descriptor. The second member, if needed, is a struct containing arrays
@@ -10301,13 +10255,8 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::emitTargetTask(
       Value *PrivatePointersArray = nullptr;
       for (unsigned int i = 0; i < OffloadingArraysToPrivatize.size(); ++i) {
         Value *PtrToPrivatize = OffloadingArraysToPrivatize[i];
-        [[maybe_unused]] Type *ArrayType = nullptr;
-        if (auto *GEP = dyn_cast<GetElementPtrInst>(PtrToPrivatize))
-          ArrayType = GEP->getSourceElementType();
-        else if (auto *Alloca = dyn_cast<AllocaInst>(PtrToPrivatize))
-          ArrayType = Alloca->getAllocatedType();
-        else
-          llvm_unreachable("Unhandled Instruction type");
+        [[maybe_unused]] Type *ArrayType =
+            getOffloadingArrayType(PtrToPrivatize);
         assert(ArrayType && "ArrayType cannot be nullptr");
 
         Type *ElementType = PrivatesTy->getElementType(i);
@@ -10501,7 +10450,7 @@ static Error emitTargetCall(
                                          /*RTLoc=*/nullptr, AllocaIP,
                                          Dependencies, EmptyRTArgs, HasNoWait);
       }
-      return EmitTargetCallFallbackCB(CodeGenIP);
+      return EmitTargetCallFallbackCB(Builder.saveIP());
     }());
 
     Builder.restoreIP(AfterIP);
@@ -10517,7 +10466,7 @@ static Error emitTargetCall(
 
     OpenMPIRBuilder::TargetDataRTArgs RTArgs;
     if (Error Err = OMPBuilder.emitOffloadingArraysAndArgs(
-            AllocaIP, CodeGenIP, Info, RTArgs, MapInfo, CustomMapperCB,
+            AllocaIP, Builder.saveIP(), Info, RTArgs, MapInfo, CustomMapperCB,
             /*IsNonContiguous=*/true,
             /*ForEndCall=*/false))
       return Err;
@@ -10695,8 +10644,15 @@ GlobalVariable *OpenMPIRBuilder::getOrCreateInternalVariable(
     // create different versions of the function for different OMP internal
     // variables.
     const DataLayout &DL = M.getDataLayout();
-    unsigned AddressSpaceVal =
-        AddressSpace ? *AddressSpace : DL.getDefaultGlobalsAddressSpace();
+    // TODO: Investigate why AMDGPU expects AS 0 for globals even though the
+    // default global AS is 1.
+    // See double-target-call-with-declare-target.f90 and
+    // declare-target-vars-in-target-region.f90 libomptarget
+    // tests.
+    unsigned AddressSpaceVal = AddressSpace ? *AddressSpace
+                               : M.getTargetTriple().isAMDGPU()
+                                   ? 0
+                                   : DL.getDefaultGlobalsAddressSpace();
     auto Linkage = this->M.getTargetTriple().isWasm()
                        ? GlobalValue::InternalLinkage
                        : GlobalValue::CommonLinkage;

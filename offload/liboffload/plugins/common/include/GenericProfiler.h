@@ -59,9 +59,6 @@ public:
   GenericProfilerTy() = default;
   virtual ~GenericProfilerTy() = default;
 
-  /// Obtain a pointer to profiler-specific data, if any.
-  virtual void *getProfilerSpecificData() { return nullptr; }
-
   /// Returns true if profiling is enabled, false otherwise.
   virtual bool isProfilingEnabled() { return false; }
 

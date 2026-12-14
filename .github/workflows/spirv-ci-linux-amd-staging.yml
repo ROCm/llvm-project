@@ -91,7 +91,7 @@ jobs:
       - name: Build LLVM + Clang + amd-llvm-spirv + test deps
         # *-test-depends pull in all tools needed for lit (FileCheck, not,
         # llc, llvm-*, clang, opt, etc.) and stay current with upstream.
-        run: ninja -C "$LLVM_BUILD" llvm-test-depends clang-test-depends amd-llvm-spirv builtins
+        run: ninja -C "$LLVM_BUILD" llvm-test-depends clang-test-depends llvm-spirv builtins
 
       # ---- Build device-libs (standalone, against built LLVM) --------------
       - name: Configure device-libs
@@ -254,7 +254,7 @@ jobs:
       - name: Stage translator binary for runtime SPIRV JIT
         run: |
           mkdir -p "$STAGING/bin"
-          cp -a "$LLVM_BUILD/bin/amd-llvm-spirv" "$STAGING/bin/"
+          cp -a "$LLVM_BUILD/bin/amd-llvm-spirv" "$LLVM_BUILD/bin/llvm-spirv" "$STAGING/bin/"
 
       # hipCUB's installed CMake package requires libhipcxx. Stage its headers
       # and package config so both runtime artifacts carry the dependency.
@@ -443,7 +443,7 @@ jobs:
             "$LLVM_BUILD/bin/llvm-objcopy" "$LLVM_BUILD/bin/llvm-objdump" \
             "$LLVM_BUILD/bin/llvm-readobj" "$LLVM_BUILD/bin/llvm-readelf" \
             "$LLVM_BUILD/bin/llvm-dis" "$LLVM_BUILD/bin/llvm-mc" \
-            "$LLVM_BUILD/bin/amd-llvm-spirv"
+            "$LLVM_BUILD/bin/amd-llvm-spirv" "$LLVM_BUILD/bin/llvm-spirv"
 
       - name: Upload GPU compiler and runtime
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0

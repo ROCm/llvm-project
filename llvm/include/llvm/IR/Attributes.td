@@ -365,9 +365,6 @@ def SanitizeHWAddress : EnumAttr<"sanitize_hwaddress", IntersectPreserve, [FnAtt
 /// MemTagSanitizer is on.
 def SanitizeMemTag : EnumAttr<"sanitize_memtag", IntersectPreserve, [FnAttr]>;
 
-/// Attribute to identify global variables instrumented by Sanitizers.
-def SanitizedPaddedGlobal : EnumAttr<"sanitized_padded_global", IntersectPreserve, [FnAttr]>;
-
 /// NumericalStabilitySanitizer is on.
 def SanitizeNumericalStability : EnumAttr<"sanitize_numerical_stability", IntersectPreserve, [FnAttr]>;
 
@@ -380,9 +377,6 @@ def SanitizeRealtimeBlocking : EnumAttr<"sanitize_realtime_blocking", IntersectP
 
 /// Allocation token instrumentation is on.
 def SanitizeAllocToken : EnumAttr<"sanitize_alloc_token", IntersectPreserve, [FnAttr]>;
-
-/// RegionEncodedAddressSanitizer is on.
-def SanitizeRegionEncodedAddress : EnumAttr<"sanitize_region_encoded_address", IntersectPreserve, [FnAttr]>;
 
 /// Speculative Load Hardening is enabled.
 ///
@@ -485,7 +479,6 @@ def : CompatRule<"isEqual<SanitizeConcurrencyAttr>">;
 def : CompatRule<"isEqual<SanitizeTypeAttr>">;
 def : CompatRule<"isEqual<SanitizeMemoryAttr>">;
 def : CompatRule<"isEqual<SanitizeHWAddressAttr>">;
-def : CompatRule<"isEqual<SanitizeRegionEncodedAddressAttr>">;
 def : CompatRule<"isEqual<SanitizeMemTagAttr>">;
 def : CompatRule<"isEqual<SanitizeNumericalStabilityAttr>">;
 def : CompatRule<"isEqual<SanitizeRealtimeAttr>">;

@@ -25,6 +25,7 @@
 #include "Shared/Debug.h"
 #include "Shared/Utils.h"
 
+
 namespace llvm {
 namespace offload {
 namespace plugin {
@@ -99,7 +100,10 @@ struct GPUProfGlobals {
 };
 
 /// Subclass of GlobalTy that holds the memory for a global of \p Ty.
-template <typename Ty> struct StaticGlobalTy : public GlobalTy {
+template <typename Ty> class StaticGlobalTy : public GlobalTy {
+  Ty Data;
+
+public:
   template <typename... Args>
   StaticGlobalTy(const std::string &Name, Args &&...args)
       : GlobalTy(Name, sizeof(Ty), &Data),
@@ -118,9 +122,6 @@ template <typename Ty> struct StaticGlobalTy : public GlobalTy {
   Ty &getValue() { return Data; }
   const Ty &getValue() const { return Data; }
   void setValue(const Ty &V) { Data = V; }
-
-private:
-  Ty Data;
 };
 
 /// Helper class to do the heavy lifting when it comes to moving globals between

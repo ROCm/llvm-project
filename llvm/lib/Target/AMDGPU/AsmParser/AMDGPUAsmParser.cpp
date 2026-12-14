@@ -6960,9 +6960,6 @@ bool AMDGPUAsmParser::ParseDirectiveAMDGPUInfo() {
       FI.UsesFlatScratch =
           !!(Flags & AMDGPU::FuncInfoFlags::FUNC_USES_FLAT_SCRATCH);
       FI.HasDynStack = !!(Flags & AMDGPU::FuncInfoFlags::FUNC_HAS_DYN_STACK);
-      FI.UsesFullSIMDMode =
-          !!(Flags & AMDGPU::FuncInfoFlags::FUNC_FULL_SIMD_MODE);
-      FI.UsesWave32 = !!(Flags & AMDGPU::FuncInfoFlags::FUNC_WAVE32);
       HasScalarAttrs = true;
     } else if (Dir == "num_sgpr") {
       int64_t Val;
@@ -6987,12 +6984,6 @@ bool AMDGPUAsmParser::ParseDirectiveAMDGPUInfo() {
       if (getParser().parseAbsoluteExpression(Val))
         return true;
       FI.PrivateSegmentSize = static_cast<uint32_t>(Val);
-      HasScalarAttrs = true;
-    } else if (Dir == "occupancy") {
-      int64_t Val;
-      if (getParser().parseAbsoluteExpression(Val))
-        return true;
-      FI.Occupancy = static_cast<uint32_t>(Val);
       HasScalarAttrs = true;
     } else if (Dir == "use") {
       StringRef ResName;

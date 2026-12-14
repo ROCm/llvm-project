@@ -3,7 +3,7 @@
 subroutine f01
 !WARNING: The declarative form of the METADIRECTIVE directive is not implemented yet and will be ignored [-Wopenmp-usage]
   !$omp metadirective &
-  !$omp& when(implementation={vendor(amd)}: &
+  !$omp& when(implementation={vendor(llvm)}: &
 !ERROR: Invalid reduction intrinsic operator in DECLARE REDUCTION directive
   !$omp& declare reduction(/ : integer : omp_out = omp_out + omp_in))
 end
@@ -32,7 +32,7 @@ end
 subroutine f04
 !WARNING: The declarative form of the METADIRECTIVE directive is not implemented yet and will be ignored [-Wopenmp-usage]
   !$omp metadirective &
-  !$omp& when (implementation={vendor(amd)}: &
+  !$omp& when (implementation={vendor(llvm)}: &
 !ERROR: Invalid reduction intrinsic operator in DECLARE REDUCTION directive
   !$omp& declare reduction(/ : integer : omp_out = omp_out + omp_in)) &
   !$omp& otherwise(error at(compilation))
@@ -41,7 +41,7 @@ end
 subroutine f05
 !WARNING: The declarative form of the METADIRECTIVE directive is not implemented yet and will be ignored [-Wopenmp-usage]
   !$omp metadirective &
-  !$omp& when (implementation={vendor(amd)}: &
+  !$omp& when (implementation={vendor(llvm)}: &
 !ERROR: Invalid reduction intrinsic operator in DECLARE REDUCTION directive
   !$omp& declare reduction(/ : integer : omp_out = omp_out + omp_in)) &
   !$omp& otherwise(error)

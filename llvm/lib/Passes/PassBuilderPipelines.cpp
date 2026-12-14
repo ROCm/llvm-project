@@ -163,11 +163,6 @@
 
 using namespace llvm;
 
-static cl::opt<bool> EnableEarlyOpenMPOpt(
-    "enable-early-openmp-opt", cl::init(false), cl::Hidden,
-    cl::desc("Enable early execution of the OpenMP optimization pass"
-             " (default = off)"));
-
 static bool isCtxProfUse(const LLVMContext &Context) {
   return !CtxProfAnalysis::getUseCtxProfile(Context.getLibraryOptions())
               .empty();
@@ -1052,10 +1047,6 @@ ModulePassManager PassBuilder::buildModuleSimplificationPipeline(
   // frontend. Not necessary with LTO post link pipelines since the pre link
   // pipeline already cleaned up the frontend output.
   if (!isThinLTOPostLink(Phase)) {
-
-    if (EnableEarlyOpenMPOpt)
-      MPM.addPass(OpenMPOptPass());
-
     // Do basic inference of function attributes from known properties of system
     // libraries and other oracles.
     MPM.addPass(InferFunctionAttrsPass());
@@ -1231,6 +1222,8 @@ ModulePassManager PassBuilder::buildModuleSimplificationPipeline(
   if (PGOOpt && (PGOOpt->Action == PGOOptions::IRUse ||
                  PGOOpt->Action == PGOOptions::SampleUse))
     MPM.addPass(PGOForceFunctionAttrsPass(PGOOpt->ColdOptType));
+
+  MPM.addPass(AlwaysInlinerPass(/*InsertLifetimeIntrinsics=*/true));
 
   if (Opts.enable_module_inliner)
     MPM.addPass(buildModuleInlinerPipeline(Level, Phase));

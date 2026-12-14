@@ -125,7 +125,7 @@ jobs:
             -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
 
       - name: Build LLVM + Clang + amd-llvm-spirv + test deps
-        run: ninja -C build llvm-test-depends clang-test-depends amd-llvm-spirv
+        run: ninja -C build llvm-test-depends clang-test-depends llvm-spirv
 
       # Use $(pwd -W) for cmake -D paths: in MSYS bash $PWD is Unix-style
       # (/c/...) which cmake's find_package can't traverse on Windows.

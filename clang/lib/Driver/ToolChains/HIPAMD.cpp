@@ -90,11 +90,6 @@ void AMDGCN::Linker::constructLldCommand(Compilation &C, const JobAction &JA,
     LldArgs.push_back("-plugin-opt=-avail-extern-gv-in-addrspace-to-local=3");
   }
 
-  if (Arg *A = Args.getLastArgNoClaim(options::OPT_g_Group))
-    if (!A->getOption().matches(options::OPT_g0) &&
-        !A->getOption().matches(options::OPT_ggdb0))
-      LldArgs.push_back("-plugin-opt=-amdgpu-spill-cfi-saved-regs");
-
   for (const Arg *A : Args.filtered(options::OPT_mllvm)) {
     LldArgs.push_back(
         Args.MakeArgString(Twine("-plugin-opt=") + A->getValue(0)));
@@ -133,12 +128,6 @@ void AMDGCN::Linker::constructLldCommand(Compilation &C, const JobAction &JA,
   for (auto Input : Inputs)
     LldArgs.push_back(Input.getFilename());
   TC.addProfileRTLibs(Args, LldArgs);
-
-  // Link the sanitizer runtimes for the standalone LLD invocation.
-  const SanitizerArgs &SanArgs = TC.getSanitizerArgs(Args);
-  if (SanArgs.needsReasanRt() && SanArgs.linkRuntimes())
-    LldArgs.push_back(
-        TC.getCompilerRTArgString(Args, "reasan", ToolChain::FT_Static));
 
   LldArgs.push_back("--no-whole-archive");
 

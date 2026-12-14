@@ -17,11 +17,6 @@ namespace llvm::omp::target {
 struct AMDGPUConfig final : BackendConfig {
   AMDGPUConfig() {
     DefaultGenericSPMDTeamsPerCU = 6;
-    // Downstream: see BackendConfig.
-    SupportsCoarseGrainMemory = true;
-    SupportsEagerZeroCopyMaps = true;
-    ChecksZeroCopyConfig = true;
-    ExplainsIncompatibleImages = true;
     // Scalar reductions with many iterations prefer more waves, ones with
     // fewer iterations or more memory traffic prefer less waves. 16 waves were
     // never far from the best.

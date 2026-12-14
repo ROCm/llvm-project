@@ -2391,9 +2391,7 @@ static void reportLoadElim(LoadInst *Load, Value *AvailableValue,
 bool GVNPassImpl::processNonLocalLoad(LoadInst *Load) {
   // Non-local speculations are not allowed under asan.
   if (Load->getFunction()->hasFnAttribute(Attribute::SanitizeAddress) ||
-      Load->getFunction()->hasFnAttribute(Attribute::SanitizeHWAddress) ||
-      Load->getFunction()->hasFnAttribute(
-          Attribute::SanitizeRegionEncodedAddress))
+      Load->getFunction()->hasFnAttribute(Attribute::SanitizeHWAddress))
     return false;
 
   // Find the non-local dependencies of the load.
@@ -2998,8 +2996,7 @@ bool GVNPassImpl::findReachingValuesForLoad(
 
   // Non-local speculations are not allowed under ASan.
   if (L->getFunction()->hasFnAttribute(Attribute::SanitizeAddress) ||
-      L->getFunction()->hasFnAttribute(Attribute::SanitizeHWAddress) ||
-      L->getFunction()->hasFnAttribute(Attribute::SanitizeRegionEncodedAddress))
+      L->getFunction()->hasFnAttribute(Attribute::SanitizeHWAddress))
     return false;
 
   // Phase 2. Walk backwards through the CFG, collecting all the blocks that

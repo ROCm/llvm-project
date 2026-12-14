@@ -134,7 +134,6 @@ LanguageFeatureControl::LanguageFeatureControl() {
   disable_.set(LanguageFeature::CUDA); // !@cuf
   disable_.set(LanguageFeature::CudaManaged);
   disable_.set(LanguageFeature::CudaUnified);
-  disable_.set(LanguageFeature::OpenMPDefaultAllocator);
   disable_.set(LanguageFeature::CudaPinned);
   // Spelled only in module files, by the compiler itself; enabled just for
   // parsing them, so that user code cannot write it.
@@ -227,7 +226,6 @@ LanguageFeatureControl::LanguageFeatureControl() {
   warnUsage_.set(UsageWarning::IgnoredNoReallocateLHS);
   warnUsage_.set(UsageWarning::IoImpliedDoIndexConflict);
   warnUsage_.set(UsageWarning::BOZLiteralTruncation);
-  warnUsage_.set(UsageWarning::ModuleFileMismatch);
   warnUsage_.set(UsageWarning::UndelimitedNamelistCharacter);
   warnLanguage_.set(LanguageFeature::PreferIntrinsicModuleUseAssociation);
   warnLanguage_.set(LanguageFeature::OpenMPThreadprivateEquivalence);

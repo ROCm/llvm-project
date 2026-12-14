@@ -29,7 +29,6 @@
 #include "llvm/IR/IntrinsicsAMDGPU.h"
 #include "llvm/IR/PatternMatch.h"
 #include "llvm/Support/KnownBits.h"
-#include "llvm/Support/MD5.h"
 #include <optional>
 
 using namespace llvm;
@@ -78,9 +77,9 @@ void AMDGPUTTIImpl::getUnrollingPreferences(
   // We want to run unroll even for the loops which have been vectorized.
   UP.UnrollVectorizedLoop = true;
 
-  // If selected, enable runtime unrolling for loops whose trip count
-  // is not known at compile time.
-  UP.Runtime = CLOpts.unroll_runtime_default;
+  // Enable runtime unrolling for loops whose trip count is not known at
+  // compile time.
+  UP.Runtime = true;
 
   // Maximum alloca size than can fit registers. Reserve 16 registers.
   const unsigned MaxAlloca = (256 - 16) * 4;
@@ -2116,14 +2115,6 @@ unsigned GCNTTIImpl::getCallerAllocaCost(const CallBase *CB,
       (Threshold * ArgAllocaSize->getFixedValue()) / AllocaSize);
 
   return AllocaThresholdBonus;
-}
-
-uint64_t GCNTTIImpl::getCallTypeId(FunctionType *FTy,
-                                   CallingConv::ID CC) const {
-  // Signatures match by the sizes of their types, not by their IR types. This
-  // is the same rule as for the type IDs in the .amdgpu.info section.
-  return MD5Hash("amdgpu.v1:cc" + utostr(CC) + ":" +
-                 AMDGPU::getFunctionTypeId(FTy, DL));
 }
 
 void GCNTTIImpl::getUnrollingPreferences(Loop *L, ScalarEvolution &SE,

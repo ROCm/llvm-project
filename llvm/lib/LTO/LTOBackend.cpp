@@ -44,7 +44,6 @@
 #include "llvm/Target/TargetMachine.h"
 #include "llvm/TargetParser/SubtargetFeature.h"
 #include "llvm/Transforms/IPO/WholeProgramDevirt.h"
-#include "llvm/Transforms/Utils/Cloning.h"
 #include "llvm/Transforms/Utils/FunctionImportUtils.h"
 #include "llvm/Transforms/Utils/SplitModule.h"
 #include <mutex>
@@ -106,10 +105,6 @@ Error Config::addSaveTemps(std::string OutputFileName, bool UseInputModulePath,
       ResolutionFile.reset();
       return errorCodeToError(EC);
     }
-  }
-
-  if (SaveTempsArgs.contains("asm")) {
-    AsmFile = OutputFileName;
   }
 
   auto setHook = [&](std::string PathSuffix, ModuleHookFn &Hook) {
@@ -450,23 +445,7 @@ bool lto::opt(const Config &Conf, TargetMachine *TM, unsigned Task, Module &Mod,
   return !Conf.PostOptModuleHook || Conf.PostOptModuleHook(Task, Mod);
 }
 
-struct CodegenConfig {
-  const Config &Conf;
-  CodeGenFileType CGFileType;
-  std::string DwoDir;
-  Config::ModuleHookFn PreCodeGenModuleHook;
-  std::function<void(legacy::PassManager &)> PreCodeGenPassesHook;
-  std::string SplitDwarfFile;
-  std::string SplitDwarfOutput;
-  CodegenConfig(const Config &Conf) : Conf(Conf) {
-    CGFileType           = Conf.CGFileType;
-    DwoDir               = Conf.DwoDir;
-    PreCodeGenModuleHook = Conf.PreCodeGenModuleHook;
-    SplitDwarfFile       = Conf.SplitDwarfFile;
-    SplitDwarfOutput     = Conf.SplitDwarfOutput;
-  }
-};
-static void codegen(const CodegenConfig &Conf, TargetMachine *TM,
+static void codegen(const Config &Conf, TargetMachine *TM,
                     AddStreamFn AddStream, unsigned Task, Module &Mod,
                     const ModuleSummaryIndex &CombinedIndex) {
   llvm::TimeTraceScope timeScope("codegen");
@@ -512,7 +491,7 @@ static void codegen(const CodegenConfig &Conf, TargetMachine *TM,
       !isEmptyModule(Mod) ? &CombinedIndex : nullptr;
 
   // Allow plugins to handle or even take over code generation entirely.
-  for (const PassPlugin *Plugin : getPassPlugins(Conf.Conf)) {
+  for (const PassPlugin *Plugin : getPassPlugins(Conf)) {
     if (Plugin->invokePreCodeGenCallback(
             *TM, Mod, *Stream->OS, DwoOut ? &DwoOut->os() : nullptr,
             Conf.CGFileType, /*DisableVerify=*/true,
@@ -558,7 +537,7 @@ static bool canCacheLTOPartitions(const Config &C,
   return true;
 }
 
-static Error splitCodeGen(const CodegenConfig &CodegenC, TargetMachine *TM,
+static Error splitCodeGen(const Config &C, TargetMachine *TM,
                           AddStreamFn AddStream, FileCache PartitionsFC,
                           unsigned ParallelCodeGenParallelismLevel, Module &Mod,
                           const ModuleSummaryIndex &CombinedIndex) {
@@ -576,7 +555,7 @@ static Error splitCodeGen(const CodegenConfig &CodegenC, TargetMachine *TM,
   // and reuse it for every partition.
   SHA1 ConfigHasher;
   if (PartitionsFC.isValid())
-    computeLTOConfigHash(CodegenC.Conf, ConfigHasher);
+    computeLTOConfigHash(C, ConfigHasher);
 
   // We merge all errors from worker threads into Err, so we need a mutex.
   std::optional<Error> Err;
@@ -629,7 +608,7 @@ static Error splitCodeGen(const CodegenConfig &CodegenC, TargetMachine *TM,
                 PartitionAddStream = std::move(*CacheAddStreamOrErr);
               }
 
-              LTOLLVMContext Ctx(CodegenC.Conf);
+              LTOLLVMContext Ctx(C);
               Expected<std::unique_ptr<Module>> MOrErr = parseBitcodeFile(
                   MemoryBufferRef(BC.str(), PartitionModuleName), Ctx);
               if (!MOrErr)
@@ -637,10 +616,9 @@ static Error splitCodeGen(const CodegenConfig &CodegenC, TargetMachine *TM,
               std::unique_ptr<Module> MPartInCtx = std::move(MOrErr.get());
 
               std::unique_ptr<TargetMachine> TM =
-                  createTargetMachine(CodegenC.Conf, T, *MPartInCtx);
+                  createTargetMachine(C, T, *MPartInCtx);
 
-              codegen(CodegenC, TM.get(), PartitionAddStream, ThreadId,
-                      *MPartInCtx,
+              codegen(C, TM.get(), PartitionAddStream, ThreadId, *MPartInCtx,
                       CombinedIndex);
             },
             // Pass BC using std::move to ensure that it get moved rather than
@@ -689,35 +667,6 @@ Error lto::finalizeOptimizationRemarks(LLVMRemarkFileHandle DiagOutputFile) {
   return Error::success();
 }
 
-static bool backendOpt(
-    const Config &C, std::unique_ptr<TargetMachine> &TM, Module &Mod,
-    ModuleSummaryIndex *ExportSummary,
-    ArrayRef<StringRef> BitcodeLibFuncs) {
-  if (C.CodeGenOnly)
-    return true;
-  return opt(C, TM.get(), 0, Mod, /*IsThinLTO=*/false,
-             /*ExportSummary=*/ExportSummary, /*ImportSummary=*/nullptr,
-             /*CmdArgs*/ std::vector<uint8_t>(), BitcodeLibFuncs);
-}
-
-static std::unique_ptr<CachedFileStream> GenAsmFilename(
-    StringRef Basename, size_t Task, const Twine &ModuleName) {
-  int FD;
-  std::string AsmFilename = Basename.str();
-  if (Task > 0)
-    AsmFilename += std::to_string(Task) + ".";
-  AsmFilename += "lto.s";
-
-  std::error_code EC;
-  EC = sys::fs::openFileForWrite(AsmFilename, FD, sys::fs::CD_CreateAlways);
-  if (EC)
-    report_fatal_error(Twine("Failed to create asm file ") + AsmFilename +
-                       ": " + EC.message());
-
-  return std::make_unique<CachedFileStream>(
-      std::make_unique<llvm::raw_fd_ostream>(FD, true));
-}
-
 Error lto::backend(const Config &C, AddStreamFn AddStream,
                    unsigned ParallelCodeGenParallelismLevel, Module &Mod,
                    ModuleSummaryIndex &CombinedIndex,
@@ -730,18 +679,16 @@ Error lto::backend(const Config &C, AddStreamFn AddStream,
 
   std::unique_ptr<TargetMachine> TM = createTargetMachine(C, *TOrErr, Mod);
 
-  std::unique_ptr<Module> AsmMod;
-  if (C.AsmFile.size() && C.CGFileType != CodeGenFileType::AssemblyFile) {
-    AsmMod = CloneModule(Mod);
+  LLVM_DEBUG(dbgs() << "Running regular LTO\n");
+  if (!C.CodeGenOnly) {
+    if (!opt(C, TM.get(), 0, Mod, /*IsThinLTO=*/false,
+             /*ExportSummary=*/&CombinedIndex, /*ImportSummary=*/nullptr,
+             /*CmdArgs*/ std::vector<uint8_t>(), BitcodeLibFuncs))
+      return Error::success();
   }
 
-  LLVM_DEBUG(dbgs() << "Running regular LTO\n");
-  CodegenConfig CodegenC(C);
-  if (!backendOpt(C, TM, Mod, &CombinedIndex, BitcodeLibFuncs)) {
-    return Error::success();
-  }
   if (ParallelCodeGenParallelismLevel == 1) {
-    codegen(CodegenC, TM.get(), AddStream, 0, Mod, CombinedIndex);
+    codegen(C, TM.get(), AddStream, 0, Mod, CombinedIndex);
   } else {
     if (PartitionsFC.isValid() && !canCacheLTOPartitions(C, CombinedIndex)) {
       LLVM_DEBUG(dbgs() << "splitCodeGen: partition caching disabled by "
@@ -749,35 +696,10 @@ Error lto::backend(const Config &C, AddStreamFn AddStream,
       PartitionsFC = FileCache();
     }
     if (Error Err =
-            splitCodeGen(CodegenC, TM.get(), AddStream, std::move(PartitionsFC),
+            splitCodeGen(C, TM.get(), AddStream, std::move(PartitionsFC),
                          ParallelCodeGenParallelismLevel, Mod, CombinedIndex))
       return Err;
   }
-
-  if (AsmMod) {
-    CodegenC.CGFileType = CodeGenFileType::AssemblyFile;
-    CodegenC.DwoDir.clear();
-    CodegenC.SplitDwarfFile.clear();
-    CodegenC.SplitDwarfOutput.clear();
-    auto AddAsmFile = [&](size_t Task, const Twine &ModuleName) {
-      return GenAsmFilename(C.AsmFile, Task, ModuleName);
-    };
-
-    if (!backendOpt(C, TM, *AsmMod, nullptr, BitcodeLibFuncs)) {
-      return Error::success();
-    }
-    if (ParallelCodeGenParallelismLevel == 1) {
-      codegen(CodegenC, TM.get(), AddAsmFile, 0, *AsmMod, CombinedIndex);
-    } else {
-      // The partition cache is not used for the assembly output.
-      if (Error Err =
-              splitCodeGen(CodegenC, TM.get(), AddAsmFile, FileCache(),
-                           ParallelCodeGenParallelismLevel, *AsmMod,
-                           CombinedIndex))
-        return Err;
-    }
-  }
-
   return Error::success();
 }
 
@@ -946,9 +868,6 @@ Error lto::thinBackend(const Config &Conf, unsigned Task, AddStreamFn AddStream,
 
   if (Conf.PostImportModuleHook && !Conf.PostImportModuleHook(Task, Mod))
     return finalizeOptimizationRemarks(std::move(DiagnosticOutputFile));
-
-  if (Conf.ApplyThinLTOAttributes)
-    Conf.ApplyThinLTOAttributes(Task, Mod);
 
   return OptimizeAndCodegen(Mod, TM.get(), std::move(DiagnosticOutputFile));
 }

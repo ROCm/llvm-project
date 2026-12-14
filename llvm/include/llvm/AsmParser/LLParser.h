@@ -442,8 +442,6 @@ namespace llvm {
     bool parseHotness(CalleeInfo::HotnessType &Hotness);
     bool parseOptionalTypeIdInfo(FunctionSummary::TypeIdInfo &TypeIdInfo);
     bool parseTypeTests(std::vector<GlobalValue::GUID> &TypeTests);
-    bool parseOptionalIndirectCallTypeIds(
-        std::vector<GlobalValue::GUID> &IndirectCallTypeIds);
     bool parseVFuncIdList(lltok::Kind Kind,
                           std::vector<FunctionSummary::VFuncId> &VFuncIdList);
     bool parseConstVCallList(
@@ -501,7 +499,6 @@ namespace llvm {
       Loc = Lex.getLoc();
       return parseType(Result, AllowVoid);
     }
-    bool parseFirstClassType(Type *&Result);
     bool parseAnonStructType(Type *&Result, bool Packed);
     bool parseStructBody(SmallVectorImpl<Type *> &Body);
     bool parseStructDefinition(SMLoc TypeLoc, StringRef Name,
@@ -652,8 +649,6 @@ namespace llvm {
     bool parseMDFieldsImpl(ParserTy ParseField, LocTy &ClosingLoc);
     bool parseSpecializedMDNode(MDNode *&N, bool IsDistinct = false);
     bool parseDIExpressionBody(MDNode *&Result, bool IsDistinct);
-
-    bool parseDIOpExpression(MDNode *&Result);
 
 #define HANDLE_SPECIALIZED_MDNODE_LEAF(CLASS)                                  \
   bool parse##CLASS(MDNode *&Result, bool IsDistinct);

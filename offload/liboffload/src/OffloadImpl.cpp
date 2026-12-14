@@ -14,9 +14,7 @@
 #include "OffloadImpl.hpp"
 #include "Helpers.hpp"
 #include "OffloadPrint.hpp"
-#include "print_tracing.h"
 #include "llvm/ADT/SmallSet.h"
-#include "llvm/Support/Format.h"
 #include "llvm/Support/FormatVariadic.h"
 #include <OffloadAPI.h>
 
@@ -339,8 +337,6 @@ struct OffloadContext {
   OffloadContext &operator=(OffloadContext &&) = delete;
 
   bool TracingEnabled = false;
-  // Downstream: LIBOMPTARGET_KERNEL_TRACE=2/3 compact API trace.
-  bool CompactTracingEnabled = false;
   bool ValidationEnabled = true;
   SmallVector<std::unique_ptr<ol_platform_impl_t>, 4> Platforms{};
   size_t RefCount;
@@ -362,28 +358,6 @@ bool isTracingEnabled() {
 }
 bool isValidationEnabled() { return OffloadContext::get().ValidationEnabled; }
 bool isOffloadInitialized() { return OffloadContextVal != nullptr; }
-
-// Downstream: compact API trace (LIBOMPTARGET_KERNEL_TRACE=2/3). The line
-// format and the output stream selection match the former plugin API trace
-// (plugins/common/src/trace.h).
-bool isCompactTracingEnabled() {
-  return isOffloadInitialized() && OffloadContext::get().CompactTracingEnabled;
-}
-
-void printCompactTrace(StringRef Func, int64_t Micros, ol_result_t Result,
-                       StringRef Args) {
-  std::string ResultStr;
-  raw_string_ostream(ResultStr) << Result;
-
-  // Build the whole line first so concurrent calls do not interleave.
-  SmallString<256> Line;
-  raw_svector_ostream OS(Line);
-  OS << "Call " << right_justify(Func, 35) << ": " << format_decimal(Micros, 8)
-     << "us " << right_justify(ResultStr, 14) << " (" << Args << ")\n";
-
-  FILE *Out = (getInfoLevel() & RTL_TO_STDOUT) ? stdout : stderr;
-  fwrite(Line.data(), 1, Line.size(), Out);
-}
 
 template <typename HandleT> Error olDestroy(HandleT Handle) {
   delete Handle;
@@ -428,7 +402,6 @@ Error initPlugins(OffloadContext &Context, const ol_init_args_t *InitArgs) {
 #include "Targets.def"
 
   Context.TracingEnabled = std::getenv("OFFLOAD_TRACE");
-  Context.CompactTracingEnabled = getInfoLevel() & OMP_INFOTYPE_AMD_API_TRACE;
   Context.ValidationEnabled = !std::getenv("OFFLOAD_DISABLE_VALIDATION");
 
   return Plugin::success();
@@ -1636,14 +1609,6 @@ Error olLaunchKernel_impl(ol_queue_handle_t Queue, ol_device_handle_t Device,
       LaunchArgs.Flags.Cooperative =
           *reinterpret_cast<const bool *>(Properties->data);
       break;
-    case OL_KERNEL_LAUNCH_PROP_TYPE_OMP_EXEC_MODE:
-      LaunchArgs.ExecMode = static_cast<llvm::omp::OMPTgtExecModeFlags>(
-          *reinterpret_cast<const uint8_t *>(Properties->data));
-      break;
-    case OL_KERNEL_LAUNCH_PROP_TYPE_OMP_TRIPCOUNT:
-      LaunchArgs.Tripcount =
-          *reinterpret_cast<const uint64_t *>(Properties->data);
-      break;
     default:
       return createOffloadError(ErrorCode::INVALID_ENUMERATION,
                                 "olLaunchKernel property enum '%i' is invalid",
@@ -1961,68 +1926,6 @@ Error olQueryQueue_impl(ol_queue_handle_t Queue, bool *IsQueueWorkCompleted) {
 }
 
 namespace tmp {
-// Temporary helpers to help transition of libomptarget to liboffload
-// Downstream: AMD-specific device queries and OMPT support for libomptarget.
-GenericDeviceTy *__ol_tgt_GetPluginDevice(ol_device_handle_t Device) {
-  return Device->Device;
-}
-
-GenericProfilerTy *__ol_tgt_GetProfiler(ol_device_handle_t Device) {
-  return Device->Platform.Plugin->getProfiler();
-}
-
-void __ol_tgt_CheckInvalidImage(ol_platform_handle_t Platform,
-                                __tgt_device_image *Image) {
-  Platform->Plugin->check_invalid_image(Image);
-}
-
-bool __ol_tgt_IsAPU(ol_device_handle_t Device) {
-  return Device->Platform.Plugin->has_apu_device(Device->DeviceNum);
-}
-
-void __ol_tgt_ZeroCopySanityChecksAndDiag(ol_device_handle_t Device,
-                                          bool IsUnifiedSharedMemory,
-                                          bool IsAutoZeroCopy,
-                                          bool IsEagerMaps) {
-  Device->Platform.Plugin->zero_copy_sanity_checks_and_diag(
-      Device->DeviceNum, IsUnifiedSharedMemory, IsAutoZeroCopy, IsEagerMaps);
-}
-
-bool __ol_tgt_IsGfx90aCoarseGrainUsmMapEnabled(ol_device_handle_t Device) {
-  auto &Plugin = *Device->Platform.Plugin;
-  return Plugin.is_gfx90a(Device->DeviceNum) &&
-         Plugin.is_gfx90a_coarse_grain_usm_map_enabled(Device->DeviceNum);
-}
-
-void __ol_tgt_SetCoarseGrainMemRegion(ol_device_handle_t Device, void *Ptr,
-                                      int64_t Size) {
-  Device->Platform.Plugin->set_coarse_grain_mem_region(Device->DeviceNum, Ptr,
-                                                       Size);
-}
-
-void __ol_tgt_SetCoarseGrainMem(ol_device_handle_t Device, const void *Ptr,
-                                int64_t Size, bool SetAttr) {
-  Device->Platform.Plugin->set_coarse_grain_mem(Device->DeviceNum, Ptr, Size,
-                                                SetAttr);
-}
-
-int32_t __ol_tgt_QueryCoarseGrainMemRegion(ol_device_handle_t Device,
-                                           const void *Ptr, int64_t Size) {
-  return Device->Platform.Plugin->query_coarse_grain_mem_region(
-      Device->DeviceNum, Ptr, Size);
-}
-
-void __ol_tgt_PrepopulatePageTable(ol_device_handle_t Device, void *Ptr,
-                                   int64_t Size) {
-  Device->Platform.Plugin->prepopulate_page_table(Device->DeviceNum, Ptr, Size);
-}
-
-// Downstream: used by libomptarget for OMPT device tracing and forced
-// synchronous execution.
-__tgt_async_info *__ol_tgt_GetAsyncInfoFromQueue(ol_queue_handle_t Queue) {
-  return Queue ? Queue->AsyncInfo : nullptr;
-}
-
 // Helpers for virtual address management that are only used RecordReplay until
 // it transitions to a new code.
 void *__ol_tgt_GetSuggestedVirtualAddress(ol_device_handle_t Device) {

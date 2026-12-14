@@ -68,7 +68,6 @@
 #include "clang/Driver/Tool.h"
 #include "clang/Driver/ToolChain.h"
 #include "clang/Driver/Types.h"
-#include "clang/Driver/Util.h"
 #include "clang/Frontend/CompilerInvocation.h"
 #include "clang/Options/OptionUtils.h"
 #include "clang/Options/Options.h"
@@ -104,7 +103,6 @@
 #include "llvm/Support/Path.h"
 #include "llvm/Support/PrettyStackTrace.h"
 #include "llvm/Support/Process.h"
-#include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/Program.h"
 #include "llvm/Support/Regex.h"
 #include "llvm/Support/StringSaver.h"
@@ -931,7 +929,6 @@ Driver::OpenMPRuntimeKind Driver::getOpenMPRuntime(const ArgList &Args) const {
                 .Case("libomp", OMPRT_OMP)
                 .Case("libgomp", OMPRT_GOMP)
                 .Case("libiomp5", OMPRT_IOMP5)
-                .Case("libbolt", OMPRT_BOLT)
                 .Default(OMPRT_Unknown);
 
   if (RT == OMPRT_Unknown) {
@@ -2568,34 +2565,6 @@ void Driver::PrintHelp(bool ShowHidden) const {
                       VisibilityMask);
 }
 
-/// Read and display additional version info from a local file if present.
-static void PrintLocalVersionInfo(StringRef ExecutablePath, raw_ostream &OS) {
-  SmallString<128> VersionInfoPath;
-
-  // Check if environment variable specifies a custom path
-  if (const char *EnvPath = ::getenv("LLVM_VERSION_INFO_FILE")) {
-    VersionInfoPath = EnvPath;
-  } else {
-    // Try same directory as executable
-    VersionInfoPath = llvm::sys::path::parent_path(ExecutablePath);
-    llvm::sys::path::append(VersionInfoPath, ".llvm-version-info");
-  }
-
-  // Read the version info file
-  llvm::ErrorOr<std::unique_ptr<llvm::MemoryBuffer>> FileOrErr =
-      llvm::MemoryBuffer::getFile(VersionInfoPath);
-
-  if (!FileOrErr)
-    return;
-
-  StringRef Contents = FileOrErr.get()->getBuffer();
-  if (Contents.empty())
-    return;
-
-  // Print the additional version info
-  OS << "Distribution: " << Contents.trim() << "\n";
-}
-
 void Driver::PrintVersion(const Compilation &C, raw_ostream &OS) const {
   if (IsFlangMode()) {
     OS << getClangToolFullVersion("flang") << '\n';
@@ -2628,8 +2597,6 @@ void Driver::PrintVersion(const Compilation &C, raw_ostream &OS) const {
   // If configuration files were used, print their paths.
   for (auto ConfigFile : ConfigFiles)
     OS << "Configuration file: " << ConfigFile << '\n';
-
-  PrintLocalVersionInfo(DriverExecutable, OS);
 }
 
 /// PrintDiagnosticCategories - Implement the --print-diagnostic-categories
@@ -6933,4 +6900,3 @@ void driver::applyOverrideOptions(SmallVectorImpl<const char *> &Args,
       ++S;
   }
 }
-

@@ -60,7 +60,6 @@ private:
   lower::SymMap &symTable;
   bool isTargetPrivatization;
   bool isMetadirectiveLoop;
-  bool privatizationDone = false;
 
   bool needBarrier();
   void collectPrivatizedSymbols(

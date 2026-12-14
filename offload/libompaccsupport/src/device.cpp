@@ -17,15 +17,8 @@
 #include "OpenMP/Mapping.h"
 #include "OpenMP/OMPT/Callback.h"
 #include "OpenMP/OMPT/Interface.h"
-#include "OpenMP/OMPT/OmptCommonDefs.h"
-#include "OpenMP/OMPT/OmptTracing.h"
 #include "OpenMP/omp.h"
 #include "PluginManager.h"
-#ifdef OMPT_SUPPORT
-// Downstream: provides 'ompt::lookupDeviceTracingFn' and the device pointer to
-// user-device-number mapping used when emitting trace records.
-#include "OmptDeviceTracing.h"
-#endif
 #include "RecordReplay.h"
 #include "Shared/Debug.h"
 #include "omptarget.h"
@@ -47,21 +40,12 @@
 #include <thread>
 
 #ifdef OMPT_SUPPORT
-using namespace llvm::omp::target;
-using namespace ompt;
+using namespace llvm::omp::target::ompt;
 #endif
 
 using namespace llvm::omp::target::error;
 using namespace llvm::omp::target::rr;
 using namespace llvm::omp::target::debug;
-
-namespace llvm::offload::tmp {
-// Downstream: OMPT support.
-llvm::offload::plugin::GenericDeviceTy *
-__ol_tgt_GetPluginDevice(ol_device_handle_t Device);
-llvm::offload::plugin::GenericProfilerTy *
-__ol_tgt_GetProfiler(ol_device_handle_t Device);
-} // namespace llvm::offload::tmp
 
 int HostDataToTargetTy::addEventIfNecessary(DeviceTy &Device,
                                             AsyncInfoTy &AsyncInfo) const {
@@ -86,7 +70,7 @@ int HostDataToTargetTy::addEventIfNecessary(DeviceTy &Device,
 DeviceTy::DeviceTy(int32_t DeviceID, ol_platform_handle_t Platform,
                    ol_device_handle_t DeviceHandle, PluginManager *PM)
     : DeviceID(DeviceID), Platform(Platform), DeviceHandle(DeviceHandle),
-      PM(PM), ForceSynchronousTargetRegions(false), MappingInfo(*this) {}
+      PM(PM), MappingInfo(*this) {}
 
 DeviceTy::~DeviceTy() {
   if (DeviceID == -1 || !INFO_VERBOSITY(OMP_INFOTYPE_DUMP_TABLE))
@@ -94,13 +78,6 @@ DeviceTy::~DeviceTy() {
 
   ident_t Loc = {0, 0, 0, 0, ";libomptarget;libomptarget;0;0;;"};
   dumpTargetPointerMappings(&Loc, *this);
-}
-
-/// Used to set the asynchronous execution mode
-inline void setAsyncInfoSynchronous(__tgt_async_info *AI, bool SetSynchronous) {
-  // AI is null if the AsyncInfoTy failed to create its queue.
-  if (SetSynchronous && AI)
-    AI->ExecAsync = false;
 }
 
 llvm::Error DeviceTy::initGeometryProps() {
@@ -165,10 +142,6 @@ llvm::Error DeviceTy::init() {
                        "failed to create context for device %d: %s", DeviceID,
                        Res->Details);
 
-  // Downstream: see getProfiler() and getPluginDevice().
-  Profiler = llvm::offload::tmp::__ol_tgt_GetProfiler(DeviceHandle);
-  PluginDevice = llvm::offload::tmp::__ol_tgt_GetPluginDevice(DeviceHandle);
-
   // Needs to be initialized before the GeometryProps.
   if (olGetPlatformInfo(Platform, OL_PLATFORM_INFO_BACKEND, sizeof(Backend),
                         &Backend))
@@ -183,24 +156,12 @@ llvm::Error DeviceTy::init() {
   if (auto Err = initGeometryProps())
     return Err;
 
-  OMPT_IF_BUILT({
-    // Downstream: tools get the plugin device rather than this DeviceTy, since
-    // the device tracing entry points (ompt_start_trace, ...) cast it back.
-    auto *DevicePtr = reinterpret_cast<ompt_device_t *>(PluginDevice);
-    // Register the device->user-id mapping unconditionally: a device can be
-    // initialized before the tool connects, yet the plugin still needs this to
-    // recover the user device number via 'ompt::getDeviceId()' when it later
-    // emits trace records.
-    ompt::setDeviceId(DevicePtr, DeviceID);
-    performIfOmptInitialized({
-      llvm::SmallString<32> ComputeUnitKind;
-      getInfoString(OL_DEVICE_INFO_COMPUTE_UNIT_KIND, ComputeUnitKind);
-      // 'lookupDeviceTracingFn' is the only lookup that resolves the device
-      // tracing entry points (ompt_set_trace_ompt, ompt_start_trace, ...).
-      performOmptCallback(device_initialize, DeviceID, ComputeUnitKind.c_str(),
-                          DevicePtr, ompt::lookupDeviceTracingFn,
-                          /*documentation=*/nullptr);
-    });
+  OMPT_IF_BUILT_AND_INITIALIZED({
+    llvm::SmallString<32> ComputeUnitKind;
+    getInfoString(OL_DEVICE_INFO_COMPUTE_UNIT_KIND, ComputeUnitKind);
+    performOmptCallback(device_initialize, DeviceID, ComputeUnitKind.c_str(),
+                        reinterpret_cast<ompt_device_t *>(this),
+                        lookupCallbackByName, /*documentation=*/nullptr);
   });
 
   // Envar that indicates whether mapped host buffers should be locked
@@ -354,11 +315,8 @@ llvm::Error DeviceTy::releaseProgram(ProgramTy &Program) {
 }
 
 llvm::Error DeviceTy::deinit() {
-  OMPT_IF_BUILT({
-    performIfOmptInitialized(performOmptCallback(device_finalize, DeviceID));
-    // Pairs the unconditional 'setDeviceId' in DeviceTy::init().
-    ompt::removeDeviceId(reinterpret_cast<ompt_device_t *>(PluginDevice));
-  });
+  OMPT_IF_BUILT_AND_INITIALIZED(
+      { performOmptCallback(device_finalize, DeviceID); });
 
   // Keep tearing down even if record/replay fails to finish cleanly.
   llvm::Error Result =
@@ -602,21 +560,10 @@ llvm::Expected<ProgramTy> DeviceTy::loadBinary(__tgt_device_image *Img) {
 void *DeviceTy::allocData(int64_t Size, void *HstPtr, int32_t Kind) {
   /// RAII to establish tool anchors before and after data allocation
   void *TargetPtr = nullptr;
-  OMPT_IF_BUILT(
-      InterfaceRAII TargetDataAllocRAII(
-          RegionInterface.getCallbacks<ompt_target_data_alloc>(), DeviceID,
-          HstPtr, &TargetPtr, Size,
-          /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);
-      InterfaceRAII TargetDataAllocTraceRAII(
-          RegionInterface.getTraceGenerators<ompt_target_data_alloc>(),
-          DeviceID, HstPtr, &TargetPtr, Size,
-          /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);)
-
-  // Time the allocation here: the offload API below carries no profiler, and
-  // the trace record built by the RAII above reads these timestamps. Declared
-  // after that RAII, so it is destroyed -- and stamps -- first.
-  assert(Profiler && "Plugin provides no profiler instance");
-  auto ProfTimer = Profiler->getScopedDataAllocTimer(PluginDevice, Size);
+  OMPT_IF_BUILT(InterfaceRAII TargetDataAllocRAII(
+                    RegionInterface.getCallbacks<ompt_target_data_alloc>(),
+                    DeviceID, HstPtr, &TargetPtr, Size,
+                    /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);)
 
   // Record-replay serves every allocation from its preallocated region so
   // recorded kernels can re-execute at their original addresses.
@@ -659,21 +606,10 @@ void *DeviceTy::allocData(int64_t Size, void *HstPtr, int32_t Kind) {
 
 int32_t DeviceTy::deleteData(void *TgtAllocBegin) {
   /// RAII to establish tool anchors before and after data deletion
-  OMPT_IF_BUILT(
-      InterfaceRAII TargetDataDeleteRAII(
-          RegionInterface.getCallbacks<ompt_target_data_delete>(), DeviceID,
-          TgtAllocBegin,
-          /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);
-      InterfaceRAII TargetDataDeleteTraceRAII(
-          RegionInterface.getTraceGenerators<ompt_target_data_delete>(),
-          DeviceID, TgtAllocBegin,
-          /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);)
-
-  // See allocData: the trace record built by the RAII above reads these
-  // timestamps, so this must be declared after it.
-  assert(Profiler && "Plugin provides no profiler instance");
-  auto ProfTimer =
-      Profiler->getScopedDataDeleteTimer(PluginDevice, TgtAllocBegin);
+  OMPT_IF_BUILT(InterfaceRAII TargetDataDeleteRAII(
+                    RegionInterface.getCallbacks<ompt_target_data_delete>(),
+                    DeviceID, TgtAllocBegin,
+                    /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);)
 
   // Record/replay owns the memory: forward the deallocation to its region
   // instead of the plugin.
@@ -719,10 +655,6 @@ llvm::Error DeviceTy::freeCtxMem(void *Ptr) {
   return llvm::Error::success();
 }
 
-namespace llvm::offload::tmp {
-__tgt_async_info *__ol_tgt_GetAsyncInfoFromQueue(ol_queue_handle_t Queue);
-} // namespace llvm::offload::tmp
-
 // Submit data to device
 int32_t DeviceTy::submitData(void *TgtPtrBegin, void *HstPtrBegin, int64_t Size,
                              AsyncInfoTy &AsyncInfo, HostDataToTargetTy *Entry,
@@ -765,30 +697,13 @@ int32_t DeviceTy::submitDataImpl(void *TgtPtrBegin, void *HstPtrBegin,
     MappingInfo.printCopyInfo(TgtPtrBegin, HstPtrBegin, Size, /*H2D=*/true,
                               Entry, HDTTMapPtr, Loc, Name);
 
-  // Downstream: OMPT device tracing and forced synchronization act on the
-  // queue's async info. Transfers without a queue are synchronous and are
-  // not traced.
-  __tgt_async_info *AI =
-      Queue ? llvm::offload::tmp::__ol_tgt_GetAsyncInfoFromQueue(Queue)
-            : nullptr;
-
   /// RAII to establish tool anchors before and after data submit
   OMPT_IF_BUILT(
       InterfaceRAII TargetDataSubmitRAII(
           RegionInterface.getCallbacks<ompt_target_data_transfer_to_device>(),
           omp_initial_device, HstPtrBegin, DeviceID, TgtPtrBegin, Size,
-          /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);
-      // Only if 'TracedDeviceId' is actually traced, AsyncInfo->OmptEventInfo
-      // is set and a trace record generated. Otherwise: No OMPT device tracing.
-      TracerInterfaceRAII TargetDataSubmitTraceRAII(
-          RegionInterface
-              .getTraceGenerators<ompt_target_data_transfer_to_device>(),
-          AI, Profiler, /*TracedDeviceId=*/DeviceID,
-          /*EventType=*/ompt_callback_target_data_op, omp_initial_device,
-          HstPtrBegin, DeviceID, TgtPtrBegin, Size,
           /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);)
 
-  setAsyncInfoSynchronous(AI, ForceSynchronousTargetRegions);
   if (auto Res = olMemcpy(Queue, TgtPtrBegin, DeviceHandle, HstPtrBegin,
                           /*Src=*/nullptr, Size)) {
     REPORT() << "Failure to copy data from host to device. Pointers: host "
@@ -831,30 +746,13 @@ int32_t DeviceTy::retrieveDataImpl(void *HstPtrBegin, void *TgtPtrBegin,
     MappingInfo.printCopyInfo(TgtPtrBegin, HstPtrBegin, Size, /*H2D=*/false,
                               Entry, HDTTMapPtr, Loc);
 
-  // Downstream: OMPT device tracing and forced synchronization act on the
-  // queue's async info. Transfers without a queue are synchronous and are
-  // not traced.
-  __tgt_async_info *AI =
-      Queue ? llvm::offload::tmp::__ol_tgt_GetAsyncInfoFromQueue(Queue)
-            : nullptr;
-
   /// RAII to establish tool anchors before and after data retrieval
   OMPT_IF_BUILT(
       InterfaceRAII TargetDataRetrieveRAII(
           RegionInterface.getCallbacks<ompt_target_data_transfer_from_device>(),
           DeviceID, TgtPtrBegin, omp_initial_device, HstPtrBegin, Size,
-          /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);
-      // Only if 'TracedDeviceId' is actually traced, AsyncInfo->OmptEventInfo
-      // is set and a trace record generated. Otherwise: No OMPT device tracing.
-      TracerInterfaceRAII TargetDataSubmitTraceRAII(
-          RegionInterface
-              .getTraceGenerators<ompt_target_data_transfer_from_device>(),
-          AI, Profiler, /*TracedDeviceId=*/DeviceID,
-          /*EventType=*/ompt_callback_target_data_op, DeviceID, TgtPtrBegin,
-          omp_initial_device, HstPtrBegin, Size,
           /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);)
 
-  setAsyncInfoSynchronous(AI, ForceSynchronousTargetRegions);
   if (auto Res = olMemcpy(Queue, HstPtrBegin, /*Dst=*/nullptr, TgtPtrBegin,
                           DeviceHandle, Size)) {
     REPORT() << "Failure to copy data from device to host. Pointers: host "
@@ -878,18 +776,8 @@ int32_t DeviceTy::dataExchange(void *SrcPtr, DeviceTy &DstDev, void *DstPtr,
       InterfaceRAII TargetDataExchangeRAII(
           RegionInterface.getCallbacks<ompt_target_data_transfer_from_device>(),
           DeviceID, SrcPtr, DstDev.DeviceID, DstPtr, Size,
-          /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);
-      // Only if 'TracedDeviceId' is actually traced, AsyncInfo->OmptEventInfo
-      // is set and a trace record generated. Otherwise: No OMPT device tracing.
-      TracerInterfaceRAII TargetDataExchangeTraceRAII(
-          RegionInterface
-              .getTraceGenerators<ompt_target_data_transfer_from_device>(),
-          AsyncInfo, Profiler, /*TracedDeviceId=*/DeviceID,
-          /*EventType=*/ompt_callback_target_data_op, DeviceID, SrcPtr,
-          DstDev.DeviceID, DstPtr, Size,
           /*CodePtr=*/OMPT_GET_RETURN_ADDRESS);)
 
-  setAsyncInfoSynchronous(AsyncInfo, ForceSynchronousTargetRegions);
   ol_queue_handle_t queue = AsyncInfo.getQueue();
   if (!queue)
     return OFFLOAD_FAIL;
@@ -1030,6 +918,7 @@ prepareBlockMemory(DeviceTy &Device, const KernelLaunchInfoTy &KernelEnv,
                    uint32_t DynCGroupMem,
                    DynCGroupMemFallbackType DynCGroupMemFallback,
                    uint64_t NumBlocks) {
+
   // If the fallback is abort, don't try to adjust the block memory size.
   if (DynCGroupMemFallback == DynCGroupMemFallbackType::Abort)
     return DynBlockMemConfTy{DynCGroupMem, DynCGroupMem,
@@ -1093,14 +982,6 @@ getKernelLaunchEnvironment(DeviceTy &Device, uint32_t OmpABIVersion,
   if ((RecordReplay && RecordReplay->isReplaying()) || !DynPtrSlot)
     return nullptr;
 
-  // Downstream: big-jump-loop kernels don't use the kernel launch environment.
-  // Since the dynamic pointer is still generated by the compiler for these
-  // execution modes, ~0 is returned. Note that a cross-team reduction kernel
-  // must not be listed here: it is a plain SPMD kernel that needs the launch
-  // environment for its reduction buffer, which is allocated below.
-  if (KernelEnv.isBigJumpLoopMode())
-    return reinterpret_cast<KernelLaunchEnvironmentTy *>(~0);
-
   const bool NeedsReductionBuffer = KernelEnv.ReductionDataSize != 0;
   if (NeedsReductionBuffer && OmpABIVersion < OMP_KERNEL_ARG_VERSION)
     return createError(
@@ -1139,21 +1020,13 @@ getKernelLaunchEnvironment(DeviceTy &Device, uint32_t OmpABIVersion,
     freeAfterSynchronization(Device, AsyncInfo, *ReductionAllocOrErr);
   }
 
-  // Downstream: the async info's ProfilerData holds the OMPT trace record of
-  // the kernel launch. Submitting data replaces it with that of the data
-  // operation, so restore it for the launch.
-  __tgt_async_info *AI = AsyncInfo;
-  void *ProfilerData = AI->ProfilerData;
-  int32_t Rc = Device.submitDataIndependently(*AllocOrErr, &LocalKLE,
-                                              sizeof(KernelLaunchEnvironmentTy),
-                                              AsyncInfo, "KernelLaunchEnv");
-  AI->ProfilerData = ProfilerData;
-  if (Rc != OFFLOAD_SUCCESS)
+  if (Device.submitDataIndependently(*AllocOrErr, &LocalKLE,
+                                     sizeof(KernelLaunchEnvironmentTy),
+                                     AsyncInfo, "KernelLaunchEnv"))
     return createError(ErrorCode::BackendFailure,
                        "failed to copy the kernel launch environment to "
                        "device %d",
                        Device.DeviceID);
-
   return static_cast<KernelLaunchEnvironmentTy *>(*AllocOrErr);
 }
 
@@ -1198,14 +1071,10 @@ getDefaultNumBlocksGenericSPMD(const DeviceGeometryPropsTy &Props) {
   // any other execution mode.
   static UInt32Envar OMPX_GenericSPMDTeamsPerCU(
       "LIBOMPTARGET_GENERIC_SPMD_TEAMS_PER_CU", 0);
-  // Downstream: the former name of the envar, honored if the new one is unset.
-  static UInt32Envar OMPX_AMDGPUGenericSPMDTeamsPerCU(
-      "LIBOMPTARGET_AMDGPU_GENERIC_SPMD_TEAMS_PER_CU", 0);
 
   uint64_t TeamsPerCU =
-      OMPX_GenericSPMDTeamsPerCU.isPresent() ? OMPX_GenericSPMDTeamsPerCU.get()
-      : OMPX_AMDGPUGenericSPMDTeamsPerCU.isPresent()
-          ? OMPX_AMDGPUGenericSPMDTeamsPerCU.get()
+      OMPX_GenericSPMDTeamsPerCU.isPresent()
+          ? OMPX_GenericSPMDTeamsPerCU.get()
           : llvm::omp::target::BackendConfig::get(Props.Backend)
                 .DefaultGenericSPMDTeamsPerCU;
 
@@ -1217,9 +1086,6 @@ getDefaultNumBlocksGenericSPMD(const DeviceGeometryPropsTy &Props) {
 /// Threshold for the reduction data size (in bytes) above which a cross-team
 /// reduction classifies as "large".
 static constexpr uint64_t LargeTeamsReductionBytes = 32;
-
-/// Downstream: maximum number of blocks of a big-jump-loop kernel.
-static constexpr uint64_t BigJumpLoopMaxNumBlocks = 1024 * 1024;
 
 /// Get the number of blocks (each having \p NumThreads threads) to launch a
 /// kernel with a cross-team reduction, or zero to handle it like a
@@ -1333,55 +1199,6 @@ static uint64_t getOneIterationPerThreadNumBlocks(uint64_t LoopTripCount,
   return NumBlocks;
 }
 
-/// Downstream: the low-trip-count knobs of the former AMDGPU launch-geometry
-static uint64_t getLowTripCountOverrideNumBlocks(
-    const DeviceGeometryPropsTy &Props, uint32_t UserNumBlocks,
-    uint64_t LoopTripCount, uint64_t &EffectiveNumThreads,
-    bool IsNumThreadsStrict, bool IsNumThreadsFromUser,
-    const KernelLaunchInfoTy &KernelEnv) {
-  static UInt32Envar OMPX_LowTripCount("LIBOMPTARGET_AMDGPU_LOW_TRIPCOUNT", 0);
-  static UInt32Envar OMPX_NumBlocksForLowTripCount(
-      "LIBOMPTARGET_BLOCKS_FOR_LOW_TRIP_COUNT", 0);
-  static UInt32Envar OMPX_MinThreadsForLowTripCount(
-      "LIBOMPTARGET_MIN_THREADS_FOR_LOW_TRIP_COUNT", 32);
-  static Int32Envar OMP_TeamsThreadLimit("OMP_TEAMS_THREAD_LIMIT");
-
-  if (!LoopTripCount || LoopTripCount > OMPX_LowTripCount.get())
-    return 0;
-  bool IsNoLoop = KernelEnv.isNoLoopMode();
-  bool IsBigJumpLoop = KernelEnv.isBigJumpLoopMode();
-  if (!KernelEnv.isSPMDMode() && !IsNoLoop && !IsBigJumpLoop)
-    return 0;
-  if (IsNumThreadsFromUser || IsNumThreadsStrict || OMP_TeamsThreadLimit > 0)
-    return 0;
-
-  uint32_t MinThreads = OMPX_MinThreadsForLowTripCount.get();
-  uint32_t NumThreads = EffectiveNumThreads;
-  while (NumThreads > MinThreads)
-    NumThreads >>= 1;
-  if (!NumThreads)
-    return 0;
-  if (KernelEnv.ReductionDataSize)
-    NumThreads = llvm::omp::getBlockSizeAsPowerOfTwo(NumThreads);
-  EffectiveNumThreads = NumThreads;
-
-  uint64_t TripCountNumBlocks = llvm::divideCeil(LoopTripCount, NumThreads);
-  // A no-loop kernel has no loop to run more than one iteration per thread.
-  if (IsNoLoop)
-    return TripCountNumBlocks;
-
-  uint64_t NumBlocks = TripCountNumBlocks;
-  if (UserNumBlocks > 0)
-    NumBlocks = IsBigJumpLoop ? std::min(uint64_t(UserNumBlocks), NumBlocks)
-                              : UserNumBlocks;
-  else if (uint64_t LowTripCountBlocks = OMPX_NumBlocksForLowTripCount.get())
-    NumBlocks = std::min(LowTripCountBlocks,
-                         llvm::divideCeil(LoopTripCount, MinThreads));
-  if (IsBigJumpLoop)
-    NumBlocks = std::min(NumBlocks, BigJumpLoopMaxNumBlocks);
-  return std::min(NumBlocks, uint64_t(getDeviceBlockLimit(Props, NumThreads)));
-}
-
 /// Get the effective number of blocks for the kernel based on the
 /// user-defined number of blocks and the loop trip count.
 /// The number of threads \p EffectiveNumThreads can be adjusted by this
@@ -1397,12 +1214,6 @@ static uint64_t getEffectiveNumBlocks(const DeviceGeometryPropsTy &Props,
   assert(!KernelEnv.isBareMode() &&
          "bare kernel should not call this function");
 
-  // Downstream: opt-in override for loops with a low trip count.
-  if (uint64_t NumBlocks = getLowTripCountOverrideNumBlocks(
-          Props, UserNumBlocks, LoopTripCount, EffectiveNumThreads,
-          IsNumThreadsStrict, IsNumThreadsFromUser, KernelEnv))
-    return NumBlocks;
-
   // NOTE: This clamps the user-requested number of blocks to the device limit
   // rather than honoring it exactly, which is non-standard behavior. Truly
   // honoring an arbitrary value would require launching multiple kernels or
@@ -1413,22 +1224,12 @@ static uint64_t getEffectiveNumBlocks(const DeviceGeometryPropsTy &Props,
 
   // Return the number of blocks required to cover the loop iterations. As for
   // SPMD below, trade threads for blocks if the loop is short.
-  // Downstream: a big-jump-loop kernel has no per-block overhead, so it also
-  // gets one thread per iteration. It loops over the grid, so the number of
-  // blocks may be capped. Only AMDGPU devices run big-jump-loop kernels.
-  if (KernelEnv.isNoLoopMode() || KernelEnv.isBigJumpLoopMode()) {
-    uint64_t NumBlocks =
-        LoopTripCount > 0
-            ? getOneIterationPerThreadNumBlocks(
-                  LoopTripCount, Props.DefaultNumBlocks, EffectiveNumThreads,
-                  IsNumThreadsStrict, IsNumThreadsFromUser)
-            : 1;
-    if (KernelEnv.isBigJumpLoopMode())
-      NumBlocks =
-          std::min({NumBlocks, BigJumpLoopMaxNumBlocks,
-                    uint64_t(getDeviceBlockLimit(Props, EffectiveNumThreads))});
-    return NumBlocks;
-  }
+  if (KernelEnv.isNoLoopMode())
+    return LoopTripCount > 0
+               ? getOneIterationPerThreadNumBlocks(
+                     LoopTripCount, Props.DefaultNumBlocks, EffectiveNumThreads,
+                     IsNumThreadsStrict, IsNumThreadsFromUser)
+               : 1;
 
   if (uint64_t NumBlocks = getXTeamReductionNumBlocks(
           Props, EffectiveNumThreads, LoopTripCount, KernelEnv))
@@ -1493,7 +1294,6 @@ static uint64_t getEffectiveNumBlocks(const DeviceGeometryPropsTy &Props,
       PreferredNumBlocks *= 2;
     }
   }
-
   return std::min(PreferredNumBlocks,
                   getDeviceBlockLimit(Props, EffectiveNumThreads));
 }
@@ -1683,8 +1483,6 @@ int32_t DeviceTy::launchKernel(void *TgtEntryPtr, void **TgtVarsPtr,
                                ptrdiff_t *TgtOffsets, KernelArgsTy &KernelArgs,
                                KernelReplayOutcomeTy *ReplayOutcome,
                                AsyncInfoTy &AsyncInfo) {
-  setAsyncInfoSynchronous(AsyncInfo, ForceSynchronousTargetRegions);
-
   llvm::SmallVector<void *> Args, Ptrs;
   llvm::SmallVector<size_t> ArgSizes;
 
@@ -1772,14 +1570,8 @@ int32_t DeviceTy::launchKernel(void *TgtEntryPtr, void **TgtVarsPtr,
     RRHandle = *RRHandleOrErr;
   }
 
-  // Downstream: the AMDGPU kernel trace prints the execution mode and the trip
-  // count, so pass them along.
-  uint8_t ExecMode = KernelLaunchInfo.Mode;
-  uint64_t Tripcount = KernelArgs.Tripcount;
   ol_kernel_launch_prop_t LaunchProps[] = {
       {OL_KERNEL_LAUNCH_PROP_TYPE_IS_COOPERATIVE, &Config.Cooperative},
-      {OL_KERNEL_LAUNCH_PROP_TYPE_OMP_EXEC_MODE, &ExecMode},
-      {OL_KERNEL_LAUNCH_PROP_TYPE_OMP_TRIPCOUNT, &Tripcount},
       OL_KERNEL_LAUNCH_PROP_END};
 
   llvm::SmallVector<size_t> PointerArgSizes;

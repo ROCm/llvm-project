@@ -19,15 +19,11 @@
 #include <functional>
 #include <limits>
 #include <map>
-#include <memory>
 #include <mutex>
 #include <string>
-#include <sys/time.h>
 #include <system_error>
-#include <type_traits>
 #include <unistd.h>
 #include <unordered_map>
-#include <variant>
 
 #include "ErrorReporting.h"
 #include "Shared/Debug.h"
@@ -41,10 +37,6 @@
 #include "OffloadAPI.h"
 #include "PluginInterface.h"
 #include "UtilitiesRTL.h"
-
-#include "print_tracing.h"
-
-#include "memtype.h"
 
 #include "llvm/ADT/SmallString.h"
 #include "llvm/ADT/SmallVector.h"
@@ -86,129 +78,8 @@
 #include "hsa/hsa_ext_amd.h"
 #endif
 
-using namespace llvm::omp::target;
 using namespace llvm::offload::debug;
 using namespace error;
-
-using namespace llvm::omp::target::debug;
-
-// AMDGPU-specific, so not using the common ones from the device independent
-// includes.
-
-double setTicksToTime() {
-  uint64_t TicksFrequency = 1;
-  double TicksToTime = 1.0;
-
-  hsa_status_t Status =
-      hsa_system_get_info(HSA_SYSTEM_INFO_TIMESTAMP_FREQUENCY, &TicksFrequency);
-  if (Status == HSA_STATUS_SUCCESS)
-    TicksToTime = (double)1e9 / (double)TicksFrequency;
-  else
-    ODBG(ODT_Tool)
-        << "Error calling hsa_system_get_info for timestamp frequency";
-
-  return TicksToTime;
-}
-
-/// HSA system clock frequency
-double TicksToTime = 1.0;
-
-/// Compute system timestamp conversion factor, modeled after ROCclr
-void setHSATicksToTimeConstant() { TicksToTime = setTicksToTime(); }
-
-/// Forward declare
-namespace llvm {
-namespace offload {
-namespace plugin {
-
-struct AMDGPUSignalTy;
-struct AMDGPUDeviceTy;
-
-/// Use to transport information to profiler timing functions.
-/// The profiler is captured as a pointer because this outlives the call that
-/// schedules the asynchronous action.
-struct ProfilingInfoTy {
-  // Holds the profiler instance
-  GenericProfilerTy *Profiler;
-
-  // The HSA agent on which the operation is executed
-  hsa_agent_t Agent;
-
-  // The signal to profile
-  AMDGPUSignalTy *Signal;
-
-  // HSA system clock frequency
-  double TicksToTime;
-
-  // Handle to profiler specific data
-  void *ProfilerSpecificData;
-};
-
-/// Get ProfilingInfoTy from the void * used in the action
-/// functions.
-static ProfilingInfoTy *getProfilingInfo(void *Data);
-
-/// Returns the pair of <start, end> time for a kernel
-static std::pair<uint64_t, uint64_t>
-getKernelStartAndEndTime(const ProfilingInfoTy *Args);
-
-/// Returns the pair of <start, end> time for a data transfer
-static std::pair<uint64_t, uint64_t>
-getCopyStartAndEndTime(const ProfilingInfoTy *Args);
-
-/// Obtain the timing info and call the RegionInterface callback for the
-/// asynchronous trace records.
-static Error timeDataTransferInNsAsync(void *Data) {
-  auto Args = getProfilingInfo(Data);
-
-  auto [Start, End] = getCopyStartAndEndTime(Args);
-
-  Args->Profiler->handleDataTransfer(Start, End, Args->ProfilerSpecificData);
-
-  return Plugin::success();
-}
-
-static void *
-getOrNullProfilerSpecificData(AsyncInfoWrapperTy &AsyncInfoWrapper) {
-  __tgt_async_info *AI = AsyncInfoWrapper;
-  return AI ? AI->ProfilerData : nullptr;
-}
-
-} // namespace plugin
-} // namespace offload
-} // namespace llvm
-
-/// Enable/disable async copy profiling.
-void setOmptAsyncCopyProfile(bool Enable) {
-  hsa_status_t Status = hsa_amd_profiling_async_copy_enable(Enable);
-  if (Status != HSA_STATUS_SUCCESS)
-    ODBG(ODT_Tool) << "Error enabling async copy profiling";
-}
-
-/// Get the current HSA-based device timestamp.
-uint64_t getSystemTimestampInNs() {
-  uint64_t TimeStamp = 0;
-  hsa_status_t Status =
-      hsa_system_get_info(HSA_SYSTEM_INFO_TIMESTAMP, &TimeStamp);
-  if (Status != HSA_STATUS_SUCCESS)
-    ODBG(ODT_Tool) << "Error calling hsa_system_get_info for timestamp";
-  return TimeStamp * TicksToTime;
-}
-
-/// @brief Helper to get the host time
-/// @return  CLOCK_REALTIME seconds as double
-static double getTimeOfDay() {
-  double TimeVal = .0;
-  struct timeval tval;
-  int rc = gettimeofday(&tval, NULL);
-  if (rc) {
-    // XXX: Error case: What to do?
-  } else {
-    TimeVal = static_cast<double>(tval.tv_sec) +
-              1.0E-06 * static_cast<double>(tval.tv_usec);
-  }
-  return TimeVal;
-}
 
 namespace llvm {
 namespace offload {
@@ -225,26 +96,87 @@ struct AMDGPUEventManagerTy;
 struct AMDGPUDeviceImageTy;
 struct AMDGPUMemoryManagerTy;
 struct AMDGPUMemoryPoolTy;
+struct AMDGPUSignalTy;
 
-/// AMD GPU specs for computing kernel occupancy
-namespace amdgpu_arch {
-// Local memory size
-constexpr unsigned LocalMemorySize = 32768;
-// SIMD unit per CU
-constexpr unsigned SIMDPerCU = 4;
-// Max waves each SIMD supports
-constexpr unsigned MaxWavesPerEU8 = 8;
-constexpr unsigned MaxWavesPerEU10 = 10;
-// Number of VGPR for each thread
-constexpr unsigned VGPRNumPerThread = 512;
-// Max number of workgroup per CU
-constexpr unsigned MaxWorkgroupNumPerCU = 16;
-// Occupancy computation conditions by SGPRs
-constexpr unsigned SGPRCountOccupancy10 = 80;
-constexpr unsigned SGPRCountOccupancy9 = 88;
-constexpr unsigned SGPRCountOccupancy8 = 100;
+/// Use to transport information to profiler timing functions.
+/// The profiler is captured as a pointer because this outlives the call that
+/// schedules the asynchronous action.
+struct ProfilingInfoTy {
+  GenericProfilerTy *Profiler;
+  hsa_agent_t Agent;
+  AMDGPUSignalTy *Signal;
+  double TicksToTime;
+  void *ProfilerSpecificData;
+};
 
-} // end namespace amdgpu_arch
+static ProfilingInfoTy *getProfilingInfo(void *Data);
+
+static std::pair<uint64_t, uint64_t>
+getKernelStartAndEndTime(const ProfilingInfoTy *Args);
+
+static std::pair<uint64_t, uint64_t>
+getCopyStartAndEndTime(const ProfilingInfoTy *Args);
+
+static Error timeKernelInNsAsync(void *Data);
+
+static Error timeDataTransferInNsAsync(void *Data) {
+  auto Args = getProfilingInfo(Data);
+  auto [Start, End] = getCopyStartAndEndTime(Args);
+  Args->Profiler->handleDataTransfer(Start, End, Args->ProfilerSpecificData);
+  return Plugin::success();
+}
+
+static void *
+getOrNullProfilerSpecificData(AsyncInfoWrapperTy &AsyncInfoWrapper) {
+  __tgt_async_info *AI = AsyncInfoWrapper;
+  return AI ? AI->ProfilerData : nullptr;
+}
+
+} // namespace plugin
+} // namespace offload
+} // namespace llvm
+
+static double setTicksToTime() {
+  uint64_t TicksFrequency = 1;
+  double TicksToTime = 1.0;
+
+  hsa_status_t Status =
+      hsa_system_get_info(HSA_SYSTEM_INFO_TIMESTAMP_FREQUENCY, &TicksFrequency);
+  if (Status == HSA_STATUS_SUCCESS)
+    TicksToTime = (double)1e9 / (double)TicksFrequency;
+
+  return TicksToTime;
+}
+
+static double TicksToTime = 1.0;
+
+static void setHSATicksToTimeConstant() { TicksToTime = setTicksToTime(); }
+
+/// Get the current HSA-based system timestamp in nanoseconds.
+/// Called by OmptTracing.cpp (from PluginOmpt) for device time queries.
+uint64_t getSystemTimestampInNs() {
+  uint64_t TimeStamp = 0;
+  hsa_status_t Status =
+      hsa_system_get_info(HSA_SYSTEM_INFO_TIMESTAMP, &TimeStamp);
+  if (Status != HSA_STATUS_SUCCESS)
+    return 0;
+  return TimeStamp;
+}
+
+/// Enable or disable HSA async copy profiling for OMPT device tracing.
+/// Called by OmptTracing.cpp when a tool activates/deactivates device tracing.
+/// Full HSA profiling integration (enabling per-copy timing signals) will be
+/// wired up in a follow-on commit.
+void setOmptAsyncCopyProfile(bool Enable) {}
+
+/// Enable or disable HSA queue kernel profiling for OMPT device tracing.
+/// Called by OmptTracing.cpp when a tool activates/deactivates device tracing.
+/// Full HSA queue profiling integration will be wired up in a follow-on commit.
+void setGlobalOmptKernelProfile(void *Device, int Enable) {}
+
+namespace llvm {
+namespace offload {
+namespace plugin {
 
 namespace hsa_utils {
 
@@ -710,13 +642,6 @@ struct AMDGPUMemoryPoolTy {
     return Plugin::check(Status, "error in hsa_amd_agents_allow_access: %s");
   }
 
-  Error zeroInitializeMemory(void *Ptr, size_t Size) {
-    uint64_t Rounded = sizeof(uint32_t) * ((Size + 3) / sizeof(uint32_t));
-    hsa_status_t Status =
-        hsa_amd_memory_fill(Ptr, 0, Rounded / sizeof(uint32_t));
-    return Plugin::check(Status, "Error in hsa_amd_memory_fill: %s");
-  }
-
   /// Get attribute from the memory pool.
   template <typename Ty>
   Error getAttr(hsa_amd_memory_pool_info_t Kind, Ty &Value) const {
@@ -770,23 +695,11 @@ struct AMDGPUMemoryManagerTy : public DeviceAllocatorTy {
 
   /// Create an empty memory manager.
   AMDGPUMemoryManagerTy(AMDGPUPluginTy &Plugin)
-      : Plugin(Plugin), MemoryPool(nullptr), MemoryManager(nullptr),
-        OMPX_AMDMemoryMgrThreshold("OMPX_AMD_MEMORY_MANAGER_THRESHOLD_EXP_2",
-                                   30) {}
+      : Plugin(Plugin), MemoryPool(nullptr), MemoryManager(nullptr) {}
 
   /// Initialize the memory manager from a memory pool.
   Error init(AMDGPUMemoryPoolTy &MemoryPool) {
-    // Sanity check to ensure user input will not overflow the variable.
-    if (OMPX_AMDMemoryMgrThreshold > sizeof(size_t) * CHAR_BIT - 1) {
-      // if user input is too large, trim it down to the upper limit of size_t.
-      OMPX_AMDMemoryMgrThreshold = sizeof(size_t) * CHAR_BIT - 1;
-      ODBG(ODT_Tool) << "User input for AMDGPUMemoryManager threshhold is too "
-                        "larget and was "
-                     << "trimmed to: " << OMPX_AMDMemoryMgrThreshold.get();
-    }
-    const size_t Threshold = 1UL << OMPX_AMDMemoryMgrThreshold;
-    ODBG(ODT_Tool) << "AMDGPUMemoryManager threshhold was set to: " << Threshold
-                   << " B";
+    const uint32_t Threshold = 1 << 30;
     this->MemoryManager = new MemoryManagerTy(*this, Threshold);
     this->MemoryPool = &MemoryPool;
     return Plugin::success();
@@ -849,12 +762,6 @@ private:
 
   /// Reference to the actual memory manager.
   MemoryManagerTy *MemoryManager;
-
-  /// Set the threshold for the size of the allocated memory
-  /// that will be handled by AMDGPUMemoryMangerTy. The input
-  /// value should be the exponent in the expression (2^n).
-  /// e.g input 10 => 2 ^ 10 = 1KB
-  UInt32Envar OMPX_AMDMemoryMgrThreshold;
 };
 
 /// Class implementing the AMDGPU device images' properties.
@@ -895,9 +802,6 @@ struct AMDGPUDeviceImageTy : public DeviceImageTy {
 
     return It->second;
   }
-
-  /// Does device image contain Symbol
-  bool hasDeviceSymbol(GenericDeviceTy &Device, StringRef SymbolName) const;
 
   /// Return the maximum wavefront size across all known kernels in this image.
   uint32_t getMaxWavefrontSize() const {
@@ -966,27 +870,6 @@ struct AMDGPUKernelTy : public GenericKernelTy {
     // TODO: Read the kernel descriptor for the max threads per block. May be
     // read from the image.
 
-    // Get ConstWGSize for kernel from image. The preferred and max number of
-    // threads derived from it are set up by libomptarget, together with the
-    // rest of the kernel launch info (see loadImagesOntoDevice).
-    ConstWGSize = Device.getDefaultNumThreads();
-    std::string WGSizeName(getName());
-    WGSizeName += "_wg_size";
-    GlobalTy ImageWGSize(WGSizeName);
-    GenericGlobalHandlerTy &GHandler = Device.Plugin.getGlobalHandler();
-    Error Err =
-        GHandler.getGlobalMetadataFromImage(Device, AMDImage, ImageWGSize);
-    if (!Err && ImageWGSize.getPtr() &&
-        ImageWGSize.getSize() == sizeof(ConstWGSize)) {
-      std::memcpy(&ConstWGSize, ImageWGSize.getPtr(), sizeof(ConstWGSize));
-    } else {
-      // In case it is not found, we simply stick with the defaults.
-      // So we consume the error and print a debug message.
-      ODBG(ODT_Tool) << "Could not load " << WGSizeName.c_str()
-                     << " global from kernel image. Run with " << ConstWGSize;
-      consumeError(std::move(Err));
-    }
-
     ImplicitArgsSize =
         hsa_utils::getImplicitArgsSize(AMDImage.getELFABIVersion());
     ODBG(OLDT_Module) << "ELFABIVersion: " << AMDImage.getELFABIVersion();
@@ -996,8 +879,6 @@ struct AMDGPUKernelTy : public GenericKernelTy {
     if (!KernelInfoOrErr)
       return KernelInfoOrErr.takeError();
     KernelInfo = std::move(*KernelInfoOrErr);
-
-    HasRPC = AMDImage.hasDeviceSymbol(Device, "__llvm_rpc_client");
 
     return Plugin::success();
   }
@@ -1024,11 +905,6 @@ struct AMDGPUKernelTy : public GenericKernelTy {
                                const KernelLaunchArgsTy &LaunchArgs,
                                uint32_t NumThreads[3],
                                uint32_t NumBlocks[3]) const override;
-  /// Print the "old" AMD KernelTrace single-line format
-  void printAMDOneLineKernelTrace(GenericDeviceTy &GenericDevice,
-                                  const KernelLaunchArgsTy &LaunchArgs,
-                                  uint32_t NumThreads[3],
-                                  uint32_t NumBlocks[3]) const;
 
   /// Get group and private segment kernel size.
   uint32_t getGroupSize() const { return GroupSize; }
@@ -1043,10 +919,6 @@ struct AMDGPUKernelTy : public GenericKernelTy {
   /// Indicates whether or not we need to set up our own private segment size.
   bool usesDynamicStack() const { return DynamicStack; }
 
-  uint32_t getKernelLaunchId() const { return KernelLaunchId; }
-
-  void setKernelLaunchId(uint32_t Id) const { KernelLaunchId = Id; }
-
 private:
   /// The kernel object to execute.
   uint64_t KernelObject;
@@ -1057,84 +929,12 @@ private:
   uint32_t PrivateSize;
   bool DynamicStack;
 
-  /// Device init sets this to true if image has symbol indicating that RPC
-  /// service threads are used in this image.  Only used for trace display.
-  bool HasRPC;
-
   /// The size of implicit kernel arguments.
   uint32_t ImplicitArgsSize;
 
   /// Additional Info for the AMD GPU Kernel
   offloading::amdgpu::AMDGPUKernelMetaData KernelInfo;
-  /// CodeGen generate WGSize
-  uint16_t ConstWGSize;
-
-  static thread_local uint32_t KernelLaunchId;
-
-  /// Compute the occupancy with the constraint on the number of SGPRs
-  /// Follow the logic on the backend
-  /// Ref:
-  /// llvm-project/llvm/lib/Target/AMDGPU/Utils/AMDGPUBaseInfo.cpp:getOccupancyWithNumSGPRs
-  unsigned getOccupancyWithNumSGPRs(unsigned SGPRCount) const {
-
-    if (SGPRCount <= amdgpu_arch::SGPRCountOccupancy10) {
-      return 10;
-    } else if (SGPRCount <= amdgpu_arch::SGPRCountOccupancy9) {
-      return 9;
-    } else if (SGPRCount <= amdgpu_arch::SGPRCountOccupancy8) {
-      return 8;
-    }
-    return 7;
-  }
-
-  /// Compute the occupancy with the constraint on LDS
-  /// Follow the logic on the backend
-  /// Ref:
-  /// llvm-project/llvm/lib/Target/AMDGPU/Utils/AMDGPUBaseInfo.cpp:getOccupancyWithLocalMemSize
-  unsigned getOccupancyWithLDS(GenericDeviceTy &GenericDevice,
-                               uint32_t GroupSegmentSize,
-                               unsigned MaxWavesPerEU,
-                               uint32_t MaxFlatWorkgroupSize) const {
-
-    unsigned MaxWorkgroupNum = amdgpu_arch::LocalMemorySize / GroupSegmentSize;
-
-    // workgroup size
-    unsigned ThreadsPerWorkgroup = MaxFlatWorkgroupSize;
-    unsigned WavesPerWorkgroup =
-        divideCeil(ThreadsPerWorkgroup, GenericDevice.getWarpSize());
-
-    unsigned MaxWavesPerCU = MaxWavesPerEU * amdgpu_arch::SIMDPerCU;
-
-    // if a workgroup has just one wavefront, the max # of workgroup per CU is
-    // 40 if a workgroup has more than one wavefront, the max # of workgroup per
-    // CU is 16 https://github.com/ROCm/ROCm/issues/746#issuecomment-474656922
-    if (WavesPerWorkgroup <= 1) {
-      MaxWorkgroupNum = std::min(MaxWorkgroupNum, MaxWavesPerCU);
-    } else {
-      MaxWorkgroupNum =
-          std::min(MaxWorkgroupNum, MaxWavesPerCU / WavesPerWorkgroup);
-      MaxWorkgroupNum =
-          std::min(MaxWorkgroupNum, amdgpu_arch::MaxWorkgroupNumPerCU);
-    }
-
-    // per SIMD
-    unsigned WaveNumByLDS =
-        divideCeil(WavesPerWorkgroup * MaxWorkgroupNum, amdgpu_arch::SIMDPerCU);
-    WaveNumByLDS = std::min(WaveNumByLDS, MaxWavesPerEU);
-
-    return WaveNumByLDS;
-  }
-
-  /// Compute the max kernel occupancy for AMD GPU
-  unsigned computeMaxOccupancy(GenericDeviceTy &Device) const override;
-
-  /// Compute the achieved kernel occupancy for AMD GPU.
-  unsigned computeAchievedOccupancy(GenericDeviceTy &Device,
-                                    uint32_t numThreads,
-                                    uint64_t numTeams) const override;
 };
-
-thread_local uint32_t AMDGPUKernelTy::KernelLaunchId = 0;
 
 /// Class representing an HSA signal. Signals are used to define dependencies
 /// between asynchronous operations: kernel launches and memory transfers.
@@ -1222,18 +1022,13 @@ struct AMDGPUQueueTy {
   AMDGPUQueueTy() : Queue(nullptr), Mutex(), NumUsers(0) {}
 
   /// Lazily initialize a new queue belonging to a specific agent.
-  Error init(GenericDeviceTy &Device, hsa_agent_t Agent, int32_t QueueSize,
-             int OMPX_EnableQueueProfiling) {
+  Error init(GenericDeviceTy &Device, hsa_agent_t Agent, int32_t QueueSize) {
     if (Queue)
       return Plugin::success();
 
     hsa_status_t Status =
         hsa_queue_create(Agent, QueueSize, HSA_QUEUE_TYPE_MULTI, callbackError,
                          &Device, UINT32_MAX, UINT32_MAX, &Queue);
-    if (Device.Plugin.getProfiler()->isProfilingEnabled() ||
-        OMPX_EnableQueueProfiling)
-      hsa_amd_profiling_set_profiler_enabled(Queue, /*Enable=*/1);
-
     if (auto Err = Plugin::check(Status, "error in hsa_queue_create: %s"))
       return Err;
 
@@ -1251,7 +1046,6 @@ struct AMDGPUQueueTy {
   /// Deinitialize the queue and destroy its resources.
   Error deinit() {
     std::lock_guard<std::mutex> Lock(Mutex);
-    // Don't bother turning OFF profiling, the queue is going away anyways.
     if (!Queue)
       return Plugin::success();
     hsa_status_t Status = hsa_queue_destroy(Queue);
@@ -1316,10 +1110,7 @@ struct AMDGPUQueueTy {
     Packet->grid_size_y = NumBlocks[1] * NumThreads[1];
     Packet->grid_size_z = NumBlocks[2] * NumThreads[2];
     Packet->private_segment_size =
-        Kernel.usesDynamicStack()
-            ? std::max(static_cast<uint64_t>(Kernel.getPrivateSize()),
-                       StackSize)
-            : Kernel.getPrivateSize();
+        Kernel.usesDynamicStack() ? StackSize : Kernel.getPrivateSize();
     Packet->group_segment_size = GroupSize;
     Packet->kernel_object = Kernel.getKernelObject();
     Packet->kernarg_address = KernelArgs;
@@ -1343,12 +1134,6 @@ struct AMDGPUQueueTy {
 
     // Push the barrier with the lock acquired.
     return pushBarrierImpl(OutputSignal, InputSignal1, InputSignal2);
-  }
-
-  /// Return the pointer to the underlying HSA queue
-  hsa_queue_t *getHsaQueue() {
-    assert(Queue && "HSA Queue initialized");
-    return Queue;
   }
 
 private:
@@ -1497,20 +1282,6 @@ private:
     AMDGPUSignalManagerTy *SignalManager;
   };
 
-  struct KernelDurationTracingArgsTy {
-    hsa_agent_t Agent;
-    AMDGPUSignalTy *Signal;
-    double TicksToTime;
-    int32_t DeviceId;
-    uint32_t LaunchId;
-    uint32_t NumTeams;
-    uint32_t NumThreads;
-
-    KernelDurationTracingArgsTy()
-        : Agent{0}, Signal(nullptr), TicksToTime(setTicksToTime()), DeviceId(0),
-          LaunchId(0), NumTeams(0), NumThreads(0) {}
-  };
-
   using AMDGPUStreamCallbackTy = Error(void *Data);
 
   /// The stream is composed of N stream's slots. The struct below represents
@@ -1613,7 +1384,6 @@ private:
       if (Callbacks.empty())
         return Plugin::success();
 
-      // Perform the action.
       assert(Callbacks.size() == ActionArgs.size() && "Size mismatch");
       for (auto [Callback, ActionArg] : llvm::zip(Callbacks, ActionArgs)) {
         // Perform the action.
@@ -1682,16 +1452,6 @@ private:
 
   /// Indicate to spread data transfers across all available SDMAs
   bool UseMultipleSdmaEngines;
-
-  /// Use synchronous copy back.
-  bool UseSyncCopyBack;
-
-  /// When copying data from one host buffer to another, only do it
-  /// asynchronously if `MinHostToHostAsyncCopySize <= size`.
-  UInt32Envar OMPX_MinHostToHostAsyncCopySize;
-
-  /// Arguments for callback function to collect kernel duration.
-  KernelDurationTracingArgsTy KernelDurationTracingArgs;
 
   struct CallbackDataType {
     HostFnType UserFn;
@@ -1822,13 +1582,13 @@ private:
   /// should be executed. Notice we use the post action mechanism to codify the
   /// asynchronous operation.
   static bool asyncActionCallback(hsa_signal_value_t Value, void *Args) {
-    // This thread is outside the stream mutex. Make sure the thread sees the
-    // changes on the slot.
-    std::atomic_thread_fence(std::memory_order_acquire);
-
     StreamSlotTy *Slot = reinterpret_cast<StreamSlotTy *>(Args);
     assert(Slot && "Invalid slot");
     assert(Slot->Signal && "Invalid signal");
+
+    // This thread is outside the stream mutex. Make sure the thread sees the
+    // changes on the slot.
+    std::atomic_thread_fence(std::memory_order_acquire);
 
     // Perform the operation.
     if (auto Err = Slot->performAction())
@@ -1896,54 +1656,6 @@ private:
     return Plugin::success();
   }
 
-  template <typename Ty> static uint64_t getKernelDuration(Ty *Args) {
-    assert(Args->Signal &&
-           "Invalid AMDGPUSignal Pointer for obtaining kernel duration");
-    hsa_amd_profiling_dispatch_time_t TimeRec;
-    hsa_amd_profiling_get_dispatch_time(Args->Agent, Args->Signal->get(),
-                                        &TimeRec);
-
-    uint64_t StartTime = TimeRec.start * Args->TicksToTime;
-    uint64_t EndTime = TimeRec.end * Args->TicksToTime;
-
-    return EndTime - StartTime;
-  }
-
-  /// Callback function to generate traces for kernel runtime.
-  static Error KernelDurationTracingAction(void *Data) {
-    assert(Data && "Invalid data pointer for tracing kernel duration");
-    KernelDurationTracingArgsTy *Args =
-        reinterpret_cast<KernelDurationTracingArgsTy *>(Data);
-
-    uint64_t KernelDuration =
-        getKernelDuration<KernelDurationTracingArgsTy>(Args);
-
-    fprintf(
-        stderr,
-        "DeviceID: %2d LaunchID: %2d TeamsXthrds:(%4uX%4d) Duration(ns): %lu\n",
-        Args->DeviceId, Args->LaunchId, Args->NumTeams, Args->NumThreads,
-        KernelDuration);
-
-    return Plugin::success();
-  }
-
-  /// Callback function used by GenericProfiler to capture kernel exec times.
-  static Error timeKernelInNsAsync(void *Data) {
-    assert(Data && "Invalid data pointer timeKernelInNsAsync");
-    auto ProfilerInfo = getProfilingInfo(Data);
-
-    assert(ProfilerInfo && "Invalid args pointer in timeKernelInNsAsync");
-    assert(ProfilerInfo->ProfilerSpecificData &&
-           "Invalid ProfilerSpecificData in timeKernelInNsAsync");
-
-    auto [StartTime, EndTime] = getKernelStartAndEndTime(ProfilerInfo);
-
-    ProfilerInfo->Profiler->handleKernelCompletion(
-        StartTime, EndTime, ProfilerInfo->ProfilerSpecificData);
-
-    return Plugin::success();
-  }
-
 public:
   /// Create an empty stream associated with a specific device.
   AMDGPUStreamTy(AMDGPUDeviceTy &Device);
@@ -1954,15 +1666,13 @@ public:
   /// Deinitialize the stream's signals.
   Error deinit() { return Plugin::success(); }
 
-  hsa_queue_t *getHsaQueue() { return Queue->getHsaQueue(); }
-
   /// Push a asynchronous kernel to the stream. The kernel arguments must be
   /// placed in a special allocation for kernel args and must keep alive until
   /// the kernel finalizes. Once the kernel is finished, the stream will release
   /// the kernel args buffer to the specified memory manager.
   Error pushKernelLaunch(const AMDGPUKernelTy &Kernel, void *KernelArgs,
                          uint32_t NumThreads[3], uint32_t NumBlocks[3],
-                         uint32_t GroupSize, uint32_t StackSize,
+                         uint32_t GroupSize, uint64_t StackSize,
                          AMDGPUMemoryManagerTy &MemoryManager,
                          void *ProfilerSpecificData = nullptr,
                          GenericProfilerTy *ProfilerPtr = nullptr) {
@@ -1987,33 +1697,12 @@ public:
       return Err;
 
     if (ProfilerSpecificData) {
-
-      // ProfilerSpecificData holds function pointer to finish trace record once
-      // the kernel completed.
       if (auto Err = Slots[Curr].schedProfilerKernelTiming(
-              Device.Plugin.getProfiler(), Agent, OutputSignal, TicksToTime,
+              ProfilerPtr, Agent, OutputSignal, TicksToTime,
               ProfilerSpecificData))
         return Err;
     }
 
-    // When LIBOMPTARGET_KERNEL_EXE_TIME is set, register the callback function
-    // to get the kernel duration.
-    if (Device.enableKernelDurationTracing()) {
-      KernelDurationTracingArgs.Agent = Agent;
-      KernelDurationTracingArgs.Signal = OutputSignal;
-      KernelDurationTracingArgs.DeviceId = Device.getDeviceId();
-      KernelDurationTracingArgs.LaunchId = Kernel.getKernelLaunchId();
-      KernelDurationTracingArgs.NumTeams = NumBlocks[0];
-      KernelDurationTracingArgs.NumThreads = NumThreads[0];
-
-      if (auto Err = Slots[Curr].schedCallback(KernelDurationTracingAction,
-                                               &KernelDurationTracingArgs))
-        return Err;
-    }
-
-    // Push the kernel with the output signal and an input signal (optional)
-    ODBG(ODT_Tool) << "Using Queue: " << Queue
-                   << " with HSA Queue: " << Queue->getHsaQueue();
     // If we are running an RPC server we want to wake up the server thread
     // whenever there is a kernel running and let it sleep otherwise.
     if (Device.getRPCServer())
@@ -2041,8 +1730,8 @@ public:
   }
 
   /// Push an asynchronous memory copy between pinned memory buffers.
-  Error pushPinnedMemoryCopyAsync(void *Dst, const void *Src, uint64_t CopySize,
-                                  void *ProfilerSpecificData = nullptr) {
+  Error pushPinnedMemoryCopyAsync(void *Dst, const void *Src,
+                                  uint64_t CopySize) {
     // Retrieve an available signal for the operation's output.
     AMDGPUSignalTy *OutputSignal = nullptr;
     if (auto Err = SignalManager.getResource(OutputSignal))
@@ -2054,14 +1743,6 @@ public:
 
     // Consume stream slot and compute dependencies.
     auto [Curr, InputSignal] = consume(OutputSignal);
-
-    if (ProfilerSpecificData) {
-      // Capture the time the data transfer required for the d2h transfer.
-      if (auto Err = Slots[Curr].schedProfilerDataTransferTiming(
-              Device.Plugin.getProfiler(), Agent, OutputSignal, TicksToTime,
-              ProfilerSpecificData))
-        return Err;
-    }
 
     // Issue the async memory copy.
     if (InputSignal && InputSignal->load()) {
@@ -2105,19 +1786,6 @@ public:
     if (auto Err = Slots[Curr].schedReleaseBuffer(Inter, MemoryManager))
       return Err;
 
-    // Wait for kernel to finish before scheduling the asynchronous copy.
-    if (UseSyncCopyBack && InputSignal && InputSignal->load())
-      if (auto Err = InputSignal->wait(StreamBusyWaitMicroseconds, &Device))
-        return Err;
-
-    if (ProfilerSpecificData) {
-      // Capture the time the data transfer required for the d2h transfer.
-      if (auto Err = Slots[Curr].schedProfilerDataTransferTiming(
-              Device.Plugin.getProfiler(), Agent, OutputSignals[0], TicksToTime,
-              ProfilerSpecificData))
-        return Err;
-    }
-
     // Issue the first step: device to host transfer. Avoid defining the input
     // dependency if already satisfied.
     if (InputSignal && InputSignal->load()) {
@@ -2131,14 +1799,6 @@ public:
                                              Agent, Src, Agent, CopySize, 0,
                                              nullptr, OutputSignals[0]->get()))
         return Err;
-    }
-
-    if (CopySize < OMPX_MinHostToHostAsyncCopySize) {
-      if (auto Err =
-              OutputSignals[0]->wait(StreamBusyWaitMicroseconds, &Device))
-        return Err;
-      std::memcpy(Dst, Inter, CopySize);
-      return Error::success();
     }
 
     // Consume another stream slot and compute dependencies.
@@ -2232,14 +1892,6 @@ public:
     if (auto Err = Slots[Curr].schedReleaseBuffer(Inter, MemoryManager))
       return Err;
 
-    if (ProfilerSpecificData) {
-      // Capture the time the data transfer required for the d2h transfer.
-      if (auto Err = Slots[Curr].schedProfilerDataTransferTiming(
-              Device.Plugin.getProfiler(), Agent, OutputSignals[0], TicksToTime,
-              ProfilerSpecificData))
-        return Err;
-    }
-
     // Issue the second step: host to device transfer. Avoid defining the input
     // dependency if already satisfied.
     if (InputSignal && InputSignal->load()) {
@@ -2268,14 +1920,6 @@ public:
 
     // Consume stream slot and compute dependencies.
     auto [Curr, InputSignal] = consume(OutputSignal);
-
-    if (ProfilerSpecificData) {
-      // Capture the time the data transfer required for the d2h transfer.
-      if (auto Err = Slots[Curr].schedProfilerDataTransferTiming(
-              Device.Plugin.getProfiler(), Agent, OutputSignal, TicksToTime,
-              ProfilerSpecificData))
-        return Err;
-    }
 
     // The agents need to have access to the corresponding memory
     // This is presently only true if the pointers were originally
@@ -2672,22 +2316,14 @@ struct AMDGPUStreamManagerTy final
   AMDGPUStreamManagerTy(GenericDeviceTy &Device, hsa_agent_t HSAAgent)
       : GenericDeviceResourceManagerTy(Device), Device(Device),
         OMPX_QueueTracking("LIBOMPTARGET_AMDGPU_HSA_QUEUE_BUSY_TRACKING", true),
-        OMPX_EnableQueueProfiling("LIBOMPTARGET_AMDGPU_ENABLE_QUEUE_PROFILING",
-                                  false),
-        NextQueue(0), Agent(HSAAgent) {
-    // Enable queue profiling to collect kernel execution times.
-    if (Device.enableKernelDurationTracing()) {
-      OMPX_EnableQueueProfiling = true;
-    }
-  }
+        NextQueue(0), Agent(HSAAgent) {}
 
   Error init(uint32_t InitialSize, int NumHSAQueues, int HSAQueueSize) {
     Queues = std::vector<AMDGPUQueueTy>(NumHSAQueues);
     QueueSize = HSAQueueSize;
     MaxNumQueues = NumHSAQueues;
     // Initialize one queue eagerly
-    if (auto Err = Queues.front().init(Device, Agent, QueueSize,
-                                       OMPX_EnableQueueProfiling))
+    if (auto Err = Queues.front().init(Device, Agent, QueueSize))
       return Err;
 
     return GenericDeviceResourceManagerTy::init(InitialSize);
@@ -2720,17 +2356,6 @@ struct AMDGPUStreamManagerTy final
     });
   }
 
-  /// Enable/disable profiling of the HSA queues.
-  void setHSAQueueProfiling(int Enable) {
-    // If queue profiling is enabled with an env-var, it means that
-    // profiling is already ON and should remain so all the time.
-    if (OMPX_EnableQueueProfiling)
-      return;
-    for (auto &Q : Queues)
-      if (Q.isInitialized())
-        hsa_amd_profiling_set_profiler_enabled(Q.getHsaQueue(), Enable);
-  }
-
 private:
   /// Search for and assign an preferably idle queue to the given Stream. If
   /// there is no queue without current users, choose the queue with the lowest
@@ -2755,8 +2380,7 @@ private:
     }
 
     // Make sure the queue is initialized, then add user & assign.
-    if (auto Err = Queues[Index].init(Device, Agent, QueueSize,
-                                      OMPX_EnableQueueProfiling))
+    if (auto Err = Queues[Index].init(Device, Agent, QueueSize))
       return Err;
     Queues[Index].addUser();
     Stream->Queue = &Queues[Index];
@@ -2769,9 +2393,6 @@ private:
 
   /// Envar for controlling the tracking of busy HSA queues.
   BoolEnvar OMPX_QueueTracking;
-
-  /// Envar for controlling whether to always profile HSA queues.
-  BoolEnvar OMPX_EnableQueueProfiling;
 
   /// The next queue index to use for round robin selection.
   uint32_t NextQueue;
@@ -2835,9 +2456,6 @@ struct AMDGenericDeviceTy {
     ArgsMemoryPools.clear();
 
     return Plugin::success();
-  }
-  AMDGPUMemoryPoolTy *getCoarseGrainedMemoryPool() {
-    return CoarseGrainedMemoryPools[0];
   }
 
   /// Retrieve and construct all memory pools from the device agent(s).
@@ -2969,31 +2587,15 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
         OMPX_QueueSize("LIBOMPTARGET_AMDGPU_HSA_QUEUE_SIZE", 512),
         OMPX_DefaultTeamsPerCU("LIBOMPTARGET_AMDGPU_TEAMS_PER_CU", 4),
         OMPX_MaxAsyncCopyBytes("LIBOMPTARGET_AMDGPU_MAX_ASYNC_COPY_BYTES",
-                               64 * 1024),
+                               1 * 1024 * 1024), // 1MB
         OMPX_InitialNumSignals("LIBOMPTARGET_AMDGPU_NUM_INITIAL_HSA_SIGNALS",
                                64),
-        OMPX_ForceSyncRegions("OMPX_FORCE_SYNC_REGIONS", 0),
         OMPX_StreamBusyWait("LIBOMPTARGET_AMDGPU_STREAM_BUSYWAIT", 2000000),
-        OMPX_ApuMaps("OMPX_APU_MAPS", false),
-        OMPX_EnableGFX90ACoarseGrainUsmMaps(
-            "OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS", false),
-        OMPX_EnableGFX90ACoarseGrainSharedAlloc(
-            "OMPX_ENABLE_GFX90A_COARSE_GRAIN_SHARED_ALLOC", false),
-        OMPX_StrictSanityChecks("OMPX_STRICT_SANITY_CHECKS", false),
-        OMPX_SyncCopyBack("LIBOMPTARGET_SYNC_COPY_BACK", true),
-        OMPX_APUPrefaultMemcopy("LIBOMPTARGET_APU_PREFAULT_MEMCOPY", true),
-        OMPX_APUPrefaultMemcopySize("LIBOMPTARGET_APU_PREFAULT_MEMCOPY_SIZE",
-                                    1 * 1024 * 1024), // 1MB
-        OMPX_DGPUMaps("OMPX_DGPU_MAPS", false),
-        AMDGPUStreamManager(*this, Agent), AMDGPUEventManager(*this),
-        AMDGPUSignalManager(*this), Agent(Agent), HostDevice(HostDevice) {}
+        OMPX_ApuMaps("OMPX_APU_MAPS", false), AMDGPUStreamManager(*this, Agent),
+        AMDGPUEventManager(*this), AMDGPUSignalManager(*this), Agent(Agent),
+        HostDevice(HostDevice) {}
 
   ~AMDGPUDeviceTy() {}
-
-  /// Return synchronous copy back status variable.
-  bool syncCopyBack() const { return OMPX_SyncCopyBack; }
-
-  uint64_t getDeviceTimeStamp() override { return getSystemTimestampInNs(); }
 
   /// Initialize the device, its resources and get its properties.
   Error initImpl(GenericPluginTy &Plugin,
@@ -3003,18 +2605,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       return Err;
 
     setHSATicksToTimeConstant();
-
-    // At init we capture two time points for host and device. The two
-    // timepoints are spaced out to help smooth out their accuracy
-    // differences.
-    // libomp uses the CLOCK_REALTIME (via gettimeofday) to get
-    // the value for omp_get_wtime. So we use the same clock here to calculate
-    // the slope/offset and convert device time to omp_get_wtime via
-    // translate_time.
-    auto StartTime = getDHTime();
-
-    if (auto Err = preAllocateDeviceMemoryPool())
-      return Err;
 
     HostWritesDeviceMemory =
         !CoarseGrainedMemoryPools.empty() &&
@@ -3072,26 +2662,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       return Plugin::error(ErrorCode::UNSUPPORTED,
                            "unexpected AMDGPU wavefront %d", WavefrontSize);
 
-    // To determine the correct scratch memory size per thread, we need to check
-    // the device architecure generation. Hence, we slice the major GFX version
-    // from the agent info (e.g. 'gfx90a' -> 9).
-    StringRef FullArch(ComputeUnitKind);
-    StringRef Arch = FullArch.split('-').first;
-    unsigned GfxGen = 0u;
-    if (!llvm::to_integer(Arch.slice(sizeof("gfx") - 1, Arch.size() - 2),
-                          GfxGen))
-      return Plugin::error(ErrorCode::UNKNOWN,
-                           "Invalid GFX architecture string");
-
-    // TODO: Will try to eliminate this calculation, since its duplicated.
-    // See: 'getMaxWaveScratchSize' in 'llvm/lib/Target/AMDGPU/GCNSubtarget.h'.
-    // But we need to divide by WavefrontSize.
-    // For generations pre-gfx11: use 13-bit field in units of 256-dword,
-    // otherwise: 15-bit field in units of 64-dword.
-    MaxThreadScratchSize = (GfxGen < 11)
-                               ? ((256 * 4) / WavefrontSize) * ((1 << 13) - 1)
-                               : ((64 * 4) / WavefrontSize) * ((1 << 15) - 1);
-
     // Get maximum number of workitems per workgroup.
     uint16_t WorkgroupMaxDim[3];
     if (auto Err =
@@ -3118,7 +2688,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
             getDeviceAttr(HSA_AMD_AGENT_INFO_COMPUTE_UNIT_COUNT, ComputeUnits))
       return Err;
     GridValues.GV_Default_Num_Teams = ComputeUnits * OMPX_DefaultTeamsPerCU;
-    NumComputeUnits = ComputeUnits;
 
     uint32_t WavesPerCU = 0;
     if (auto Err =
@@ -3143,8 +2712,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     // Compute the number of queues and their size.
     OMPX_NumQueues = std::max(1U, std::min(OMPX_NumQueues.get(), MaxQueues));
     OMPX_QueueSize = std::min(OMPX_QueueSize.get(), MaxQueueSize);
-    ODBG(ODT_Tool) << "Using a maximum of " << OMPX_NumQueues.get()
-                   << " HSA queues\n";
 
     // Initialize stream pool.
     if (auto Err = AMDGPUStreamManager.init(OMPX_InitialNumStreams,
@@ -3159,35 +2726,12 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     if (auto Err = AMDGPUSignalManager.init(OMPX_InitialNumSignals))
       return Err;
 
-    // Take the second timepoints and compute the required metadata.
-    auto EndTime = getDHTime();
-    deriveHostToDeviceClockOffset(StartTime, EndTime);
-
-    uint32_t NumSdmaEngines = 0;
-    if (auto Err =
-            getDeviceAttr(HSA_AMD_AGENT_INFO_NUM_SDMA_ENG, NumSdmaEngines))
-      return Err;
-    ODBG(ODT_Tool) << "The number of SDMA Engines: " << NumSdmaEngines;
-
-    uint32_t NumXGmiEngines = 0;
-    if (auto Err =
-            getDeviceAttr(HSA_AMD_AGENT_INFO_NUM_SDMA_XGMI_ENG, NumXGmiEngines))
-      return Err;
-    ODBG(ODT_Tool) << "The number of XGMI Engines: " << NumXGmiEngines;
-
     // Detect if XNACK is enabled
     SmallVector<SmallString<32>> Targets;
     if (auto Err = hsa_utils::getTargetTripleAndFeatures(Agent, Targets))
       return Err;
     if (!Targets.empty() && Targets[0].str().contains("xnack+"))
       IsXnackEnabled = true;
-
-    // detect if device is GFX90a.
-    if (auto Err = checkIfGFX90a())
-      return Err;
-
-    // detect special cases for MI200
-    specialBehaviorHandling();
 
     // Retrieve the size of the group memory.
     for (const auto *Pool : AllMemoryPools) {
@@ -3314,8 +2858,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     // Invalidate agent reference.
     Agent = {0};
 
-    delete CoarseGrainMemoryTable;
-
     return Plugin::success();
   }
 
@@ -3406,10 +2948,11 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
   /// See GenericDeviceTy::getComputeUnitKind().
   std::string getComputeUnitKind() const override { return ComputeUnitKind; }
 
-  uint32_t getNumComputeUnits() const override { return NumComputeUnits; }
-
   /// Returns the clock frequency for the given AMDGPU device.
   uint64_t getClockFrequency() const override { return ClockFrequency; }
+
+  /// Returns the current HSA system timestamp for profiling.
+  uint64_t getDeviceTimeStamp() override { return getSystemTimestampInNs(); }
 
   /// Returns the HSA system timestamp frequency. Zero means unavailable.
   uint64_t getSystemTimestampFrequency() const {
@@ -3480,10 +3023,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
 
     // Load the HSA executable.
     if (Error Err = AMDImage->loadExecutable(*this))
-      return std::move(Err);
-
-    // Launch the special kernel for device memory initialization
-    if (Error Err = launchDMInitKernel(*AMDImage))
       return std::move(Err);
 
     if (uint32_t WFS = AMDImage->getMaxWavefrontSize())
@@ -3645,7 +3184,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     AMDGPUStreamTy *Stream = nullptr;
     void *PinnedPtr = nullptr;
 
-    // Obtain the OMPT-related callback data
     auto ProfilerSpecificData = getOrNullProfilerSpecificData(AsyncInfoWrapper);
 
     // A synchronous transfer is not ordered with the work on any queue, so the
@@ -3654,34 +3192,16 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       return hsa_utils::publishToDeviceMemory(TgtPtr, HstPtr, Size,
                                               HostLinkIsXGMI);
 
-    // Prefault GPU page table in XNACK-Enabled case, on APUs,
-    // under the assumption that explicitly allocated memory
-    // will be fully accessed and that on-the-fly individual page faults
-    // perform worse than whole memory faulting.
-    if (OMPX_APUPrefaultMemcopy && Size >= OMPX_APUPrefaultMemcopySize &&
-        IsAPU && IsXnackEnabled)
-      if (auto Err = prepopulatePageTableImpl(const_cast<void *>(HstPtr), Size))
-        return Err;
-
     // Use one-step asynchronous operation when host memory is already pinned.
     if (void *PinnedPtr =
             PinnedAllocs.getDeviceAccessiblePtrFromPinnedBuffer(HstPtr)) {
       if (auto Err = getStream(AsyncInfoWrapper, Stream))
         return Err;
-      return Stream->pushPinnedMemoryCopyAsync(TgtPtr, PinnedPtr, Size,
-                                               ProfilerSpecificData);
+      return Stream->pushPinnedMemoryCopyAsync(TgtPtr, PinnedPtr, Size);
     }
 
     // For large transfers use synchronous behavior.
-    // FIXME: Currently hsa async copy fails to see completion signal for
-    //        non-x86 dataSubmit/Retrieve. Other non-x86 calls to asyncMemCopy
-    //        work. So for now, skip async copy for non-x86 for dataSubmit
-    //        and dataRetrive only.
-#if defined(__i386__) || defined(__x86_64__) || defined(_M_IX86)
-    if (OMPX_ForceSyncRegions || Size >= OMPX_MaxAsyncCopyBytes) {
-#else
-    if (false) {
-#endif
+    if (Size >= OMPX_MaxAsyncCopyBytes) {
       if (AsyncInfoWrapper.hasQueue())
         if (auto Err = synchronize(AsyncInfoWrapper))
           return Err;
@@ -3704,15 +3224,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
 
       if (auto Err = Signal.wait(getStreamBusyWaitMicroseconds()))
         return Err;
-
-      if (Plugin.getProfiler()->isProfilingEnabled()) {
-        ProfilingInfoTy OmptKernelTimingArgsAsync{Plugin.getProfiler(), Agent,
-                                                  &Signal, TicksToTime,
-                                                  ProfilerSpecificData};
-
-        if (auto Err = timeDataTransferInNsAsync(&OmptKernelTimingArgsAsync))
-          return Err;
-      }
 
       if (auto Err = Signal.deinit())
         return Err;
@@ -3742,38 +3253,19 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     AMDGPUStreamTy *Stream = nullptr;
     void *PinnedPtr = nullptr;
 
-    // Obtain the OMPT-related callback data
     auto ProfilerSpecificData = getOrNullProfilerSpecificData(AsyncInfoWrapper);
-
-    // Prefault GPU page table in XNACK-Enabled case, on APUs,
-    // under the assumption that explicitly allocated memory
-    // will be fully accessed and that on-the-fly individual page faults
-    // perform worse than whole memory faulting.
-    if (OMPX_APUPrefaultMemcopy && Size >= OMPX_APUPrefaultMemcopySize &&
-        IsAPU && IsXnackEnabled)
-      if (auto Err = prepopulatePageTableImpl(const_cast<void *>(HstPtr), Size))
-        return Err;
 
     // Use one-step asynchronous operation when host memory is already pinned.
     if (void *PinnedPtr =
             PinnedAllocs.getDeviceAccessiblePtrFromPinnedBuffer(HstPtr)) {
       if (auto Err = getStream(AsyncInfoWrapper, Stream))
         return Err;
-      return Stream->pushPinnedMemoryCopyAsync(PinnedPtr, TgtPtr, Size,
-                                               ProfilerSpecificData);
+
+      return Stream->pushPinnedMemoryCopyAsync(PinnedPtr, TgtPtr, Size);
     }
 
     // For large transfers use synchronous behavior.
-    // If OMPT is enabled or synchronous behavior is explicitly requested:
-    // FIXME: Currently hsa async copy fails to see completion signal for
-    //        non-x86 dataSubmit/Retrieve. Other non-x86 calls to asyncMemCopy
-    //        work. So for now, skip async copy for non-x86 for dataSubmit
-    //        and dataRetrive only.
-#if defined(__i386__) || defined(__x86_64__) || defined(_M_IX86)
-    if (OMPX_ForceSyncRegions || Size >= OMPX_MaxAsyncCopyBytes) {
-#else
-    if (false) {
-#endif
+    if (Size >= OMPX_MaxAsyncCopyBytes) {
       if (AsyncInfoWrapper.hasQueue())
         if (auto Err = synchronize(AsyncInfoWrapper))
           return Err;
@@ -3796,15 +3288,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
 
       if (auto Err = Signal.wait(getStreamBusyWaitMicroseconds()))
         return Err;
-
-      if (Plugin.getProfiler()->isProfilingEnabled()) {
-        ProfilingInfoTy OmptKernelTimingArgsAsync{Plugin.getProfiler(), Agent,
-                                                  &Signal, TicksToTime,
-                                                  ProfilerSpecificData};
-
-        if (auto Err = timeDataTransferInNsAsync(&OmptKernelTimingArgsAsync))
-          return Err;
-      }
 
       if (auto Err = Signal.deinit())
         return Err;
@@ -3946,8 +3429,7 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     auto ProfilerSpecificData = getOrNullProfilerSpecificData(AsyncInfoWrapper);
 
     // For large transfers use synchronous behavior.
-    // If OMPT is enabled or synchronous behavior is explicitly requested:
-    if (OMPX_ForceSyncRegions || Size >= OMPX_MaxAsyncCopyBytes) {
+    if (Size >= OMPX_MaxAsyncCopyBytes) {
       if (AsyncInfoWrapper.hasQueue())
         if (auto Err = synchronize(AsyncInfoWrapper))
           return Err;
@@ -3963,15 +3445,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
 
       if (auto Err = Signal.wait(getStreamBusyWaitMicroseconds()))
         return Err;
-
-      if (Plugin.getProfiler()->isProfilingEnabled()) {
-        ProfilingInfoTy OmptKernelTimingArgsAsync{Plugin.getProfiler(), Agent,
-                                                  &Signal, TicksToTime,
-                                                  ProfilerSpecificData};
-
-        if (auto Err = timeDataTransferInNsAsync(&OmptKernelTimingArgsAsync))
-          return Err;
-      }
 
       return Signal.deinit();
     }
@@ -4057,65 +3530,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
         TgtPtr, PatternPtr, PinnedPtr, PatternSize, PinnedMemoryManager,
         /*ProfilerSpecificData=*/nullptr, /*ProfilerPtr=*/nullptr,
         Size / PatternSize);
-  }
-
-  Error setCoarseGrainMemoryImpl(void *ptr, int64_t size,
-                                 bool set_attr = true) override final {
-    // If the table has not yet been created, check if the gpu arch is
-    // MI200 and create it, but only if USM Map is enabled.
-    if (!IsEquippedWithGFX90A || !EnableGFX90ACoarseGrainUsmMaps)
-      return Plugin::error(ErrorCode::UNKNOWN,
-                           "Invalid request to set coarse grain mode");
-    if (!CoarseGrainMemoryTable)
-      CoarseGrainMemoryTable = new AMDGPUMemTypeBitFieldTable(
-          AMDGPU_X86_64_SystemConfiguration::max_addressable_byte +
-              1, // memory size
-          AMDGPU_X86_64_SystemConfiguration::page_size);
-
-    if (CoarseGrainMemoryTable->contains((const uintptr_t)ptr, size))
-      return Plugin::success();
-
-    // track coarse grain memory pages in local table for user queries.
-    CoarseGrainMemoryTable->insert((const uintptr_t)ptr, size);
-
-    if (set_attr) {
-      // Ask ROCr to turn [ptr, ptr+size-1] pages to
-      // coarse grain.
-      hsa_amd_svm_attribute_pair_t tt;
-      tt.attribute = HSA_AMD_SVM_ATTRIB_GLOBAL_FLAG;
-      tt.value = HSA_AMD_SVM_GLOBAL_FLAG_COARSE_GRAINED;
-      hsa_status_t err = hsa_amd_svm_attributes_set(ptr, size, &tt, 1);
-      if (err != HSA_STATUS_SUCCESS) {
-        return Plugin::error(ErrorCode::UNKNOWN,
-                             "Failed to switch memotry to coarse grain mode.");
-      }
-    }
-
-    return Plugin::success();
-  }
-
-  uint32_t queryCoarseGrainMemoryImpl(const void *ptr,
-                                      int64_t size) override final {
-    // If the table has not yet been created it means that
-    // no memory has yet been set to coarse grain.
-    if (!CoarseGrainMemoryTable)
-      return 0;
-
-    return CoarseGrainMemoryTable->contains((const uintptr_t)ptr, size);
-  }
-
-  Error prepopulatePageTableImpl(void *ptr, int64_t size) override final {
-    // Instruct runtimes that the [ptr, ptr+size-1] pages will be accessed by
-    // devices but should not be migrated (only perform page faults, if needed).
-    hsa_amd_svm_attribute_pair_t tt;
-    tt.attribute = HSA_AMD_SVM_ATTRIB_AGENT_ACCESSIBLE_IN_PLACE;
-    tt.value = Agent.handle;
-    hsa_status_t err = hsa_amd_svm_attributes_set(ptr, size, &tt, 1);
-    if (err != HSA_STATUS_SUCCESS) {
-      return Plugin::error(ErrorCode::UNKNOWN,
-                           "Failed to prepopulate GPU page table.");
-    }
-    return Plugin::success();
   }
 
   /// The HSA queue that \p AsyncInfo's stream is bound to.  A stream is bound
@@ -4490,55 +3904,7 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
   /// XNACK can be enabled with a kernel boot parameter or with
   /// the HSA_XNACK environment variable.
   bool useAutoZeroCopyImpl() override {
-    return !(OMPX_DGPUMaps && IsAPU) &&
-           ((IsAPU || OMPX_ApuMaps) && IsXnackEnabled);
-  }
-
-  /// Performs sanity checks on the selected zero-copy configuration and prints
-  /// diagnostic information.
-  Error zeroCopySanityChecksAndDiagImpl(bool isUnifiedSharedMemory,
-                                        bool isAutoZeroCopy,
-                                        bool isEagerMaps) override {
-    // Implementation sanity checks: either unified_shared_memory or auto
-    // zero-copy, not both
-    if (isUnifiedSharedMemory && isAutoZeroCopy)
-      return Plugin::error(ErrorCode::UNKNOWN,
-                           "Internal runtime error: cannot be both "
-                           "unified_shared_memory and auto zero-copy.");
-
-    // The following IsXnackEnable variables comes from compiler flags so it
-    // might be true even when we run with HSA_XNACK=0.
-    if (IsXnackEnabled)
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId()) << "XNACK is enabled.";
-    else
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId()) << "XNACK is disabled.";
-    if (isUnifiedSharedMemory)
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId())
-          << "Application configured to run in zero-copy using "
-             "unified_shared_memory.";
-    else if (isAutoZeroCopy)
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId())
-          << "Application configured to run in zero-copy using auto "
-             "zero-copy.";
-    if (isEagerMaps)
-      INFO(OMP_INFOTYPE_USER_DIAGNOSTIC, getDeviceId())
-          << "Requested pre-faulting of GPU page tables.";
-
-    // Sanity checks: selecting unified_shared_memory with XNACK-Disabled
-    // triggers a warning that can be turned into a fatal error using an
-    // environment variable.
-    if (isUnifiedSharedMemory && !IsXnackEnabled) {
-      MESSAGE0(
-          "Running a program that requires XNACK on a system where XNACK is "
-          "disabled or not supported. If your device supports XNACK, "
-          "re-run with HSA_XNACK=1. If your device does not support XNACK, "
-          "remove USM pragma and use map clauses instead. "
-          "Set OMPX_EAGER_ZERO_COPY_MAPS=1 for optimal zero-copy "
-          "performance on non-XNACK shared-memory devices.");
-      if (OMPX_StrictSanityChecks)
-        llvm_unreachable("User-requested hard stop on sanity check errors.");
-    }
-    return Plugin::success();
+    return ((IsAPU || OMPX_ApuMaps) && IsXnackEnabled);
   }
 
   Expected<bool> isAccessiblePtrImpl(const void *Ptr, size_t Size) override {
@@ -4571,20 +3937,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     return Plugin::success();
   }
   Error setDeviceStackSize(uint64_t Value) override {
-    if (Value > MaxThreadScratchSize) {
-      // Cap device scratch size.
-      MESSAGE("Scratch memory size will be set to %d. Reason: Requested size "
-              "%ld would exceed available resources.",
-              MaxThreadScratchSize, Value);
-      StackSize = MaxThreadScratchSize;
-    } else {
-      // Apply device scratch size, since it is within limits.
-      StackSize = Value;
-    }
-
+    StackSize = Value;
     return Plugin::success();
   }
-
   Error getDeviceMemorySize(uint64_t &Value) override {
     for (AMDGPUMemoryPoolTy *Pool : AllMemoryPools) {
       if (Pool->isGlobal()) {
@@ -4629,75 +3984,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
           AllMemoryPools.push_back(MemoryPool);
           return HSA_STATUS_SUCCESS;
         });
-  }
-
-  /// Propagate the enable/disable profiling request to the StreamManager.
-  void setHSAQueueProfiling(int Enable) {
-    AMDGPUStreamManager.setHSAQueueProfiling(Enable);
-  }
-
-  /// Allocate and zero initialize a small memory pool from the coarse grained
-  /// device memory of each device.
-  Error preAllocateDeviceMemoryPool() {
-
-    void *DevPtr;
-    // Use PER_DEVICE_PREALLOC_SIZE (128KB) as heap and allocate 8MB for
-    // device memory
-    size_t SlabAlignment = 2 * 1024 * 1024; // 2MB
-    size_t PreAllocSize =
-        hsa_utils::PER_DEVICE_PREALLOC_SIZE + DMSlabSize + SlabAlignment;
-
-    for (AMDGPUMemoryPoolTy *MemoryPool : AllMemoryPools) {
-      if (!MemoryPool->isGlobal())
-        continue;
-
-      if (MemoryPool->isCoarseGrained()) {
-        DevPtr = nullptr;
-
-        Error Err =
-            MemoryPool->allocate(PreAllocSize, &DevPtr, /* alignemnt*/ 0);
-        if (Err)
-          return Plugin::error(ErrorCode::UNKNOWN,
-                               "Device memory pool preallocation failed");
-
-        Err = MemoryPool->enableAccess(DevPtr, PreAllocSize, {getAgent()});
-        if (Err)
-          return Plugin::error(ErrorCode::UNKNOWN,
-                               "Preallocated device memory pool inaccessible");
-
-        Err = MemoryPool->zeroInitializeMemory(DevPtr, PreAllocSize);
-        if (Err)
-          return Plugin::error(
-              ErrorCode::UNKNOWN,
-              "Zero initialization of preallocated device memory pool failed");
-
-        // Ensure slab is 2MB aligned
-        uintptr_t BaseAddr = reinterpret_cast<uintptr_t>(DevPtr);
-        uintptr_t HeapEnd = BaseAddr + hsa_utils::PER_DEVICE_PREALLOC_SIZE;
-        uintptr_t AlignedSlabAddr =
-            (HeapEnd + SlabAlignment - 1) & ~(SlabAlignment - 1);
-
-        DMHeapPtr = DevPtr;
-        DMSlabPtr = reinterpret_cast<void *>(AlignedSlabAddr);
-
-        // Verify alignment and bounds
-        uintptr_t SlabEnd = AlignedSlabAddr + DMSlabSize;
-        uintptr_t AllocEnd = BaseAddr + PreAllocSize;
-        assert((AlignedSlabAddr % SlabAlignment) == 0 &&
-               "DMSlabPtr must be 2MB aligned!");
-        assert(SlabEnd <= AllocEnd && "Slab region exceeds allocated memory!");
-
-        // Found a suitable pool and allocated
-        break;
-      }
-    }
-
-    if (!DMHeapPtr)
-      return Plugin::error(ErrorCode::OUT_OF_RESOURCES,
-                           "Could not find a suitable memory pool for device "
-                           "memory allocation.");
-
-    return Plugin::success();
   }
 
   bool useMultipleSdmaEngines() const {
@@ -4754,14 +4040,6 @@ private:
     return Plugin::success();
   }
 
-  Error checkIfGFX90a() {
-    llvm::StringRef StrGfxName(ComputeUnitKind);
-    IsEquippedWithGFX90A = llvm::StringSwitch<bool>(StrGfxName)
-                               .Case("gfx90a", true)
-                               .Default(false);
-    return Plugin::success();
-  }
-
   bool checkIfCoarseGrainMemoryNearOrAbove64GB() {
     for (AMDGPUMemoryPoolTy *Pool : AllMemoryPools) {
       if (!Pool->isGlobal() || !Pool->isCoarseGrained())
@@ -4796,23 +4074,6 @@ private:
     return 0;
   }
 
-  /// Determines if
-  /// - Coarse graining upon USM map on MI200 needs to be enabled.
-  void specialBehaviorHandling() {
-    EnableGFX90ACoarseGrainUsmMaps = OMPX_EnableGFX90ACoarseGrainUsmMaps;
-    EnableGFX90ACoarseGrainSharedAlloc =
-        OMPX_EnableGFX90ACoarseGrainSharedAlloc;
-  }
-
-  bool IsGfx90aCoarseGrainUsmMapEnabledImpl() override final {
-    return EnableGFX90ACoarseGrainUsmMaps;
-  }
-
-  bool hasAPUDeviceImpl() override final { return IsAPU; }
-
-  /// Returns whether the device is a gfx90a.
-  bool hasGfx90aDeviceImpl() override final { return IsEquippedWithGFX90A; }
-
   /// Runtime options of the device.
   AMDGPUDeviceOptionsTy DeviceOptions;
 
@@ -4843,9 +4104,7 @@ private:
   /// will be created.
   UInt32Envar OMPX_InitialNumSignals;
 
-  /// Envar to force synchronous target regions. The default 0 uses an
-  /// asynchronous implementation.
-  UInt32Envar OMPX_ForceSyncRegions;
+  /// Environment variables to set the time to wait in active state before
   /// switching to blocked state. The default 2000000 busywaits for 2 seconds
   /// before going into a blocking HSA wait state. The unit for these variables
   /// are microseconds.
@@ -4854,43 +4113,6 @@ private:
   /// Value of OMPX_APU_MAPS env var used to force
   /// automatic zero-copy behavior on non-APU GPUs.
   BoolEnvar OMPX_ApuMaps;
-
-  /// Value of OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS.
-  /// Use on MI200 systems to enable coarse graining
-  /// of mapped variables (and other variables partially
-  /// or fully on the same memory page) under unified
-  /// shared memory.
-  ///
-  /// It was enabled by default up to Rocm6.3
-  /// and env var spelling for controlling it was
-  /// OMPX_DISABLE_USM_MAPS
-  BoolEnvar OMPX_EnableGFX90ACoarseGrainUsmMaps;
-
-  /// Value of OMPX_ENABLE_GFX90A_COARSE_GRAIN_SHARED_ALLOC.
-  /// Use on MI200 systems to enable coarse grain
-  /// allocation of TARGET_ALLOC_SHARED memory.
-  /// Default is fine grain allocation.
-  BoolEnvar OMPX_EnableGFX90ACoarseGrainSharedAlloc;
-
-  /// Makes warnings turn into fatal errors
-  BoolEnvar OMPX_StrictSanityChecks;
-
-  /// Variable to hold synchronous copy back
-  BoolEnvar OMPX_SyncCopyBack;
-
-  /// On APUs, this env var indicates whether memory copy
-  /// should be preceded by pre-faulting of host memory,
-  /// to prevent page faults during the copy.
-  BoolEnvar OMPX_APUPrefaultMemcopy;
-
-  /// On APUs, when prefaulting host memory before a copy,
-  /// this env var controls the size after which prefaulting
-  /// is applied.
-  UInt32Envar OMPX_APUPrefaultMemcopySize;
-
-  /// Value of OMPX_DGPU_MAPS. When enabled, it will always perform
-  /// copy on APUs regardless of the setting of HSA_XNACK.
-  BoolEnvar OMPX_DGPUMaps;
 
   /// Stream manager for AMDGPU streams.
   AMDGPUStreamManagerTy AMDGPUStreamManager;
@@ -4906,9 +4128,6 @@ private:
 
   /// The GPU architecture.
   std::string ComputeUnitKind;
-
-  /// The number of CUs available in this device
-  uint32_t NumComputeUnits;
 
   /// The frequency of the steady clock inside the device.
   uint64_t ClockFrequency;
@@ -4926,10 +4145,6 @@ private:
   /// Reference to the host device.
   AMDHostDeviceTy &HostDevice;
 
-  // Data structure used to keep track of coarse grain memory regions
-  // on MI200 in unified_shared_memory programs only.
-  AMDGPUMemTypeBitFieldTable *CoarseGrainMemoryTable = nullptr;
-
   /// Whether the host can map this device's memory (large BAR) and write small
   /// transfers into it directly.
   bool HostWritesDeviceMemory = false;
@@ -4943,143 +4158,14 @@ private:
 
   /// The current size of the stack that will be used in cases where it could
   /// not be statically determined.
-  /// Default: 1024, in conformity to hipLimitStackSize.
-  uint32_t StackSize = 1024 /* 1 KB */;
-
-  // The maximum scratch memory size per thread.
-  // See COMPUTE_TMPRING_SIZE.WAVESIZE (divided by threads per wave).
-  uint32_t MaxThreadScratchSize;
+  uint64_t StackSize = 16 * 1024 /* 16 KB */;
 
   /// Is the plugin associated with an APU?
   bool IsAPU = false;
 
-  // Is the device an MI200?
-  bool IsEquippedWithGFX90A = false;
-
-  /// True if the system is configured with XNACK-Enabled.
+  /// True is the system is configured with XNACK-Enabled.
   /// False otherwise.
   bool IsXnackEnabled = false;
-
-  // Set by OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS environment variable.
-  // If set, under unified shared memory on MI200, fine grained memory page
-  // is switched to coarse grain (and stay coarse grain) if a variable
-  // residing on the page goes through implicit/explicit OpenMP map.
-  bool EnableGFX90ACoarseGrainUsmMaps = false;
-
-  // Set by OMPX_ENABLE_GFX90A_COARSE_GRAIN_SHARED_ALLOC environment variable.
-  // If set, TARGET_ALLOC_SHARED is allocated on coarse grain memory on MI200
-  bool EnableGFX90ACoarseGrainSharedAlloc = false;
-
-  /// Arguments for device memory initialization.
-  void *DMHeapPtr = nullptr;
-  void *DMSlabPtr = nullptr;
-  bool DMInitialized = false;
-  static constexpr uint32_t DMNumSlabs = 4;
-  static constexpr size_t DMSlabSize = DMNumSlabs * (2 * 1024 * 1024); // 8MB
-
-  /// Struct holding time in ns at a point in time for both host and device
-  /// This is used to compute a device-to-host offset and skew. Required for
-  /// OMPT function translate_time.
-  struct DevHostTimePair {
-    uint64_t Device;
-    double Host;
-  };
-
-  /// Get a DHTimepoint
-  DevHostTimePair getDHTime() const {
-    return DevHostTimePair{getSystemTimestampInNs(), getTimeOfDay()};
-  }
-
-  /// Compute time differences for host and device between Start and End
-  /// Assume host (h) timing is related to device (d) timing as
-  /// h = m.d + o, where m is the slope and o is the offset.
-  /// Calculate slope and offset from the two host and device timepoints.
-  void deriveHostToDeviceClockOffset(DevHostTimePair Start,
-                                     DevHostTimePair End) {
-    double HostDiff = End.Host - Start.Host;
-    uint64_t DeviceDiff = End.Device - Start.Device;
-    double Slope = DeviceDiff != 0 ? (HostDiff / DeviceDiff) : HostDiff;
-    double Offset = Start.Host - Slope * Start.Device;
-    ODBG(ODT_Tool) << "Translate time Slope: " << Slope
-                   << " Offset: " << Offset;
-    Plugin.getProfiler()->setTimeConversionFactors(Slope, Offset);
-  }
-
-  /// Launch the device memory initialization kernel.
-  Error launchDMInitKernel(AMDGPUDeviceImageTy &Image) {
-    // Already initialized, skip
-    if (DMInitialized)
-      return Plugin::success();
-
-    if (!DMHeapPtr || !DMSlabPtr)
-      return Plugin::error(
-          ErrorCode::UNKNOWN,
-          "Device memory not allocated for launching DM init kernel.");
-
-    // Check if this image contains the DM init kernel
-    const char *KernelName = "__omp_dm_init_kernel";
-
-    GenericGlobalHandlerTy &Handler = Plugin.getGlobalHandler();
-    if (!Handler.isSymbolInImage(*this, Image, KernelName)) {
-      ODBG(ODT_Tool) << "DM init kernel is not in this image.";
-      return Plugin::success();
-    }
-
-    AMDGPUKernelTy DMInitKernel(KernelName);
-    if (auto Err = DMInitKernel.init(*this, Image)) {
-      return Err;
-    }
-
-    ODBG(ODT_Tool) << "Device memory initializing...";
-
-    // Prepare kernel arguments
-    struct __attribute__((packed)) {
-      uint64_t HeapAddr;
-      uint64_t SlabAddr;
-    } Args;
-
-    Args.HeapAddr = reinterpret_cast<uint64_t>(DMHeapPtr);
-    Args.SlabAddr = reinterpret_cast<uint64_t>(DMSlabPtr);
-
-    void *ArgPtrs[] = {&Args.HeapAddr, &Args.SlabAddr};
-
-    KernelLaunchArgsTy LaunchArgs;
-    LaunchArgs.NumArgs = 2;
-    LaunchArgs.Args = ArgPtrs;
-
-    AsyncInfoWrapperTy AsyncInfo(*this, nullptr);
-
-    uint32_t NumThreads[3] = {256u, 1u, 1u};
-    uint32_t NumBlocks[3] = {1u, 1u, 1u};
-
-    // Launch kernel with 256 threads and 1 block
-    if (auto Err =
-            DMInitKernel.launchImpl(*this, NumThreads, NumBlocks, 0, LaunchArgs,
-                                    AsyncInfo, /*ProfilerPtr=*/nullptr))
-      return Err;
-
-    // Wait for completion
-    Error Err = Plugin::success();
-    AsyncInfo.finalize(Err);
-
-    // Mark as successfully initialized
-    if (!Err) {
-      DMInitialized = true;
-      ODBG(ODT_Tool) << "Device memory initialized successfully";
-    }
-
-    return Err;
-  }
-
-public:
-  /// Return if it is an MI300 series device.
-  bool checkIfMI300Device() {
-    // Include MI300, MI300X, MI308.
-    llvm::StringRef StrGfxName(ComputeUnitKind);
-    return llvm::StringSwitch<bool>(StrGfxName)
-        .Case("gfx942", true)
-        .Default(false);
-  }
 
   /// Tracker for virtual address reservations.
   VMemTrackerTy<hsa_amd_vmem_alloc_handle_t> VMemTracker;
@@ -5134,6 +4220,7 @@ Error AMDGPUDeviceImageTy::loadExecutable(const AMDGPUDeviceTy &Device) {
 Expected<hsa_executable_symbol_t>
 AMDGPUDeviceImageTy::findDeviceSymbol(GenericDeviceTy &Device,
                                       StringRef SymbolName) const {
+
   AMDGPUDeviceTy &AMDGPUDevice = static_cast<AMDGPUDeviceTy &>(Device);
   hsa_agent_t Agent = AMDGPUDevice.getAgent();
 
@@ -5146,16 +4233,6 @@ AMDGPUDeviceImageTy::findDeviceSymbol(GenericDeviceTy &Device,
     return std::move(Err);
 
   return Symbol;
-}
-
-bool AMDGPUDeviceImageTy::hasDeviceSymbol(GenericDeviceTy &Device,
-                                          StringRef SymbolName) const {
-  AMDGPUDeviceTy &AMDGPUDevice = static_cast<AMDGPUDeviceTy &>(Device);
-  hsa_agent_t Agent = AMDGPUDevice.getAgent();
-  hsa_executable_symbol_t Symbol;
-  hsa_status_t Status = hsa_executable_get_symbol_by_name(
-      Executable, SymbolName.data(), &Agent, &Symbol);
-  return (Status == HSA_STATUS_SUCCESS);
 }
 
 template <typename ResourceTy>
@@ -5177,10 +4254,7 @@ AMDGPUStreamTy::AMDGPUStreamTy(AMDGPUDeviceTy &Device)
       // Initialize the std::deque with some empty positions.
       Slots(32), NextSlot(0), SyncCycle(0),
       StreamBusyWaitMicroseconds(Device.getStreamBusyWaitMicroseconds()),
-      UseMultipleSdmaEngines(Device.useMultipleSdmaEngines()),
-      UseSyncCopyBack(Device.syncCopyBack()),
-      OMPX_MinHostToHostAsyncCopySize(
-          "LIBOMPTARGET_AMDGPU_MIN_HOST_TO_HOST_ASYNC_COPY_SIZE", 2048) {}
+      UseMultipleSdmaEngines(Device.useMultipleSdmaEngines()) {}
 
 Error AMDGPUEventTy::releaseTimingSignal(AMDGPUSignalTy **ReusableSignalPtr) {
   AMDGPUSignalTy *Signal = TimingSignal;
@@ -5479,11 +4553,6 @@ struct AMDGPUPluginTy final : public GenericPluginTy {
   /// Get the ELF code for recognizing the compatible image binary.
   uint16_t getMagicElfBits() const override { return ELF::EM_AMDGPU; }
 
-  void checkInvalidImage(__tgt_device_image *TgtImage) override final {
-    hsa_utils::checkImageCompatibilityWithSystemXnackMode(TgtImage,
-                                                          IsXnackEnabled());
-  }
-
   /// Check whether the image is compatible with an AMDGPU device.
   Expected<bool> isELFCompatible(uint32_t DeviceId,
                                  StringRef Image) const override {
@@ -5661,20 +4730,6 @@ private:
     return HSA_STATUS_ERROR;
   }
 
-  // TODO: This duplicates code that uses the target triple and features
-  // to determine if XNACK is enabled. Merge into a single implementation
-  // if possible (is this info available in ROCm 5.7? This might not apply
-  // to trunk).
-  bool IsXnackEnabled() const {
-    bool hasSystemXnackEnabled = false;
-    hsa_status_t HsaStatus = hsa_system_get_info(
-        HSA_AMD_SYSTEM_INFO_XNACK_ENABLED, &hasSystemXnackEnabled);
-    if (HsaStatus != HSA_STATUS_SUCCESS)
-      return false;
-
-    return hasSystemXnackEnabled;
-  }
-
   /// Indicate whether the HSA runtime was correctly initialized. Even if there
   /// is no available devices this boolean will be true. It indicates whether
   /// we can safely call HSA functions (e.g., hsa_shut_down).
@@ -5750,7 +4805,6 @@ Error AMDGPUKernelTy::launchImpl(GenericDeviceTy &GenericDevice,
         reinterpret_cast<hsa_utils::AMDGPUImplicitArgsTy *>(
             utils::advancePtr(AllArgs, ImplArgsOffset));
 
-    ODBG(ODT_Tool) << "Setting fields of ImplicitArgs for COV5";
     // Set the COV5+ implicit arguments to the appropriate values if present.
     uint64_t ImplArgsSize = ArgsSize - ImplArgsOffset;
     std::memset(ImplArgs, 0, ImplArgsSize);
@@ -5779,78 +4833,20 @@ Error AMDGPUKernelTy::launchImpl(GenericDeviceTy &GenericDevice,
                            DynBlockMemSize);
   }
 
-  // Get required OMPT-related data
-  auto ProfilerSpecificData = getOrNullProfilerSpecificData(AsyncInfoWrapper);
-
+  // HSA requires the group segment size to include both static and dynamic.
   uint32_t TotalBlockMemSize = getStaticBlockMemSize() + DynBlockMemSize;
+
+  auto ProfilerSpecificData = getOrNullProfilerSpecificData(AsyncInfoWrapper);
 
   // Push the kernel launch into the stream.
   return Stream->pushKernelLaunch(
       *this, AllArgs, NumThreads, NumBlocks, TotalBlockMemSize, StackSize,
       ArgsMemoryManager, ProfilerSpecificData, ProfilerPtr);
-  // Push the kernel launch into the stream.
-}
-
-void AMDGPUKernelTy::printAMDOneLineKernelTrace(
-    GenericDeviceTy &GenericDevice, const KernelLaunchArgsTy &LaunchArgs,
-    uint32_t NumThreads[3], uint32_t NumBlocks[3]) const {
-  auto GroupSegmentSize = (KernelInfo).GroupSegmentList;
-  auto SGPRCount = (KernelInfo).SGPRCount;
-  auto VGPRCount = (KernelInfo).VGPRCount;
-  auto AGPRCount = (KernelInfo).AGPRCount;
-  auto SGPRSpillCount = (KernelInfo).SGPRSpillCount;
-  auto VGPRSpillCount = (KernelInfo).VGPRSpillCount;
-  // auto MaxFlatWorkgroupSize = (*KernelInfo).MaxFlatWorkgroupSize;
-
-  if (GenericDevice.enableKernelDurationTracing()) {
-    uint32_t LaunchId = GenericDevice.getAndIncrementLaunchId();
-    setKernelLaunchId(LaunchId);
-
-    // Print Launch Id after Device Id.
-    fprintf(
-        stderr,
-        "DEVID: %2d LaunchId: %u SGN:%d ConstWGSize:%-4d args:%2d "
-        "teamsXthrds:(%4uX%4d) "
-        "reqd:(%4dX%4d) lds_usage:%uB scratch:%uB sgpr_count:%u vgpr_count:%u "
-        "agpr_count:%u "
-        "sgpr_spill_count:%u vgpr_spill_count:%u tripcount:%lu rpc:%d "
-        "Max Occupancy: %u Achieved Occupancy: "
-        "%d%% n:%s\n",
-        GenericDevice.getDeviceId(), LaunchId, LaunchArgs.ExecMode, ConstWGSize,
-        LaunchArgs.NumArgs, NumBlocks[0], NumThreads[0], 0, 0, GroupSegmentSize,
-        getPrivateSize(), SGPRCount, VGPRCount, AGPRCount, SGPRSpillCount,
-        VGPRSpillCount, LaunchArgs.Tripcount, HasRPC, MaxOccupancy,
-        AchievedOccupancy, getName());
-  } else {
-
-    // This line should print exactly as the one in the old plugin.
-    fprintf(
-        stderr,
-        "DEVID: %2d SGN:%d ConstWGSize:%-4d args:%2d teamsXthrds:(%4uX%4d) "
-        "reqd:(%4dX%4d) lds_usage:%uB scratch:%uB sgpr_count:%u vgpr_count:%u "
-        "agpr_count:%u "
-        "sgpr_spill_count:%u vgpr_spill_count:%u tripcount:%lu rpc:%d "
-        "Max Occupancy: %u Achieved Occupancy: "
-        "%d%% n:%s\n",
-        GenericDevice.getDeviceId(), LaunchArgs.ExecMode, ConstWGSize,
-        LaunchArgs.NumArgs, NumBlocks[0], NumThreads[0], 0, 0, GroupSegmentSize,
-        getPrivateSize(), SGPRCount, VGPRCount, AGPRCount, SGPRSpillCount,
-        VGPRSpillCount, LaunchArgs.Tripcount, HasRPC, MaxOccupancy,
-        AchievedOccupancy, getName());
-  }
 }
 
 Error AMDGPUKernelTy::printLaunchInfoDetails(
     GenericDeviceTy &GenericDevice, const KernelLaunchArgsTy &LaunchArgs,
     uint32_t NumThreads[3], uint32_t NumBlocks[3]) const {
-  // When LIBOMPTARGET_KERNEL_TRACE is set, print the single-line kernel trace
-  // info present in the old ASO plugin, and continue with the upstream 2-line
-  // info, should LIBOMPTARGET_INFO be a meaningful value, otherwise return.
-  if ((getInfoLevel() & OMP_INFOTYPE_AMD_KERNEL_TRACE) ||
-      GenericDevice.enableKernelDurationTracing())
-    printAMDOneLineKernelTrace(GenericDevice, LaunchArgs, NumThreads,
-                               NumBlocks);
-
   // Only do all this when the output is requested
   if (!INFO_VERBOSITY(OMP_INFOTYPE_PLUGIN_KERNEL))
     return Plugin::success();
@@ -5886,8 +4882,7 @@ Error AMDGPUKernelTy::printLaunchInfoDetails(
       << format_decimal(
              ThreadsPerGroup[0] * ThreadsPerGroup[1] * ThreadsPerGroup[2], 4)
       << " (MaxFlatWorkGroupSize: " << MaxFlatWorkgroupSize
-      << ") LDS Usage: " << GroupSegmentSize
-      << "B Scratch: " << getPrivateSize() << "B #SGPRs/VGPRs: " << SGPRCount
+      << ") LDS Usage: " << GroupSegmentSize << "B #SGPRs/VGPRs: " << SGPRCount
       << "/" << VGPRCount << " #SGPR/VGPR Spills: " << SGPRSpillCount << "/"
       << VGPRSpillCount;
 
@@ -5977,11 +4972,6 @@ Expected<void *> AMDGPUDeviceTy::allocate(size_t Size, ol_alloc_type_t Kind,
     llvm_unreachable("unexpected allocation type");
   }
 
-  if (Kind == OL_ALLOC_TYPE_MANAGED && IsEquippedWithGFX90A &&
-      EnableGFX90ACoarseGrainSharedAlloc) {
-    MemoryPool = CoarseGrainedMemoryPools[0];
-  }
-
   if (!MemoryPool)
     return Plugin::error(ErrorCode::UNSUPPORTED,
                          "no memory pool for the specified allocation kind");
@@ -5990,16 +4980,6 @@ Expected<void *> AMDGPUDeviceTy::allocate(size_t Size, ol_alloc_type_t Kind,
   void *Alloc = nullptr;
   if (auto Err = MemoryPool->allocate(Size, &Alloc, Alignment))
     return std::move(Err);
-
-  if (MemoryPool == CoarseGrainedMemoryPools[0] && IsEquippedWithGFX90A &&
-      EnableGFX90ACoarseGrainUsmMaps) {
-    // Need to register in the coarse grain usm map table
-    // if not already registered.
-    if (auto Err = setCoarseGrainMemoryImpl(Alloc, Size, /*set_attr=*/false)) {
-      REPORT() << toString(std::move(Err)).data();
-      return nullptr;
-    }
-  }
 
   if (Alloc) {
     // Get a list of agents that can access this memory pool. Inherently
@@ -6023,53 +5003,6 @@ Expected<void *> AMDGPUDeviceTy::allocate(size_t Size, ol_alloc_type_t Kind,
   }
 
   return Alloc;
-}
-
-/// Casts and checks the Profiler related information to not be nullptr.
-static ProfilingInfoTy *getProfilingInfo(void *Data) {
-  ProfilingInfoTy *Args = reinterpret_cast<ProfilingInfoTy *>(Data);
-
-  // The ProfilerSpecific part can be nullptr, do not check here.
-  assert(Args && "Invalid argument pointer");
-  assert(Args->Profiler && "Invalid profiler");
-  assert(Args->Signal && "Invalid signal");
-
-  return Args;
-}
-
-static std::pair<uint64_t, uint64_t>
-getKernelStartAndEndTime(const ProfilingInfoTy *Args) {
-  assert(Args->Profiler && "Invalid GenericProfiler pointer in profiling");
-  assert(Args->Signal && "Invalid AMDGPUSignal pointer in profiling");
-
-  hsa_amd_profiling_dispatch_time_t TimeRec{0, 0};
-  hsa_status_t Status = hsa_amd_profiling_get_dispatch_time(
-      Args->Agent, Args->Signal->get(), &TimeRec);
-  if (auto Err = Plugin::check(
-          Status, "WARNING Could not retrieve kernel dispatch timestamps: %s"))
-    MESSAGE0(toString(std::move(Err)).data());
-
-  uint64_t StartTime = TimeRec.start * Args->TicksToTime;
-  uint64_t EndTime = TimeRec.end * Args->TicksToTime;
-
-  return {StartTime, EndTime};
-}
-
-static std::pair<uint64_t, uint64_t>
-getCopyStartAndEndTime(const ProfilingInfoTy *Args) {
-  assert(Args->Signal && "Invalid AMDGPUSignal Pointer in profiling");
-
-  hsa_amd_profiling_async_copy_time_t TimeRec{0, 0};
-  hsa_status_t Status =
-      hsa_amd_profiling_get_async_copy_time(Args->Signal->get(), &TimeRec);
-  if (auto Err = Plugin::check(
-          Status, "WARNING Could not retrieve data-copy timestamps: %s"))
-    MESSAGE0(toString(std::move(Err)).data());
-
-  uint64_t StartTime = TimeRec.start * Args->TicksToTime;
-  uint64_t EndTime = TimeRec.end * Args->TicksToTime;
-
-  return {StartTime, EndTime};
 }
 
 void AMDGPUQueueTy::callbackError(hsa_status_t Status, hsa_queue_t *Source,
@@ -6098,116 +5031,48 @@ void AMDGPUQueueTy::callbackError(hsa_status_t Status, hsa_queue_t *Source,
   FATAL_MESSAGE(1, "%s", toString(std::move(Err)).data());
 }
 
-/// Compute the max kernel occupancy for AMD GPU
-unsigned AMDGPUKernelTy::computeMaxOccupancy(GenericDeviceTy &Device) const {
-  uint32_t GroupSegmentSize = (KernelInfo).GroupSegmentList;
-  uint32_t SGPRCount = (KernelInfo).SGPRCount;
-  uint32_t VGPRCount = (KernelInfo).VGPRCount;
-  uint32_t MaxFlatWorkgroupSize = (KernelInfo).MaxFlatWorkgroupSize;
-
-  // Default number of waves per EU
-  unsigned MaxWavesPerEU = amdgpu_arch::MaxWavesPerEU10;
-
-  // Get GPU info
-  AMDGPUDeviceTy &AMDDevice = static_cast<AMDGPUDeviceTy &>(Device);
-  bool IsEquippedWithGFX90A = Device.hasGfx90aDevice();
-  bool IsEquippedWithMI300 = AMDDevice.checkIfMI300Device();
-
-  if (IsEquippedWithGFX90A || IsEquippedWithMI300) {
-    MaxWavesPerEU = amdgpu_arch::MaxWavesPerEU8;
-  }
-
-  unsigned Occupancy = INT_MAX;
-
-  // Contraint on SGPR
-  if (SGPRCount) {
-    Occupancy = getOccupancyWithNumSGPRs(SGPRCount);
-  }
-
-  Occupancy = std::min(Occupancy, MaxWavesPerEU);
-
-  // Constraint on VGPR
-  // Follow the logic on the backend
-  // Ref:
-  // llvm-project/llvm/lib/Target/AMDGPU/Utils/AMDGPUBaseInfo.cpp:getNumWavesPerEUWithNumVGPRs
-  if (VGPRCount) {
-    unsigned WaveNumByVGPR = amdgpu_arch::VGPRNumPerThread / VGPRCount;
-    Occupancy = std::min(Occupancy, WaveNumByVGPR);
-  }
-
-  // Constraint on LDS
-  if (GroupSegmentSize) {
-    unsigned WaveNumByLDS = getOccupancyWithLDS(
-        Device, GroupSegmentSize, MaxWavesPerEU, MaxFlatWorkgroupSize);
-    Occupancy = std::min(Occupancy, WaveNumByLDS);
-  } else {
-    // If 0 LDS required by the kernel
-    Occupancy = std::min(Occupancy, MaxWavesPerEU);
-  }
-
-  // Cache the value before return
-  MaxOccupancy = Occupancy;
-
-  return Occupancy;
+/// Implementation of profiling helper functions.
+static ProfilingInfoTy *getProfilingInfo(void *Data) {
+  return reinterpret_cast<ProfilingInfoTy *>(Data);
 }
 
-/// Compute the achieved kernel occupancy for AMD GPU.
-unsigned AMDGPUKernelTy::computeAchievedOccupancy(GenericDeviceTy &Device,
-                                                  uint32_t numThreads,
-                                                  uint64_t numTeams) const {
-  // Check if max occupancy is available
-  if (MaxOccupancy <= 0) {
-    return 0;
-  }
-
-  // Default number of waves per EU.
-  unsigned MaxWavesPerEU = amdgpu_arch::MaxWavesPerEU10;
-
-  // Get GPU info.
-  AMDGPUDeviceTy &AMDDevice = static_cast<AMDGPUDeviceTy &>(Device);
-  bool IsEquippedWithGFX90A = Device.hasGfx90aDevice();
-  bool IsEquippedWithMI300 = AMDDevice.checkIfMI300Device();
-
-  if (IsEquippedWithGFX90A || IsEquippedWithMI300) {
-    MaxWavesPerEU = amdgpu_arch::MaxWavesPerEU8;
-  }
-
-  // Get the max number of waves per CU.
-  unsigned MaxNumWaves = MaxOccupancy * amdgpu_arch::SIMDPerCU;
-  // Get the number of waves from the kernel launch parameters.
-  unsigned AchievedNumWaves =
-      divideCeil(numThreads, AMDDevice.getWarpSize()) * numTeams;
-  // Get the number of waves per CU.
-  AchievedNumWaves = divideCeil(AchievedNumWaves, Device.getNumComputeUnits());
-  // Get the min waves.
-  AchievedNumWaves = std::min(MaxNumWaves, AchievedNumWaves);
-  // Total number of wave slots each CU supports.
-  unsigned TotalWaveSlotsPerCU = MaxWavesPerEU * amdgpu_arch::SIMDPerCU;
-  // Compute occupancy ratio representing in percentage.
-  unsigned Occupancy = (AchievedNumWaves * 100) / TotalWaveSlotsPerCU;
-
-  // Cache the result.
-  AchievedOccupancy = Occupancy;
-
-  return Occupancy;
+static std::pair<uint64_t, uint64_t>
+getKernelStartAndEndTime(const ProfilingInfoTy *Args) {
+  hsa_amd_profiling_dispatch_time_t Time = {};
+  hsa_status_t Status = hsa_amd_profiling_get_dispatch_time(
+      Args->Agent, Args->Signal->get(), &Time);
+  if (Status != HSA_STATUS_SUCCESS)
+    return {0, 0};
+  return {static_cast<uint64_t>(Time.start * Args->TicksToTime),
+          static_cast<uint64_t>(Time.end * Args->TicksToTime)};
 }
 
-/// Enable profiling of HSA queues
-void setHSAQueueProfiling(void *Device, int Enable) {
-  reinterpret_cast<AMDGPUDeviceTy *>(Device)->setHSAQueueProfiling(Enable);
+static std::pair<uint64_t, uint64_t>
+getCopyStartAndEndTime(const ProfilingInfoTy *Args) {
+  hsa_amd_profiling_async_copy_time_t Time = {};
+  hsa_status_t Status =
+      hsa_amd_profiling_get_async_copy_time(Args->Signal->get(), &Time);
+  if (Status != HSA_STATUS_SUCCESS)
+    return {0, 0};
+  return {static_cast<uint64_t>(Time.start * Args->TicksToTime),
+          static_cast<uint64_t>(Time.end * Args->TicksToTime)};
+}
+
+static Error timeKernelInNsAsync(void *Data) {
+  assert(Data && "Invalid data pointer");
+  auto ProfilerInfo = getProfilingInfo(Data);
+  assert(ProfilerInfo && "Invalid profiling info");
+  assert(ProfilerInfo->ProfilerSpecificData && "Invalid ProfilerSpecificData");
+
+  auto [StartTime, EndTime] = getKernelStartAndEndTime(ProfilerInfo);
+  ProfilerInfo->Profiler->handleKernelCompletion(
+      StartTime, EndTime, ProfilerInfo->ProfilerSpecificData);
+  return Plugin::success();
 }
 
 } // namespace plugin
 } // namespace offload
 } // namespace llvm
-
-#ifdef OMPT_SUPPORT
-/// Enable/disable kernel profiling for the given device.
-void setGlobalOmptKernelProfile(void *Device, int Enable) {
-  llvm::offload::plugin::setHSAQueueProfiling(Device, Enable);
-}
-
-#endif
 
 extern "C" {
 llvm::offload::plugin::GenericPluginTy *createPlugin_amdgpu() {

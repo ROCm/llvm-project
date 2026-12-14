@@ -2,7 +2,6 @@
 ; RUN: opt < %s -passes=instcombine -S | FileCheck %s
 ; RUN: opt -passes=debugify,instcombine -S < %s | FileCheck %s -check-prefix DBGINFO
 
-; RUN: opt -passes=debugify,instcombine --debugify-diop-diexprs -S < %s | FileCheck %s -check-prefix DIOP-DBGINFO
 
 target datalayout = "e-p:64:64:64-i1:8:8-i8:8:8-i16:16:16-i32:32:32-i64:64:64-f32:32:32-f64:64:64-v64:64:64-v128:128:128-a0:0:64-s0:64:64-f80:128:128-n8:16:32"
 
@@ -20,15 +19,6 @@ define i32 @mul(i32 %x, i32 %y) {
 ; DBGINFO-NEXT:      #dbg_value(i32 [[C]], [[META12:![0-9]+]], !DIExpression(), [[DBG17]])
 ; DBGINFO-NEXT:      #dbg_value(i32 [[D]], [[META13:![0-9]+]], !DIExpression(), [[DBG18]])
 ; DBGINFO-NEXT:    ret i32 [[D]], !dbg [[DBG19:![0-9]+]]
-;
-; DIOP-DBGINFO-LABEL: @mul(
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[X:%.*]], [[META9:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META15:![0-9]+]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[Y:%.*]], [[META11:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META16:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    [[C:%.*]] = mul i32 [[X]], [[Y]], !dbg [[DBG17:![0-9]+]]
-; DIOP-DBGINFO-NEXT:    [[D:%.*]] = and i32 [[C]], 255, !dbg [[DBG18:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[C]], [[META12:![0-9]+]], !DIExpression(DIOpArg(0, i32), DIOpConvert(i8)), [[DBG17]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[D]], [[META13:![0-9]+]], !DIExpression(DIOpArg(0, i32)), [[DBG18]])
-; DIOP-DBGINFO-NEXT:    ret i32 [[D]], !dbg [[DBG19:![0-9]+]]
 ;
 
 ; Test that when zext is evaluated in different type
@@ -61,18 +51,6 @@ define i32 @select1(i1 %cond, i32 %x, i32 %y, i32 %z) !prof !0 {
 ; DBGINFO-NEXT:      #dbg_value(i32 [[F]], [[META27:![0-9]+]], !DIExpression(), [[DBG35]])
 ; DBGINFO-NEXT:    ret i32 [[F]], !dbg [[DBG36:![0-9]+]]
 ;
-; DIOP-DBGINFO-LABEL: @select1(
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[X:%.*]], [[META22:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META28:![0-9]+]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[Y:%.*]], [[META23:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META29:![0-9]+]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[Z:%.*]], [[META24:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META30:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    [[D:%.*]] = add i32 [[X]], [[Y]], !dbg [[DBG31:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(!DIArgList(i32 [[X]], i32 [[Y]]), [[META25:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[DBG31]])
-; DIOP-DBGINFO-NEXT:    [[E:%.*]] = select i1 [[COND:%.*]], i32 [[Z]], i32 [[D]], !dbg [[DBG32:![0-9]+]]
-; DIOP-DBGINFO-NEXT:    [[F:%.*]] = and i32 [[E]], 255, !dbg [[DBG33:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[E]], [[META26:![0-9]+]], !DIExpression(DIOpArg(0, i32), DIOpConvert(i8)), [[DBG32]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[F]], [[META27:![0-9]+]], !DIExpression(DIOpArg(0, i32)), [[DBG33]])
-; DIOP-DBGINFO-NEXT:    ret i32 [[F]], !dbg [[DBG34:![0-9]+]]
-;
   %A = trunc i32 %x to i8
   %B = trunc i32 %y to i8
   %C = trunc i32 %z to i8
@@ -98,17 +76,6 @@ define i8 @select2(i1 %cond, i8 %x, i8 %y, i8 %z) {
 ; DBGINFO-NEXT:    [[F:%.*]] = select i1 [[COND:%.*]], i8 [[Z]], i8 [[D]], !dbg [[META49]]
 ; DBGINFO-NEXT:      #dbg_value(i8 [[F]], [[META44:![0-9]+]], !DIExpression(), [[META50:![0-9]+]])
 ; DBGINFO-NEXT:    ret i8 [[F]], !dbg [[DBG51:![0-9]+]]
-;
-; DIOP-DBGINFO-LABEL: @select2(
-; DIOP-DBGINFO-NEXT:      #dbg_value(i8 [[X:%.*]], [[META37:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META43:![0-9]+]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i8 [[Y:%.*]], [[META38:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META44:![0-9]+]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i8 [[Z:%.*]], [[META39:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META45:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    [[D:%.*]] = add i8 [[X]], [[Y]], !dbg [[DBG46:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(!DIArgList(i8 [[X]], i8 [[Y]]), [[META40:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[DBG46]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 poison, [[META41:![0-9]+]], !DIExpression(DIOpArg(0, i32)), [[META47:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    [[F:%.*]] = select i1 [[COND:%.*]], i8 [[Z]], i8 [[D]], !dbg [[META47]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i8 [[F]], [[META42:![0-9]+]], !DIExpression(DIOpArg(0, i8)), [[META48:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    ret i8 [[F]], !dbg [[DBG49:![0-9]+]]
 ;
   %A = zext i8 %x to i32
   %B = zext i8 %y to i32
@@ -137,15 +104,6 @@ define i32 @eval_trunc_multi_use_in_one_inst(i32 %x) {
 ; DBGINFO-NEXT:      #dbg_value(i32 [[M]], [[META58:![0-9]+]], !DIExpression(), [[META62:![0-9]+]])
 ; DBGINFO-NEXT:    ret i32 [[M]], !dbg [[DBG63:![0-9]+]]
 ;
-; DIOP-DBGINFO-LABEL: @eval_trunc_multi_use_in_one_inst(
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[X:%.*]], [[META52:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META57:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    [[A:%.*]] = add i32 [[X]], 15, !dbg [[DBG58:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[X]], [[META54:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[DBG58]])
-; DIOP-DBGINFO-NEXT:    [[M:%.*]] = mul i32 [[A]], [[A]], !dbg [[DBG59:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(!DIArgList(i32 [[X]], i32 [[X]]), [[META55:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[DBG59]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[M]], [[META56:![0-9]+]], !DIExpression(DIOpArg(0, i32)), [[META60:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    ret i32 [[M]], !dbg [[DBG61:![0-9]+]]
-;
   %z = zext i32 %x to i64
   %a = add nsw nuw i64 %z, 15
   %m = mul i64 %a, %a
@@ -167,15 +125,6 @@ define i32 @eval_zext_multi_use_in_one_inst(i32 %x) {
 ; DBGINFO-NEXT:      #dbg_value(i32 [[M]], [[META69:![0-9]+]], !DIExpression(), [[DBG73]])
 ; DBGINFO-NEXT:      #dbg_value(i32 [[M]], [[META70:![0-9]+]], !DIExpression(), [[META74:![0-9]+]])
 ; DBGINFO-NEXT:    ret i32 [[M]], !dbg [[DBG75:![0-9]+]]
-;
-; DIOP-DBGINFO-LABEL: @eval_zext_multi_use_in_one_inst(
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[X:%.*]], [[META64:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META69:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    [[A:%.*]] = and i32 [[X]], 5, !dbg [[DBG70:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[X]], [[META66:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[DBG70]])
-; DIOP-DBGINFO-NEXT:    [[M:%.*]] = mul nuw nsw i32 [[A]], [[A]], !dbg [[DBG71:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[M]], [[META67:![0-9]+]], !DIExpression(DIOpArg(0, i32), DIOpConvert(i16)), [[DBG71]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[M]], [[META68:![0-9]+]], !DIExpression(DIOpArg(0, i32)), [[META72:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    ret i32 [[M]], !dbg [[DBG73:![0-9]+]]
 ;
   %t = trunc i32 %x to i16
   %a = and i16 %t, 5
@@ -201,17 +150,6 @@ define i32 @eval_sext_multi_use_in_one_inst(i32 %x) {
 ; DBGINFO-NEXT:      #dbg_value(!DIArgList(i32 [[X]], i32 [[X]]), [[META81:![0-9]+]], !DIExpression(DW_OP_LLVM_arg, 0, DW_OP_LLVM_convert, 32, DW_ATE_unsigned, DW_OP_LLVM_convert, 16, DW_ATE_unsigned, DW_OP_constu, 14, DW_OP_and, DW_OP_LLVM_arg, 1, DW_OP_LLVM_convert, 32, DW_ATE_unsigned, DW_OP_LLVM_convert, 16, DW_ATE_unsigned, DW_OP_constu, 14, DW_OP_and, DW_OP_mul, DW_OP_constu, 18446744073709518848, DW_OP_or, DW_OP_stack_value), [[DBG86]])
 ; DBGINFO-NEXT:      #dbg_value(i32 [[O]], [[META82:![0-9]+]], !DIExpression(), [[META87:![0-9]+]])
 ; DBGINFO-NEXT:    ret i32 [[O]], !dbg [[DBG88:![0-9]+]]
-;
-; DIOP-DBGINFO-LABEL: @eval_sext_multi_use_in_one_inst(
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[X:%.*]], [[META76:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META81:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    [[A:%.*]] = and i32 [[X]], 14, !dbg [[DBG82:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[X]], [[META77:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[DBG82]])
-; DIOP-DBGINFO-NEXT:    [[M:%.*]] = mul nuw nsw i32 [[A]], [[A]], !dbg [[DBG83:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(!DIArgList(i32 [[X]], i32 [[X]]), [[META78:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[DBG83]])
-; DIOP-DBGINFO-NEXT:    [[O:%.*]] = or disjoint i32 [[M]], -32768, !dbg [[DBG84:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(!DIArgList(i32 [[X]], i32 [[X]]), [[META79:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[DBG84]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[O]], [[META80:![0-9]+]], !DIExpression(DIOpArg(0, i32)), [[META85:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    ret i32 [[O]], !dbg [[DBG86:![0-9]+]]
 ;
   %t = trunc i32 %x to i16
   %a = and i16 %t, 14
@@ -283,38 +221,6 @@ define void @PR36225(i32 %a, i32 %b, i1 %c1, i3 %v1, i3 %v2) {
 ; DBGINFO:       exit:
 ; DBGINFO-NEXT:    unreachable, !dbg [[DBG107:![0-9]+]]
 ;
-; DIOP-DBGINFO-LABEL: @PR36225(
-; DIOP-DBGINFO-NEXT:  entry:
-; DIOP-DBGINFO-NEXT:    br label [[WHILE_BODY:%.*]], !dbg [[DBG94:![0-9]+]]
-; DIOP-DBGINFO:       while.body:
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[B:%.*]], [[META89:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META95:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    br i1 [[C1:%.*]], label [[FOR_BODY3_US:%.*]], label [[FOR_BODY3:%.*]], !dbg [[DBG96:![0-9]+]]
-; DIOP-DBGINFO:       for.body3.us:
-; DIOP-DBGINFO-NEXT:    [[TOBOOL:%.*]] = icmp eq i32 [[B]], 0, !dbg [[META95]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i1 [[TOBOOL]], [[META89]], !DIExpression(DIOpArg(0, i1), DIOpZExt(i8)), [[META95]])
-; DIOP-DBGINFO-NEXT:    [[SPEC_SELECT:%.*]] = select i1 [[TOBOOL]], i32 0, i32 4, !dbg [[DBG97:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i8 poison, [[META90:![0-9]+]], !DIExpression(DIOpArg(0, i8)), [[DBG97]])
-; DIOP-DBGINFO-NEXT:    switch i3 [[V1:%.*]], label [[EXIT:%.*]] [
-; DIOP-DBGINFO-NEXT:      i3 0, label [[FOR_END:%.*]]
-; DIOP-DBGINFO-NEXT:      i3 -1, label [[FOR_END]]
-; DIOP-DBGINFO-NEXT:    ], !dbg [[DBG98:![0-9]+]]
-; DIOP-DBGINFO:       for.body3:
-; DIOP-DBGINFO-NEXT:    switch i3 [[V2:%.*]], label [[EXIT]] [
-; DIOP-DBGINFO-NEXT:      i3 0, label [[FOR_END]]
-; DIOP-DBGINFO-NEXT:      i3 -1, label [[FOR_END]]
-; DIOP-DBGINFO-NEXT:    ], !dbg [[DBG99:![0-9]+]]
-; DIOP-DBGINFO:       for.end:
-; DIOP-DBGINFO-NEXT:    [[H:%.*]] = phi i32 [ [[SPEC_SELECT]], [[FOR_BODY3_US]] ], [ [[SPEC_SELECT]], [[FOR_BODY3_US]] ], [ 0, [[FOR_BODY3]] ], [ 0, [[FOR_BODY3]] ], !dbg [[DBG100:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[H]], [[META91:![0-9]+]], !DIExpression(DIOpArg(0, i32), DIOpConvert(i8)), [[DBG100]])
-; DIOP-DBGINFO-NEXT:      #dbg_value(i32 [[H]], [[META92:![0-9]+]], !DIExpression(DIOpArg(0, i32)), [[META101:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    [[CMP:%.*]] = icmp sgt i32 [[A:%.*]], [[H]], !dbg [[DBG102:![0-9]+]]
-; DIOP-DBGINFO-NEXT:      #dbg_value(i1 [[CMP]], [[META93:![0-9]+]], !DIExpression(DIOpArg(0, i1), DIOpZExt(i8)), [[DBG102]])
-; DIOP-DBGINFO-NEXT:    br i1 [[CMP]], label [[EXIT]], label [[EXIT2:%.*]], !dbg [[DBG103:![0-9]+]]
-; DIOP-DBGINFO:       exit2:
-; DIOP-DBGINFO-NEXT:    unreachable, !dbg [[DBG104:![0-9]+]]
-; DIOP-DBGINFO:       exit:
-; DIOP-DBGINFO-NEXT:    unreachable, !dbg [[DBG105:![0-9]+]]
-;
 entry:
   br label %while.body
 
@@ -356,10 +262,6 @@ define i1 @foo(i1 zeroext %b) {
 ; DBGINFO-LABEL: @foo(
 ; DBGINFO-NEXT:      #dbg_value(i1 [[B:%.*]], [[META110:![0-9]+]], !DIExpression(DW_OP_LLVM_convert, 1, DW_ATE_unsigned, DW_OP_LLVM_convert, 8, DW_ATE_unsigned, DW_OP_stack_value), [[META111:![0-9]+]])
 ; DBGINFO-NEXT:    ret i1 [[B]], !dbg [[DBG112:![0-9]+]]
-;
-; DIOP-DBGINFO-LABEL: @foo(
-; DIOP-DBGINFO-NEXT:      #dbg_value(i1 [[B:%.*]], [[META108:![0-9]+]], !DIExpression(DW_OP_LLVM_poisoned), [[META109:![0-9]+]])
-; DIOP-DBGINFO-NEXT:    ret i1 [[B]], !dbg [[DBG110:![0-9]+]]
 ;
 
   %frombool = zext i1 %b to i8

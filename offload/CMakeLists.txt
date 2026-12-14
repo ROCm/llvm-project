@@ -4,38 +4,32 @@
 cmake_minimum_required(VERSION 3.31.0)
 set(LLVM_SUBPROJECT_TITLE "liboffload")
 
-if(DEFINED LIBOMP_SHARED_LINKER_FLAGS)
-  set(CMAKE_SHARED_LINKER_FLAGS "${LIBOMP_SHARED_LINKER_FLAGS}")
-endif()
-
-if(LIBOMPTARGET_NO_SANITIZER_AMDGPU)
-  set(SANITIZER_AMDGPU FALSE)
-endif()
-
 # The minimum versions required for dependencies.
 set(OFFLOAD_MIN_CUDA_VERSION 11.8.0)
 set(OFFLOAD_MIN_CUDA_VERSION_CODE 11080)
 
-# libomptarget is not supported on Windows.
-set(BUILD_LIBOMPTARGET ON)
+option(BUILD_LIBOMPTARGET "Build the OpenMP offloading runtime library libomptarget." ON)
+option(BUILD_LIBACCTARGET "Build the OpenACC offloading runtime library libacctarget." ON)
+# libomptarget and libacctarget are not supported on Windows.
 if(MSVC)
-  set(BUILD_LIBOMPTARGET OFF)
-  message(STATUS "libomptarget is not supported on Windows, skipping.")
+  set(BUILD_LIBOMPTARGET OFF CACHE BOOL "" FORCE)
+  set(BUILD_LIBACCTARGET OFF CACHE BOOL "" FORCE)
+  message(STATUS "libomptarget and libacctarget are not supported on Windows, skipping.")
 endif()
 
 # Check that the library can actually be built.
 if(APPLE OR WASM)
-  message(WARNING "libomptarget cannot be built on MacOS X and WASM!")
+  message(WARNING "offload cannot be built on MacOS X and WASM!")
   return()
 elseif("${LLVM_DEFAULT_TARGET_TRIPLE}" MATCHES "^(amdgpu|amdgcn|nvptx|spirv)" OR
        "${CMAKE_CXX_COMPILER_TARGET}" MATCHES "^(amdgpu|amdgcn|nvptx|spirv)")
   message(WARNING "offload cannot be built on GPU targets yet.")
   return()
 elseif(NOT "cxx_std_17" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
-  message(WARNING "Host compiler must support C++17 to build libomptarget!")
+  message(WARNING "Host compiler must support C++17 to build offload!")
   return()
 elseif(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-  message(WARNING "libomptarget on 32-bit systems is not supported!")
+  message(WARNING "offload on 32-bit systems is not supported!")
   return()
 endif()
 
@@ -269,7 +263,7 @@ if(NOT LLVM_ENABLE_RTTI)
 endif()
 
 if(OFFLOAD_HAVE_WERROR_CTOR)
-#   list(APPEND offload_compile_flags -Werror=global-constructors)
+  list(APPEND offload_compile_flags -Werror=global-constructors)
 endif()
 
 # TODO: Consider enabling LTO by default if supported.
@@ -317,6 +311,7 @@ else()
 endif()
 
 pythonize_bool(LIBOMPTARGET_OMPT_SUPPORT)
+pythonize_bool(BUILD_LIBACCTARGET)
 
 set(LIBOMPTARGET_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(LIBOMPACCSUPPORT_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/libompaccsupport/include)
@@ -331,9 +326,6 @@ set(LIBOMPTARGET_LLVM_LIBRARY_DIR "${LLVM_LIBRARY_DIR}" CACHE STRING
 set(LIBOMPTARGET_LLVM_LIBRARY_INTDIR "${LIBOMPTARGET_LIBRARY_DIR}" CACHE STRING
   "Path to folder where intermediate libraries will be output")
 
-if(SANITIZER_AMDGPU)
-  add_definitions(-DSANITIZER_AMDHSA=1)
-endif()
 # If LLVM is dynamically linked we need to add its libraries.
 set(OFFLOAD_INSTALL_RPATH "$ORIGIN")
 if(LLVM_LINK_LLVM_DYLIB OR LLVM_ENABLE_SHARED_LIBS)
@@ -371,8 +363,14 @@ add_subdirectory(docs)
 
 add_subdirectory(liboffload)
 
+add_subdirectory(libompaccsupport)
+
 if(BUILD_LIBOMPTARGET)
   add_subdirectory(libomptarget)
+endif()
+
+if(BUILD_LIBACCTARGET)
+  add_subdirectory(libacctarget)
 endif()
 
 add_subdirectory(languages)
@@ -382,8 +380,6 @@ if(OFFLOAD_INCLUDE_TESTS)
   add_subdirectory(test)
   add_subdirectory(unittests)
 endif()
-
-add_subdirectory(utils)
 
 foreach(target omptarget LLVMOffload LLVMOffloadKernel)
   if(TARGET ${target})

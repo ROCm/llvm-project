@@ -96,7 +96,7 @@ TEST_F(OpenMPContextTest, ApplicabilityNonConstruct) {
   EXPECT_FALSE(isVariantApplicableInContext(DeviceArchArm, DeviceNVPTX));
 
   VariantMatchInfo LLVMHostUserCondTrue;
-  LLVMHostUserCondTrue.addTrait(TraitProperty::implementation_vendor_amd, "");
+  LLVMHostUserCondTrue.addTrait(TraitProperty::implementation_vendor_llvm, "");
   LLVMHostUserCondTrue.addTrait(TraitProperty::device_kind_host, "");
   LLVMHostUserCondTrue.addTrait(TraitProperty::device_kind_any, "");
   LLVMHostUserCondTrue.addTrait(TraitProperty::user_condition_true, "");
@@ -182,7 +182,7 @@ TEST_F(OpenMPContextTest, ApplicabilityAllTraits) {
 
     APInt Score(32, 1000);
     VariantMatchInfo LLVMHostUserCondTrue;
-    LLVMHostUserCondTrue.addTrait(TraitProperty::implementation_vendor_amd,
+    LLVMHostUserCondTrue.addTrait(TraitProperty::implementation_vendor_llvm,
                                   "");
     LLVMHostUserCondTrue.addTrait(TraitProperty::device_kind_host, "");
     LLVMHostUserCondTrue.addTrait(TraitProperty::device_kind_any, "");
@@ -242,7 +242,7 @@ TEST_F(OpenMPContextTest, ApplicabilityAllTraits) {
 
     VariantMatchInfo LLVMHostUserCondTrueParallel;
     LLVMHostUserCondTrueParallel.addTrait(
-        TraitProperty::implementation_vendor_amd, "");
+        TraitProperty::implementation_vendor_llvm, "");
     LLVMHostUserCondTrueParallel.addTrait(TraitProperty::device_kind_host, "");
     LLVMHostUserCondTrueParallel.addTrait(TraitProperty::device_kind_any, "");
     LLVMHostUserCondTrueParallel.addTrait(TraitProperty::user_condition_true,
@@ -358,7 +358,7 @@ TEST_F(OpenMPContextTest, ScoringSimple) {
   EXPECT_FALSE(isVariantApplicableInContext(MatchAny, NoConstruct));
 
   VariantMatchInfo VendorLLVM;
-  VendorLLVM.addTrait(TraitProperty::implementation_vendor_amd, "");
+  VendorLLVM.addTrait(TraitProperty::implementation_vendor_llvm, "");
   // The matching construct must raise the score, not just win a tie by order.
   SmallVector<VariantMatchInfo, 2> MatchAnyCandidates{VendorLLVM, MatchAny};
   EXPECT_EQ(getBestVariantMatchForContext(MatchAnyCandidates, Parallel), 1);
@@ -400,7 +400,7 @@ TEST_F(OpenMPContextTest, ScoringMatchAnyWithoutMatchingConstructs) {
 
   VariantMatchInfo MatchAny;
   MatchAny.addTrait(TraitProperty::construct_parallel_parallel, "");
-  MatchAny.addTrait(TraitProperty::implementation_vendor_amd, "");
+  MatchAny.addTrait(TraitProperty::implementation_vendor_llvm, "");
   MatchAny.addTrait(TraitProperty::implementation_extension_match_any, "");
   EXPECT_TRUE(isVariantApplicableInContext(MatchAny, NoConstruct));
 
@@ -494,7 +494,7 @@ TEST_F(OpenMPContextTest, ScoringMultipleProperties) {
   Device.addTrait(TraitProperty::device_kind_host, "");
   APInt Score(64, 1);
   VariantMatchInfo Scored;
-  Scored.addTrait(TraitProperty::implementation_vendor_amd, "", &Score);
+  Scored.addTrait(TraitProperty::implementation_vendor_llvm, "", &Score);
   SmallVector<VariantMatchInfo, 2> Candidates{Scored, Device};
   // KIND contributes one weight regardless of its number of properties.
   EXPECT_EQ(getBestVariantMatchForContext(Candidates, Context), 0);
@@ -616,7 +616,7 @@ TEST_F(OpenMPContextTest, ScoringWideTotals) {
     APInt Score = APInt::getLowBitsSet(Bits + 1, Bits);
     VariantMatchInfo Large, Small;
     Large.addTrait(TraitProperty::user_condition_true, "", &Score);
-    Large.addTrait(TraitProperty::implementation_vendor_amd, "", &Score);
+    Large.addTrait(TraitProperty::implementation_vendor_llvm, "", &Score);
     Large.addTrait(TraitProperty::construct_parallel_parallel, "");
     APInt SmallScore(32, 20);
     Small.addTrait(TraitProperty::user_condition_true, "", &SmallScore);
@@ -649,7 +649,6 @@ TEST_F(OpenMPContextTest, ScoringDeepConstructs) {
   }
 }
 
-#if 0
 TEST_F(OpenMPContextTest, ConstructContextStartsAtTarget) {
   OMPContext ParallelTarget(false, Triple("x86_64-unknown-linux"), Triple(),
                             -1);
@@ -819,19 +818,18 @@ TEST_F(OpenMPContextTest, ConstructOrderInStrictSubset) {
     EXPECT_EQ(getBestVariantMatchForContext(Candidates, Context), 0);
   }
 }
-#endif
 
 TEST_F(OpenMPContextTest, StrictSubsetOfLaterTiedVariant) {
   OMPContext HostLinux(false, Triple("x86_64-unknown-linux"), Triple(), -1);
   APInt Three(64, 3), Four(64, 4);
   VariantMatchInfo Subset, Other, Superset;
   Subset.addTrait(TraitProperty::user_condition_true, "");
-  Subset.addTrait(TraitProperty::implementation_vendor_amd, "", &Four);
+  Subset.addTrait(TraitProperty::implementation_vendor_llvm, "", &Four);
   Other.addTrait(TraitProperty::device_kind_cpu, "");
-  Other.addTrait(TraitProperty::implementation_vendor_amd, "", &Three);
+  Other.addTrait(TraitProperty::implementation_vendor_llvm, "", &Three);
   Superset.addTrait(TraitProperty::user_condition_true, "");
   Superset.addTrait(TraitProperty::device_kind_host, "");
-  Superset.addTrait(TraitProperty::implementation_vendor_amd, "", &Three);
+  Superset.addTrait(TraitProperty::implementation_vendor_llvm, "", &Three);
 
   auto Best = [&](std::initializer_list<VariantMatchInfo> VMIs) {
     return getBestVariantMatchForContext(SmallVector<VariantMatchInfo, 3>(VMIs),
@@ -849,9 +847,9 @@ TEST_F(OpenMPContextTest, StrictSubsetsOfAlternatingTiedSupersets) {
   APInt Three(64, 3);
   VariantMatchInfo Host, CPU, HostSuperset, CPUSuperset;
   Host.addTrait(TraitProperty::device_kind_host, "");
-  Host.addTrait(TraitProperty::implementation_vendor_amd, "", &Three);
+  Host.addTrait(TraitProperty::implementation_vendor_llvm, "", &Three);
   CPU.addTrait(TraitProperty::device_kind_cpu, "");
-  CPU.addTrait(TraitProperty::implementation_vendor_amd, "", &Three);
+  CPU.addTrait(TraitProperty::implementation_vendor_llvm, "", &Three);
   HostSuperset = Host;
   HostSuperset.addTrait(TraitProperty::user_condition_true, "");
   CPUSuperset = CPU;
@@ -870,7 +868,6 @@ TEST_F(OpenMPContextTest, StrictSubsetsOfAlternatingTiedSupersets) {
   EXPECT_EQ(Best({Host, CPU, Host, HostSuperset}), 1);
 }
 
-#if 0
 TEST_F(OpenMPContextTest, ISANamesInStrictSubset) {
   struct ISAContext : OMPContext {
     using OMPContext::OMPContext;
@@ -898,7 +895,6 @@ TEST_F(OpenMPContextTest, ISANamesInStrictSubset) {
   EXPECT_EQ(Best(SSE, AVX), 1);
   EXPECT_EQ(Best(AVX, SSE), 0);
 }
-#endif
 
 TEST_F(OpenMPContextTest, GetConstructTraits) {
   using TP = TraitProperty;

@@ -285,8 +285,7 @@ llvm::DIDerivedType *DebugTranslation::translateImpl(DIDerivedTypeAttr attr) {
       translate(attr.getFile()), attr.getLine(), translate(attr.getScope()),
       translate(attr.getBaseType()), attr.getSizeInBits(),
       attr.getAlignInBits(), attr.getOffsetInBits(),
-      attr.getDwarfAddressSpace(), llvm::dwarf::DW_MSPACE_LLVM_none,
-      /*PtrAuthData=*/std::nullopt,
+      attr.getDwarfAddressSpace(), /*PtrAuthData=*/std::nullopt,
       /*Flags=*/static_cast<llvm::DINode::DIFlags>(attr.getFlags()), extraData);
 }
 
@@ -346,7 +345,6 @@ DebugTranslation::translateImpl(DILocalVariableAttr attr) {
       llvmCtx, translate(attr.getScope()), getMDStringOrNull(attr.getName()),
       translate(attr.getFile()), attr.getLine(), translate(attr.getType()),
       attr.getArg(), static_cast<llvm::DINode::DIFlags>(attr.getFlags()),
-      llvm::dwarf::DW_MSPACE_LLVM_none,
       attr.getAlignInBits(),
       /*Annotations=*/nullptr);
 }
@@ -357,8 +355,7 @@ DebugTranslation::translateImpl(DIGlobalVariableAttr attr) {
       llvmCtx, translate(attr.getScope()), getMDStringOrNull(attr.getName()),
       getMDStringOrNull(attr.getLinkageName()), translate(attr.getFile()),
       attr.getLine(), translate(attr.getType()), attr.getIsLocalToUnit(),
-      attr.getIsDefined(), nullptr, nullptr, llvm::dwarf::DW_MSPACE_LLVM_none,
-      attr.getAlignInBits(), nullptr);
+      attr.getIsDefined(), nullptr, nullptr, attr.getAlignInBits(), nullptr);
 }
 
 llvm::DINode *

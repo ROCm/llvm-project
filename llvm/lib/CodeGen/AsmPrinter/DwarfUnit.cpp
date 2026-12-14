@@ -40,7 +40,7 @@ using namespace llvm;
 
 DIEDwarfExpression::DIEDwarfExpression(const AsmPrinter &AP,
                                        DwarfCompileUnit &CU, DIELoc &DIE)
-    : DwarfExpression(AP, CU), OutDIE(DIE) {}
+    : DwarfExpression(AP.getDwarfVersion(), CU), AP(AP), OutDIE(DIE) {}
 
 void DIEDwarfExpression::emitOp(uint8_t Op, const char* Comment) {
   CU.addUInt(getActiveDIE(), dwarf::DW_FORM_data1, Op);
@@ -60,10 +60,6 @@ void DIEDwarfExpression::emitData1(uint8_t Value) {
 
 void DIEDwarfExpression::emitBaseTypeRef(uint64_t Idx) {
   CU.addBaseTypeRef(getActiveDIE(), Idx);
-}
-
-void DIEDwarfExpression::emitOpAddress(const GlobalVariable *GV) {
-  CU.addOpAddress(getActiveDIE(), AP.getSymbol(GV));
 }
 
 void DIEDwarfExpression::emitRelocatedAddress(const MCSymbol *Sym) {
@@ -224,11 +220,6 @@ void DwarfUnit::insertDIE(const DINode *Desc, DIE *D) {
 
 void DwarfUnit::insertDIE(DIE *D) {
   MDNodeToDieMap.insert(std::make_pair(nullptr, D));
-}
-
-void DwarfUnit::addMemorySpaceAttribute(DIE &D, dwarf::MemorySpace MS) {
-  if (MS != dwarf::DW_MSPACE_LLVM_none)
-    addUInt(D, dwarf::DW_AT_LLVM_memory_space, dwarf::DW_FORM_data4, MS);
 }
 
 void DwarfUnit::addFlag(DIE &Die, dwarf::Attribute Attribute) {
@@ -990,8 +981,6 @@ void DwarfUnit::constructTypeDIE(DIE &Buffer, const DIDerivedType *DTy) {
     if (PtrAuthData->authenticatesNullValues())
       addFlag(Buffer, dwarf::DW_AT_LLVM_ptrauth_authenticates_null_values);
   }
-
-  addMemorySpaceAttribute(Buffer, DTy->getDWARFMemorySpace());
 }
 
 std::optional<unsigned>

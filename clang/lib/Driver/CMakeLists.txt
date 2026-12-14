@@ -5,7 +5,6 @@ set(LLVM_LINK_COMPONENTS
   Option
   ProfileData
   Support
-  Object
   TargetParser
   WindowsDriver
   )

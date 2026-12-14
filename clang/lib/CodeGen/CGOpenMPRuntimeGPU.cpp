@@ -20,14 +20,11 @@
 #include "clang/AST/OpenMPClause.h"
 #include "clang/AST/StmtOpenMP.h"
 #include "clang/AST/StmtVisitor.h"
-#include "clang/Basic/OffloadArch.h"
 #include "llvm/ADT/SmallPtrSet.h"
-#include "llvm/ADT/StringExtras.h"
 #include "llvm/Frontend/OpenMP/OMPDeviceConstants.h"
 #include "llvm/Frontend/OpenMP/OMPGridValues.h"
 #include "llvm/IR/IRBuilder.h"
-#include "llvm/IR/IntrinsicsAMDGPU.h"
-#include "llvm/Support/Debug.h"
+#include "llvm/IR/Instructions.h"
 #include "llvm/TargetParser/NVPTXTargetParser.h"
 
 using namespace clang;
@@ -550,7 +547,7 @@ static bool hasNestedSPMDDirective(ASTContext &Ctx,
       }
       return false;
     case OMPD_target_teams:
-      return isOpenMPParallelDirective(DKind) || (DKind == OMPD_loop);
+      return isOpenMPParallelDirective(DKind);
     case OMPD_target_simd:
     case OMPD_target_parallel:
     case OMPD_target_parallel_for:
@@ -624,9 +621,8 @@ static bool hasNestedSPMDDirective(ASTContext &Ctx,
   return false;
 }
 
-static bool supportsSPMDExecutionMode(CodeGenModule &CGM,
+static bool supportsSPMDExecutionMode(ASTContext &Ctx,
                                       const OMPExecutableDirective &D) {
-  ASTContext &Ctx = CGM.getContext();
   OpenMPDirectiveKind DirectiveKind = D.getDirectiveKind();
   switch (DirectiveKind) {
   case OMPD_target:
@@ -712,87 +708,6 @@ static bool supportsSPMDExecutionMode(CodeGenModule &CGM,
   }
   llvm_unreachable(
       "Unknown programming model for OpenMP directive on NVPTX target.");
-}
-
-// Create a unique global variable to indicate the flat-work-group-size
-// for this region. Values are [1..1024].
-static void setPropertyWorkGroupSize(CodeGenModule &CGM, StringRef Name,
-                                     int WGSize) {
-  auto *GVMode = new llvm::GlobalVariable(
-      CGM.getModule(), CGM.Int16Ty,
-      /*isConstant=*/true, llvm::GlobalValue::WeakAnyLinkage,
-      llvm::ConstantInt::get(CGM.Int16Ty, WGSize), Twine(Name, "_wg_size"));
-
-  CGM.addCompilerUsedGlobal(GVMode);
-}
-
-// Generic mode runs the main thread on a warp of its own, past thread_limit.
-// Keep aligned with createTargetInit in OMPIRBuilder.
-static int ComputeGenericWorkgroupSize(CodeGenModule &CGM, int WorkgroupSize) {
-  assert(WorkgroupSize >= 0);
-  const llvm::omp::GV &GridValue = CGM.getTarget().getGridValue();
-  return std::min<int>(WorkgroupSize + GridValue.GV_Warp_Size,
-                       GridValue.GV_Max_WG_Size);
-}
-
-void CGOpenMPRuntimeGPU::GenerateMetaData(CodeGenModule &CGM,
-                                          const OMPExecutableDirective &D,
-                                          llvm::Function *&OutlinedFn,
-                                          bool IsGeneric) {
-  if (!CGM.getTriple().isAMDGCN())
-    return;
-
-  int FlatAttr = 0;
-  bool flatAttrEmitted = false;
-  unsigned compileTimeThreadLimit =
-      CGM.getTarget().getGridValue().GV_Default_WG_Size;
-  bool isBigJumpLoopKernel = CGM.isBigJumpLoopKernel(D);
-  bool isNoLoopKernel = CGM.isNoLoopKernel(D);
-  // A cross-team reduction whose 'target' and 'teams' are written as separate
-  // directives is rooted at a plain 'target' directive, which is neither a
-  // teams nor a parallel directive. Detect it explicitly, otherwise it would
-  // fall through to the generic default block size below and get a smaller
-  // grid than the equivalent combined 'target teams' spelling.
-  bool isTeamsReductionKernel = CGM.isTeamsReductionKernel(D);
-  // If constant ThreadLimit(), set reqd_work_group_size metadata
-  if (isOpenMPTeamsDirective(D.getDirectiveKind()) ||
-      isOpenMPParallelDirective(D.getDirectiveKind()) ||
-      isTeamsReductionKernel || isBigJumpLoopKernel || isNoLoopKernel) {
-    // Call the work group size calculation based on kernel type.
-    if (isBigJumpLoopKernel)
-      compileTimeThreadLimit = CGM.getBigJumpLoopBlockSize(D);
-    else if (isNoLoopKernel)
-      compileTimeThreadLimit = CGM.getNoLoopBlockSize(D);
-    else
-      compileTimeThreadLimit =
-          CGM.getWorkGroupSizeSPMDKernel(D, /*IsGenericMode=*/IsGeneric);
-
-    // Add kernel metadata if ThreadLimit Clause is compile time constant > 0
-    if (compileTimeThreadLimit > 0) {
-      if (IsGeneric)
-        compileTimeThreadLimit =
-            ComputeGenericWorkgroupSize(CGM, compileTimeThreadLimit);
-      FlatAttr = compileTimeThreadLimit;
-      OutlinedFn->addFnAttr("amdgpu-flat-work-group-size",
-                            "1," + llvm::utostr(compileTimeThreadLimit));
-      flatAttrEmitted = true;
-    } // end   > 0
-  } // end of amdgcn teams or parallel directive
-
-  // emit amdgpu-flat-work-group-size if not emitted already.
-  if (!flatAttrEmitted) {
-    // When outermost construct does not have teams or parallel
-    // workgroup size is still based on mode
-    int GenericModeWorkgroupSize = compileTimeThreadLimit;
-    if (IsGeneric)
-      GenericModeWorkgroupSize =
-          ComputeGenericWorkgroupSize(CGM, compileTimeThreadLimit);
-    FlatAttr = GenericModeWorkgroupSize;
-    OutlinedFn->addFnAttr("amdgpu-flat-work-group-size",
-                          "1," + llvm::utostr(GenericModeWorkgroupSize));
-  }
-  // Emit a kernel descriptor for runtime.
-  setPropertyWorkGroupSize(CGM, OutlinedFn->getName(), FlatAttr);
 }
 
 static bool isNoLoopCompatibleSchedule(ASTContext &Ctx,
@@ -920,7 +835,6 @@ void CGOpenMPRuntimeGPU::emitNonSPMDKernel(const OMPExecutableDirective &D,
   emitTargetOutlinedFunctionHelper(D, ParentName, OutlinedFn, OutlinedFnID,
                                    IsOffloadEntry, CodeGen);
   IsInTTDRegion = false;
-  GenerateMetaData(CGM, D, OutlinedFn, /*Generic*/ true);
 }
 
 void CGOpenMPRuntimeGPU::emitBareKernelEnvironment(
@@ -1041,22 +955,6 @@ void CGOpenMPRuntimeGPU::emitSPMDKernel(const OMPExecutableDirective &D,
   emitTargetOutlinedFunctionHelper(D, ParentName, OutlinedFn, OutlinedFnID,
                                    IsOffloadEntry, CodeGen);
   IsInTTDRegion = false;
-
-  GenerateMetaData(CGM, D, OutlinedFn, /*SPMD*/ false);
-}
-
-void CGOpenMPRuntimeGPU::emitSpecializedKernelEnvironment(
-    const OMPExecutableDirective &D, CodeGenFunction &CGF,
-    llvm::omp::OMPTgtExecModeFlags Mode) {
-  // Specialized kernels never call __kmpc_target_init. Zero thread bounds leave
-  // the block size to the runtime. The teams bounds come from the directive, as
-  // for SPMD kernels.
-  llvm::OpenMPIRBuilder::TargetKernelDefaultAttrs Attrs;
-  computeMinAndMaxThreadsAndTeams(D, CGF, Attrs);
-  Attrs.ExecFlags = Mode;
-  Attrs.MinThreads = {0};
-  Attrs.MaxThreads = {0};
-  OMPBuilder.emitKernelEnvironment(CGF.Builder, Attrs);
 }
 
 void CGOpenMPRuntimeGPU::emitTargetOutlinedFunction(
@@ -1068,33 +966,14 @@ void CGOpenMPRuntimeGPU::emitTargetOutlinedFunction(
 
   assert(!ParentName.empty() && "Invalid target region parent name!");
 
-  const Stmt *DirectiveStmt = CGM.getOptKernelKey(D);
-  bool Mode = supportsSPMDExecutionMode(CGM, D);
-  if (Mode) {
-    // For AMDGPU, check if a no-loop or big-jump-loop kernel should be
-    // generated and if so, set metadata that can be used by codegen.
-    if (CGM.getTriple().isAMDGCN()) {
-      assert(CGM.getLangOpts().OpenMPIsTargetDevice && "Unexpected host path");
-      CodeGenModule::NoLoopXteamErr NxStatus = CGM.checkAndSetNoLoopKernel(D);
-      DEBUG_WITH_TYPE(NO_LOOP_XTEAM_RED,
-                      CGM.emitNxResult("[No-Loop/Big-Jump-Loop]", D, NxStatus));
-      (void)NxStatus;
-    }
-  }
+  bool Mode = supportsSPMDExecutionMode(CGM.getContext(), D);
   bool IsBareKernel = D.getSingleClause<OMPXBareClause>();
   if (Mode || IsBareKernel)
     emitSPMDKernel(D, ParentName, OutlinedFn, OutlinedFnID, IsOffloadEntry,
                    CodeGen);
-  else {
+  else
     emitNonSPMDKernel(D, ParentName, OutlinedFn, OutlinedFnID, IsOffloadEntry,
                       CodeGen);
-    DEBUG_WITH_TYPE(NO_LOOP_XTEAM_RED,
-                    CGM.emitNxResult("[No-Loop/Big-Jump-Loop/Xteam]", D,
-                                     CodeGenModule::NxNonSPMD));
-  }
-
-  if (Mode && DirectiveStmt)
-    CGM.resetOptKernelMetadata(DirectiveStmt);
 }
 
 CGOpenMPRuntimeGPU::CGOpenMPRuntimeGPU(CodeGenModule &CGM)
@@ -1295,7 +1174,6 @@ llvm::Function *CGOpenMPRuntimeGPU::emitTeamsOutlinedFunction(
     }
   } Action(Loc, GlobalizedRD, MappedDeclsFields);
   CodeGen.setAction(Action);
-
   llvm::Function *OutlinedFun = CGOpenMPRuntime::emitTeamsOutlinedFunction(
       CGF, D, ThreadIDVar, InnermostKind, CodeGen);
 
@@ -2165,26 +2043,16 @@ CGOpenMPRuntimeGPU::translateParameter(const FieldDecl *FD,
   ArgType = CGM.getContext().getPointerType(PointeeTy);
   QC.addRestrict();
   ArgType = QC.apply(CGM.getContext(), ArgType);
-  VarDecl *TargetParam;
   if (isa<ImplicitParamDecl>(NativeParam))
-    TargetParam = ImplicitParamDecl::Create(
+    return ImplicitParamDecl::Create(
         CGM.getContext(), /*DC=*/nullptr, NativeParam->getLocation(),
         NativeParam->getIdentifier(), ArgType, ImplicitParamKind::Other);
-  else
-    TargetParam = ParmVarDecl::Create(
-        CGM.getContext(),
-        const_cast<DeclContext *>(NativeParam->getDeclContext()),
-        NativeParam->getBeginLoc(), NativeParam->getLocation(),
-        NativeParam->getIdentifier(), ArgType,
-        /*TInfo=*/nullptr, SC_None, /*DefArg=*/nullptr);
-  // This parameter exists to carry the device ABI type, which is a pointer to
-  // the mapped object rather than the reference the user's code sees.
-  // Describing it would put that pointer type in the debug info under the name
-  // of the original variable, so the variable is described instead at the
-  // address that holds it with its native type, in
-  // emitOutlinedFunctionPrologue().
-  TargetParam->addAttr(NoDebugAttr::CreateImplicit(CGM.getContext()));
-  return TargetParam;
+  return ParmVarDecl::Create(
+      CGM.getContext(),
+      const_cast<DeclContext *>(NativeParam->getDeclContext()),
+      NativeParam->getBeginLoc(), NativeParam->getLocation(),
+      NativeParam->getIdentifier(), ArgType,
+      /*TInfo=*/nullptr, SC_None, /*DefArg=*/nullptr);
 }
 
 Address
@@ -2667,159 +2535,4 @@ llvm::Value *CGOpenMPRuntimeGPU::getGPUThreadID(CodeGenFunction &CGF) {
       OMPBuilder.getOrCreateRuntimeFunction(
           CGM.getModule(), OMPRTL___kmpc_get_hardware_thread_id_in_block),
       Args);
-}
-llvm::Value *CGOpenMPRuntimeGPU::getGPUBlockID(CodeGenFunction &CGF) {
-  CGBuilderTy &Bld = CGF.Builder;
-  llvm::Function *F =
-      CGF.CGM.getIntrinsic(llvm::Intrinsic::amdgcn_workgroup_id_x);
-  return Bld.CreateCall(F, {}, "gpu_block_id");
-}
-
-llvm::Value *CGOpenMPRuntimeGPU::getGPUNumBlocks(CodeGenFunction &CGF) {
-  return CGF.EmitRuntimeCall(OMPBuilder.getOrCreateRuntimeFunction(
-      CGM.getModule(), OMPRTL___kmpc_get_hardware_num_blocks));
-}
-
-llvm::Value *CGOpenMPRuntimeGPU::initSpecializedKernel(CodeGenFunction &CGF) {
-  return CGF.EmitRuntimeCall(OMPBuilder.getOrCreateRuntimeFunction(
-      CGM.getModule(), OMPRTL___kmpc_specialized_kernel_init));
-}
-
-std::pair<bool, RValue>
-CGOpenMPRuntimeGPU::emitAtomicCASLoop(CodeGenFunction &CGF, LValue X,
-                                      RValue Update, BinaryOperatorKind BO) {
-  ASTContext &Context = CGF.getContext();
-  SmallVector<llvm::Value *> CASLoopArgs;
-  CASLoopArgs.reserve(2);
-  CASLoopArgs.push_back(X.getPointer(CGF));
-  CASLoopArgs.push_back(Update.getScalarVal());
-  llvm::Value *CallInst = nullptr;
-  switch (BO) {
-  case BO_LT: { // unavailable for both float, double, and integer types (32 and
-                // 64 bits)
-    if (Update.getScalarVal()->getType()->isIntegerTy() &&
-        !(Context.getTypeSize(X.getType()) == 32 ||
-          Context.getTypeSize(X.getType()) == 64))
-      llvm_unreachable("Atomic Min types available for CAS loop conversion is "
-                       "double, float, int (32 and 64 bits)");
-
-    if (Update.getScalarVal()->getType()->isDoubleTy())
-      CallInst = CGF.EmitRuntimeCall(
-          OMPBuilder.getOrCreateRuntimeFunction(
-              CGM.getModule(), OMPRTL___kmpc_atomicCASLoopMin_double),
-          CASLoopArgs);
-    else if (Update.getScalarVal()->getType()->isFloatTy())
-      CallInst = CGF.EmitRuntimeCall(
-          OMPBuilder.getOrCreateRuntimeFunction(
-              CGM.getModule(), OMPRTL___kmpc_atomicCASLoopMin_float),
-          CASLoopArgs);
-
-    else if (Update.getScalarVal()->getType()->isIntegerTy()) {
-      if (Context.getTypeSize(X.getType()) == 32) {
-        if (X.getType()->hasSignedIntegerRepresentation()) {
-          CallInst = CGF.EmitRuntimeCall(
-              OMPBuilder.getOrCreateRuntimeFunction(
-                  CGM.getModule(), OMPRTL___kmpc_atomicCASLoopMin_int32_t),
-              CASLoopArgs);
-        } else {
-          const llvm::StringRef FunNameStr = "__kmpc_atomicCASLoopMin_uint32_t";
-          CallInst = CGF.EmitRuntimeCall(
-              OMPBuilder.unsignedGetOrCreateAtomicCASRuntimeFunction(
-                  CGM.getModule(), FunNameStr,
-                  /*RetType=*/CGF.Builder.getVoidTy(),
-                  X.getPointer(CGF)->getType(),
-                  Update.getScalarVal()->getType()),
-              CASLoopArgs);
-        }
-      } else if (Context.getTypeSize(X.getType()) == 64) {
-        if (X.getType()->hasSignedIntegerRepresentation()) {
-          CallInst = CGF.EmitRuntimeCall(
-              OMPBuilder.getOrCreateRuntimeFunction(
-                  CGM.getModule(), OMPRTL___kmpc_atomicCASLoopMin_int64_t),
-              CASLoopArgs);
-        } else {
-          const llvm::StringRef FunNameStr = "__kmpc_atomicCASLoopMin_uint64_t";
-          CallInst = CGF.EmitRuntimeCall(
-              OMPBuilder.unsignedGetOrCreateAtomicCASRuntimeFunction(
-                  CGM.getModule(), FunNameStr,
-                  /*RetType=*/CGF.Builder.getVoidTy(),
-                  X.getPointer(CGF)->getType(),
-                  Update.getScalarVal()->getType()),
-              CASLoopArgs);
-        }
-      }
-    }
-    // other types (e.g., int8_t) are handled by backend directly
-    return std::make_pair(true, RValue::get(CallInst));
-  }
-  case BO_GT: { // unavailable for both float, double, and integer types (32 and
-                // 664 bits)
-    if (Update.getScalarVal()->getType()->isIntegerTy() &&
-        !(Context.getTypeSize(X.getType()) == 32 ||
-          Context.getTypeSize(X.getType()) == 64))
-      llvm_unreachable("Atomic Max types available for CAS loop conversion is "
-                       "double, float, int (32 and 64 bits)");
-
-    if (Update.getScalarVal()->getType()->isDoubleTy())
-      CallInst = CGF.EmitRuntimeCall(
-          OMPBuilder.getOrCreateRuntimeFunction(
-              CGM.getModule(), OMPRTL___kmpc_atomicCASLoopMax_double),
-          CASLoopArgs);
-    else if (Update.getScalarVal()->getType()->isFloatTy())
-      CallInst = CGF.EmitRuntimeCall(
-          OMPBuilder.getOrCreateRuntimeFunction(
-              CGM.getModule(), OMPRTL___kmpc_atomicCASLoopMax_float),
-          CASLoopArgs);
-
-    else if (Update.getScalarVal()->getType()->isIntegerTy()) {
-      if (Context.getTypeSize(X.getType()) == 32) {
-        if (X.getType()->hasSignedIntegerRepresentation()) {
-          CallInst = CGF.EmitRuntimeCall(
-              OMPBuilder.getOrCreateRuntimeFunction(
-                  CGM.getModule(), OMPRTL___kmpc_atomicCASLoopMax_int32_t),
-              CASLoopArgs);
-        } else {
-          const llvm::StringRef FunNameStr = "__kmpc_atomicCASLoopMax_uint32_t";
-          CallInst = CGF.EmitRuntimeCall(
-              OMPBuilder.unsignedGetOrCreateAtomicCASRuntimeFunction(
-                  CGM.getModule(), FunNameStr,
-                  /*RetType=*/CGF.Builder.getVoidTy(),
-                  X.getPointer(CGF)->getType(),
-                  Update.getScalarVal()->getType()),
-              CASLoopArgs);
-        }
-      } else if (Context.getTypeSize(X.getType()) == 64) {
-        if (X.getType()->hasSignedIntegerRepresentation()) {
-          CallInst = CGF.EmitRuntimeCall(
-              OMPBuilder.getOrCreateRuntimeFunction(
-                  CGM.getModule(), OMPRTL___kmpc_atomicCASLoopMax_int64_t),
-              CASLoopArgs);
-        } else {
-          const llvm::StringRef FunNameStr = "__kmpc_atomicCASLoopMax_uint64_t";
-          CallInst = CGF.EmitRuntimeCall(
-              OMPBuilder.unsignedGetOrCreateAtomicCASRuntimeFunction(
-                  CGM.getModule(), FunNameStr,
-                  /*RetType=*/CGF.Builder.getVoidTy(),
-                  X.getPointer(CGF)->getType(),
-                  Update.getScalarVal()->getType()),
-              CASLoopArgs);
-        }
-      }
-    }
-    return std::make_pair(true, RValue::get(CallInst));
-  }
-  case BO_Add:
-  case BO_Sub:
-  case BO_And:
-  case BO_Or:
-  case BO_Xor:
-    llvm_unreachable("Atomic operation must be generated via clang atomic "
-                     "support and not via OpenMP runtime");
-    break;
-  default:
-    llvm_unreachable(
-        "Operation is not supported by kmpc_atomicCASLoop functions");
-    break;
-  }
-  return std::make_pair(false, RValue::get(nullptr));
 }

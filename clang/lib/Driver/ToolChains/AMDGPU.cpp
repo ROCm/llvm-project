@@ -697,9 +697,6 @@ void amdgpu::Linker::ConstructJob(Compilation &C, const JobAction &JA,
   addLinkerCompressDebugSectionsOption(getToolChain(), Args, CmdArgs);
   getToolChain().AddFilePathLibArgs(Args, CmdArgs);
   Args.AddAllArgs(CmdArgs, options::OPT_L);
-  // FIXME: Device ASan is provided by the ROCm device library, not compiler-rt.
-  if (!getToolChain().getSanitizerArgs(Args).needsAsanRt())
-    addSanitizerRuntimes(getToolChain(), Args, CmdArgs, C);
   AddLinkerInputs(getToolChain(), Inputs, Args, CmdArgs, JA);
 
   // Always pass the target-id features to the LTO job.
@@ -715,6 +712,9 @@ void amdgpu::Linker::ConstructJob(Compilation &C, const JobAction &JA,
   }
 
   getToolChain().addProfileRTLibs(Args, CmdArgs);
+  // FIXME: Device ASan is provided by the ROCm device library, not compiler-rt.
+  if (!getToolChain().getSanitizerArgs(Args).needsAsanRt())
+    addSanitizerRuntimes(getToolChain(), Args, CmdArgs, C);
 
   if (Args.hasArg(options::OPT_stdlib))
     CmdArgs.append({"-lc", "-lm"});
@@ -1014,9 +1014,6 @@ void AMDGPUToolChain::addClangTargetOptions(
     }
   }
 
-  if (shouldUseAMDGPUObjectLinking(*this, DriverArgs, DeviceOffloadingKind))
-    CC1Args.append({"-mllvm", "-amdgpu-enable-object-linking"});
-
   DriverArgs.AddLastArg(CC1Args, options::OPT_gpu_max_threads_per_block_EQ);
 
   // Default to "hidden" visibility, as object level linking will not be
@@ -1091,34 +1088,7 @@ void AMDGPUToolChain::AddClangSystemIncludeArgs(const ArgList &DriverArgs,
   // In an offloading compilation the device toolchain must pick up the host's
   // system include paths, even when compiling device code.
   if (HostTC) {
-    // OpenMP offload code targeting AMDGPU frequently includes ROCm/HIP headers
-    // (e.g. <hip/hip_runtime.h>) directly. Add the ROCm include directories so
-    // those headers are found without requiring an explicit -I. The install is
-    // laid out as <root>/lib/llvm/bin/clang, so the HIP headers live in
-    // <root>/include (three levels up from the driver dir) and the toolchain's
-    // own headers in <root>/lib/llvm/include (one level up). For HIP these come
-    // from AddHIPIncludeArgs, so only do this for OpenMP.
-    const bool IsOpenMP =
-        DriverArgs.hasFlag(options::OPT_fopenmp, options::OPT_fopenmp_EQ,
-                           options::OPT_fno_openmp, false);
-    const Driver &D = HostTC->getDriver();
-    if (IsOpenMP) {
-      CC1Args.push_back("-internal-isystem");
-      CC1Args.push_back(DriverArgs.MakeArgString(D.Dir + "/../include"));
-      CC1Args.push_back("-internal-isystem");
-      CC1Args.push_back(DriverArgs.MakeArgString(D.Dir + "/../../../include"));
-    }
-
     HostTC->AddClangSystemIncludeArgs(DriverArgs, CC1Args);
-
-    // The HIP headers pull in the cuda_wrappers headers, which must precede the
-    // standard C++ headers added above.
-    if (IsOpenMP && !DriverArgs.hasArg(options::OPT_nobuiltininc)) {
-      SmallString<128> P(D.ResourceDir);
-      llvm::sys::path::append(P, "include", "cuda_wrappers");
-      CC1Args.push_back("-internal-isystem");
-      CC1Args.push_back(DriverArgs.MakeArgString(P));
-    }
     return;
   }
 
@@ -1512,10 +1482,6 @@ SanitizerMask AMDGPUToolChain::getSupportedSanitizers(
   // Watchpoint probes do not require xnack, but the runtime requires HSA.
   if (getTriple().getOS() == llvm::Triple::AMDHSA)
     SupportedMask |= SanitizerKind::Concurrency;
-
-  // The device sanitizer is supported on all HSA devices.
-  if (getTriple().isAMDGCN())
-    SupportedMask |= SanitizerKind::RegionEncodedAddress;
 
   return SupportedMask;
 }
