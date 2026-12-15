@@ -412,6 +412,9 @@ enum class FnInfoOpts {
   IsInstanceMethod = 1 << 0,
   IsChainCall = 1 << 1,
   IsDelegateCall = 1 << 2,
+  // ABIInfoFD describes the function being arranged rather than the caller, so
+  // its parameter attributes may affect ABI classification.
+  IsFunctionDeclaration = 1 << 3,
 };
 
 inline FnInfoOpts operator|(FnInfoOpts A, FnInfoOpts B) {

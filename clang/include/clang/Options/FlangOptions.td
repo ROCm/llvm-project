@@ -339,6 +339,12 @@ def fno_defer_desc_map : Flag<["-"], "fno-defer-desc-map">, Group<f_Group>,
   HelpText<"Disable deferred deferred descriptor mapping, which puts off top-level "
           " descriptor mapping till target regions">;
 
+def fimplicit_default_mapper_allocatable_members : Flag<["-"], "fimplicit-default-mapper-allocatable-members">,
+  Group<f_Group>, HelpText<"Enable implicit allocatable member maps in compiler-generated OpenMP default mappers">;
+def fno_implicit_default_mapper_allocatable_members : Flag<["-"], "fno-implicit-default-mapper-allocatable-members">,
+  Group<f_Group>, HelpText<"Disable implicit allocatable member maps in compiler-generated OpenMP default mappers">;
+
+
 def J : JoinedOrSeparate<["-"], "J">,
   Flags<[RenderJoined]>, Group<gfortran_Group>, Alias<module_dir>;
 
@@ -350,6 +356,13 @@ def fno_fast_real_mod : Flag<["-"], "fno-fast-real-mod">, Group<f_Group>,
 def fcheck_integer_mod_zero_divisor
     : Flag<["-"], "fcheck-integer-mod-zero-divisor">, Group<f_Group>,
       HelpText<"Check for a zero divisor in integer MOD and MODULO">;
+
+def fcompensated_sum : Flag<["-"], "fcompensated-sum">, Group<f_Group>,
+  HelpText<"Use compensated algorithm for SUM intrinsic for REAL and COMPLEX types">,
+  DocBrief<[{Use a compensated summation algorithm for the SUM intrinsic on REAL and
+COMPLEX types. This algorithm tracks and compensates for rounding errors in
+floating-point summation, generally achieving higher accuracy than a simple
+summation algorithm. However, this algorithm is slower than a simple summation.}]>;
 
 defm fp_sum_reassociation
     : BoolOptionWithoutMarshalling<
@@ -439,6 +452,10 @@ def finit_local_zero : Flag<["-"], "finit-local-zero">,
            "(alias for -finit-local=zero, GFortran compatibility)">,
   Alias<finit_local_EQ>, AliasArgs<["zero"]>;
 
+def fcheck_already_allocated : Flag<["-"], "fcheck-already-allocated">, Group<f_Group>,
+  HelpText<"Check that an allocatable is not already allocated before an inlined ALLOCATE">;
+def fno_check_already_allocated : Flag<["-"], "fno-check-already-allocated">, Group<f_Group>,
+  HelpText<"Do not check whether an allocatable is already allocated before an inlined ALLOCATE (default)">;
 def fno_realloc_lhs : Flag<["-"], "fno-realloc-lhs">, Group<f_Group>,
   HelpText<"An allocatable left-hand side of an intrinsic assignment is assumed to be allocated and match the shape/type of the right-hand side">;
 def frealloc_lhs : Flag<["-"], "frealloc-lhs">, Group<f_Group>,

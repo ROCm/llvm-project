@@ -47,7 +47,7 @@ int test(void) {
 
 // The entry point, keeping the widened signature and calling the above.
 // CHECK: define weak_odr protected amdgpu_kernel void @__omp_offloading_{{[0-9a-z_]+}}_test_l{{[0-9]+}}(ptr noundef nonnull align 4 dereferenceable(32) %{{[a-z0-9_.]+}}, i64 noundef %{{[a-z0-9_.]+}}, ptr noalias noundef %{{[a-z0-9_.]+}}) #{{[0-9]+}} !dbg [[KERNEL_SP:![0-9]+]]
-// CHECK: call void @[[DEBUG_FN]](ptr addrspace(1) %{{[0-9]+}}, i32 %{{[0-9]+}}, ptr %{{[0-9]+}})
+// CHECK: call void @[[DEBUG_FN]](ptr addrspace(1) noundef %{{[0-9]+}}, i32 noundef %{{[0-9]+}}, ptr noundef %{{[0-9]+}})
 
 // `fp` is described as `int` in the function holding the user code, which is
 // the frame a debugger stops in. The scope and type operands pin each variable

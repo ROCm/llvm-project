@@ -15,22 +15,19 @@
 // RUN: unbundle %t.compressed-bundle.bc hip-amdgcn-amd-amdhsa-unknown-gfx900 \
 // RUN:    %t.cache_1.bc
 // RUN: %llvm-dis %t.cache_1.bc -o - | %FileCheck --check-prefixes=BOTH,GFX9 %s
-// RUN: COUNT=$(ls "%t.cache" | wc -l)
-// RUN: [ 2 -eq $COUNT ]
+// RUN: ls -1 %t.cache | count 2
 //
 // If there is a re-run, the cache contents remain the same
 // RUN: unbundle %t.compressed-bundle.bc hip-amdgcn-amd-amdhsa-unknown-gfx900 \
 // RUN:    %t.cache_2.bc
 // RUN: %llvm-dis %t.cache_2.bc -o - | %FileCheck --check-prefixes=BOTH,GFX9 %s
-// RUN: COUNT=$(ls "%t.cache" | wc -l)
-// RUN: [ 2 -eq $COUNT ]
+// RUN: ls -1 %t.cache | count 2
 //
 // A run with different input options results in new contents in the cache
 // RUN: unbundle %t.compressed-bundle.bc hip-amdgcn-amd-amdhsa-unknown-gfx1030 \
 // RUN:    %t.cache_3.bc
 // RUN: %llvm-dis %t.cache_3.bc -o - | %FileCheck --check-prefixes=BOTH,GFX10 %s
-// RUN: COUNT=$(ls "%t.cache" | wc -l)
-// RUN: [ 3 -eq $COUNT ]
+// RUN: ls -1 %t.cache | count 3
 
 // BOTH: target datalayout =
 // GFX9: {{target triple = "amdgpu9\.00-amd-amdhsa"|"target-cpu"="gfx900"}}

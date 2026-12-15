@@ -159,7 +159,6 @@
 
     /* OpenMP 4.5 */
     extern int   __KAI_KMPC_CONVENTION  omp_get_initial_device (void);
-    extern int   __KAI_KMPC_CONVENTION  omp_get_device_num (void);
     extern void* __KAI_KMPC_CONVENTION  omp_target_alloc(size_t, int);
     extern void  __KAI_KMPC_CONVENTION  omp_target_free(void *, int);
     extern int   __KAI_KMPC_CONVENTION  omp_target_is_present(const void *, int);
@@ -359,14 +358,6 @@
 #endif /* OMPCONTROLENUM */
 
     extern int __KAI_KMPC_CONVENTION omp_control_tool(int, int, void*);
-
-    extern int __KAI_KMPC_CONVENTION omp_ext_get_warp_id (void);
-    extern int __KAI_KMPC_CONVENTION omp_ext_get_lane_id (void);
-    extern int __KAI_KMPC_CONVENTION omp_ext_get_smid (void);
-    extern int __KAI_KMPC_CONVENTION omp_ext_is_spmd_mode (void);
-    extern int __KAI_KMPC_CONVENTION omp_ext_get_master_thread_id (void);
-    extern unsigned long long __KAI_KMPC_CONVENTION omp_ext_get_active_threads_mask (void);
-
 
     /* OpenMP 5.0 Memory Management */
     typedef uintptr_t omp_uintptr_t;

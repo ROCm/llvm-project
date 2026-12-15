@@ -30,6 +30,7 @@
 #include "llvm/IR/Function.h"
 #include "llvm/IR/ValueHandle.h"
 #include "llvm/Support/AtomicOrdering.h"
+#include "llvm/TargetParser/AtomicScope.h"
 
 namespace llvm {
 class ArrayType;
@@ -51,6 +52,8 @@ class OMPDeclareReductionDecl;
 
 namespace CodeGen {
 class Address;
+class CallArgList;
+class CGFunctionInfo;
 class CodeGenFunction;
 class CodeGenModule;
 
@@ -481,6 +484,9 @@ protected:
   bool ShouldMarkAsGlobal = true;
   /// List of the emitted declarations.
   llvm::DenseSet<CanonicalDeclPtr<const Decl>> AlreadyEmittedTargetDecls;
+  /// Implicitly-defined constructors already scanned for target regions; only
+  /// lambdas can hold such regions there and they compute their own parent.
+  llvm::SmallPtrSet<const CXXConstructorDecl *, 8> ScannedImplicitCtors;
   /// List of the global variables with their addresses that should not be
   /// emitted for the target.
   llvm::StringMap<llvm::WeakTrackingVH> EmittedNonTargetVariables;
@@ -523,6 +529,10 @@ protected:
   /// \param S Starting statement.
   /// \param ParentName Name of the function declaration that is being scanned.
   void scanForTargetRegionsFunctions(const Stmt *S, StringRef ParentName);
+
+  /// Scans the mem-initializers and the body of \a Ctor for target regions.
+  void scanConstructorForTargetRegions(const CXXConstructorDecl *Ctor,
+                                       StringRef ParentName);
 
   /// Build type kmp_routine_entry_t (if not built yet).
   void emitKmpRoutineEntryT(QualType KmpInt32Ty);
@@ -669,6 +679,13 @@ public:
                                            const VarDecl *VD) const {
     return false;
   };
+
+  /// Check whether \a S is the loop the target kernel being emitted was
+  /// promoted for, to complete the promotion to a "no-loop" SPMD kernel,
+  /// mirroring Flang's MLIR promotion path.
+  virtual bool canPromoteToNoLoop(const OMPLoopDirective &S) const {
+    return false;
+  }
 
   /// Get call to __kmpc_alloc_shared
   virtual std::pair<llvm::Value *, llvm::Value *>
@@ -1124,6 +1141,7 @@ public:
   virtual void registerVTable(const OMPExecutableDirective &D);
 
   /// Emit and register VTable for the C++ class in OpenMP offload entry.
+  /// Fields and bases are visited by OMPMapClause::forEachOffloadVTable.
   /// \param CXXRecord C++ class decl.
   /// \param VD Variable decl which holds VTable.
   virtual void emitAndRegisterVTable(CodeGenModule &CGM,
@@ -1140,8 +1158,13 @@ public:
 
   /// Emit flush of the variables specified in 'omp flush' directive.
   /// \param Vars List of variables to flush.
+  /// \param AO Memory ordering of the flush, or NotAtomic for a flush with a
+  /// list (a strong flush).
+  /// \param Scope Memory scope of the flush, as given by the 'memscope'
+  /// clause.
   virtual void emitFlush(CodeGenFunction &CGF, ArrayRef<const Expr *> Vars,
-                         SourceLocation Loc, llvm::AtomicOrdering AO);
+                         SourceLocation Loc, llvm::AtomicOrdering AO,
+                         llvm::AtomicScope Scope);
 
   /// Emit task region for the task directive. The task region is
   /// emitted in several steps:
@@ -1418,6 +1441,11 @@ public:
                                           bool IsOffloadEntry,
                                           const RegionCodeGenTy &CodeGen);
 
+  /// Returns the parent name of the target regions in \a FD: its enclosing
+  /// non-closure function if \a FD is a closure, otherwise \a FD itself;
+  /// constructors and destructors use their complete variant.
+  StringRef getTargetRegionParentName(const FunctionDecl *FD) const;
+
   /// Emit the target offloading code associated with \a D. The emitted
   /// code attempts offloading the execution to the device, an the event of
   /// a failure it executes the host version outlined in \a OutlinedFn.
@@ -1590,6 +1618,14 @@ public:
                            llvm::FunctionCallee OutlinedFn,
                            ArrayRef<llvm::Value *> Args = {}) const;
 
+  /// Emits call of the outlined function \p OutlinedFn, defined with \p FnInfo,
+  /// passing \p Args in their original types through the regular call lowering
+  /// so that the target ABI (coercion, expansion, indirection) is applied.
+  void emitOutlinedFunctionCall(CodeGenFunction &CGF, SourceLocation Loc,
+                                llvm::Function *OutlinedFn,
+                                const CGFunctionInfo &FnInfo,
+                                const CallArgList &Args) const;
+
   /// Emits OpenMP-specific function prolog.
   /// Required for device constructs.
   virtual void emitFunctionProlog(CodeGenFunction &CGF, const Decl *D);
@@ -1721,22 +1757,6 @@ public:
 
   /// Returns true if the variable is a local variable in untied task.
   bool isLocalVarInUntiedTask(CodeGenFunction &CGF, const VarDecl *VD) const;
-
-  // Returns whether the hint expressions for an architecture should be
-  // evaluated to decide which kind of atomic ops should be generated.
-  virtual bool needsHintsForFastFPAtomics() { return false; }
-
-  /// Returns whether the current architecture supports fast FP atomics
-  virtual bool supportFastFPAtomics() { return false; }
-
-  /// Used for AMDGPU architectures where certain fast FP atomics are defined as
-  /// instrinsic functions.
-  virtual std::pair<bool, RValue> emitFastFPAtomicCall(CodeGenFunction &CGF,
-                                                       LValue X, RValue Update,
-                                                       BinaryOperatorKind BO,
-                                                       bool IsXBinopExpr) {
-    return std::make_pair(false, RValue::get(nullptr));
-  }
 
   /// Used for AMDGPU architectures where certain atomics must be lowered
   /// to a CAS loop.
@@ -2049,7 +2069,8 @@ public:
   /// Emit flush of the variables specified in 'omp flush' directive.
   /// \param Vars List of variables to flush.
   void emitFlush(CodeGenFunction &CGF, ArrayRef<const Expr *> Vars,
-                 SourceLocation Loc, llvm::AtomicOrdering AO) override;
+                 SourceLocation Loc, llvm::AtomicOrdering AO,
+                 llvm::AtomicScope Scope) override;
 
   /// Emit task region for the task directive. The task region is
   /// emitted in several steps:
@@ -2383,29 +2404,6 @@ public:
                                     const VarDecl *VD) override {
     return Address::invalid();
   }
-};
-
-class HintClause {
-public:
-  /// Hint enum values for atomic and critical constructs (these enumerators are
-  /// taken from the enum omp_sync_hint_t in omp.h).
-  enum OpenMPSyncHintExpr {
-    OMP_sync_hint_none = 0,
-    OMP_lock_hint_none = OMP_sync_hint_none,
-    OMP_sync_hint_uncontended = 1,
-    OMP_lock_hint_uncontended = OMP_sync_hint_uncontended,
-    OMP_sync_hint_contended = (1 << 1),
-    OMP_lock_hint_contended = OMP_sync_hint_contended,
-    OMP_sync_hint_nonspeculative = (1 << 2),
-    OMP_lock_hint_nonspeculative = OMP_sync_hint_nonspeculative,
-    OMP_sync_hint_speculative = (1 << 3),
-    OMP_lock_hint_speculative = OMP_sync_hint_speculative,
-    kmp_lock_hint_hle = (1 << 16),
-    kmp_lock_hint_rtm = (1 << 17),
-    kmp_lock_hint_adaptive = (1 << 18),
-    AMD_fast_fp_atomics = (1 << 19),
-    AMD_safe_fp_atomics = (1 << 20)
-  };
 };
 
 } // namespace CodeGen

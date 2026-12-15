@@ -20,8 +20,7 @@
 // RUN:    hip-amdgcn-amd-amdhsa-unknown-gfx908 %t.miss.2.bc \
 // RUN:    hip-amdgcn-amd-amdhsa-unknown-gfx90a %t.miss.3.bc \
 // RUN:    hip-amdgcn-amd-amdhsa-unknown-gfx1030 %t.miss.4.bc
-// RUN: COUNT=$(ls "%t.cache" | wc -l)
-// RUN: [ 2 -eq $COUNT ]
+// RUN: ls -1 %t.cache | count 2
 //
 // A cache hit gives the same outputs.
 // RUN: unbundle %t.compressed-bundle.bc \
@@ -30,8 +29,7 @@
 // RUN:    hip-amdgcn-amd-amdhsa-unknown-gfx908 %t.hit.2.bc \
 // RUN:    hip-amdgcn-amd-amdhsa-unknown-gfx90a %t.hit.3.bc \
 // RUN:    hip-amdgcn-amd-amdhsa-unknown-gfx1030 %t.hit.4.bc
-// RUN: COUNT=$(ls "%t.cache" | wc -l)
-// RUN: [ 2 -eq $COUNT ]
+// RUN: ls -1 %t.cache | count 2
 // RUN: cmp %t.miss.0.bc %t.hit.0.bc
 // RUN: cmp %t.miss.1.bc %t.hit.1.bc
 // RUN: cmp %t.miss.2.bc %t.hit.2.bc
@@ -45,8 +43,7 @@
 //
 // Make the size of the first output larger than the entry. The entry is
 // ignored and the input is unbundled again.
-// RUN: printf '\377\377\377\377' | dd of=$(ls %t.cache/llvmcache-*) bs=1 \
-// RUN:    seek=8 conv=notrunc 2>/dev/null
+// RUN: %python %S/Inputs/corrupt-cache-entry.py bad-size %t.cache/llvmcache-*
 // RUN: unbundle %t.compressed-bundle.bc \
 // RUN:    hip-amdgcn-amd-amdhsa-unknown-gfx900 %t.bad.0.bc \
 // RUN:    hip-amdgcn-amd-amdhsa-unknown-gfx906 %t.bad.1.bc \

@@ -6,7 +6,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include "AMDGPUObjectLinking.h"
 #include "InputFiles.h"
+#include "RelocScan.h"
 #include "Symbols.h"
 #include "Target.h"
 #include "lld/Common/ErrorHandler.h"
@@ -29,10 +31,17 @@ private:
 public:
   AMDGPU(Ctx &);
   uint32_t calcEFlags() const override;
+  void finalizeSymbols() override;
   void relocate(uint8_t *loc, const Relocation &rel,
                 uint64_t val) const override;
   RelExpr getRelExpr(RelType type, const Symbol &s,
                      const uint8_t *loc) const override;
+  template <class RelTy>
+  void scanSectionImpl(InputSectionBase &sec, Relocs<RelTy> rels,
+                       unsigned shard);
+  void scanSection(InputSectionBase &sec, unsigned shard) override {
+    elf::scanSection1<ELF64LE>(*this, sec, shard);
+  }
   RelType getDynRel(RelType type) const override;
   int64_t getImplicitAddend(const uint8_t *buf, RelType type) const override;
 };
@@ -43,6 +52,8 @@ AMDGPU::AMDGPU(Ctx &ctx) : TargetInfo(ctx) {
   gotRel = R_AMDGPU_ABS64;
   symbolicRel = R_AMDGPU_ABS64;
 }
+
+void AMDGPU::finalizeSymbols() { resolveAMDGPUObjectLinking(ctx); }
 
 static uint32_t getEFlags(InputFile *file) {
   return cast<ObjFile<ELF64LE>>(file)->getObj().getHeader().e_flags;
@@ -150,6 +161,7 @@ uint32_t AMDGPU::calcEFlags() const {
 void AMDGPU::relocate(uint8_t *loc, const Relocation &rel, uint64_t val) const {
   switch (rel.type) {
   case R_AMDGPU_ABS32:
+  case R_AMDGPU_ABS32_LO:
   case R_AMDGPU_GOTPCREL:
   case R_AMDGPU_GOTPCREL32_LO:
   case R_AMDGPU_REL32:
@@ -175,10 +187,15 @@ void AMDGPU::relocate(uint8_t *loc, const Relocation &rel, uint64_t val) const {
   }
 }
 
+// Only needed to support relocations used by relocateNonAlloc and
+// preprocessRelocs.
 RelExpr AMDGPU::getRelExpr(RelType type, const Symbol &s,
                            const uint8_t *loc) const {
   switch (type) {
+  case R_AMDGPU_NONE:
+    return R_NONE;
   case R_AMDGPU_ABS32:
+  case R_AMDGPU_ABS32_LO:
   case R_AMDGPU_ABS64:
     return R_ABS;
   case R_AMDGPU_REL32:
@@ -187,14 +204,63 @@ RelExpr AMDGPU::getRelExpr(RelType type, const Symbol &s,
   case R_AMDGPU_REL64:
   case R_AMDGPU_REL16:
     return R_PC;
-  case R_AMDGPU_GOTPCREL:
-  case R_AMDGPU_GOTPCREL32_LO:
-  case R_AMDGPU_GOTPCREL32_HI:
-    return R_GOT_PC;
   default:
     Err(ctx) << getErrorLoc(ctx, loc) << "unknown relocation (" << type.v
              << ") against symbol " << &s;
     return R_NONE;
+  }
+}
+
+template <class RelTy>
+void AMDGPU::scanSectionImpl(InputSectionBase &sec, Relocs<RelTy> rels,
+                             unsigned shard) {
+  RelocScan rs(ctx, &sec, shard);
+  sec.relocations.reserve(rels.size());
+  for (auto it = rels.begin(); it != rels.end(); ++it) {
+    const RelTy &rel = *it;
+    uint32_t symIdx = rel.getSymbol(false);
+    Symbol &sym = sec.file->getSymbol(symIdx);
+    uint64_t offset = rel.r_offset;
+    RelType type = rel.getType(false);
+    if (sym.isUndefined() && symIdx != 0 &&
+        rs.maybeReportUndefined(cast<Undefined>(sym), offset))
+      continue;
+    int64_t addend = rs.getAddend(rel, type);
+    RelExpr expr;
+    switch (type) {
+    case R_AMDGPU_NONE:
+      continue;
+
+    // Absolute relocations:
+    case R_AMDGPU_ABS32:
+    case R_AMDGPU_ABS32_LO:
+    case R_AMDGPU_ABS64:
+      expr = R_ABS;
+      break;
+
+    // PC-relative relocations:
+    case R_AMDGPU_REL32:
+    case R_AMDGPU_REL32_LO:
+    case R_AMDGPU_REL32_HI:
+    case R_AMDGPU_REL64:
+    case R_AMDGPU_REL16:
+      rs.processR_PC(type, offset, addend, sym);
+      continue;
+
+    // GOT-relative relocations:
+    case R_AMDGPU_GOTPCREL:
+    case R_AMDGPU_GOTPCREL32_LO:
+    case R_AMDGPU_GOTPCREL32_HI:
+      expr = R_GOT_PC;
+      break;
+
+    default:
+      Err(ctx) << getErrorLoc(ctx, sec.content().data() + offset)
+               << "unknown relocation (" << type.v << ") against symbol "
+               << &sym;
+      continue;
+    }
+    rs.process(expr, type, offset, sym, addend);
   }
 }
 

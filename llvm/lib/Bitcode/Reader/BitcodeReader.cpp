@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "llvm/Bitcode/BitcodeReader.h"
+#include "BitReaderOptions.h"
 #include "MetadataLoader.h"
 #include "ValueList.h"
 #include "llvm/ADT/APFloat.h"
@@ -74,6 +75,7 @@
 #include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/ModRef.h"
 #include "llvm/Support/SwapByteOrder.h"
+#include "llvm/Support/VirtualFileSystem.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/TargetParser/Triple.h"
 #include <algorithm>
@@ -96,11 +98,6 @@ static cl::opt<bool> PrintSummaryGUIDs(
     "print-summary-global-ids", cl::init(false), cl::Hidden,
     cl::desc(
         "Print the global id for each value when reading the module summary"));
-
-static cl::opt<bool> ExpandConstantExprs(
-    "expand-constant-exprs", cl::Hidden,
-    cl::desc(
-        "Expand constant expressions to instructions for testing purposes"));
 
 namespace {
 
@@ -583,6 +580,7 @@ public:
 };
 
 class BitcodeReader : public BitcodeReaderBase, public GVMaterializer {
+  const BitReaderOptions &Opts;
   LLVMContext &Context;
   Module *TheModule = nullptr;
   std::optional<Triple> TargetTriple;
@@ -703,6 +701,15 @@ class BitcodeReader : public BitcodeReaderBase, public GVMaterializer {
 
   /// A list of GUIDs defined by this module. Indexed by ValueID.
   std::vector<GlobalValue::GUID> GUIDList;
+
+  /// True if a MODULE_CODE_GUIDLIST record was seen. Bitcode produced before
+  /// GUIDs were assigned and recorded in metadata has no such record (it is
+  /// emitted unconditionally, even when empty, by newer writers). For such
+  /// legacy bitcode we assign GUIDs during upgrade (see upgradeGUIDs()).
+  bool SeenGUIDList = false;
+
+  /// True once legacy GUIDs have been computed for this module.
+  bool UpgradedGUIDs = false;
 
   /// Mirrors ParserCallbacks::SkipDebugIntrinsicUpgrade. When set, debug
   /// intrinsic calls (llvm.dbg.*) are not auto-upgraded to non-instruction
@@ -950,6 +957,8 @@ private:
   Error typeCheckLoadStoreInst(Type *ValType, Type *PtrType);
   Error parseFunctionBody(Function *F);
   Error globalCleanup();
+  void upgradeGUIDs();
+  void attachUpgradedGUIDMetadata(GlobalObject &GO);
   Error resolveGlobalAndIndirectSymbolInits();
   Error parseUseLists();
   Error findFunctionInStream(
@@ -1092,7 +1101,8 @@ std::error_code llvm::errorToErrorCodeAndEmitErrors(LLVMContext &Ctx,
 BitcodeReader::BitcodeReader(BitstreamCursor Stream, StringRef Strtab,
                              StringRef ProducerIdentification,
                              LLVMContext &Context)
-    : BitcodeReaderBase(std::move(Stream), Strtab), Context(Context),
+    : BitcodeReaderBase(std::move(Stream), Strtab),
+      Opts(getBitReaderOptions(Context)), Context(Context),
       ValueList(this->Stream.SizeInBytes(),
                 [this](unsigned ValID, BasicBlock *InsertBB) {
                   return materializeValue(ValID, InsertBB);
@@ -1208,6 +1218,7 @@ static FunctionSummary::FFlags getDecodedFFlags(uint64_t RawFlags) {
   Flags.MayThrow = (RawFlags >> 7) & 0x1;
   Flags.HasUnknownCall = (RawFlags >> 8) & 0x1;
   Flags.MustBeUnreachable = (RawFlags >> 9) & 0x1;
+  Flags.HasEscapingBlockAddress = (RawFlags >> 10) & 0x1;
   return Flags;
 }
 
@@ -1568,7 +1579,8 @@ static GEPNoWrapFlags toGEPNoWrapFlags(uint64_t Flags) {
   return NW;
 }
 
-static bool isConstExprSupported(const BitcodeConstant *BC) {
+static bool isConstExprSupported(const BitReaderOptions &Opts,
+                                 const BitcodeConstant *BC) {
   uint8_t Opcode = BC->Opcode;
 
   // These are not real constant expressions, always consider them supported.
@@ -1577,7 +1589,7 @@ static bool isConstExprSupported(const BitcodeConstant *BC) {
 
   // If -expand-constant-exprs is set, we want to consider all expressions
   // as unsupported.
-  if (ExpandConstantExprs)
+  if (Opts.expand_constant_exprs)
     return false;
 
   if (Instruction::isBinaryOp(Opcode))
@@ -1652,7 +1664,7 @@ Expected<Value *> BitcodeReader::materializeValue(unsigned StartValID,
         ConstOps.push_back(C);
 
     // Materialize as constant expression if possible.
-    if (isConstExprSupported(BC) && ConstOps.size() == Ops.size()) {
+    if (isConstExprSupported(Opts, BC) && ConstOps.size() == Ops.size()) {
       Constant *C;
       if (Instruction::isCast(BC->Opcode)) {
         C = UpgradeBitCastExpr(BC->Opcode, ConstOps[0], BC->getType());
@@ -1914,8 +1926,6 @@ StructType *BitcodeReader::createIdentifiedStructType(LLVMContext &Context) {
 static uint64_t getRawAttributeMask(Attribute::AttrKind Val) {
   switch (Val) {
   case Attribute::EndAttrKinds:
-  case Attribute::EmptyKey:
-  case Attribute::TombstoneKey:
     llvm_unreachable("Synthetic enumerators which should never get here");
 
   case Attribute::None:            return 0;
@@ -2180,6 +2190,8 @@ static Attribute::AttrKind getAttrFromCode(uint64_t Code) {
     return Attribute::NoCallback;
   case bitc::ATTR_KIND_NO_DIVERGENCE_SOURCE:
     return Attribute::NoDivergenceSource;
+  case bitc::ATTR_KIND_ALWAYS_UNIFORM:
+    return Attribute::AlwaysUniform;
   case bitc::ATTR_KIND_NO_DUPLICATE:
     return Attribute::NoDuplicate;
   case bitc::ATTR_KIND_NOFREE:
@@ -2232,8 +2244,6 @@ static Attribute::AttrKind getAttrFromCode(uint64_t Code) {
     return Attribute::NullPointerIsValid;
   case bitc::ATTR_KIND_OPTIMIZE_FOR_DEBUGGING:
     return Attribute::OptimizeForDebugging;
-  case bitc::ATTR_KIND_SANITIZED_PADDED_GLOBAL:
-    return Attribute::SanitizedPaddedGlobal;
   case bitc::ATTR_KIND_OPT_FOR_FUZZING:
     return Attribute::OptForFuzzing;
   case bitc::ATTR_KIND_OPTIMIZE_FOR_SIZE:
@@ -2272,6 +2282,8 @@ static Attribute::AttrKind getAttrFromCode(uint64_t Code) {
     return Attribute::SanitizeAddress;
   case bitc::ATTR_KIND_SANITIZE_HWADDRESS:
     return Attribute::SanitizeHWAddress;
+  case bitc::ATTR_KIND_SANITIZE_REGION_ENCODED_ADDRESS:
+    return Attribute::SanitizeRegionEncodedAddress;
   case bitc::ATTR_KIND_SANITIZE_THREAD:
     return Attribute::SanitizeThread;
   case bitc::ATTR_KIND_SANITIZE_CONCURRENCY:
@@ -4047,6 +4059,13 @@ Error BitcodeReader::materializeMetadata() {
 
   UpgradeCFIFunctionsMetadata(*TheModule);
 
+  // Attach !guid metadata to global variable definitions of legacy bitcode.
+  // Functions are handled when their bodies are materialized, as unmaterialized
+  // functions may not carry metadata.
+  if (UpgradedGUIDs)
+    for (GlobalVariable &GV : TheModule->globals())
+      attachUpgradedGUIDMetadata(GV);
+
   DeferredMetadataInfo.clear();
   return Error::success();
 }
@@ -4115,11 +4134,57 @@ Error BitcodeReader::globalCleanup() {
     TheModule->insertGUID(Value, GUID);
   }
 
+  // Legacy bitcode predating GUID assignment has no MODULE_CODE_GUIDLIST
+  // record. Compute GUIDs from the original names and linkages now, before
+  // any client (e.g. LTO) can mutate them. Names are only known once the
+  // string table or the value symbol table has been read, and globalCleanup()
+  // can be invoked before the VST is parsed for older bitcode, so wait until
+  // then.
+  if (!SeenGUIDList && !UpgradedGUIDs && (UseStrtab || SeenValueSymbolTable))
+    upgradeGUIDs();
+
   // Force deallocation of memory for these vectors to favor the client that
   // want lazy deserialization.
   std::vector<std::pair<GlobalVariable *, unsigned>>().swap(GlobalInits);
   std::vector<std::pair<GlobalValue *, unsigned>>().swap(IndirectSymbolInits);
   return Error::success();
+}
+
+/// Record the GUIDs of all definitions in a module that predates GUID
+/// assignment, mirroring what AssignGUIDPass would have computed at the time
+/// the module was produced. The GUIDs are stored in the module's value-to-GUID
+/// map, which serves unmaterialized (lazily loaded) values; the corresponding
+/// !guid metadata is attached once metadata and function bodies are
+/// materialized (see attachUpgradedGUIDMetadata()).
+void BitcodeReader::upgradeGUIDs() {
+  assert(!SeenGUIDList && !UpgradedGUIDs);
+  UpgradedGUIDs = true;
+  for (GlobalVariable &GV : TheModule->globals()) {
+    if (GV.isDeclaration())
+      continue;
+    TheModule->insertGUID(&GV, GV.getGUIDOrFallback());
+  }
+  for (Function &F : TheModule->functions()) {
+    if (F.isDeclaration())
+      continue;
+    TheModule->insertGUID(&F, F.getGUIDOrFallback());
+  }
+}
+
+/// Attach !guid metadata to \p GO from the GUID recorded by upgradeGUIDs(), so
+/// that the GUID survives operations that only transfer metadata (e.g. module
+/// linking and cloning). Must only be called once \p GO can legally carry
+/// metadata, i.e. after module metadata is loaded and, for functions, after
+/// the body is materialized.
+void BitcodeReader::attachUpgradedGUIDMetadata(GlobalObject &GO) {
+  assert(UpgradedGUIDs);
+  if (GO.isDeclaration() || GO.getMetadata(LLVMContext::MD_guid))
+    return;
+  if (auto GUID = TheModule->getGUID(&GO))
+    GO.setMetadata(
+        LLVMContext::MD_guid,
+        MDNode::get(Context, {ConstantAsMetadata::get(ConstantInt::get(
+                                 Type::getInt64Ty(Context), *GUID))}));
 }
 
 /// Support for lazy parsing of function bodies. This is required if we
@@ -4936,6 +5001,7 @@ Error BitcodeReader::parseModule(uint64_t ResumeBit,
     // MODULE_CODE_GUIDLIST: [i64 x N]
     case bitc::MODULE_CODE_GUIDLIST:
       assert(Record.size() % 2 == 0);
+      SeenGUIDList = true;
       GUIDList.reserve(GUIDList.size() + Record.size() / 2);
       for (size_t i = 0; i < Record.size(); i += 2)
         GUIDList.push_back(Record[i] << 32 | Record[i + 1]);
@@ -7263,6 +7329,11 @@ Error BitcodeReader::materialize(GlobalValue *GV) {
   if (DISubprogram *SP = MDLoader->lookupSubprogramForFunction(F))
     F->setSubprogram(SP);
 
+  // Finish the GUID upgrade for legacy bitcode now that the function can
+  // carry metadata.
+  if (UpgradedGUIDs)
+    attachUpgradedGUIDMetadata(*F);
+
   // Check if the TBAA Metadata are valid, otherwise we will need to strip them.
   if (!MDLoader->isStrippingTBAA()) {
     for (auto &I : instructions(F)) {
@@ -7940,6 +8011,11 @@ Error ModuleSummaryIndexBitcodeReader::parseEntireSummary(unsigned ID) {
   GlobalValueSummary *LastSeenSummary = nullptr;
   GlobalValue::GUID LastSeenGUID = 0;
 
+  // Track the function associated with an optional AMDGPU summary record.
+  // Unlike LastSeenGUID, this is never set for aliases or global variables.
+  std::optional<GlobalValue::GUID> CurrentFunctionGUID;
+  bool CurrentFunctionIsPrevailing = false;
+
   // Track the most recent function summary if it was prevailing, and while we
   // are not done processing any subsequent memprof records. Starting with
   // summary version 13 (tracked by MemProfAfterFunctionSummary), MemProf
@@ -7958,6 +8034,12 @@ Error ModuleSummaryIndexBitcodeReader::parseEntireSummary(unsigned ID) {
   std::vector<FunctionSummary::ConstVCall> PendingTypeTestAssumeConstVCalls,
       PendingTypeCheckedLoadConstVCalls;
   std::vector<FunctionSummary::ParamAccess> PendingParamAccesses;
+  std::optional<FunctionSummary::CallTypeIdInfo> PendingCallTypeIds;
+  auto SetPendingCallTypeIds = [&](FunctionSummary &FS) {
+    if (PendingCallTypeIds)
+      FS.setCallTypeIds(std::move(*PendingCallTypeIds));
+    PendingCallTypeIds.reset();
+  };
 
   std::vector<CallsiteInfo> PendingCallsites;
   std::vector<AllocInfo> PendingAllocs;
@@ -7992,6 +8074,12 @@ Error ModuleSummaryIndexBitcodeReader::parseEntireSummary(unsigned ID) {
     if (!MaybeBitCode)
       return MaybeBitCode.takeError();
     unsigned BitCode = MaybeBitCode.get();
+
+    // An AMDGPU entry must immediately follow its function summary.
+    if (BitCode != bitc::FS_AMDGPU_ENTRY) {
+      CurrentFunctionGUID = std::nullopt;
+      CurrentFunctionIsPrevailing = false;
+    }
 
     switch (BitCode) {
     default: // Default behavior: ignore.
@@ -8094,8 +8182,12 @@ Error ModuleSummaryIndexBitcodeReader::parseEntireSummary(unsigned ID) {
           std::move(PendingTypeCheckedLoadConstVCalls),
           std::move(PendingParamAccesses), std::move(PendingCallsites),
           std::move(PendingAllocs));
+      SetPendingCallTypeIds(*FS);
       FS->setModulePath(getThisModule()->first());
       FS->setOriginalName(GUID);
+      LastSeenGUID = VI.getGUID();
+      CurrentFunctionGUID = LastSeenGUID;
+      CurrentFunctionIsPrevailing = IsPrevailingSym;
       // Set CurrentPrevailingFS only if prevailing, so subsequent MemProf
       // records are attached (new order) or skipped.
       if (MemProfAfterFunctionSummary) {
@@ -8131,6 +8223,7 @@ Error ModuleSummaryIndexBitcodeReader::parseEntireSummary(unsigned ID) {
 
       auto GUID = getValueInfoFromValueId(ValueID);
       AS->setOriginalName(std::get<1>(GUID));
+      LastSeenGUID = std::get<0>(GUID).getGUID();
       TheIndex.addGlobalValueSummary(std::get<0>(GUID), std::move(AS));
       break;
     }
@@ -8245,10 +8338,13 @@ Error ModuleSummaryIndexBitcodeReader::parseEntireSummary(unsigned ID) {
           std::move(PendingTypeCheckedLoadConstVCalls),
           std::move(PendingParamAccesses), std::move(PendingCallsites),
           std::move(PendingAllocs));
+      SetPendingCallTypeIds(*FS);
       LastSeenSummary = FS.get();
       if (MemProfAfterFunctionSummary)
         CurrentPrevailingFS = FS.get();
       LastSeenGUID = VI.getGUID();
+      CurrentFunctionGUID = LastSeenGUID;
+      CurrentFunctionIsPrevailing = true;
       FS->setModulePath(ModuleIdMap[ModuleId]);
       TheIndex.addGlobalValueSummary(VI, std::move(FS));
       break;
@@ -8304,6 +8400,54 @@ Error ModuleSummaryIndexBitcodeReader::parseEntireSummary(unsigned ID) {
       TheIndex.addGlobalValueSummary(VI, std::move(FS));
       break;
     }
+    case bitc::FS_AMDGPU_ENTRY: {
+      if (Record.size() < 9)
+        return error("invalid AMDGPU summary entry");
+      if (!CurrentFunctionGUID)
+        return error("amdgpu summary entry does not follow a function summary");
+
+      if (Record[0] > CallingConv::MaxID ||
+          llvm::any_of(ArrayRef(Record).slice(2, 7),
+                       [](uint64_t Value) { return !isUInt<32>(Value); }))
+        return error("invalid value in AMDGPU summary entry");
+
+      uint64_t Flags = Record[1];
+      if ((Flags & bitc::AFS_HAS_WAVES_PER_EU_MAX) &&
+          !(Flags & bitc::AFS_HAS_WAVES_PER_EU))
+        return error("invalid flags in AMDGPU summary entry");
+
+      AMDGPUFunctionSummary AFS;
+      AFS.CC = static_cast<CallingConv::ID>(Record[0]);
+      if (Flags & bitc::AFS_HAS_FLAT_WORK_GROUP_SIZE)
+        AFS.FlatWorkGroupSize = std::make_pair(
+            static_cast<uint32_t>(Record[2]), static_cast<uint32_t>(Record[3]));
+      if (Flags & bitc::AFS_HAS_WAVES_PER_EU) {
+        AMDGPUFunctionSummary::WavesPerEUInfo WavesPerEU{
+            static_cast<uint32_t>(Record[4]), std::nullopt};
+        if (Flags & bitc::AFS_HAS_WAVES_PER_EU_MAX)
+          WavesPerEU.Max = static_cast<uint32_t>(Record[5]);
+        AFS.WavesPerEU = WavesPerEU;
+      }
+      if (Flags & bitc::AFS_HAS_MAX_NUM_WORKGROUPS)
+        AFS.MaxNumWorkgroups = std::array<uint32_t, 3>{
+            static_cast<uint32_t>(Record[6]), static_cast<uint32_t>(Record[7]),
+            static_cast<uint32_t>(Record[8])};
+
+      if (!CurrentFunctionIsPrevailing) {
+        CurrentFunctionGUID = std::nullopt;
+        CurrentFunctionIsPrevailing = false;
+        break;
+      }
+
+      AMDGPUSummaryMap &Summaries = TheIndex.getAMDGPUSummaries();
+      auto [It, Inserted] = Summaries.try_emplace(*CurrentFunctionGUID, AFS);
+      if (!Inserted && !(It->second == AFS))
+        return error("conflicting AMDGPU summary entries for GUID " +
+                     Twine(*CurrentFunctionGUID));
+      CurrentFunctionGUID = std::nullopt;
+      CurrentFunctionIsPrevailing = false;
+      break;
+    }
     // FS_COMBINED_ORIGINAL_NAME: [original_name]
     case bitc::FS_COMBINED_ORIGINAL_NAME: {
       uint64_t OriginalName = Record[0];
@@ -8319,6 +8463,16 @@ Error ModuleSummaryIndexBitcodeReader::parseEntireSummary(unsigned ID) {
     case bitc::FS_TYPE_TESTS:
       assert(PendingTypeTests.empty());
       llvm::append_range(PendingTypeTests, Record);
+      break;
+
+    case bitc::FS_CALL_TYPE_IDS:
+      if (Record.empty())
+        return error("Invalid call type ID record");
+      assert(!PendingCallTypeIds);
+      PendingCallTypeIds.emplace();
+      PendingCallTypeIds->CallTypeId = Record[0];
+      llvm::append_range(PendingCallTypeIds->IndirectCallTypeIds,
+                         drop_begin(Record));
       break;
 
     case bitc::FS_TYPE_TEST_ASSUME_VCALLS:
@@ -8976,7 +9130,7 @@ getEnableSplitLTOUnitAndUnifiedFlag(BitstreamCursor &Stream, unsigned ID) {
     case bitc::FS_FLAGS: { // [flags]
       uint64_t Flags = Record[0];
       // Scan flags.
-      assert(Flags <= 0x7ff && "Unexpected bits in flag");
+      assert(Flags <= 0xfff && "Unexpected bits in flag");
 
       bool EnableSplitLTOUnit = Flags & 0x8;
       bool UnifiedLTO = Flags & 0x200;
@@ -9138,9 +9292,14 @@ Expected<BitcodeLTOInfo> llvm::getBitcodeLTOInfo(MemoryBufferRef Buffer) {
 
 Expected<std::unique_ptr<ModuleSummaryIndex>>
 llvm::getModuleSummaryIndexForFile(StringRef Path,
-                                   bool IgnoreEmptyThinLTOIndexFile) {
+                                   bool IgnoreEmptyThinLTOIndexFile,
+                                   vfs::FileSystem *FS) {
   ErrorOr<std::unique_ptr<MemoryBuffer>> FileOrErr =
-      MemoryBuffer::getFileOrSTDIN(Path);
+      FS && Path != "-"
+          ? FS->getBufferForFile(Path, /*FileSize=*/-1,
+                                 /*RequiresNullTerminator=*/false,
+                                 /*IsVolatile=*/false, /*IsText=*/false)
+          : MemoryBuffer::getFileOrSTDIN(Path);
   if (!FileOrErr)
     return errorCodeToError(FileOrErr.getError());
   if (IgnoreEmptyThinLTOIndexFile && !(*FileOrErr)->getBufferSize())

@@ -60,6 +60,12 @@ static ChunkMetadata *Metadata(const void *p) {
   return reinterpret_cast<ChunkMetadata *>(allocator.GetMetaData(p));
 }
 
+// Same as Metadata, but must be called with the allocator locked (via
+// ForceLock). Avoids re-acquiring the secondary allocator mutex.
+static ChunkMetadata* MetadataFastLocked(const void* p) {
+  return reinterpret_cast<ChunkMetadata*>(allocator.GetMetaDataFastLocked(p));
+}
+
 static void RegisterAllocation(const StackTrace &stack, void *p, uptr size) {
   if (!p) return;
   ChunkMetadata *m = Metadata(p);
@@ -133,13 +139,24 @@ void *Reallocate(const StackTrace &stack, void *p, uptr new_size,
     ReportAllocationSizeTooBig(new_size, stack);
     return nullptr;
   }
-  RegisterDeallocation(p);
-  void *new_p =
-      allocator.Reallocate(GetAllocatorCache(), p, new_size, alignment);
-  if (new_p)
-    RegisterAllocation(stack, new_p, new_size);
-  else if (new_size != 0)
-    RegisterAllocation(stack, p, new_size);
+  if (!p)
+    return Allocate(stack, new_size, alignment, kAlwaysClearMemory);
+  if (!new_size) {
+    Deallocate(p);
+    return nullptr;
+  }
+  CHECK(allocator.PointerIsMine(p));
+  ChunkMetadata* m = Metadata(p);
+  CHECK(m);
+  const uptr old_size = m->requested_size;
+  // Allocate first: on failure p must be left untouched.
+  void* new_p = Allocate(stack, new_size, alignment, false);
+  if (!new_p)
+    return nullptr;
+  internal_memcpy(new_p, p, Min(new_size, old_size));
+  if (kAlwaysClearMemory && new_size > old_size && allocator.FromPrimary(new_p))
+    memset(reinterpret_cast<char*>(new_p) + old_size, 0, new_size - old_size);
+  Deallocate(p);
   return new_p;
 }
 
@@ -287,7 +304,7 @@ uptr PointsIntoChunk(void* p) {
   // LargeMmapAllocator considers pointers to the meta-region of a chunk to be
   // valid, but we don't want that.
   if (addr < chunk) return 0;
-  ChunkMetadata *m = Metadata(reinterpret_cast<void *>(chunk));
+  ChunkMetadata* m = MetadataFastLocked(reinterpret_cast<void*>(chunk));
   CHECK(m);
   if (!m->allocated)
     return 0;
@@ -307,7 +324,7 @@ uptr GetUserAddr(uptr chunk) {
 }
 
 LsanMetadata::LsanMetadata(uptr chunk) {
-  metadata_ = Metadata(reinterpret_cast<void *>(chunk));
+  metadata_ = MetadataFastLocked(reinterpret_cast<void*>(chunk));
   CHECK(metadata_);
 }
 

@@ -16,6 +16,7 @@
 #include "AMDGPUInstructionSelector.h"
 #include "AMDGPULegalizerInfo.h"
 #include "AMDGPURegisterBankInfo.h"
+#include "AMDGPUTargetMachine.h"
 #include "R600Subtarget.h"
 #include "SIMachineFunctionInfo.h"
 #include "Utils/AMDGPUBaseInfo.h"
@@ -25,7 +26,11 @@
 #include "llvm/IR/IntrinsicsAMDGPU.h"
 #include "llvm/IR/IntrinsicsR600.h"
 #include "llvm/IR/MDBuilder.h"
+#include "llvm/Option/LibraryOptions.h"
 #include <algorithm>
+
+#define OPTIONS_STRUCT_DEFS
+#include "AMDGPUOptions.inc"
 
 using namespace llvm;
 
@@ -183,32 +188,6 @@ bool AMDGPUSubtarget::isSingleWavefrontWorkgroup(const Function &F) const {
   return getFlatWorkGroupSizes(F).second <= getWavefrontSize();
 }
 
-std::pair<unsigned, unsigned> AMDGPUSubtarget::getEffectiveWavesPerEU(
-    std::pair<unsigned, unsigned> RequestedWavesPerEU,
-    std::pair<unsigned, unsigned> FlatWorkGroupSizes, unsigned LDSBytes) const {
-  // Default minimum/maximum number of waves per EU. The range of flat workgroup
-  // sizes limits the achievable maximum, and we aim to support enough waves per
-  // EU so that we can concurrently execute all waves of a single workgroup of
-  // maximum size on a CU.
-  std::pair<unsigned, unsigned> Default = {
-      getWavesPerEUForWorkGroup(FlatWorkGroupSizes.second),
-      getOccupancyWithWorkGroupSizes(LDSBytes, FlatWorkGroupSizes).second};
-  Default.first = std::min(Default.first, Default.second);
-
-  // Make sure requested minimum is within the default range and lower than the
-  // requested maximum. The latter must not violate target specification.
-  if (RequestedWavesPerEU.first < Default.first ||
-      RequestedWavesPerEU.first > Default.second ||
-      RequestedWavesPerEU.first > RequestedWavesPerEU.second ||
-      RequestedWavesPerEU.second > getMaxWavesPerEU())
-    return Default;
-
-  // We cannot exceed maximum occupancy implied by flat workgroup size and LDS.
-  RequestedWavesPerEU.second =
-      std::min(RequestedWavesPerEU.second, Default.second);
-  return RequestedWavesPerEU;
-}
-
 std::pair<unsigned, unsigned>
 AMDGPUSubtarget::getWavesPerEU(const Function &F) const {
   // Default/requested minimum/maximum flat work group sizes.
@@ -224,13 +203,46 @@ AMDGPUSubtarget::getWavesPerEU(const Function &F) const {
 std::pair<unsigned, unsigned>
 AMDGPUSubtarget::getWavesPerEU(std::pair<unsigned, unsigned> FlatWorkGroupSizes,
                                unsigned LDSBytes, const Function &F) const {
-  // Default minimum/maximum number of waves per execution unit.
-  std::pair<unsigned, unsigned> Default(1, getMaxWavesPerEU());
-
   // Requested minimum/maximum number of waves per execution unit.
-  std::pair<unsigned, unsigned> Requested =
-      AMDGPU::getIntegerPairAttribute(F, "amdgpu-waves-per-eu", Default, true);
-  return getEffectiveWavesPerEU(Requested, FlatWorkGroupSizes, LDSBytes);
+  std::pair<unsigned, unsigned> Requested = AMDGPU::getIntegerPairAttribute(
+      F, "amdgpu-waves-per-eu", {1, getMaxWavesPerEU()},
+      /*OnlyFirstRequired=*/true);
+
+  // Default minimum/maximum number of waves per EU. The range of flat workgroup
+  // sizes limits the achievable maximum, and we aim to support enough waves per
+  // EU so that we can concurrently execute all waves of a single workgroup of
+  // maximum size on a CU.
+  std::pair<unsigned, unsigned> Default = {
+      getWavesPerEUForWorkGroup(FlatWorkGroupSizes.second),
+      getOccupancyWithWorkGroupSizes(LDSBytes, FlatWorkGroupSizes).second};
+
+  // Under object linking the minimum is the ABI occupancy instead, the value
+  // that separately compiled callers and callees agree on. Only the module-wide
+  // override has to be handled here: without an override the ABI occupancy is
+  // the occupancy the maximum flat workgroup size implies, which is the default
+  // above. An explicit "amdgpu-flat-work-group-size" is ABI-significant, so it
+  // wins over the override.
+  if (AMDGPUTargetMachine::EnableObjectLinking &&
+      !F.hasFnAttribute("amdgpu-flat-work-group-size")) {
+    if (unsigned Override = AMDGPU::getAMDGPUABIWavesPerEU(*F.getParent())) {
+      Default.first =
+          std::clamp(Override, getMinWavesPerEU(), getMaxWavesPerEU());
+    }
+  }
+  Default.first = std::min(Default.first, Default.second);
+
+  // Make sure requested minimum is within the default range and lower than the
+  // requested maximum. The latter must not violate target specification. Under
+  // object linking this is what keeps an "amdgpu-waves-per-eu" hint from
+  // lowering the ABI occupancy: a hint below it is rejected.
+  if (Requested.first < Default.first || Requested.first > Default.second ||
+      Requested.first > Requested.second ||
+      Requested.second > getMaxWavesPerEU())
+    return Default;
+
+  // We cannot exceed maximum occupancy implied by flat workgroup size and LDS.
+  Requested.second = std::min(Requested.second, Default.second);
+  return Requested;
 }
 
 std::optional<unsigned>
@@ -238,7 +250,8 @@ AMDGPUSubtarget::getReqdWorkGroupSize(const Function &Kernel,
                                       unsigned Dim) const {
   auto *Node = Kernel.getMetadata("reqd_work_group_size");
   if (Node && Node->getNumOperands() == 3)
-    return mdconst::extract<ConstantInt>(Node->getOperand(Dim))->getZExtValue();
+    return static_cast<unsigned>(
+        mdconst::extract<ConstantInt>(Node->getOperand(Dim))->getZExtValue());
   return std::nullopt;
 }
 
@@ -247,16 +260,16 @@ bool AMDGPUSubtarget::hasWavefrontsEvenlySplittingXDim(
   auto *Node = F.getMetadata("reqd_work_group_size");
   if (!Node || Node->getNumOperands() != 3)
     return false;
-  unsigned XLen =
+  uint64_t XLen =
       mdconst::extract<ConstantInt>(Node->getOperand(0))->getZExtValue();
-  unsigned YLen =
+  uint64_t YLen =
       mdconst::extract<ConstantInt>(Node->getOperand(1))->getZExtValue();
-  unsigned ZLen =
+  uint64_t ZLen =
       mdconst::extract<ConstantInt>(Node->getOperand(2))->getZExtValue();
 
   bool Is1D = YLen <= 1 && ZLen <= 1;
   bool IsXLargeEnough =
-      isPowerOf2_32(XLen) && (!RequiresUniformYZ || XLen >= getWavefrontSize());
+      isPowerOf2_64(XLen) && (!RequiresUniformYZ || XLen >= getWavefrontSize());
   return Is1D || IsXLargeEnough;
 }
 
@@ -299,21 +312,18 @@ bool AMDGPUSubtarget::makeLIDRangeMetadata(Instruction *I) const {
       unsigned Dim = UINT_MAX;
       switch (F->getIntrinsicID()) {
       case Intrinsic::amdgcn_workitem_id_x:
-      case Intrinsic::r600_read_tidig_x:
         IdQuery = true;
         [[fallthrough]];
       case Intrinsic::r600_read_local_size_x:
         Dim = 0;
         break;
       case Intrinsic::amdgcn_workitem_id_y:
-      case Intrinsic::r600_read_tidig_y:
         IdQuery = true;
         [[fallthrough]];
       case Intrinsic::r600_read_local_size_y:
         Dim = 1;
         break;
       case Intrinsic::amdgcn_workitem_id_z:
-      case Intrinsic::r600_read_tidig_z:
         IdQuery = true;
         [[fallthrough]];
       case Intrinsic::r600_read_local_size_z:
@@ -368,8 +378,8 @@ unsigned AMDGPUSubtarget::getImplicitArgNumBytes(const Function &F) const {
   const Module *M = F.getParent();
   unsigned NBytes =
       AMDGPU::getAMDHSACodeObjectVersion(*M) >= AMDGPU::AMDHSA_COV5 ? 256 : 56;
-  return F.getFnAttributeAsParsedInteger("amdgpu-implicitarg-num-bytes",
-                                         NBytes);
+  return static_cast<unsigned>(
+      F.getFnAttributeAsParsedInteger("amdgpu-implicitarg-num-bytes", NBytes));
 }
 
 uint64_t AMDGPUSubtarget::getExplicitKernArgSize(const Function &F,
@@ -416,7 +426,7 @@ unsigned AMDGPUSubtarget::getKernArgSegmentSize(const Function &F,
   }
 
   // Being able to dereference past the end is useful for emitting scalar loads.
-  return alignTo(TotalSize, 4);
+  return static_cast<unsigned>(alignTo(TotalSize, 4));
 }
 
 AMDGPUDwarfFlavour AMDGPUSubtarget::getAMDGPUDwarfFlavour() const {

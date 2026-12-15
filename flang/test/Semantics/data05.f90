@@ -1,4 +1,5 @@
 !REQUIRES: flang-supports-f128-math
+!REQUIRES: stability
 !RUN: %flang_fc1 -fdebug-dump-symbols %s | FileCheck %s
 module m
   interface

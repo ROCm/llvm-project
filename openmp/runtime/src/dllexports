@@ -221,6 +221,7 @@
 #    __kmpc_end_taskq                        128
 #    __kmpc_end_taskq_task                   129
     __kmpc_flush                            130
+    __kmpc_flush_explicit
     __kmpc_for_static_fini                  135
     __kmpc_for_static_init_4                136
     __kmpc_for_static_init_8                137
@@ -571,6 +572,10 @@ kmp_set_disp_num_buffers                    890
     omp_get_submemspace                     821
     omp_get_device_from_uid                 822
     omp_get_uid_from_device                 823
+    omp_get_dyn_gprivate_ptr                845
+    omp_get_dyn_gprivate_nofb_ptr           846
+    omp_get_dyn_gprivate_size               847
+    omp_get_dyn_gprivate_memspace           848
     %ifndef stub
         __kmpc_set_default_allocator
         __kmpc_get_default_allocator
@@ -609,13 +614,6 @@ kmp_set_disp_num_buffers                    890
     omp_get_interop_str                     809
     omp_in_explicit_task                    769
 
-    omp_ext_get_warp_id                     810
-    omp_ext_get_lane_id                     811
-    omp_ext_get_active_threads_mask         812
-    omp_ext_get_master_thread_id            813
-    omp_ext_get_smid                        814
-    omp_ext_is_spmd_mode                    815
-
     omp_null_allocator                     DATA
     omp_default_mem_alloc                  DATA
     omp_large_cap_mem_alloc                DATA
@@ -646,7 +644,7 @@ kmp_set_disp_num_buffers                    890
 
 %ifndef stub
     # Ordinals between 900 and 999 are reserved
-    # well, we seem to have crossed the 900 limit, so ... how about 950 to 999
+
     # Ordinals between 1000 and 1999 are reserved
     # for user-callable uppercase Fortran entries.
 

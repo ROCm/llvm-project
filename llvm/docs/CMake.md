@@ -29,7 +29,7 @@ see the {doc}`CMakePrimer` page. It has a basic overview of the CMake language.
 We use here the command-line, non-interactive CMake interface.
 
 1. [Download](http://www.cmake.org/cmake/resources/software.html) and install
-   CMake. Version 3.20.0 is the minimum required.
+   CMake. Version 3.31.0 is the minimum required.
 
 2. Open a shell. Your development tools must be reachable from this shell
    through the `PATH` environment variable.
@@ -584,13 +584,13 @@ sub-projects. Nearly all of these variable names begin with `LLVM_`.
     is passed to invocations of both so that the project is built using libc++
     instead of stdlibc++. Defaults to OFF.
 
-**LLVM_ENABLE_LIBEDIT**:BOOL
+**LLVM_ENABLE_LIBEDIT**:STRING
 
 :   Controls whether to enable libedit support for command-line editing and
-    history in LLVM tools. When `ON`, forces libedit support to be enabled and
-    will cause a CMake configuration error if libedit cannot be found. When
-    `OFF`, disables libedit support entirely. If not specified, LLVM will
-    auto-detect libedit availability. Defaults to auto-detection.
+    history in LLVM tools. When `FORCE_ON`, forces libedit support to be
+    enabled and will cause a CMake configuration error if libedit cannot be
+    found. When `OFF`, disables libedit support entirely. If not specified or
+    set to `ON`, LLVM will auto-detect libedit availability. Defaults to `ON`.
 
 **LLVM_ENABLE_LIBPFM**:BOOL
 
@@ -652,6 +652,21 @@ sub-projects. Nearly all of these variable names begin with `LLVM_`.
     parallel to llvm instead of nested in `llvm/tools`. This feature allows
     having one build for only LLVM and another for clang+llvm using the same
     source checkout.
+
+    When Flang enables Clang and MLIR automatically as dependencies, they
+    contribute only targets needed by Flang to the default build. Their test
+    suites are disabled by default, and installation includes the libraries,
+    headers, and resources needed by Flang's installed binaries and CMake
+    package. Listing Clang or MLIR explicitly restores that project's complete
+    default build, test, and install behavior. Clang also retains its normal
+    behavior when LLDB or clang-tools-extra is enabled.
+
+    Flang's dependency libraries and headers can be selected in distributions
+    with `flang-dependencies` and `flang-dependency-headers`. Their CMake targets
+    are included in Flang's usual exports; an SDK distribution also needs the
+    corresponding LLVM libraries, headers, and CMake exports. Toolchain-only
+    installations omit dependency SDK libraries and headers, but retain shared
+    libraries, runtime tools, and compiler resource headers.
 
     The full list is:
 
@@ -1188,7 +1203,7 @@ Here is a simple example of a `CMakeLists.txt` file that imports the LLVM librar
 and uses them to build a simple application `simple-tool`.
 
 ``` cmake
-cmake_minimum_required(VERSION 3.20.0)
+cmake_minimum_required(VERSION 3.31.0)
 project(SimpleProject)
 
 find_package(LLVM REQUIRED CONFIG)

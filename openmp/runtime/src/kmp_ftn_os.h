@@ -139,12 +139,6 @@
 #define FTN_TARGET_DISASSOCIATE_PTR omp_target_disassociate_ptr
 #endif
 
-#define FTN_GET_WARP_ID omp_ext_get_warp_id
-#define FTN_GET_LANE_ID omp_ext_get_lane_id
-#define FTN_GET_SMID omp_ext_get_smid
-#define FTN_IS_SPMD_MODE omp_ext_is_spmd_mode
-#define FTN_GET_MASTER_THREAD_ID omp_ext_get_master_thread_id
-#define FTN_GET_ACTIVE_THREAD_MASK omp_ext_get_active_threads_mask
 #define FTN_CONTROL_TOOL omp_control_tool
 #define FTN_INIT_ALLOCATOR omp_init_allocator
 #define FTN_DESTROY_ALLOCATOR omp_destroy_allocator
@@ -162,6 +156,11 @@
 #define FTN_GET_DEVICES_ALL_ALLOCATOR omp_get_devices_all_allocator
 #define FTN_GET_MEMSPACE_NUM_RESOURCES omp_get_memspace_num_resources
 #define FTN_GET_SUBMEMSPACE omp_get_submemspace
+#define FTN_GET_DYN_GPRIVATE_PTR omp_get_dyn_gprivate_ptr
+#define FTN_GET_DYN_GPRIVATE_NOFB_PTR omp_get_dyn_gprivate_nofb_ptr
+#define FTN_GET_DYN_GPRIVATE_SIZE omp_get_dyn_gprivate_size
+#define FTN_GET_DYN_GPRIVATE_MEMSPACE omp_get_dyn_gprivate_memspace
+#define FTN_GET_GPRIVATE_LIMIT omp_get_gprivate_limit
 #define FTN_GET_DEVICE_NUM omp_get_device_num
 #define FTN_GET_UID_FROM_DEVICE omp_get_uid_from_device
 #define FTN_GET_DEVICE_FROM_UID omp_get_device_from_uid
@@ -300,7 +299,6 @@
 #define FTN_GET_PLACE_PROC_IDS omp_get_place_proc_ids_
 #define FTN_GET_PLACE_PROC_IDS_8 kmp_get_place_proc_ids_8_
 #define FTN_GET_PLACE_NUM omp_get_place_num_
-#define FTN_GET_DEVICE_NUM omp_get_device_num_
 #define FTN_GET_PARTITION_NUM_PLACES omp_get_partition_num_places_
 #define FTN_GET_PARTITION_PLACE_NUMS omp_get_partition_place_nums_
 #define FTN_GET_PARTITION_PLACE_NUMS_8 kmp_get_partition_place_nums_8_
@@ -315,12 +313,6 @@
 #define FTN_TARGET_DISASSOCIATE_PTR omp_target_disassociate_ptr_
 #endif
 
-#define FTN_GET_WARP_ID omp_ext_get_warp_id_
-#define FTN_GET_LANE_ID omp_ext_get_lane_id_
-#define FTN_GET_SMID omp_getSMID_
-#define FTN_IS_SPMD_MODE omp_ext_is_spmd_mode_
-#define FTN_GET_MASTER_THREAD_ID omp_ext_get_master_thread_id_
-#define FTN_GET_ACTIVE_THREAD_MASK omp_ext_get_active_threads_mask_
 #define FTN_CONTROL_TOOL omp_control_tool_
 #define FTN_INIT_ALLOCATOR omp_init_allocator_
 #define FTN_DESTROY_ALLOCATOR omp_destroy_allocator_
@@ -338,6 +330,11 @@
 #define FTN_GET_DEVICES_ALL_ALLOCATOR omp_get_devices_all_allocator_
 #define FTN_GET_MEMSPACE_NUM_RESOURCES omp_get_memspace_num_resources_
 #define FTN_GET_SUBMEMSPACE omp_get_submemspace_
+#define FTN_GET_DYN_GPRIVATE_PTR omp_get_dyn_gprivate_ptr_
+#define FTN_GET_DYN_GPRIVATE_NOFB_PTR omp_get_dyn_gprivate_nofb_ptr_
+#define FTN_GET_DYN_GPRIVATE_SIZE omp_get_dyn_gprivate_size_
+#define FTN_GET_DYN_GPRIVATE_MEMSPACE omp_get_dyn_gprivate_memspace_
+#define FTN_GET_GPRIVATE_LIMIT omp_get_gprivate_limit_
 #define FTN_ALLOC omp_alloc_
 #define FTN_FREE omp_free_
 #define FTN_GET_DEVICE_NUM omp_get_device_num_
@@ -492,12 +489,6 @@
 #define FTN_TARGET_DISASSOCIATE_PTR OMP_TARGET_DISASSOCIATE_PTR
 #endif
 
-#define FTN_GET_WARP_ID OMP_EXT_GET_WARP_ID
-#define FTN_GET_LANE_ID OMP_EXT_GET_LANE_ID
-#define FTN_GET_SMID OMP_EXT_GET_SMID
-#define FTN_IS_SPMD_MODE OMP_EXT_IS_SPMD_MODE
-#define FTN_GET_MASTER_THREAD_ID OMP_EXT_GET_MASTER_THREAD_ID
-#define FTN_GET_ACTIVE_THREAD_MASK OMP_GETACTIVETHREADMASK
 #define FTN_CONTROL_TOOL OMP_CONTROL_TOOL
 #define FTN_INIT_ALLOCATOR OMP_INIT_ALLOCATOR
 #define FTN_DESTROY_ALLOCATOR OMP_DESTROY_ALLOCATOR
@@ -515,6 +506,11 @@
 #define FTN_GET_DEVICES_ALL_ALLOCATOR OMP_GET_DEVICES_ALL_ALLOCATOR
 #define FTN_GET_MEMSPACE_NUM_RESOURCES OMP_GET_MEMSPACE_NUM_RESOURCES
 #define FTN_GET_SUBMEMSPACE OMP_GET_SUBMEMSPACE
+#define FTN_GET_DYN_GPRIVATE_PTR OMP_GET_DYN_GPRIVATE_PTR
+#define FTN_GET_DYN_GPRIVATE_NOFB_PTR OMP_GET_DYN_GPRIVATE_NOFB_PTR
+#define FTN_GET_DYN_GPRIVATE_SIZE OMP_GET_DYN_GPRIVATE_SIZE
+#define FTN_GET_DYN_GPRIVATE_MEMSPACE OMP_GET_DYN_GPRIVATE_MEMSPACE
+#define FTN_GET_GPRIVATE_LIMIT OMP_GET_GPRIVATE_LIMIT
 #define FTN_GET_DEVICE_NUM OMP_GET_DEVICE_NUM
 #define FTN_GET_UID_FROM_DEVICE OMP_GET_UID_FROM_DEVICE
 #define FTN_GET_DEVICE_FROM_UID OMP_GET_DEVICE_FROM_UID
@@ -684,6 +680,11 @@
 #define FTN_GET_DEVICES_ALL_ALLOCATOR OMP_GET_DEVICES_ALL_ALLOCATOR_
 #define FTN_GET_MEMSPACE_NUM_RESOURCES OMP_GET_MEMSPACE_NUM_RESOURCES_
 #define FTN_GET_SUBMEMSPACE OMP_GET_SUBMEMSPACE_
+#define FTN_GET_DYN_GPRIVATE_PTR OMP_GET_DYN_GPRIVATE_PTR_
+#define FTN_GET_DYN_GPRIVATE_NOFB_PTR OMP_GET_DYN_GPRIVATE_NOFB_PTR_
+#define FTN_GET_DYN_GPRIVATE_SIZE OMP_GET_DYN_GPRIVATE_SIZE_
+#define FTN_GET_DYN_GPRIVATE_MEMSPACE OMP_GET_DYN_GPRIVATE_MEMSPACE_
+#define FTN_GET_GPRIVATE_LIMIT OMP_GET_GPRIVATE_LIMIT_
 #define FTN_ALLOC OMP_ALLOC_
 #define FTN_FREE OMP_FREE_
 #define FTN_GET_DEVICE_NUM OMP_GET_DEVICE_NUM_

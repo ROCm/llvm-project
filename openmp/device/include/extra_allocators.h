@@ -72,8 +72,6 @@ uint32_t __kmpc_get_hardware_num_blocks();
 /// Synchronization
 ///
 ///{
-void __kmpc_impl_syncthreads();
-
 void __kmpc_flush_acquire(IdentTy *Loc);
 
 void __kmpc_flush_release(IdentTy *Loc);
@@ -87,16 +85,6 @@ void __kmpc_flush_acqrel(IdentTy *Loc);
 void *__kmpc_task_allow_completion_event(IdentTy *loc_ref, uint32_t gtid,
                                          TaskDescriptorTy *task);
 ///}
-} // extern "C"
-
-/// Extra API exposed by ROCm
-extern "C" {
-int omp_ext_get_warp_id(void);
-int omp_ext_get_lane_id(void);
-int omp_ext_get_master_thread_id(void);
-int omp_ext_get_smid(void);
-int omp_ext_is_spmd_mode(void);
-unsigned long long omp_ext_get_active_threads_mask(void);
 } // extern "C"
 
 #endif // OPENMP_LIBOMPTARGET_DEVICERTL_INCLUDE_EXTRA_ALLOCATORS_H

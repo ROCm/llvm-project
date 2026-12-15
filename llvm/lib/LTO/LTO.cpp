@@ -19,6 +19,7 @@
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/Analysis/OptimizationRemarkEmitter.h"
 #include "llvm/Analysis/StackSafetyAnalysis.h"
+#include "llvm/Analysis/TargetLibraryInfo.h"
 #include "llvm/Analysis/TargetTransformInfo.h"
 #include "llvm/Bitcode/BitcodeReader.h"
 #include "llvm/Bitcode/BitcodeWriter.h"
@@ -38,6 +39,7 @@
 #include "llvm/Linker/IRMover.h"
 #include "llvm/MC/TargetRegistry.h"
 #include "llvm/Object/IRObjectFile.h"
+#include "llvm/Plugins/PassPlugin.h"
 #include "llvm/Support/Caching.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/Compiler.h"
@@ -62,12 +64,17 @@
 #include "llvm/Transforms/Utils/FunctionImportUtils.h"
 #include "llvm/Transforms/Utils/SplitModule.h"
 
+#include <limits>
 #include <optional>
 #include <set>
 
 using namespace llvm;
 using namespace lto;
 using namespace object;
+
+#define HANDLE_EXTENSION(Ext)                                                  \
+  llvm::PassPluginLibraryInfo get##Ext##PluginInfo();
+#include "llvm/Support/Extension.def"
 
 #define DEBUG_TYPE "lto"
 
@@ -108,7 +115,6 @@ static cl::opt<bool>
     DumpThinCGSCCs("dump-thin-cg-sccs", cl::init(false), cl::Hidden,
                    cl::desc("Dump the SCCs in the ThinLTO index's callgraph"));
 namespace llvm {
-extern cl::opt<bool> ForceImportAll;
 extern cl::opt<bool> AlwaysRenamePromotedLocals;
 } // end namespace llvm
 
@@ -121,14 +127,74 @@ cl::opt<bool> EnableLTOInternalization(
 static cl::opt<bool>
     LTOKeepSymbolCopies("lto-keep-symbol-copies", cl::init(false), cl::Hidden,
                         cl::desc("Keep copies of symbols in LTO indexing"));
-
-/// Indicate we are linking with an allocator that supports hot/cold operator
-/// new interfaces.
-extern cl::opt<bool> SupportsHotColdNew;
-
-/// Enable MemProf context disambiguation for thin link.
-extern cl::opt<bool> EnableMemProfContextDisambiguation;
 } // namespace llvm
+
+void llvm::computeLTOConfigHash(const lto::Config &Conf, SHA1 &Hasher) {
+  // Start with the compiler revision
+  Hasher.update(LLVM_VERSION_STRING);
+#ifdef LLVM_REVISION
+  Hasher.update(LLVM_REVISION);
+#endif
+
+  // Include the parts of the LTO configuration that affect code generation.
+  auto AddString = [&](StringRef Str) {
+    Hasher.update(Str);
+    Hasher.update(ArrayRef<uint8_t>{0});
+  };
+  auto AddUnsigned = [&](unsigned I) {
+    uint8_t Data[4];
+    support::endian::write32le(Data, I);
+    Hasher.update(Data);
+  };
+  auto AddUint8 = [&](const uint8_t I) {
+    Hasher.update(ArrayRef<uint8_t>(&I, 1));
+  };
+  AddString(Conf.CPU);
+  // FIXME: Hash more of Options. For now all clients initialize Options from
+  // command-line flags (which is unsupported in production), but may set
+  // X86RelaxRelocations. The clang driver can also pass FunctionSections and
+  // DataSections via command line flags.
+  AddUnsigned(Conf.Options.MCOptions.X86RelaxRelocations);
+  AddUnsigned(Conf.Options.FunctionSections);
+  AddUnsigned(Conf.Options.DataSections);
+  for (auto &A : Conf.MAttrs)
+    AddString(A);
+  if (Conf.RelocModel)
+    AddUnsigned(*Conf.RelocModel);
+  else
+    AddUnsigned(-1);
+  if (Conf.CodeModel)
+    AddUnsigned(*Conf.CodeModel);
+  else
+    AddUnsigned(-1);
+  for (const auto &S : Conf.MllvmArgs)
+    AddString(S);
+  for (const std::string &S : Conf.PassPluginArgs)
+    AddString(S);
+  AddUnsigned(static_cast<int>(Conf.CGOptLevel));
+  AddUnsigned(static_cast<int>(Conf.CGFileType));
+  AddUnsigned(Conf.OptLevel);
+  AddUnsigned(Conf.Freestanding);
+  AddString(Conf.OptPipeline);
+  AddString(Conf.AAPipeline);
+  AddString(Conf.OverrideTriple);
+  AddString(Conf.DefaultTriple);
+  AddString(Conf.DwoDir);
+  AddUint8(Conf.Dtlto);
+
+  if (!Conf.SampleProfile.empty()) {
+    auto FileOrErr = MemoryBuffer::getFile(Conf.SampleProfile);
+    if (FileOrErr) {
+      Hasher.update(FileOrErr.get()->getBuffer());
+
+      if (!Conf.ProfileRemapping.empty()) {
+        FileOrErr = MemoryBuffer::getFile(Conf.ProfileRemapping);
+        if (FileOrErr)
+          Hasher.update(FileOrErr.get()->getBuffer());
+      }
+    }
+  }
+}
 
 // Computes a unique hash for the Module considering the current list of
 // export/import and other global analysis results.
@@ -147,13 +213,9 @@ std::string llvm::computeLTOCacheKey(
   // list of ResolvedODR for the module, and the list of preserved symbols.
   SHA1 Hasher;
 
-  // Start with the compiler revision
-  Hasher.update(LLVM_VERSION_STRING);
-#ifdef LLVM_REVISION
-  Hasher.update(LLVM_REVISION);
-#endif
-
   // Include the parts of the LTO configuration that affect code generation.
+  computeLTOConfigHash(Conf, Hasher);
+
   auto AddString = [&](StringRef Str) {
     Hasher.update(Str);
     Hasher.update(ArrayRef<uint8_t>{0});
@@ -171,37 +233,6 @@ std::string llvm::computeLTOCacheKey(
   auto AddUint8 = [&](const uint8_t I) {
     Hasher.update(ArrayRef<uint8_t>(&I, 1));
   };
-  AddString(Conf.CPU);
-  // FIXME: Hash more of Options. For now all clients initialize Options from
-  // command-line flags (which is unsupported in production), but may set
-  // X86RelaxRelocations. The clang driver can also pass FunctionSections,
-  // DataSections and DebuggerTuning via command line flags.
-  AddUnsigned(Conf.Options.MCOptions.X86RelaxRelocations);
-  AddUnsigned(Conf.Options.FunctionSections);
-  AddUnsigned(Conf.Options.DataSections);
-  AddUnsigned((unsigned)Conf.Options.DebuggerTuning);
-  for (auto &A : Conf.MAttrs)
-    AddString(A);
-  if (Conf.RelocModel)
-    AddUnsigned(*Conf.RelocModel);
-  else
-    AddUnsigned(-1);
-  if (Conf.CodeModel)
-    AddUnsigned(*Conf.CodeModel);
-  else
-    AddUnsigned(-1);
-  for (const auto &S : Conf.MllvmArgs)
-    AddString(S);
-  AddUnsigned(static_cast<int>(Conf.CGOptLevel));
-  AddUnsigned(static_cast<int>(Conf.CGFileType));
-  AddUnsigned(Conf.OptLevel);
-  AddUnsigned(Conf.Freestanding);
-  AddString(Conf.OptPipeline);
-  AddString(Conf.AAPipeline);
-  AddString(Conf.OverrideTriple);
-  AddString(Conf.DefaultTriple);
-  AddString(Conf.DwoDir);
-  AddUint8(Conf.Dtlto);
 
   // Include the hash for the current module
   auto ModHash = Index.getModuleHash(ModuleID);
@@ -373,19 +404,6 @@ std::string llvm::computeLTOCacheKey(
   for (auto &V : UsedCfiDecls)
     AddUint64(V);
 
-  if (!Conf.SampleProfile.empty()) {
-    auto FileOrErr = MemoryBuffer::getFile(Conf.SampleProfile);
-    if (FileOrErr) {
-      Hasher.update(FileOrErr.get()->getBuffer());
-
-      if (!Conf.ProfileRemapping.empty()) {
-        FileOrErr = MemoryBuffer::getFile(Conf.ProfileRemapping);
-        if (FileOrErr)
-          Hasher.update(FileOrErr.get()->getBuffer());
-      }
-    }
-  }
-
   return toHex(Hasher.result());
 }
 
@@ -404,7 +422,7 @@ std::string llvm::recomputeLTOCacheKey(const std::string &Key,
 }
 
 static void thinLTOResolvePrevailingGUID(
-    const Config &C, ValueInfo VI,
+    const Config &C, bool ForceImportAll, ValueInfo VI,
     DenseSet<GlobalValueSummary *> &GlobalInvolvedWithAlias,
     function_ref<bool(GlobalValue::GUID, const GlobalValueSummary *)>
         isPrevailing,
@@ -490,7 +508,8 @@ static void thinLTOResolvePrevailingGUID(
 // referencing them because of the import. We make sure we always emit at least
 // one copy.
 void llvm::thinLTOResolvePrevailingInIndex(
-    const Config &C, ModuleSummaryIndex &Index,
+    const cl::LibraryOptionsContext &LibraryOptions, const Config &C,
+    ModuleSummaryIndex &Index,
     function_ref<bool(GlobalValue::GUID, const GlobalValueSummary *)>
         isPrevailing,
     function_ref<void(StringRef, GlobalValue::GUID, GlobalValue::LinkageTypes)>
@@ -505,8 +524,9 @@ void llvm::thinLTOResolvePrevailingInIndex(
       if (auto AS = dyn_cast<AliasSummary>(S.get()))
         GlobalInvolvedWithAlias.insert(&AS->getAliasee());
 
+  bool ForceImportAll = FunctionImporter::forceImportAll(LibraryOptions);
   for (auto &I : Index)
-    thinLTOResolvePrevailingGUID(C, Index.getValueInfo(I),
+    thinLTOResolvePrevailingGUID(C, ForceImportAll, Index.getValueInfo(I),
                                  GlobalInvolvedWithAlias, isPrevailing,
                                  recordNewLinkage, GUIDPreservedSymbols);
 }
@@ -735,6 +755,27 @@ void LTO::addModuleToGlobalRes(ArrayRef<InputFile::Symbol> Syms,
 
     auto &GlobalRes = (*GlobalResolutions)[SymbolName];
     GlobalRes.UnnamedAddr &= Sym.isUnnamedAddr();
+
+    // In rare occasion, the symbol used to initialize GlobalRes has a different
+    // IRName from the inspected Symbol. This can happen on macOS + iOS, when a
+    // symbol is referenced through its mangled name, say @"\01_symbol" while
+    // the IRName is @symbol (the prefix underscore comes from MachO mangling).
+    // In that case, we have the same actual Symbol that can get two different
+    // GUID, leading to some invalid internalization. Workaround this by marking
+    // the GlobalRes external.
+    // Do this check before the IRName is rewritten below, otherwise it'll miss
+    // the case where a prevailing symbol comes first.
+
+    // FIXME: instead of this check, it would be desirable to compute GUIDs
+    // based on mangled name, but this requires an access to the Target Triple
+    // and would be relatively invasive on the codebase.
+    // FIXME: use the GUID member of GlobalRes.
+    if ((GlobalRes.Prevailing || !GlobalRes.IRName.empty()) &&
+        GlobalRes.IRName != Sym.getIRName()) {
+      GlobalRes.Partition = GlobalResolution::External;
+      GlobalRes.VisibleOutsideSummary = true;
+    }
+
     if (Res.Prevailing) {
       assert(!GlobalRes.Prevailing &&
              "Multiple prevailing defs are not allowed");
@@ -748,23 +789,6 @@ void LTO::addModuleToGlobalRes(ArrayRef<InputFile::Symbol> Syms,
       // Otherwise, if we haven't seen a prevailing symbol, set the name so that
       // we can later use it to check if there is any prevailing copy in IR.
       GlobalRes.IRName = std::string(Sym.getIRName());
-    }
-
-    // In rare occasion, the symbol used to initialize GlobalRes has a different
-    // IRName from the inspected Symbol. This can happen on macOS + iOS, when a
-    // symbol is referenced through its mangled name, say @"\01_symbol" while
-    // the IRName is @symbol (the prefix underscore comes from MachO mangling).
-    // In that case, we have the same actual Symbol that can get two different
-    // GUID, leading to some invalid internalization. Workaround this by marking
-    // the GlobalRes external.
-
-    // FIXME: instead of this check, it would be desirable to compute GUIDs
-    // based on mangled name, but this requires an access to the Target Triple
-    // and would be relatively invasive on the codebase.
-    // FIXME: use the GUID member of GlobalRes.
-    if (GlobalRes.IRName != Sym.getIRName()) {
-      GlobalRes.Partition = GlobalResolution::External;
-      GlobalRes.VisibleOutsideSummary = true;
     }
 
     bool IsLibcall = Sym.isLibcall(TLI, Libcalls);
@@ -925,7 +949,7 @@ LTO::addModule(InputFile &Input, ArrayRef<SymbolResolution> InputRes,
 }
 
 // Checks whether the given global value is in a non-prevailing comdat
-// (comdat containing values the linker indicated were not prevailing,
+// (comdat whose key symbol the linker indicated was not prevailing,
 // which we then dropped to available_externally), and if so, removes
 // it from the comdat. This is called for all global values to ensure the
 // comdat is empty rather than leaving an incomplete comdat. It is needed for
@@ -1073,7 +1097,10 @@ LTO::addRegularLTO(InputFile &Input, ArrayRef<SymbolResolution> InputRes,
         // module (in linkRegularLTO), based on whether it is undefined.
         Mod.Keep.push_back(GV);
         GV->setLinkage(GlobalValue::AvailableExternallyLinkage);
-        if (GV->hasComdat())
+        // Only a non-prevailing key makes the whole COMDAT non-prevailing.
+        // A non-key member, such as D0 in a D5 COMDAT, can be non-prevailing
+        // while other members of the COMDAT remain prevailing.
+        if (GV->hasComdat() && GV->getComdat()->getName() == GV->getName())
           NonPrevailingComdats.insert(GV->getComdat());
         cast<GlobalObject>(GV)->setComdat(nullptr);
       }
@@ -1110,7 +1137,7 @@ LTO::addRegularLTO(InputFile &Input, ArrayRef<SymbolResolution> InputRes,
     }
   }
 
-  if (!M.getComdatSymbolTable().empty())
+  if (!NonPrevailingComdats.empty())
     for (GlobalValue &GV : M.global_values())
       handleNonPrevailingComdat(GV, NonPrevailingComdats);
 
@@ -1245,6 +1272,8 @@ LTO::addThinLTO(BitcodeModule BM, ArrayRef<InputFile::Symbol> Syms,
         "Expected at most one ThinLTO module per bitcode file",
         inconvertibleErrorCode());
 
+  ThinLTO.CombinedIndex.setHasThinLTOModules();
+
   if (!Conf.ThinLTOModulesToCompile.empty()) {
     if (!ThinLTO.ModulesToCompile)
       ThinLTO.ModulesToCompile = ModuleMapType();
@@ -1313,10 +1342,45 @@ Error LTO::checkPartiallySplit() {
   return Error::success();
 }
 
-Error LTO::run(AddStreamFn AddStream, FileCache Cache) {
+Error LTO::setupPassPlugins() {
+  // Load plugins from file. Failures leave them all unregistered.
+  SmallVector<std::unique_ptr<PassPlugin>, 0> Loaded;
+  for (const std::string &PluginFN : Conf.PassPluginFilenames) {
+    Expected<PassPlugin> Plugin = PassPlugin::load(PluginFN);
+    if (!Plugin)
+      return Plugin.takeError();
+    Loaded.push_back(std::make_unique<PassPlugin>(std::move(*Plugin)));
+  }
+
+  // Register them ahead of the client loaded ones.
+  SmallVector<PassPlugin *> FromFiles;
+  for (std::unique_ptr<PassPlugin> &Plugin : Loaded) {
+    FromFiles.push_back(Plugin.get());
+    PassPlugins.push_back(std::move(Plugin));
+  }
+  Conf.LoadedPassPlugins.insert(Conf.LoadedPassPlugins.begin(),
+                                FromFiles.begin(), FromFiles.end());
+
+  Conf.PassPluginFilenames.clear();
+
+  if (Conf.PassPluginArgs.empty())
+    return Error::success();
+  SmallVector<PassPluginLibraryInfo, 0> Infos;
+  for (const PassPlugin *Plugin : Conf.LoadedPassPlugins)
+    Infos.push_back(Plugin->getInfo());
+#define HANDLE_EXTENSION(Ext) Infos.push_back(get##Ext##PluginInfo());
+#include "llvm/Support/Extension.def"
+  return llvm::passPluginArguments(Infos, Conf.PassPluginArgs);
+}
+
+Error LTO::run(AddStreamFn AddStream, FileCache Cache,
+               bool CacheLTOPartitions) {
   // Call the base class cleanup() explicitly since run() may be invoked on a
   // derived LTO object.
   llvm::scope_exit CleanUp([this]() { LTO::cleanup(); });
+
+  if (Error Err = setupPassPlugins())
+    return Err;
 
   // Compute "dead" symbols, we don't want to import/export these!
   DenseSet<GlobalValue::GUID> GUIDPreservedSymbols;
@@ -1345,7 +1409,8 @@ Error LTO::run(AddStreamFn AddStream, FileCache Cache) {
       return PrevailingType::Unknown;
     return It->second;
   };
-  computeDeadSymbolsWithConstProp(ThinLTO.CombinedIndex, GUIDPreservedSymbols,
+  computeDeadSymbolsWithConstProp(RegularLTO.Ctx.getLibraryOptions(),
+                                  ThinLTO.CombinedIndex, GUIDPreservedSymbols,
                                   isPrevailing, Conf.OptLevel > 0);
 
   // Setup output file to emit statistics.
@@ -1362,10 +1427,12 @@ Error LTO::run(AddStreamFn AddStream, FileCache Cache) {
   // an internal option (which would still be needed for tests, however). For
   // example, if the library exported a symbol like __malloc_hot_cold the linker
   // could recognize that and set a flag in the lto::Config.
-  if (SupportsHotColdNew)
+  if (MemProfContextDisambiguation::supportsHotColdNew(
+          RegularLTO.Ctx.getLibraryOptions()))
     ThinLTO.CombinedIndex.setWithSupportsHotColdNew();
 
-  Error Result = runRegularLTO(AddStream);
+  Error Result =
+      runRegularLTO(AddStream, CacheLTOPartitions ? Cache : FileCache());
   if (!Result)
     // This will reset the GlobalResolutions optional once done with it to
     // reduce peak memory before importing.
@@ -1377,17 +1444,24 @@ Error LTO::run(AddStreamFn AddStream, FileCache Cache) {
   return Result;
 }
 
-Error LTO::runRegularLTO(AddStreamFn AddStream) {
+Error LTO::runRegularLTO(AddStreamFn AddStream, FileCache LTOPartitionsCache) {
   llvm::TimeTraceScope timeScope("Run regular LTO");
   LLVM_DEBUG(dbgs() << "Running regular LTO\n");
 
   // Finalize linking of regular LTO modules containing summaries now that
   // we have computed liveness information.
-  {
-    llvm::TimeTraceScope timeScope("Link regular LTO");
-    for (auto &M : RegularLTO.ModsWithSummaries)
-      if (Error Err = linkRegularLTO(std::move(M), /*LivenessFromIndex=*/true))
-        return Err;
+  if (!RegularLTO.ModsWithSummaries.empty()) {
+    {
+      llvm::TimeTraceScope timeScope("Link regular LTO");
+      for (auto &M : RegularLTO.ModsWithSummaries)
+        if (Error Err =
+                linkRegularLTO(std::move(M), /*LivenessFromIndex=*/true))
+          return Err;
+      RegularLTO.ModsWithSummaries.clear();
+      RegularLTO.ModsWithSummaries.shrink_to_fit();
+    }
+    if (Conf.PostRegularLTOLinkHook)
+      Conf.PostRegularLTOLinkHook();
   }
 
   // Ensure we don't have inconsistently split LTO units with type tests.
@@ -1494,9 +1568,10 @@ Error LTO::runRegularLTO(AddStreamFn AddStream) {
   }
 
   if (!RegularLTO.EmptyCombinedModule || Conf.AlwaysEmitRegularLTOObj) {
-    if (Error Err = backend(
-            Conf, AddStream, RegularLTO.ParallelCodeGenParallelismLevel,
-            *RegularLTO.CombinedModule, ThinLTO.CombinedIndex, BitcodeLibFuncs))
+    if (Error Err =
+            backend(Conf, AddStream, RegularLTO.ParallelCodeGenParallelismLevel,
+                    *RegularLTO.CombinedModule, ThinLTO.CombinedIndex,
+                    BitcodeLibFuncs, std::move(LTOPartitionsCache)))
       return Err;
   }
 
@@ -1506,8 +1581,6 @@ Error LTO::runRegularLTO(AddStreamFn AddStream) {
 SmallVector<const char *> LTO::getRuntimeLibcallSymbols(const Triple &TT) {
   RTLIB::RuntimeLibcallsInfo Libcalls(TT);
   SmallVector<const char *> LibcallSymbols;
-  LibcallSymbols.reserve(Libcalls.getNumAvailableLibcallImpls());
-
   for (RTLIB::LibcallImpl Impl : RTLIB::libcall_impls()) {
     if (Libcalls.isAvailable(Impl))
       LibcallSymbols.push_back(Libcalls.getLibcallImplName(Impl).data());
@@ -2051,6 +2124,210 @@ ThinBackend lto::createWriteIndexesThinBackend(
   return ThinBackend(Func, Parallelism);
 }
 
+namespace {
+
+/// Values used by the current AMDGPU ThinLTO propagation policy.
+/// A missing waves-per-EU maximum remains target-dependent.
+struct AMDGPUPropagatedFunctionAttrs {
+  CallingConv::ID CC = CallingConv::C;
+  uint32_t FlatWGSizeMin = 1;
+  uint32_t FlatWGSizeMax = 1024;
+  uint32_t WavesPerEUMin = 1;
+  std::optional<uint32_t> WavesPerEUMax;
+  uint32_t MaxNumWGX = std::numeric_limits<uint32_t>::max();
+  uint32_t MaxNumWGY = std::numeric_limits<uint32_t>::max();
+  uint32_t MaxNumWGZ = std::numeric_limits<uint32_t>::max();
+
+  void mergeFrom(const AMDGPUPropagatedFunctionAttrs &Caller) {
+    FlatWGSizeMin = std::min(FlatWGSizeMin, Caller.FlatWGSizeMin);
+    FlatWGSizeMax = std::max(FlatWGSizeMax, Caller.FlatWGSizeMax);
+    WavesPerEUMin = std::max(WavesPerEUMin, Caller.WavesPerEUMin);
+    if (WavesPerEUMax && Caller.WavesPerEUMax)
+      WavesPerEUMax = std::max(*WavesPerEUMax, *Caller.WavesPerEUMax);
+    else
+      WavesPerEUMax = std::nullopt;
+    MaxNumWGX = std::max(MaxNumWGX, Caller.MaxNumWGX);
+    MaxNumWGY = std::max(MaxNumWGY, Caller.MaxNumWGY);
+    MaxNumWGZ = std::max(MaxNumWGZ, Caller.MaxNumWGZ);
+  }
+
+  bool hasValidWavesPerEU() const {
+    return !WavesPerEUMax || WavesPerEUMin <= *WavesPerEUMax;
+  }
+};
+
+using AMDGPUPropagatedAttrsMap =
+    DenseMap<GlobalValue::GUID, AMDGPUPropagatedFunctionAttrs>;
+
+static AMDGPUPropagatedFunctionAttrs
+getAMDGPUPropagatedAttrs(const AMDGPUFunctionSummary &Summary) {
+  AMDGPUPropagatedFunctionAttrs Attrs;
+  Attrs.CC = Summary.CC;
+
+  if (Summary.FlatWorkGroupSize) {
+    Attrs.FlatWGSizeMin = Summary.FlatWorkGroupSize->first;
+    Attrs.FlatWGSizeMax = Summary.FlatWorkGroupSize->second;
+  }
+
+  if (Summary.WavesPerEU) {
+    Attrs.WavesPerEUMin = Summary.WavesPerEU->Min;
+    if (Summary.WavesPerEU->Max)
+      Attrs.WavesPerEUMax = *Summary.WavesPerEU->Max;
+  }
+
+  if (Summary.MaxNumWorkgroups) {
+    Attrs.MaxNumWGX = (*Summary.MaxNumWorkgroups)[0];
+    Attrs.MaxNumWGY = (*Summary.MaxNumWorkgroups)[1];
+    Attrs.MaxNumWGZ = (*Summary.MaxNumWorkgroups)[2];
+  }
+
+  return Attrs;
+}
+
+/// Propagate AMDGPU kernel occupancy attributes (flat-work-group-size,
+/// waves-per-eu, max-num-workgroups) top-down from kernels to device functions
+/// through the combined index call graph. Sets a backend callback on \p Conf
+/// to apply the propagated attributes when each module is compiled.
+static void thinLTOPropagateAMDGPUAttributes(
+    ModuleSummaryIndex &CombinedIndex,
+    const DenseSet<GlobalValue::GUID> &GUIDPreservedSymbols,
+    lto::Config &Conf) {
+  const AMDGPUSummaryMap &AMDGPUSummaries = CombinedIndex.getAMDGPUSummaries();
+  if (AMDGPUSummaries.empty())
+    return;
+
+  LLVM_DEBUG(dbgs() << "AMDGPU ThinLTO: read " << AMDGPUSummaries.size()
+                    << " function summaries\n");
+
+  AMDGPUPropagatedAttrsMap Propagated;
+  SmallVector<GlobalValue::GUID> KernelGUIDs;
+  for (const auto &[GUID, Summary] : AMDGPUSummaries) {
+    if (Summary.CC == CallingConv::AMDGPU_KERNEL) {
+      KernelGUIDs.push_back(GUID);
+      Propagated[GUID] = getAMDGPUPropagatedAttrs(Summary);
+    }
+  }
+
+  CombinedIndex.resolveIndirectCalls(GUIDPreservedSymbols);
+
+  // Per-kernel BFS: propagate each kernel's constraints to all reachable
+  // callees. When a callee is reached by multiple kernels, merge
+  // conservatively. Callees are initialized from the first reaching
+  // kernel (not from their own defaults) to avoid loose defaults
+  // diluting the propagated constraints.
+  for (GlobalValue::GUID KernelGUID : KernelGUIDs) {
+    auto KIt = AMDGPUSummaries.find(KernelGUID);
+    if (KIt == AMDGPUSummaries.end())
+      continue;
+    const AMDGPUPropagatedFunctionAttrs KernelAttrs =
+        getAMDGPUPropagatedAttrs(KIt->second);
+
+    SmallVector<GlobalValue::GUID> Worklist;
+    DenseSet<GlobalValue::GUID> Visited;
+    Worklist.push_back(KernelGUID);
+    Visited.insert(KernelGUID);
+
+    auto VisitCallee = [&](GlobalValue::GUID CalleeGUID) {
+      if (!Visited.insert(CalleeGUID).second)
+        return false;
+      Worklist.push_back(CalleeGUID);
+
+      auto [It, Inserted] = Propagated.try_emplace(CalleeGUID);
+      if (Inserted) {
+        auto CalleeIt = AMDGPUSummaries.find(CalleeGUID);
+        if (CalleeIt != AMDGPUSummaries.end())
+          It->second = getAMDGPUPropagatedAttrs(CalleeIt->second);
+        else
+          It->second = KernelAttrs;
+      }
+      It->second.mergeFrom(KernelAttrs);
+      return true;
+    };
+
+    for (unsigned Idx = 0; Idx < Worklist.size(); ++Idx) {
+      GlobalValue::GUID CurGUID = Worklist[Idx];
+      ValueInfo VI = CombinedIndex.getValueInfo(CurGUID);
+      if (!VI)
+        continue;
+
+      for (const auto &Summary : VI.getSummaryList()) {
+        auto *FS = dyn_cast<FunctionSummary>(Summary->getBaseObject());
+        if (!FS)
+          continue;
+        for (const auto &Edge : FS->calls())
+          VisitCallee(Edge.first.getGUID());
+        for (const auto &Edge : FS->indirect_calls()) {
+          if (VisitCallee(Edge.first.getGUID()))
+            LLVM_DEBUG(dbgs()
+                       << "AMDGPU ThinLTO: indirect call edge GUID=" << CurGUID
+                       << " -> GUID=" << Edge.first.getGUID() << "\n");
+        }
+      }
+    }
+  }
+
+  LLVM_DEBUG({
+    dbgs() << "AMDGPU ThinLTO: propagated to " << Propagated.size()
+           << " functions\n";
+    for (auto &[GUID, Attrs] : Propagated) {
+      dbgs() << "  GUID=" << GUID << " flat_wg=[" << Attrs.FlatWGSizeMin << ","
+             << Attrs.FlatWGSizeMax << "]"
+             << " waves=[" << Attrs.WavesPerEUMin << ",";
+      if (Attrs.WavesPerEUMax)
+        dbgs() << *Attrs.WavesPerEUMax;
+      else
+        dbgs() << "target";
+      dbgs() << "]"
+             << " max_wg=[" << Attrs.MaxNumWGX << "," << Attrs.MaxNumWGY << ","
+             << Attrs.MaxNumWGZ << "]"
+             << (Attrs.CC == CallingConv::AMDGPU_KERNEL ? " [kernel]" : "")
+             << "\n";
+    }
+  });
+
+  auto PropagatedPtr =
+      std::make_shared<AMDGPUPropagatedAttrsMap>(std::move(Propagated));
+  Conf.ApplyThinLTOAttributes = [PropagatedPtr](unsigned /*Task*/, Module &M) {
+    for (Function &F : M) {
+      if (F.isDeclaration())
+        continue;
+      auto It = PropagatedPtr->find(F.getGUID());
+      if (It == PropagatedPtr->end())
+        continue;
+      const AMDGPUPropagatedFunctionAttrs &Attrs = It->second;
+
+      if (F.getCallingConv() == CallingConv::AMDGPU_KERNEL)
+        continue;
+
+      if (!Attrs.hasValidWavesPerEU()) {
+        F.getContext().emitError(
+            "amdgpu ThinLTO: contradictory waves-per-eu constraints "
+            "propagated to function '" +
+            F.getName() + "': min=" + Twine(Attrs.WavesPerEUMin) +
+            " > max=" + Twine(*Attrs.WavesPerEUMax));
+        continue;
+      }
+
+      std::string Val;
+      Val = std::to_string(Attrs.FlatWGSizeMin) + "," +
+            std::to_string(Attrs.FlatWGSizeMax);
+      F.addFnAttr("amdgpu-flat-work-group-size", Val);
+
+      Val = std::to_string(Attrs.WavesPerEUMin);
+      if (Attrs.WavesPerEUMax)
+        Val += "," + std::to_string(*Attrs.WavesPerEUMax);
+      F.addFnAttr("amdgpu-waves-per-eu", Val);
+
+      Val = std::to_string(Attrs.MaxNumWGX) + "," +
+            std::to_string(Attrs.MaxNumWGY) + "," +
+            std::to_string(Attrs.MaxNumWGZ);
+      F.addFnAttr("amdgpu-max-num-workgroups", Val);
+    }
+  };
+}
+
+} // end anonymous namespace
+
 Error LTO::runThinLTO(AddStreamFn AddStream, FileCache Cache,
                       const DenseSet<GlobalValue::GUID> &GUIDPreservedSymbols) {
   llvm::TimeTraceScope timeScope("Run ThinLTO");
@@ -2098,6 +2375,8 @@ Error LTO::runThinLTO(AddStreamFn AddStream, FileCache Cache,
   if (DumpThinCGSCCs)
     ThinLTO.CombinedIndex.dumpSCCs(outs());
 
+  const cl::LibraryOptionsContext &LibraryOptions =
+      RegularLTO.Ctx.getLibraryOptions();
   std::set<GlobalValue::GUID> ExportedGUIDs;
 
   bool WholeProgramVisibilityEnabledInLTO =
@@ -2105,7 +2384,8 @@ Error LTO::runThinLTO(AddStreamFn AddStream, FileCache Cache,
       // If validation is enabled, upgrade visibility only when all vtables
       // have typeinfos.
       (!Conf.ValidateAllVtablesHaveTypeInfos || Conf.AllVtablesHaveTypeInfos);
-  if (hasWholeProgramVisibility(WholeProgramVisibilityEnabledInLTO))
+  if (hasWholeProgramVisibility(LibraryOptions,
+                                WholeProgramVisibilityEnabledInLTO))
     ThinLTO.CombinedIndex.setWithWholeProgramVisibility();
 
   // If we're validating, get the vtable symbols that should not be
@@ -2130,7 +2410,7 @@ Error LTO::runThinLTO(AddStreamFn AddStream, FileCache Cache,
   // If allowed, upgrade public vcall visibility to linkage unit visibility in
   // the summaries before whole program devirtualization below.
   updateVCallVisibilityInIndex(
-      ThinLTO.CombinedIndex, WholeProgramVisibilityEnabledInLTO,
+      LibraryOptions, ThinLTO.CombinedIndex, WholeProgramVisibilityEnabledInLTO,
       DynamicExportSymbols, VisibleToRegularObjSymbols);
 
   // Perform index-based WPD. This will return immediately if there are
@@ -2147,14 +2427,14 @@ Error LTO::runThinLTO(AddStreamFn AddStream, FileCache Cache,
       (WholeProgramVisibilityEnabledInLTO && !AlwaysRenamePromotedLocals)
           ? &ExternallyVisibleSymbolNames
           : nullptr;
-  runWholeProgramDevirtOnIndex(ThinLTO.CombinedIndex, ExportedGUIDs,
-                               LocalWPDTargetsMap,
+  runWholeProgramDevirtOnIndex(LibraryOptions, ThinLTO.CombinedIndex,
+                               ExportedGUIDs, LocalWPDTargetsMap,
                                ExternallyVisibleSymbolNamesPtr);
 
   auto isPrevailing = [&](GlobalValue::GUID GUID, const GlobalValueSummary *S) {
     return ThinLTO.isPrevailingModuleForGUID(GUID, S->modulePath());
   };
-  if (EnableMemProfContextDisambiguation) {
+  if (MemProfContextDisambiguation::isEnabled(LibraryOptions)) {
     MemProfContextDisambiguation ContextDisambiguation;
     ContextDisambiguation.run(
         ThinLTO.CombinedIndex, isPrevailing, RegularLTO.Ctx,
@@ -2189,8 +2469,9 @@ Error LTO::runThinLTO(AddStreamFn AddStream, FileCache Cache,
   releaseGlobalResolutionsMemory();
 
   if (Conf.OptLevel > 0)
-    ComputeCrossModuleImport(ThinLTO.CombinedIndex, ModuleToDefinedGVSummaries,
-                             isPrevailing, ImportLists, ExportLists);
+    ComputeCrossModuleImport(LibraryOptions, ThinLTO.CombinedIndex,
+                             ModuleToDefinedGVSummaries, isPrevailing,
+                             ImportLists, ExportLists);
 
   // Any functions referenced by the jump table in the regular LTO object must
   // be exported.
@@ -2236,10 +2517,15 @@ Error LTO::runThinLTO(AddStreamFn AddStream, FileCache Cache,
                               GlobalValue::LinkageTypes NewLinkage) {
     ResolvedODR[ModuleIdentifier][GUID] = NewLinkage;
   };
-  thinLTOResolvePrevailingInIndex(Conf, ThinLTO.CombinedIndex, isPrevailing,
-                                  recordNewLinkage, GUIDPreservedSymbols);
+  thinLTOResolvePrevailingInIndex(LibraryOptions, Conf, ThinLTO.CombinedIndex,
+                                  isPrevailing, recordNewLinkage,
+                                  GUIDPreservedSymbols);
 
-  thinLTOPropagateFunctionAttrs(ThinLTO.CombinedIndex, isPrevailing);
+  thinLTOPropagateFunctionAttrs(LibraryOptions, ThinLTO.CombinedIndex,
+                                isPrevailing);
+
+  thinLTOPropagateAMDGPUAttributes(ThinLTO.CombinedIndex, GUIDPreservedSymbols,
+                                   Conf);
 
   generateParamAccessSummary(Conf.LibraryOptions, ThinLTO.CombinedIndex);
 

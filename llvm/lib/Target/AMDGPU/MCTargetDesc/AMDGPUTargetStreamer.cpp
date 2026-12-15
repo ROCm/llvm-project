@@ -390,13 +390,11 @@ void AMDGPUTargetAsmStreamer::EmitAmdhsaKernelDescriptor(
       amdhsa::KERNEL_CODE_PROPERTY_ENABLE_SGPR_PRIVATE_SEGMENT_SIZE_SHIFT,
       amdhsa::KERNEL_CODE_PROPERTY_ENABLE_SGPR_PRIVATE_SEGMENT_SIZE,
       ".amdhsa_user_sgpr_private_segment_size");
-  if (STI.getFeatureBits().test(AMDGPU::FeatureSupportsWave32) &&
-      STI.getFeatureBits().test(AMDGPU::FeatureSupportsWave64)) {
+  if (IVersion.Major >= 10)
     PrintField(KD.kernel_code_properties,
                amdhsa::KERNEL_CODE_PROPERTY_ENABLE_WAVEFRONT_SIZE32_SHIFT,
                amdhsa::KERNEL_CODE_PROPERTY_ENABLE_WAVEFRONT_SIZE32,
                ".amdhsa_wavefront_size32");
-  }
   if (CodeObjectVersion >= AMDGPU::AMDHSA_COV5)
     PrintField(KD.kernel_code_properties,
                amdhsa::KERNEL_CODE_PROPERTY_USES_DYNAMIC_STACK_SHIFT,
@@ -673,6 +671,10 @@ void AMDGPUTargetAsmStreamer::emitAMDGPUInfo(
         Flags |= AMDGPU::FuncInfoFlags::FUNC_USES_FLAT_SCRATCH;
       if (Info->HasDynStack)
         Flags |= AMDGPU::FuncInfoFlags::FUNC_HAS_DYN_STACK;
+      if (Info->UsesFullSIMDMode)
+        Flags |= AMDGPU::FuncInfoFlags::FUNC_FULL_SIMD_MODE;
+      if (Info->UsesWave32)
+        Flags |= AMDGPU::FuncInfoFlags::FUNC_WAVE32;
       OS << "\t\t.amdgpu_flags " << llvm::to_underlying(Flags) << '\n';
       OS << "\t\t.amdgpu_num_sgpr " << Info->NumSGPR << '\n';
       OS << "\t\t.amdgpu_num_vgpr " << Info->NumArchVGPR << '\n';
@@ -680,6 +682,7 @@ void AMDGPUTargetAsmStreamer::emitAMDGPUInfo(
         OS << "\t\t.amdgpu_num_agpr " << Info->NumAccVGPR << '\n';
       OS << "\t\t.amdgpu_private_segment_size " << Info->PrivateSegmentSize
          << '\n';
+      OS << "\t\t.amdgpu_occupancy " << Info->Occupancy << '\n';
     }
     for (MCSymbol *Res : Uses)
       OS << "\t\t.amdgpu_use " << Res->getName() << '\n';
@@ -1153,6 +1156,10 @@ void AMDGPUTargetELFStreamer::emitAMDGPUInfo(
         Flags |= AMDGPU::FuncInfoFlags::FUNC_USES_FLAT_SCRATCH;
       if (Info->HasDynStack)
         Flags |= AMDGPU::FuncInfoFlags::FUNC_HAS_DYN_STACK;
+      if (Info->UsesFullSIMDMode)
+        Flags |= AMDGPU::FuncInfoFlags::FUNC_FULL_SIMD_MODE;
+      if (Info->UsesWave32)
+        Flags |= AMDGPU::FuncInfoFlags::FUNC_WAVE32;
       EmitU32Entry(AMDGPU::InfoKind::INFO_FLAGS, llvm::to_underlying(Flags));
       EmitU32Entry(AMDGPU::InfoKind::INFO_NUM_SGPR, Info->NumSGPR);
       EmitU32Entry(AMDGPU::InfoKind::INFO_NUM_VGPR, Info->NumArchVGPR);
@@ -1162,6 +1169,7 @@ void AMDGPUTargetELFStreamer::emitAMDGPUInfo(
         EmitU32Entry(AMDGPU::InfoKind::INFO_NUM_AGPR, Info->NumAccVGPR);
       EmitU32Entry(AMDGPU::InfoKind::INFO_PRIVATE_SEGMENT_SIZE,
                    Info->PrivateSegmentSize);
+      EmitU32Entry(AMDGPU::InfoKind::INFO_OCCUPANCY, Info->Occupancy);
     }
 
     for (MCSymbol *Res : Uses)

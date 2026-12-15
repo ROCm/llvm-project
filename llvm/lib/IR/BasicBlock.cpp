@@ -35,7 +35,7 @@ DbgMarker *BasicBlock::createMarker(Instruction *I) {
     return Marker;
   DbgMarker *Marker = new DbgMarker();
   Marker->MarkedInstr = I;
-  I->DebugMarker = Marker;
+  I->setDbgMarker(*Marker);
   return Marker;
 }
 
@@ -136,8 +136,27 @@ LLVMContext &BasicBlock::getContext() const {
   return getType()->getContext();
 }
 
-template <> void llvm::invalidateParentIListOrdering(BasicBlock *BB) {
+template <> void llvm::InstructionListTraits::nodeInserted(Instruction &I) {
+  BasicBlock *BB = getListOwner();
   BB->invalidateOrders();
+  if (Function *F = BB->getParent())
+    I.Number = F->NextInstNum++;
+}
+
+template <>
+void llvm::InstructionListTraits::nodesTransferred(BasicBlock *OldOwner,
+                                                   iterator First,
+                                                   iterator Last) {
+  // Adding nodes, even within the same block, invalidates the ordering. The
+  // list that we removed the nodes from still has a valid ordering.
+  BasicBlock *BB = getListOwner();
+  BB->invalidateOrders();
+  // Instructions moved from another function, or from outside any function,
+  // get new numbers.
+  Function *F = BB->getParent();
+  if (F && OldOwner->getParent() != F)
+    for (Instruction &I : make_range(First, Last))
+      I.Number = F->NextInstNum++;
 }
 
 // Explicit instantiation of SymbolTableListTraits since some of the methods
@@ -197,8 +216,12 @@ BasicBlock::~BasicBlock() {
 
 void BasicBlock::setParent(Function *parent) {
   // Set Parent=parent, updating instruction symtab entries as appropriate.
-  if (Parent != parent)
+  if (Parent != parent) {
     Number = parent ? parent->NextBlockNum++ : -1u;
+    if (parent)
+      for (Instruction &I : *this)
+        I.Number = parent->NextInstNum++;
+  }
   InstList.setSymTabObject(&Parent, parent);
 }
 
@@ -304,7 +327,7 @@ BasicBlock::const_iterator BasicBlock::getFirstNonPHIIt() const {
 
 BasicBlock::const_iterator BasicBlock::getFirstNonPHIOrPseudoProbe() const {
   for (const Instruction &I : *this) {
-    if (isa<PHINode>(I) || isa<DbgInfoIntrinsic>(I))
+    if (isa<PHINode>(I))
       continue;
 
     if (isa<PHINode, PseudoProbeInst>(I))
@@ -321,7 +344,7 @@ BasicBlock::const_iterator BasicBlock::getFirstNonPHIOrPseudoProbe() const {
 
 BasicBlock::const_iterator BasicBlock::getFirstNonPHIOrLifetime() const {
   for (const Instruction &I : *this) {
-    if (isa<PHINode>(I) || isa<DbgInfoIntrinsic>(I))
+    if (isa<PHINode>(I))
       continue;
 
     if (I.isLifetimeStartOrEnd())
@@ -364,8 +387,7 @@ BasicBlock::const_iterator BasicBlock::getFirstNonPHIOrAlloca() const {
   if (isEntryBlock()) {
     const_iterator End = end();
     while (InsertPt != End &&
-           (isa<AllocaInst>(*InsertPt) || isa<DbgInfoIntrinsic>(*InsertPt) ||
-            isa<PseudoProbeInst>(*InsertPt))) {
+           (isa<AllocaInst>(*InsertPt) || isa<PseudoProbeInst>(*InsertPt))) {
       if (const AllocaInst *AI = dyn_cast<AllocaInst>(&*InsertPt)) {
         if (!AI->isStaticAlloca())
           break;
@@ -619,12 +641,6 @@ std::optional<uint64_t> BasicBlock::getIrrLoopHeaderWeight() const {
     }
   }
   return std::nullopt;
-}
-
-BasicBlock::iterator llvm::skipDebugIntrinsics(BasicBlock::iterator It) {
-  while (isa<DbgInfoIntrinsic>(It))
-    ++It;
-  return It;
 }
 
 void BasicBlock::renumberInstructions() {

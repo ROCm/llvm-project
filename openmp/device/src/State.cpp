@@ -50,13 +50,12 @@ namespace {
 
 /// A "smart" stack in shared memory.
 ///
-/// The stack exposes a malloc/free interface but works like a stack
-/// internally. In fact, it is a separate stack *per warp*. That means, each
-/// warp must push and pop symmetrically or this breaks, badly. The
-/// implementation will (aim to) detect non-lock-step warps and fallback to
-/// malloc/free. The same will happen if a warp runs out of memory. The
-/// master warp in generic memory is special and is given more memory than
-/// the rest.
+/// The stack exposes a malloc/free interface but works like a stack internally.
+/// In fact, it is a separate stack *per warp*. That means, each warp must push
+/// and pop symmetrically or this breaks, badly. The implementation will (aim
+/// to) detect non-lock-step warps and fallback to malloc/free. The same will
+/// happen if a warp runs out of memory. The master warp in generic memory is
+/// special and is given more memory than the rest.
 ///
 struct SharedMemorySmartStackTy {
   /// Initialize the stack. Must be called by all threads.
@@ -81,18 +80,17 @@ private:
   /// Return the top address of the warp data stack, that is the first address
   /// this warp will allocate memory at next.
   void *getThreadDataTop(uint32_t TId) {
-    return &Data[computeThreadStorageTotal() * TId + Usage[TId]];
+    return &Data[computeThreadStorageTotal() * TId +
+                 Usage[TId] * allocator::ALIGNMENT];
   }
 
   /// The actual storage, shared among all warps.
   [[gnu::aligned(
       allocator::ALIGNMENT)]] unsigned char Data[state::SharedScratchpadSize];
+  /// The used storage per thread, in units of allocator::ALIGNMENT.
   [[gnu::aligned(
       allocator::ALIGNMENT)]] unsigned char Usage[mapping::MaxThreadsPerTeam];
 };
-
-static_assert(state::SharedScratchpadSize / mapping::MaxThreadsPerTeam <= 256,
-              "Shared scratchpad of this size not supported yet.");
 
 /// The allocation of a single shared memory scratchpad.
 [[clang::loader_uninitialized]] static Local<SharedMemorySmartStackTy>
@@ -108,17 +106,23 @@ void *SharedMemorySmartStackTy::push(uint64_t Bytes) {
   /// be passed in as an argument and the stack rewritten to support it.
   uint64_t AlignedBytes = __builtin_align_up(Bytes, allocator::ALIGNMENT);
 
+  int TId = mapping::getThreadIdInBlock();
   uint32_t StorageTotal = computeThreadStorageTotal();
 
-  // The main thread in generic mode gets the space of its entire warp as the
-  // other threads do not participate in any computation at all.
+  // The main thread in generic mode is the first thread of the last warp. It
+  // gets all of the remaining space as the other threads of its warp do not
+  // participate in any computation at all.
   if (mapping::isMainThreadInGenericMode())
-    StorageTotal *= mapping::getWarpSize();
+    StorageTotal = state::SharedScratchpadSize - StorageTotal * TId;
 
-  int TId = mapping::getThreadIdInBlock();
-  if (Usage[TId] + AlignedBytes <= StorageTotal) {
+  // Usage must not overflow.
+  constexpr uint32_t MaxStorageTotal = UINT8_MAX * allocator::ALIGNMENT;
+  if constexpr (state::SharedScratchpadSize > MaxStorageTotal)
+    StorageTotal = utils::min(StorageTotal, MaxStorageTotal);
+
+  if (Usage[TId] * allocator::ALIGNMENT + AlignedBytes <= StorageTotal) {
     void *Ptr = getThreadDataTop(TId);
-    Usage[TId] += AlignedBytes;
+    Usage[TId] += AlignedBytes / allocator::ALIGNMENT;
     return Ptr;
   }
 
@@ -137,7 +141,7 @@ void SharedMemorySmartStackTy::pop(void *Ptr, uint64_t Bytes) {
   uint64_t AlignedBytes = __builtin_align_up(Bytes, allocator::ALIGNMENT);
   if (utils::isSharedMemPtr(Ptr)) {
     int TId = mapping::getThreadIdInBlock();
-    Usage[TId] -= AlignedBytes;
+    Usage[TId] -= AlignedBytes / allocator::ALIGNMENT;
     return;
   }
   memory::freeGlobal(Ptr, "Slow path shared memory deallocation");
@@ -348,7 +352,6 @@ void state::exitDataEnvironment() {
 void state::resetStateForThread(uint32_t TId) {
   if (!config::mayUseThreadStates())
     return;
-
   if (OMP_LIKELY(!TeamState.HasThreadState || !ThreadStates[TId]))
     return;
 
@@ -557,11 +560,4 @@ void __kmpc_end_sharing_variables() {
 void __kmpc_get_shared_variables(void ***GlobalArgs) {
   *GlobalArgs = SharedMemVariableSharingSpacePtr;
 }
-}
-
-extern "C" {
-__attribute__((leaf)) void *__kmpc_impl_malloc(uint64_t t) {
-  return allocator::alloc(t);
-}
-__attribute__((leaf)) void __kmpc_impl_free(void *ptr) { allocator::free(ptr); }
 }

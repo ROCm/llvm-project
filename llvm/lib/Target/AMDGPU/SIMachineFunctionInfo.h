@@ -690,7 +690,7 @@ public:
   }
 
   void updatePerLaneVGPRMask(BitVector &RegMask) { PerLaneVGPRMask = RegMask; }
-  BitVector getPerLaneVGPRMask() const { return PerLaneVGPRMask; }
+  const BitVector &getPerLaneVGPRMask() const { return PerLaneVGPRMask; }
   void clearPerLaneVGPRAllocMask() { PerLaneVGPRMask.clear(); }
 
   SIModeRegisterDefaults getMode() const { return Mode; }
@@ -844,6 +844,12 @@ public:
     auto I = VGPRToAGPRSpills.find(FrameIndex);
     return (I == VGPRToAGPRSpills.end()) ? (MCPhysReg)AMDGPU::NoRegister
                                          : I->second.Lanes[Lane];
+  }
+
+  const VGPRSpillToAGPR &getVGPRToAGPRSpill(int FrameIndex) const {
+    auto I = VGPRToAGPRSpills.find(FrameIndex);
+    assert(I != VGPRToAGPRSpills.end());
+    return I->second;
   }
 
   void setVGPRToAGPRSpillDead(int FrameIndex) {

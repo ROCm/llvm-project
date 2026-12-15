@@ -605,6 +605,69 @@ FTN_GET_SUBMEMSPACE(omp_memspace_handle_t KMP_DEREF memspace,
 #endif
 }
 
+// Fortran requires a different calling convention for the following
+// dyn_groupprivate access entry points.  Therefore, we need to make sure that
+// we only generate a Fortran mangled version here.  Note: the unmangled,
+// C-style symbol does not provide the right ABI and so non-Linux OSes
+// might require some effort here.
+#if KMP_FTN_ENTRIES != KMP_FTN_PLAIN
+void *FTN_STDCALL FTN_GET_DYN_GPRIVATE_PTR(size_t *offset,
+                                           omp_access_t *access_group) {
+#if KMP_OS_DARWIN || KMP_OS_WASI || defined(KMP_STUB)
+  return NULL;
+#else
+  size_t off = offset ? *offset : 0;
+  omp_access_t ag = access_group ? *access_group : omp_access_cgroup;
+  return omp_get_dyn_gprivate_ptr(off, ag);
+#endif
+}
+
+void *FTN_STDCALL FTN_GET_DYN_GPRIVATE_NOFB_PTR(size_t *offset,
+                                                omp_access_t *access_group) {
+#if KMP_OS_DARWIN || KMP_OS_WASI || defined(KMP_STUB)
+  return NULL;
+#else
+  size_t off = offset ? *offset : 0;
+  omp_access_t ag = access_group ? *access_group : omp_access_cgroup;
+  return omp_get_dyn_gprivate_nofb_ptr(off, ag);
+#endif
+}
+
+size_t FTN_STDCALL FTN_GET_DYN_GPRIVATE_SIZE(omp_access_t *access_group) {
+#if KMP_OS_DARWIN || KMP_OS_WASI || defined(KMP_STUB)
+  return 0;
+#else
+  omp_access_t ag = access_group ? *access_group : omp_access_cgroup;
+  return omp_get_dyn_gprivate_size(ag);
+#endif
+}
+
+omp_memspace_handle_t FTN_STDCALL
+FTN_GET_DYN_GPRIVATE_MEMSPACE(omp_access_t *access_group) {
+#if KMP_OS_DARWIN || KMP_OS_WASI || defined(KMP_STUB)
+  return omp_null_mem_space;
+#else
+  omp_access_t ag = access_group ? *access_group : omp_access_cgroup;
+  return omp_get_dyn_gprivate_memspace(ag);
+#endif
+}
+
+size_t FTN_STDCALL FTN_GET_GPRIVATE_LIMIT(int *device_num,
+                                          omp_access_t *access_group) {
+#if KMP_OS_DARWIN || KMP_OS_WASI || defined(KMP_STUB)
+  return 0;
+#else
+  size_t (*fptr)(int, omp_access_t);
+  if ((*(void **)(&fptr) = KMP_DLSYM_NEXT("omp_get_gprivate_limit"))) {
+    int dev = device_num ? *device_num : 0;
+    omp_access_t ag = access_group ? *access_group : omp_access_cgroup;
+    return (*fptr)(dev, ag);
+  }
+  return 0;
+#endif
+}
+#endif // KMP_FTN_ENTRIES != KMP_FTN_PLAIN
+
 /* OpenMP 5.0 affinity format support */
 #ifndef KMP_STUB
 static void __kmp_fortran_strncpy_truncate(char *buffer, size_t buf_size,
@@ -1267,61 +1330,6 @@ int FTN_STDCALL KMP_EXPAND_NAME(FTN_GET_NUM_TEAMS)(void) {
   return 1;
 #else
   return __kmp_aux_get_num_teams();
-#endif
-}
-
-int FTN_STDCALL KMP_EXPAND_NAME(FTN_GET_WARP_ID)(void) {
-#ifdef KMP_STUB
-  return 0;
-#else
-  extern int omp_ext_get_warp_id();
-  return omp_ext_get_warp_id();
-#endif
-}
-
-int FTN_STDCALL KMP_EXPAND_NAME(FTN_GET_LANE_ID)(void) {
-#ifdef KMP_STUB
-  return 0;
-#else
-  extern int omp_ext_get_lane_id();
-  return omp_ext_get_lane_id();
-#endif
-}
-
-int FTN_STDCALL KMP_EXPAND_NAME(FTN_GET_SMID)(void) {
-#ifdef KMP_STUB
-  return 0;
-#else
-  extern int omp_ext_get_smid();
-  return omp_ext_get_smid();
-#endif
-}
-
-int FTN_STDCALL KMP_EXPAND_NAME(FTN_IS_SPMD_MODE)(void) {
-#ifdef KMP_STUB
-  return 0;
-#else
-  extern int omp_ext_is_spmd_mode();
-  return omp_ext_is_spmd_mode();
-#endif
-}
-
-int FTN_STDCALL KMP_EXPAND_NAME(FTN_GET_MASTER_THREAD_ID)(void) {
-#ifdef KMP_STUB
-  return 0;
-#else
-  extern int omp_ext_get_master_thread_id();
-  return omp_ext_get_master_thread_id();
-#endif
-}
-
-unsigned long long FTN_STDCALL
-KMP_EXPAND_NAME(FTN_GET_ACTIVE_THREAD_MASK)(void) {
-#ifdef KMP_STUB
-  return 0;
-#else
-  extern unsigned long long omp_ext_get_active_threads_mask();
-  return omp_ext_get_active_threads_mask();
 #endif
 }
 
@@ -2160,14 +2168,6 @@ KMP_VERSION_SYMBOL(FTN_GET_PLACE_PROC_IDS, 45, "OMP_4.5");
 KMP_VERSION_SYMBOL(FTN_GET_PLACE_NUM, 45, "OMP_4.5");
 KMP_VERSION_SYMBOL(FTN_GET_PARTITION_NUM_PLACES, 45, "OMP_4.5");
 KMP_VERSION_SYMBOL(FTN_GET_PARTITION_PLACE_NUMS, 45, "OMP_4.5");
-// KMP_VERSION_SYMBOL(FTN_GET_INITIAL_DEVICE, 45, "OMP_4.5");
-// moving these to OMP_5.0 seems to fail to build
-KMP_VERSION_SYMBOL(FTN_GET_WARP_ID, 45, "OMP_4.5");
-KMP_VERSION_SYMBOL(FTN_GET_LANE_ID, 45, "OMP_4.5");
-KMP_VERSION_SYMBOL(FTN_GET_SMID, 45, "OMP_4.5");
-KMP_VERSION_SYMBOL(FTN_IS_SPMD_MODE, 45, "OMP_4.5");
-KMP_VERSION_SYMBOL(FTN_GET_MASTER_THREAD_ID, 45, "OMP_4.5");
-KMP_VERSION_SYMBOL(FTN_GET_ACTIVE_THREAD_MASK, 45, "OMP_4.5");
 KMP_VERSION_SYMBOL(FTN_GET_INITIAL_DEVICE, 45, "OMP_4.5");
 
 // OMP_5.0 versioned symbols

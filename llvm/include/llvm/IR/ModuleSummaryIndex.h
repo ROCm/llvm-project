@@ -17,6 +17,7 @@
 
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/DenseMap.h"
+#include "llvm/ADT/DenseSet.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SetVector.h"
 #include "llvm/ADT/SmallPtrSet.h"
@@ -28,6 +29,7 @@
 #include "llvm/ADT/StringSet.h"
 #include "llvm/ADT/iterator.h"
 #include "llvm/ADT/iterator_range.h"
+#include "llvm/IR/CallingConv.h"
 #include "llvm/IR/ConstantRange.h"
 #include "llvm/IR/GlobalValue.h"
 #include "llvm/IR/Module.h"
@@ -893,6 +895,26 @@ public:
         TypeCheckedLoadConstVCalls;
   };
 
+  /// Call type IDs (see TargetTransformInfo::getCallTypeId), which are 64-bit
+  /// hashes like GUIDs. An indirect call can reach a function only if both
+  /// have the same ID. Because these fields are not always needed we
+  /// only allocate space for them if necessary.
+  struct CallTypeIdInfo {
+    /// The identifier of this function, or 0 if no indirect call can reach it
+    /// (for example, a local function whose address is not taken, or a
+    /// function whose calling convention does not permit calls).
+    GlobalValue::GUID CallTypeId = 0;
+
+    /// The distinct identifiers of the indirect calls in this function.
+    std::vector<GlobalValue::GUID> IndirectCallTypeIds;
+
+    /// The possible targets of the indirect calls: one list for each
+    /// identifier in IndirectCallTypeIds that has targets. This is not part of
+    /// the summary in bitcode. ModuleSummaryIndex::resolveIndirectCalls()
+    /// computes it in the combined index.
+    SmallVector<ArrayRef<ValueInfo>, 0> IndirectCallTargets;
+  };
+
   /// Flags specific to function summaries.
   struct FFlags {
     // Function attribute flags. Used to track if a function accesses memory,
@@ -922,6 +944,12 @@ public:
     // if this bit is off, the function might be reachable or unreachable.
     unsigned MustBeUnreachable : 1;
 
+    // Indicate if a function has a basic block whose address is taken by a
+    // non-callbr user (e.g. a computed-goto jump table in a global variable).
+    // Cloning such a function is unsafe because CloneFunction only remaps
+    // block addresses used within the function body.
+    unsigned HasEscapingBlockAddress : 1;
+
     FFlags &operator&=(const FFlags &RHS) {
       this->ReadNone &= RHS.ReadNone;
       this->ReadOnly &= RHS.ReadOnly;
@@ -933,6 +961,7 @@ public:
       this->MayThrow &= RHS.MayThrow;
       this->HasUnknownCall &= RHS.HasUnknownCall;
       this->MustBeUnreachable &= RHS.MustBeUnreachable;
+      this->HasEscapingBlockAddress &= RHS.HasEscapingBlockAddress;
       return *this;
     }
 
@@ -940,7 +969,7 @@ public:
       return this->ReadNone | this->ReadOnly | this->NoRecurse |
              this->ReturnDoesNotAlias | this->NoInline | this->AlwaysInline |
              this->NoUnwind | this->MayThrow | this->HasUnknownCall |
-             this->MustBeUnreachable;
+             this->MustBeUnreachable | this->HasEscapingBlockAddress;
     }
 
     operator std::string() {
@@ -957,6 +986,7 @@ public:
       OS << ", mayThrow: " << this->MayThrow;
       OS << ", hasUnknownCall: " << this->HasUnknownCall;
       OS << ", mustBeUnreachable: " << this->MustBeUnreachable;
+      OS << ", hasEscapingBlockAddress: " << this->HasEscapingBlockAddress;
       OS << ")";
       return Output;
     }
@@ -1034,6 +1064,8 @@ private:
   SmallVector<EdgeTy, 0> CallGraphEdgeList;
 
   std::unique_ptr<TypeIdInfo> TIdInfo;
+
+  std::unique_ptr<CallTypeIdInfo> CTIdInfo;
 
   /// Uses for every parameter to this function.
   using ParamAccessesTy = std::vector<ParamAccess>;
@@ -1182,6 +1214,93 @@ public:
   }
 
   const TypeIdInfo *getTypeIdInfo() const { return TIdInfo.get(); };
+
+  /// Returns the call type identifier of this function, or 0 if it has none.
+  GlobalValue::GUID callTypeId() const {
+    return CTIdInfo ? CTIdInfo->CallTypeId : 0;
+  }
+
+  /// Returns the distinct call type identifiers of the indirect calls in this
+  /// function.
+  ArrayRef<GlobalValue::GUID> indirectCallTypeIds() const {
+    if (CTIdInfo)
+      return CTIdInfo->IndirectCallTypeIds;
+    return {};
+  }
+
+  /// Iterates over the possible targets of the indirect calls in a function,
+  /// as call edges.
+  class indirect_call_iterator
+      : public iterator_facade_base<indirect_call_iterator,
+                                    std::forward_iterator_tag, EdgeTy,
+                                    std::ptrdiff_t, const EdgeTy *, EdgeTy> {
+    ArrayRef<ArrayRef<ValueInfo>> Targets;
+    size_t List = 0;
+    size_t Pos = 0;
+
+    void skipEmptyLists() {
+      while (List < Targets.size() && Pos == Targets[List].size()) {
+        ++List;
+        Pos = 0;
+      }
+    }
+
+  public:
+    indirect_call_iterator() = default;
+    indirect_call_iterator(ArrayRef<ArrayRef<ValueInfo>> Targets, bool IsEnd)
+        : Targets(Targets), List(IsEnd ? Targets.size() : 0) {
+      skipEmptyLists();
+    }
+
+    EdgeTy operator*() const {
+      return {Targets[List][Pos],
+              CalleeInfo(CalleeInfo::HotnessType::Unknown, /*HasTC=*/false,
+                         /*HasIC=*/true)};
+    }
+
+    using iterator_facade_base::operator++;
+    indirect_call_iterator &operator++() {
+      ++Pos;
+      skipEmptyLists();
+      return *this;
+    }
+
+    bool operator==(const indirect_call_iterator &Other) const {
+      return List == Other.List && Pos == Other.Pos;
+    }
+  };
+
+  /// Returns the possible targets of the indirect calls in this function, as
+  /// call edges with HasIndirectCall set. Unlike the indirect call edges in
+  /// calls(), which come from profiles and !callees metadata, these are all
+  /// the address-taken functions with a matching call type identifier. The
+  /// range is empty until ModuleSummaryIndex::resolveIndirectCalls() runs.
+  iterator_range<indirect_call_iterator> indirect_calls() const {
+    ArrayRef<ArrayRef<ValueInfo>> Targets;
+    if (CTIdInfo)
+      Targets = CTIdInfo->IndirectCallTargets;
+    return {indirect_call_iterator(Targets, /*IsEnd=*/false),
+            indirect_call_iterator(Targets, /*IsEnd=*/true)};
+  }
+
+  /// Sets the possible targets of the indirect calls in this function. Used by
+  /// ModuleSummaryIndex::resolveIndirectCalls().
+  void setIndirectCallTargets(SmallVector<ArrayRef<ValueInfo>, 0> Targets) {
+    assert((CTIdInfo || Targets.empty()) &&
+           "Expected call type identifiers for indirect call targets");
+    if (CTIdInfo)
+      CTIdInfo->IndirectCallTargets = std::move(Targets);
+  }
+
+  /// Sets the call type identifiers of this function and of its indirect
+  /// calls.
+  void setCallTypeIds(CallTypeIdInfo Info) {
+    if (!Info.CallTypeId && Info.IndirectCallTypeIds.empty()) {
+      CTIdInfo.reset();
+      return;
+    }
+    CTIdInfo = std::make_unique<CallTypeIdInfo>(std::move(Info));
+  }
 
   ArrayRef<CallsiteInfo> callsites() const {
     if (Callsites)
@@ -1371,6 +1490,7 @@ struct WholeProgramDevirtResolution {
     BranchFunnel, ///< When retpoline mitigation is enabled, use a branch funnel
                   ///< that is defined in the merged module. Otherwise same as
                   ///< Indir.
+    Speculative,  ///< Speculative devirtualization
   } TheKind = Indir;
 
   std::string SingleImplName;
@@ -1408,6 +1528,34 @@ struct TypeIdSummary {
   /// (typeid, byte offset) pair.
   std::map<uint64_t, WholeProgramDevirtResolution> WPDRes;
 };
+
+/// Optional per-function AMDGPU information carried in the module summary.
+///
+/// Attribute presence is retained because an absent attribute can have a
+/// subtarget-dependent default and is not equivalent to an explicit value.
+struct AMDGPUFunctionSummary {
+  struct WavesPerEUInfo {
+    uint32_t Min = 0;
+    std::optional<uint32_t> Max;
+
+    bool operator==(const WavesPerEUInfo &Other) const {
+      return Min == Other.Min && Max == Other.Max;
+    }
+  };
+
+  CallingConv::ID CC = CallingConv::C;
+  std::optional<std::pair<uint32_t, uint32_t>> FlatWorkGroupSize;
+  std::optional<WavesPerEUInfo> WavesPerEU;
+  std::optional<std::array<uint32_t, 3>> MaxNumWorkgroups;
+
+  bool operator==(const AMDGPUFunctionSummary &Other) const {
+    return CC == Other.CC && FlatWorkGroupSize == Other.FlatWorkGroupSize &&
+           WavesPerEU == Other.WavesPerEU &&
+           MaxNumWorkgroups == Other.MaxNumWorkgroups;
+  }
+};
+
+using AMDGPUSummaryMap = DenseMap<GlobalValue::GUID, AMDGPUFunctionSummary>;
 
 /// Encapsulate the names of CFI target functions. It interfaces with ThinLTO to
 /// determine efficiently which of the names need to be exported for a
@@ -1582,8 +1730,11 @@ private:
   /// Indicates that we have whole program visibility.
   bool WithWholeProgramVisibility = false;
 
-  /// Indicates that summary-based synthetic entry count propagation has run
-  bool HasSyntheticEntryCounts = false;
+  /// Indicates that speculative devirtualization was enabled during the thin
+  /// link, so that backends (including distributed ThinLTO backends, which do
+  /// not see the option) apply the speculative resolutions recorded in the
+  /// index and keep the public type tests needed to find the call sites.
+  bool WithSpeculativeDevirt = false;
 
   /// Indicates that we linked with allocator supporting hot/cold new operators.
   bool WithSupportsHotColdNew = false;
@@ -1610,6 +1761,11 @@ private:
   // True if some of the modules were compiled with -fsplit-lto-unit and
   // some were not. Set when the combined index is created during the thin link.
   bool PartiallySplitLTOUnits = false;
+
+  // True if the current LTO link contains ThinLTO modules. This flag is not
+  // serialized/deserialized to/from bitcode, its value is only meaningful
+  // during the LTO link when Hybrid/ThinLTO is used.
+  bool HasThinLTOModules = false;
 
   /// True if some of the FunctionSummary contains a ParamAccess.
   bool HasParamAccess = false;
@@ -1640,6 +1796,19 @@ private:
   // Temporary map while building StackIds list. Clear when index is completely
   // built via releaseTemporaryMemory.
   DenseMap<uint64_t, unsigned> StackIdToIndex;
+
+  // Optional AMDGPU per-function occupancy data, indexed by GUID.
+  // Populated during summary parsing and used by ThinLTO to propagate
+  // kernel occupancy constraints to device functions.
+  AMDGPUSummaryMap AMDGPUSummaries;
+
+  // The possible targets of indirect calls, for each call type identifier.
+  // The FunctionSummary::indirect_calls() ranges refer to these lists.
+  // Computed by resolveIndirectCalls().
+  DenseMap<GlobalValue::GUID, std::vector<ValueInfo>> IndirectCallTargets;
+
+  // True if resolveIndirectCalls() has run.
+  bool HasResolvedIndirectCalls = false;
 
   // YAML I/O support.
   friend yaml::MappingTraits<ModuleSummaryIndex>;
@@ -1691,6 +1860,23 @@ public:
   }
 
   const std::vector<uint64_t> &stackIds() const { return StackIds; }
+
+  AMDGPUSummaryMap &getAMDGPUSummaries() { return AMDGPUSummaries; }
+  const AMDGPUSummaryMap &getAMDGPUSummaries() const { return AMDGPUSummaries; }
+
+  /// Computes FunctionSummary::indirect_calls() for every function summary. An
+  /// indirect call can reach every live function whose address can be taken
+  /// and whose call type identifier is equal to the identifier of the call.
+  /// The address can be taken if some summary references the function, or if
+  /// the function is in \p GUIDPreservedSymbols: the values that are visible
+  /// outside the summaries (for example to native objects). For an alias, the
+  /// target is its aliasee. Call it at the thin link, after all summaries are
+  /// in the index. A second call does nothing.
+  LLVM_ABI void
+  resolveIndirectCalls(const DenseSet<GlobalValue::GUID> &GUIDPreservedSymbols);
+
+  /// Returns true if resolveIndirectCalls() has run.
+  bool hasResolvedIndirectCalls() const { return HasResolvedIndirectCalls; }
 
   unsigned addOrGetStackIdIndex(uint64_t StackId) {
     auto Inserted = StackIdToIndex.insert({StackId, StackIds.size()});
@@ -1794,6 +1980,9 @@ public:
   bool withWholeProgramVisibility() const { return WithWholeProgramVisibility; }
   void setWithWholeProgramVisibility() { WithWholeProgramVisibility = true; }
 
+  bool withSpeculativeDevirt() const { return WithSpeculativeDevirt; }
+  void setWithSpeculativeDevirt() { WithSpeculativeDevirt = true; }
+
   bool isReadOnly(const GlobalVarSummary *GVS) const {
     return WithAttributePropagation && GVS->maybeReadOnly();
   }
@@ -1819,6 +2008,9 @@ public:
 
   bool partiallySplitLTOUnits() const { return PartiallySplitLTOUnits; }
   void setPartiallySplitLTOUnits() { PartiallySplitLTOUnits = true; }
+
+  bool hasThinLTOModules() const { return HasThinLTOModules; }
+  void setHasThinLTOModules() { HasThinLTOModules = true; }
 
   bool hasParamAccess() const { return HasParamAccess; }
 

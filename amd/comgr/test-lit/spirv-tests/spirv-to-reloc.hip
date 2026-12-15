@@ -5,7 +5,7 @@
 // RUN:    -fvisibility=hidden -fno-autolink -fexceptions -fcolor-diagnostics
 
 // COM: Compile SPIR-V source to a relocatable
-// RUN: AMD_COMGR_EMIT_VERBOSE_LOGS=1 AMD_COMGR_REDIRECT_LOGS=spirv-flags.txt \
+// RUN: env AMD_COMGR_EMIT_VERBOSE_LOGS=1 AMD_COMGR_REDIRECT_LOGS=spirv-flags.txt \
 // RUN:   spirv-to-reloc %t.spv %t.o
 
 // COM: Check that SPIR-V flags are correctly extracted

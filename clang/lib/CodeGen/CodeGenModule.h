@@ -101,6 +101,7 @@ class CGOpenMPRuntime;
 class CGCUDARuntime;
 class CGHLSLRuntime;
 class CGFunctionInfo;
+struct CodeGenCLOptions;
 class CoverageMappingModuleGen;
 class QualTypeMapper;
 class TargetCodeGenInfo;
@@ -354,15 +355,11 @@ public:
   enum NoLoopXteamErr {
     NxSuccess,
     NxNonSPMD,
-    NxOptionDisabled,
     NxOptionDisabledOrHasCall,
     NxUnsupportedDirective,
-    NxUnsupportedSplitDirective,
     NxNoStmt,
     NxUnsupportedTargetClause,
     NxNotLoopDirective,
-    NxNotCapturedStmt,
-    NxNotExecutableStmt,
     NxUnsupportedNestedSplitDirective,
     NxSplitConstructImproperlyNested,
     NxNestedOmpParallelDirective,
@@ -374,34 +371,11 @@ public:
     NxGuidedOrRuntimeSched,
     NxNonUnitStaticChunk,
     NxNonConcurrentOrder,
-    NxUnsupportedRedType,
-    NxUnsupportedRedIntSize,
-    NxNotScalarRed,
-    NxNotBinOpRed,
-    NxUnsupportedRedOp,
-    NxNoRedVar,
-    NxMultRedVar,
-    NxUnsupportedRedExpr,
-    NxUnsupportedXteamRedThreadLimit,
     NxUnsupportedPseudoObject,
-    NxNotRedVarInBinOpRHS,
-    NxNotAddOpInBinOpRHs,
-    NxRhsOfAssignNotBinOpOrCall,
-    NxBinOpNotAddAssignOrAssign,
-    NxNotBinOpOrCallButAccessesRedVar,
-    NxNotArgScalarEval,
-    NxReductionOpNotBinAssign,
-    NxReductionOpRhsNotBinOrCond,
-    NxReductionOpRhsNotMinMaxSum,
     NxNotBuiltinByNameInHostCompile,
     NxNotBuiltinByNameInDeviceCompile,
     NxPOExprCountNotOne,
-    NxPOSemanticExprNotCall,
-    NxChildOfCallIsNull,
-    NxMultiDeviceMinMaxNotSupported,
-    NxFastReductionMinMaxNotSupported,
-    NxScanMinMaxNotSupported,
-    NxAmbiguousRedKind
+    NxPOSemanticExprNotCall
   };
 
   using Stmt2StmtMap = llvm::DenseMap<const Stmt *, const Stmt *>;
@@ -421,6 +395,7 @@ public:
   using NoLoopKernelMap = llvm::DenseMap<const Stmt *, NoLoopKernelInfo>;
 
 private:
+  const CodeGenCLOptions &CLOpts;
   ASTContext &Context;
   const LangOptions &LangOpts;
   IntrusiveRefCntPtr<llvm::vfs::FileSystem> FS; // Only used for debug info.
@@ -431,14 +406,15 @@ private:
   llvm::Module &TheModule;
   DiagnosticsEngine &Diags;
   const TargetInfo &Target;
+  /// Lazily cached target features for functions without a target attribute.
+  /// An invalid attribute means that the defaults were computed but no
+  /// target-features attribute needs to be emitted.
+  std::optional<llvm::Attribute> DefaultTargetFeatures;
   std::unique_ptr<CGCXXABI> ABI;
   llvm::LLVMContext &VMContext;
   std::string ModuleNameHash;
   bool CXX20ModuleInits = false;
   std::unique_ptr<CodeGenTBAA> TBAA;
-
-  /// Used by emitParallelCall
-  bool isSPMDExecutionMode = false;
 
   mutable std::unique_ptr<TargetCodeGenInfo> TheTargetCodeGenInfo;
 
@@ -783,6 +759,7 @@ private:
   typedef llvm::DenseMap<QualType, llvm::Metadata *> MetadataTypeMap;
   MetadataTypeMap MetadataIdMap;
   MetadataTypeMap VirtualMetadataIdMap;
+  MetadataTypeMap CfiICallMetadataIdMap;
   MetadataTypeMap GeneralizedMetadataIdMap;
   MetadataTypeMap CallGraphMetadataIdMap;
 
@@ -817,7 +794,6 @@ public:
   ~CodeGenModule();
 
   void clear();
-  const OMPExecutableDirective *OMPPresentScanDirective = nullptr;
 
   /// Finalize LLVM code generation.
   void Release();
@@ -874,9 +850,6 @@ public:
   }
 
   const std::string &getModuleNameHash() const { return ModuleNameHash; }
-
-  void setIsSPMDExecutionMode(bool isSPMD) { isSPMDExecutionMode = isSPMD; }
-  bool IsSPMDExecutionMode() { return isSPMDExecutionMode; }
 
   /// Return a reference to the configured OpenCL runtime.
   CGOpenCLRuntime &getOpenCLRuntime() {
@@ -986,6 +959,7 @@ public:
     const { return HeaderSearchOpts; }
   const PreprocessorOptions &getPreprocessorOpts()
     const { return PreprocessorOpts; }
+  const CodeGenCLOptions &getCLOpts() const { return CLOpts; }
   const CodeGenOptions &getCodeGenOpts() const { return CodeGenOpts; }
   llvm::Module &getModule() const { return TheModule; }
   DiagnosticsEngine &getDiags() const { return Diags; }
@@ -1164,6 +1138,15 @@ public:
   /// For languages without explicit address spaces, if D has default address
   /// space, target-specific global or constant address space may be returned.
   LangAS GetGlobalVarAddressSpace(const VarDecl *D);
+
+  /// Return whether loads from an address space are invariant.
+  bool isInvariantAddressSpace(LangAS AS) const {
+    return AS == LangAS::opencl_constant || AS == LangAS::cuda_constant ||
+           AS == LangAS::hlsl_constant;
+  }
+
+  /// Return whether loads from a global variable are invariant.
+  bool isGlobalVarInvariant(const VarDecl *D);
 
   /// Return the AST address space of constant literal, which is used to emit
   /// the constant literal as global variable in LLVM IR.
@@ -1570,7 +1553,7 @@ public:
 
   /// Set the LLVM function attributes which only apply to a function
   /// definition.
-  void SetLLVMFunctionAttributesForDefinition(const Decl *D, llvm::Function *F);
+  void SetLLVMFunctionAttributesForDefinition(GlobalDecl GD, llvm::Function *F);
 
   /// Return true iff the given type uses 'sret' when used as a return type.
   bool ReturnTypeUsesSRet(const CGFunctionInfo &FI);
@@ -1832,8 +1815,10 @@ public:
   /// Generate a KCFI type identifier for T.
   llvm::ConstantInt *CreateKCFITypeId(QualType T, StringRef Salt);
 
-  /// Create a metadata identifier for the given function type.
-  llvm::Metadata *CreateMetadataIdentifierForFnType(QualType T);
+  /// Create a metadata identifier for the given function type for CFI icall.
+  llvm::Metadata *CreateMetadataIdentifierForCFIFnType(QualType T,
+                                                       bool GeneralizePointers);
+  llvm::Metadata *CreateMetadataIdentifierForCFIFnType(QualType T);
 
   /// Create a metadata identifier for the given type. This may either be an
   /// MDString (for external identifiers) or a distinct unnamed MDNode (for
@@ -1859,11 +1844,6 @@ public:
   /// Create a metadata identifier that is intended to be used to check virtual
   /// calls via a member function pointer.
   llvm::Metadata *CreateMetadataIdentifierForVirtualMemPtrType(QualType T);
-
-  /// Create a metadata identifier for the generalization of the given type.
-  /// This may either be an MDString (for external identifiers) or a distinct
-  /// unnamed MDNode (for internal identifiers).
-  llvm::Metadata *CreateMetadataIdentifierGeneralized(QualType T);
 
   /// Create and attach type metadata to the given function.
   void createFunctionTypeMetadataForIcall(const FunctionDecl *FD,
@@ -2368,6 +2348,10 @@ private:
                                    bool SetTargetFeatures = true);
   void setNonAliasAttributes(GlobalDecl GD, llvm::GlobalObject *GO);
 
+  /// Set the section and the target attributes of \p GO: the part of
+  /// setNonAliasAttributes which describes the definition, not its symbol.
+  void setSectionAndTargetAttributes(GlobalDecl GD, llvm::GlobalObject *GO);
+
   /// Set function attributes for a function declaration.
   void SetFunctionAttributes(GlobalDecl GD, llvm::Function *F,
                              bool IsIncompleteFunction, bool IsThunk);
@@ -2543,7 +2527,8 @@ private:
 
   llvm::Metadata *CreateMetadataIdentifierImpl(QualType T, MetadataTypeMap &Map,
                                                StringRef Suffix,
-                                               bool ForceString = false);
+                                               bool ForceString = false,
+                                               bool NormalizeIntegers = false);
 
   /// Return success if the directives are nested in a way appropriate for
   /// specialized kernel generation. Track the component directives in

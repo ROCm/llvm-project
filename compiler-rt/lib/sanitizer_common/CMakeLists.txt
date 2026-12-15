@@ -3,7 +3,6 @@
 
 set(SANITIZER_SOURCES_NOTERMINATION
   sanitizer_allocator.cpp
-  sanitizer_allocator_amdgpu.cpp
   sanitizer_common.cpp
   sanitizer_deadlock_detector1.cpp
   sanitizer_deadlock_detector2.cpp
@@ -54,15 +53,10 @@ set(SANITIZER_SOURCES
   sanitizer_termination.cpp
   )
 
-# Libc functions stubs. These sources should be linked instead of
-# SANITIZER_LIBCDEP_SOURCES when sanitizer_common library must not depend on
-# libc.
-set(SANITIZER_NOLIBC_SOURCES
-  sanitizer_common_nolibc.cpp
-  )
 
 set(SANITIZER_LIBCDEP_SOURCES
   sanitizer_common_libcdep.cpp
+  sanitizer_allocator_amdhsa.cpp
   sanitizer_allocator_checks.cpp
   sanitizer_dl.cpp
   sanitizer_linux_libcdep.cpp
@@ -89,7 +83,7 @@ set(SANITIZER_SYMBOLIZER_SOURCES
   sanitizer_stacktrace_printer.cpp
   sanitizer_stacktrace_sparc.cpp
   sanitizer_symbolizer.cpp
-  sanitizer_symbolizer_amdgpu.cpp
+  sanitizer_symbolizer_amdhsa.cpp
   sanitizer_symbolizer_libbacktrace.cpp
   sanitizer_symbolizer_libcdep.cpp
   sanitizer_symbolizer_mac.cpp
@@ -115,8 +109,11 @@ set(SANITIZER_IMPL_HEADERS
   sanitizer_addrhashmap.h
   sanitizer_aix.h
   sanitizer_allocator.h
+  sanitizer_allocator_amdhsa.h
   sanitizer_allocator_checks.h
   sanitizer_allocator_combined.h
+  sanitizer_allocator_combined_device.h
+  sanitizer_allocator_device.h
   sanitizer_allocator_dlsym.h
   sanitizer_allocator_interface.h
   sanitizer_allocator_internal.h
@@ -173,6 +170,7 @@ set(SANITIZER_IMPL_HEADERS
   sanitizer_lzw.h
   sanitizer_mac.h
   sanitizer_malloc_mac.inc
+  sanitizer_mem_inline.h
   sanitizer_mutex.h
   sanitizer_new_handler.h
   sanitizer_new_operators.inc
@@ -203,7 +201,8 @@ set(SANITIZER_IMPL_HEADERS
   sanitizer_stoptheworld.h
   sanitizer_suppressions.h
   sanitizer_symbolizer.h
-  sanitizer_symbolizer_amdgpu.h
+  sanitizer_symbolizer_amdhsa.h
+  sanitizer_symbolizer_comgr.h
   sanitizer_symbolizer_markup_constants.h
   sanitizer_symbolizer_internal.h
   sanitizer_symbolizer_libbacktrace.h
@@ -271,13 +270,6 @@ add_compiler_rt_object_libraries(RTSanitizerCommonNoTermination
   ${OS_OPTION}
   ARCHS ${SANITIZER_COMMON_SUPPORTED_ARCH}
   SOURCES ${SANITIZER_SOURCES_NOTERMINATION}
-  ADDITIONAL_HEADERS ${SANITIZER_IMPL_HEADERS}
-  CFLAGS ${SANITIZER_CFLAGS}
-  DEFS ${SANITIZER_COMMON_DEFINITIONS})
-add_compiler_rt_object_libraries(RTSanitizerCommonNoLibc
-  ${OS_OPTION}
-  ARCHS ${SANITIZER_COMMON_SUPPORTED_ARCH}
-  SOURCES ${SANITIZER_NOLIBC_SOURCES}
   ADDITIONAL_HEADERS ${SANITIZER_IMPL_HEADERS}
   CFLAGS ${SANITIZER_CFLAGS}
   DEFS ${SANITIZER_COMMON_DEFINITIONS})

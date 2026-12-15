@@ -61,7 +61,7 @@ jobs:
         fromJSON(inputs.build_config).prebuilt_stages != '' &&
         fromJSON(inputs.build_config).baseline_run_id != ''
       }}
-    runs-on: aws-linux-scale-rocm-large
+    runs-on: az-linux-scale-rocm-asan-prod-2
     permissions:
       contents: read
       id-token: write
@@ -341,7 +341,6 @@ jobs:
         }}
       python_version: ${{ matrix.python_version }}
       rocm_version: ${{ inputs.rocm_package_version }}
-      kpack_split: ${{ needs.build_python_packages.outputs.kpack_split }}
       container_image_name: ${{ matrix.container_image_name }}
       container_image_url: ${{ matrix.container_image_url }}
       repository: ${{ inputs.repository }}

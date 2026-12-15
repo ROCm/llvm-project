@@ -115,11 +115,19 @@ function(comgr_static_link_libraries consumer)
       target_link_libraries(${consumer} PRIVATE "${dependency}")
       continue()
     endif()
-    if(dependency MATCHES [[^\$<LINK_ONLY:([^>$]*)>(.*)$]])
-      # The payload can itself be a list. Inspect each entry so a wrapped
-      # list cannot bypass target filtering or archive collection.
-      set(unwrapped "${CMAKE_MATCH_1}${CMAKE_MATCH_2}")
-      list(INSERT pending 0 ${unwrapped})
+    # LINK_ONLY only drops compile requirements, which are collected below.
+    # BUILD_LOCAL_INTERFACE applies inside the build tree that links Comgr.
+    if(dependency MATCHES [[^\$<(LINK_ONLY|BUILD_LOCAL_INTERFACE):(.*)>$]])
+      # The payload can be a list or another expression. Inspect each entry so
+      # a wrapped item cannot bypass target filtering or archive collection.
+      set(unwrapped "${CMAKE_MATCH_2}")
+      if(unwrapped MATCHES "[^;]")
+        list(INSERT pending 0 ${unwrapped})
+      endif()
+      continue()
+    endif()
+    # LLVM orders compilation after generated headers with COMPILE_ONLY.
+    if(dependency MATCHES [[^\$<COMPILE_ONLY:]])
       continue()
     endif()
     if(TARGET "${dependency}")

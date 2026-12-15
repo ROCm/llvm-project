@@ -32,7 +32,7 @@ configure_file(lit.site.cfg.py.in lit.site.cfg.py @ONLY)
 add_custom_target(test-lit COMMAND "${LLVM_LIT_PATH}"
                   "${CMAKE_CURRENT_BINARY_DIR}" -v)
 
-foreach(tool FileCheck not clang lld llvm-as llvm-dis llvm-objcopy
+foreach(tool FileCheck count not clang lld llvm-as llvm-dis llvm-objcopy
              llvm-objdump llvm-offload-binary llvm-readobj llvm-readelf
              yaml2obj amd-llvm-spirv)
   if(TARGET ${tool})
@@ -69,6 +69,7 @@ add_comgr_lit_binary(get-version c)
 add_comgr_lit_binary(status-string c)
 add_comgr_lit_binary(hotswap-stubs c)
 add_comgr_lit_binary(data-action c)
+add_comgr_lit_binary(assemble-llvm-options c)
 add_comgr_lit_binary(lookup-code-object c)
 add_comgr_lit_binary(parse-isa-name c)
 add_comgr_lit_binary(name-expression-map c)

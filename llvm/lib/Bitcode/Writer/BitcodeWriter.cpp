@@ -11,6 +11,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "llvm/Bitcode/BitcodeWriter.h"
+#include "BitWriterOptions.h"
 #include "ValueEnumerator.h"
 #include "llvm/ADT/APFloat.h"
 #include "llvm/ADT/APInt.h"
@@ -90,14 +91,6 @@
 using namespace llvm;
 using namespace llvm::memprof;
 
-static cl::opt<unsigned>
-    IndexThreshold("bitcode-mdindex-threshold", cl::Hidden, cl::init(25),
-                   cl::desc("Number of metadatas above which we emit an index "
-                            "to enable lazy-loading"));
-static cl::opt<uint32_t> FlushThreshold(
-    "bitcode-flush-threshold", cl::Hidden, cl::init(512),
-    cl::desc("The threshold (unit M) for flushing LLVM bitcode."));
-
 // Since we only use the context information in the memprof summary records in
 // the LTO backends to do assertion checking, save time and space by only
 // serializing the context for non-NDEBUG builds.
@@ -113,10 +106,6 @@ static cl::opt<bool>
                                 cl::init(true),
 #endif
                                 cl::desc(""));
-
-static cl::opt<bool> PreserveBitcodeUseListOrder(
-    "preserve-bc-uselistorder", cl::Hidden, cl::init(true),
-    cl::desc("Preserve use-list order when writing LLVM bitcode."));
 
 namespace {
 
@@ -186,6 +175,8 @@ void BitcodeWriterBase::writeModuleVersion() {
 /// ModuleBitcodeWriter and ThinLinkBitcodeWriter.
 class ModuleBitcodeWriterBase : public BitcodeWriterBase {
 protected:
+  const BitWriterOptions &Opts;
+
   /// The Module to write to bitcode.
   const Module &M;
 
@@ -214,10 +205,10 @@ public:
                           BitstreamWriter &Stream,
                           bool ShouldPreserveUseListOrder,
                           const ModuleSummaryIndex *Index)
-      : BitcodeWriterBase(Stream, StrtabBuilder), M(M),
-        VE(M, PreserveBitcodeUseListOrder.getNumOccurrences()
-                  ? PreserveBitcodeUseListOrder
-                  : ShouldPreserveUseListOrder),
+      : BitcodeWriterBase(Stream, StrtabBuilder),
+        Opts(getBitWriterOptions(M.getContext())), M(M),
+        VE(M,
+           valueOr(Opts.preserve_bc_uselistorder, ShouldPreserveUseListOrder)),
         Index(Index) {
     // Assign ValueIds to any callee values in the index that came from
     // indirect call profiles and were recorded as a GUID not a Value*
@@ -346,6 +337,9 @@ private:
                        unsigned Abbrev);
   void writeDILayerLocList(const DILayerLocList *N,
                            SmallVectorImpl<uint64_t> &Record, unsigned Abbrev);
+  void writeMDFunctionLocalContext(const MDFunctionLocalContext *N,
+                                   SmallVectorImpl<uint64_t> &Record,
+                                   unsigned &Abbrev);
   unsigned createGenericDINodeAbbrev();
   void writeGenericDINode(const GenericDINode *N,
                           SmallVectorImpl<uint64_t> &Record, unsigned &Abbrev);
@@ -890,6 +884,8 @@ static uint64_t getAttrKindEncoding(Attribute::AttrKind Kind) {
     return bitc::ATTR_KIND_NO_CALLBACK;
   case Attribute::NoDivergenceSource:
     return bitc::ATTR_KIND_NO_DIVERGENCE_SOURCE;
+  case Attribute::AlwaysUniform:
+    return bitc::ATTR_KIND_ALWAYS_UNIFORM;
   case Attribute::NoDuplicate:
     return bitc::ATTR_KIND_NO_DUPLICATE;
   case Attribute::NoFree:
@@ -974,6 +970,8 @@ static uint64_t getAttrKindEncoding(Attribute::AttrKind Kind) {
     return bitc::ATTR_KIND_SANITIZE_ALLOC_TOKEN;
   case Attribute::SanitizeHWAddress:
     return bitc::ATTR_KIND_SANITIZE_HWADDRESS;
+  case Attribute::SanitizeRegionEncodedAddress:
+    return bitc::ATTR_KIND_SANITIZE_REGION_ENCODED_ADDRESS;
   case Attribute::SanitizeThread:
     return bitc::ATTR_KIND_SANITIZE_THREAD;
   case Attribute::SanitizeConcurrency:
@@ -982,8 +980,6 @@ static uint64_t getAttrKindEncoding(Attribute::AttrKind Kind) {
     return bitc::ATTR_KIND_SANITIZE_TYPE;
   case Attribute::SanitizeMemory:
     return bitc::ATTR_KIND_SANITIZE_MEMORY;
-  case Attribute::SanitizedPaddedGlobal:
-    return bitc::ATTR_KIND_SANITIZED_PADDED_GLOBAL;
   case Attribute::SanitizeNumericalStability:
     return bitc::ATTR_KIND_SANITIZE_NUMERICAL_STABILITY;
   case Attribute::SanitizeRealtime:
@@ -1054,9 +1050,6 @@ static uint64_t getAttrKindEncoding(Attribute::AttrKind Kind) {
     llvm_unreachable("Can not encode end-attribute kinds marker.");
   case Attribute::None:
     llvm_unreachable("Can not encode none-attribute.");
-  case Attribute::EmptyKey:
-  case Attribute::TombstoneKey:
-    llvm_unreachable("Trying to encode EmptyKey/TombstoneKey");
   }
 
   llvm_unreachable("Trying to encode unknown attribute");
@@ -1410,6 +1403,7 @@ static uint64_t getEncodedFFlags(FunctionSummary::FFlags Flags) {
   RawFlags |= (Flags.MayThrow << 7);
   RawFlags |= (Flags.HasUnknownCall << 8);
   RawFlags |= (Flags.MustBeUnreachable << 9);
+  RawFlags |= (Flags.HasEscapingBlockAddress << 10);
   return RawFlags;
 }
 
@@ -1922,6 +1916,54 @@ void ModuleBitcodeWriter::writeMDTuple(const MDTuple *N,
   Stream.EmitRecord(N->isDistinct() ? bitc::METADATA_DISTINCT_NODE
                                     : bitc::METADATA_NODE,
                     Record, Abbrev);
+  Record.clear();
+}
+
+void ModuleBitcodeWriter::writeMDFunctionLocalContext(
+    const MDFunctionLocalContext *N, SmallVectorImpl<uint64_t> &Record,
+    unsigned &Abbrev) {
+  // Don't record distinctness, since MDFunctionLocalContext is always distinct,
+  // but use a spare bit in the version record to record isNonDebug.
+  const uint64_t Version = 1 << 1;
+  Record.push_back((uint64_t)N->isNonDebug() | Version);
+  // Also do not record MaxAtomGroup, as it is a transient field.
+  // Print each array separately, leading with a length-field. Since we have no
+  // abbreviation, each record uses the default VBR6, and therefore we aim to
+  // keep the representation simple here, writing each field separately.
+
+  // We don't write Scopes or SrcLocs for nodebug contexts.
+  if (!N->isNonDebug()) {
+    // Scopes
+    Record.push_back(N->getScopes().size());
+    for (const FLScope &Scope : N->getScopes())
+      Record.push_back(VE.getMetadataID(Scope.get()));
+    // SrcLocs
+    Record.push_back(N->getSrcLocs().size());
+    for (const FLSrcLoc &SrcLoc : N->getSrcLocs()) {
+      Record.push_back(SrcLoc.Line);
+      Record.push_back(SrcLoc.Column);
+      // Raw FLIndex is more efficiently encoded than the underlying value.
+      Record.push_back(SrcLoc.ScopeIdx.asRaw());
+    }
+  }
+  // InlinedCalls
+  Record.push_back(N->getInlinedCalls().size());
+  for (const FLInlinedCall &InlinedCall : N->getInlinedCalls()) {
+    Record.push_back(InlinedCall.SrcLocIdx.asRaw());
+    // Since Uniquable is 1 bit of information, but we can't use an abbreviation
+    // to give it a fixed 1-bit record, we instead share the InlinedAt and
+    // Uniquable fields in a single record; InlinedAt is the most likely field
+    // to fit in 4 bits, which gives a good chance that we can store both in a
+    // single record, and at worst we use the same number of records as the
+    // split version.
+    uint32_t InlinedAtUniquable =
+        ((uint32_t)InlinedCall.InlinedAtIdx.asRaw() << 1) |
+        InlinedCall.Uniquable;
+    Record.push_back(InlinedAtUniquable);
+    // Don't record MaxAtomGroup, as it is a transient field.
+    Record.push_back(VE.getMetadataID(InlinedCall.InlineeContext));
+  }
+  Stream.EmitRecord(bitc::METADATA_FLMD, Record, Abbrev);
   Record.clear();
 }
 
@@ -2846,7 +2888,7 @@ void ModuleBitcodeWriter::writeModuleMetadata() {
 
   // We only emit an index for the metadata record if we have more than a given
   // (naive) threshold of metadatas, otherwise it is not worth it.
-  if (VE.getNonMDStrings().size() > IndexThreshold) {
+  if (VE.getNonMDStrings().size() > Opts.bitcode_mdindex_threshold) {
     // Write a placeholder value in for the offset of the metadata index,
     // which is written after the records, so that it can include
     // the offset of each entry. The placeholder offset will be
@@ -2867,7 +2909,7 @@ void ModuleBitcodeWriter::writeModuleMetadata() {
   // Write all the records
   writeMetadataRecords(VE.getNonMDStrings(), Record, &MDAbbrevs, &IndexPos);
 
-  if (VE.getNonMDStrings().size() > IndexThreshold) {
+  if (VE.getNonMDStrings().size() > Opts.bitcode_mdindex_threshold) {
     // Now that we have emitted all the records we will emit the index. But
     // first
     // backpatch the forward reference so that the reader can skip the records
@@ -3193,15 +3235,8 @@ void ModuleBitcodeWriter::writeConstants(unsigned FirstVal, unsigned LastVal,
     } else if (const ConstantDataSequential *CDS =
                    dyn_cast<ConstantDataSequential>(C)) {
       Code = bitc::CST_CODE_DATA;
-      Type *EltTy = CDS->getElementType();
-      if (isa<IntegerType>(EltTy) || isa<ByteType>(EltTy)) {
-        for (uint64_t i = 0, e = CDS->getNumElements(); i != e; ++i)
-          Record.push_back(CDS->getElementAsInteger(i));
-      } else {
-        for (uint64_t i = 0, e = CDS->getNumElements(); i != e; ++i)
-          Record.push_back(
-              CDS->getElementAsAPFloat(i).bitcastToAPInt().getLimitedValue());
-      }
+      for (uint64_t i = 0, e = CDS->getNumElements(); i != e; ++i)
+        Record.push_back(CDS->getElementAsInteger(i));
     } else if (isa<ConstantAggregate>(C)) {
       Code = bitc::CST_CODE_AGGREGATE;
       for (const Value *Op : C->operands())
@@ -4574,6 +4609,12 @@ static void writeFunctionTypeMetadataRecords(BitstreamWriter &Stream,
 
   SmallVector<uint64_t, 64> Record;
 
+  if (FS->callTypeId() || !FS->indirectCallTypeIds().empty()) {
+    Record.push_back(FS->callTypeId());
+    llvm::append_range(Record, FS->indirectCallTypeIds());
+    Stream.EmitRecord(bitc::FS_CALL_TYPE_IDS, Record);
+  }
+
   auto WriteVFuncIdVec = [&](uint64_t Ty,
                              ArrayRef<FunctionSummary::VFuncId> VFs) {
     if (VFs.empty())
@@ -4857,6 +4898,101 @@ static void writeFunctionHeapProfileRecords(
   }
 }
 
+/// Build an AMDGPUFunctionSummary from the IR attributes on \p F.
+static AMDGPUFunctionSummary buildAMDGPUFunctionSummary(const Function &F) {
+  AMDGPUFunctionSummary AFS;
+  AFS.CC = F.getCallingConv();
+
+  Attribute A = F.getFnAttribute("amdgpu-flat-work-group-size");
+  if (A.isStringAttribute()) {
+    auto [MinS, MaxS] = A.getValueAsString().split(',');
+    uint32_t Min, Max;
+    if (!MinS.trim().getAsInteger(0, Min) && !MaxS.trim().getAsInteger(0, Max))
+      AFS.FlatWorkGroupSize = std::make_pair(Min, Max);
+  }
+
+  A = F.getFnAttribute("amdgpu-waves-per-eu");
+  if (A.isStringAttribute()) {
+    auto [MinS, MaxS] = A.getValueAsString().split(',');
+    uint32_t Min;
+    if (!MinS.trim().getAsInteger(0, Min)) {
+      AMDGPUFunctionSummary::WavesPerEUInfo WavesPerEU{Min, std::nullopt};
+      uint32_t Max;
+      if (MaxS.trim().empty() || !MaxS.trim().getAsInteger(0, Max)) {
+        if (!MaxS.trim().empty())
+          WavesPerEU.Max = Max;
+        AFS.WavesPerEU = WavesPerEU;
+      }
+    }
+  }
+
+  A = F.getFnAttribute("amdgpu-max-num-workgroups");
+  if (A.isStringAttribute()) {
+    SmallVector<StringRef, 3> Parts;
+    A.getValueAsString().split(Parts, ',');
+    if (Parts.size() == 3) {
+      uint32_t X, Y, Z;
+      if (!Parts[0].trim().getAsInteger(0, X) &&
+          !Parts[1].trim().getAsInteger(0, Y) &&
+          !Parts[2].trim().getAsInteger(0, Z))
+        AFS.MaxNumWorkgroups = std::array<uint32_t, 3>{X, Y, Z};
+    }
+  }
+
+  return AFS;
+}
+
+/// Emit an FS_AMDGPU_ENTRY record for a pre-built summary.
+static void writeAMDGPUSummaryRecord(BitstreamWriter &Stream,
+                                     const AMDGPUFunctionSummary &AFS) {
+  uint64_t Flags = 0;
+  uint32_t FlatWGSizeMin = 0;
+  uint32_t FlatWGSizeMax = 0;
+  uint32_t WavesPerEUMin = 0;
+  uint32_t WavesPerEUMax = 0;
+  uint32_t MaxNumWGX = 0;
+  uint32_t MaxNumWGY = 0;
+  uint32_t MaxNumWGZ = 0;
+
+  if (AFS.FlatWorkGroupSize) {
+    Flags |= bitc::AFS_HAS_FLAT_WORK_GROUP_SIZE;
+    FlatWGSizeMin = AFS.FlatWorkGroupSize->first;
+    FlatWGSizeMax = AFS.FlatWorkGroupSize->second;
+  }
+  if (AFS.WavesPerEU) {
+    Flags |= bitc::AFS_HAS_WAVES_PER_EU;
+    WavesPerEUMin = AFS.WavesPerEU->Min;
+    if (AFS.WavesPerEU->Max) {
+      Flags |= bitc::AFS_HAS_WAVES_PER_EU_MAX;
+      WavesPerEUMax = *AFS.WavesPerEU->Max;
+    }
+  }
+  if (AFS.MaxNumWorkgroups) {
+    Flags |= bitc::AFS_HAS_MAX_NUM_WORKGROUPS;
+    MaxNumWGX = (*AFS.MaxNumWorkgroups)[0];
+    MaxNumWGY = (*AFS.MaxNumWorkgroups)[1];
+    MaxNumWGZ = (*AFS.MaxNumWorkgroups)[2];
+  }
+
+  SmallVector<uint64_t> NameVals = {AFS.CC,        Flags,         FlatWGSizeMin,
+                                    FlatWGSizeMax, WavesPerEUMin, WavesPerEUMax,
+                                    MaxNumWGX,     MaxNumWGY,     MaxNumWGZ};
+  Stream.EmitRecord(bitc::FS_AMDGPU_ENTRY, NameVals);
+}
+
+/// Emit an FS_AMDGPU_ENTRY record for \p F if it is a kernel or carries
+/// explicit occupancy attributes on an amdgcn target.
+static void writeAMDGPUSummaryRecord(BitstreamWriter &Stream,
+                                     const Function &F) {
+  bool IsKernel = F.getCallingConv() == CallingConv::AMDGPU_KERNEL;
+  bool HasAttrs = F.hasFnAttribute("amdgpu-flat-work-group-size") ||
+                  F.hasFnAttribute("amdgpu-waves-per-eu") ||
+                  F.hasFnAttribute("amdgpu-max-num-workgroups");
+  if (!IsKernel && !HasAttrs)
+    return;
+  writeAMDGPUSummaryRecord(Stream, buildAMDGPUFunctionSummary(F));
+}
+
 // Helper to emit a single function summary record.
 void ModuleBitcodeWriterBase::writePerModuleFunctionSummaryRecord(
     SmallVector<uint64_t, 64> &NameVals, GlobalValueSummary *Summary,
@@ -4892,6 +5028,11 @@ void ModuleBitcodeWriterBase::writePerModuleFunctionSummaryRecord(
   // Emit the finished record.
   Stream.EmitRecord(bitc::FS_PERMODULE_PROFILE, NameVals, FSCallsProfileAbbrev);
   NameVals.clear();
+
+  // Emit optional AMDGPU per-function information immediately after the
+  // corresponding function summary.
+  if (M.getTargetTriple().isAMDGCN())
+    writeAMDGPUSummaryRecord(Stream, F);
 
   writeFunctionHeapProfileRecords(
       Stream, FS, CallsiteAbbrev, AllocAbbrev, ContextIdAbbvId,
@@ -5537,6 +5678,11 @@ void IndexBitcodeWriter::writeCombinedGlobalValueSummary() {
                       FSCallsProfileAbbrev);
     NameVals.clear();
 
+    // Emit optional AMDGPU per-function occupancy record if present.
+    if (auto It = Index.getAMDGPUSummaries().find(I.first);
+        It != Index.getAMDGPUSummaries().end())
+      writeAMDGPUSummaryRecord(Stream, It->second);
+
     writeFunctionHeapProfileRecords(
         Stream, FS, CallsiteAbbrev, AllocAbbrev, /*ContextIdAbbvId*/ 0,
         /*PerModule*/ false,
@@ -5821,7 +5967,7 @@ BitcodeWriter::BitcodeWriter(SmallVectorImpl<char> &Buffer)
   writeBitcodeHeader(*Stream);
 }
 
-BitcodeWriter::BitcodeWriter(raw_ostream &FS)
+BitcodeWriter::BitcodeWriter(raw_ostream &FS, uint32_t FlushThreshold)
     : Stream(new BitstreamWriter(FS, FlushThreshold)) {
   writeBitcodeHeader(*Stream);
 }
@@ -5945,7 +6091,8 @@ void llvm::WriteBitcodeToFile(const Module &M, raw_ostream &Out,
     emitDarwinBCHeaderAndTrailer(Buffer, TT);
     Out.write(Buffer.data(), Buffer.size());
   } else {
-    BitcodeWriter Writer(Out);
+    BitcodeWriter Writer(
+        Out, getBitWriterOptions(M.getContext()).bitcode_flush_threshold);
     Write(Writer);
   }
 }

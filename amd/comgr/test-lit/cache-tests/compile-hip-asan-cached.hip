@@ -23,7 +23,7 @@
 // ASAN: __asan_store1
 
 // COM: The cache directory should have been populated.
-// RUN: [ -d %t.cache ]
+// RUN: test -d %t.cache
 
 __attribute__((global))
 void add(float *A, float *B, float *C) {
