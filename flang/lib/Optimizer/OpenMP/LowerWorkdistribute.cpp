@@ -2225,17 +2225,12 @@ wrapImplicitCandidateGroupForDevice(llvm::ArrayRef<fir::DoLoopOp> group) {
       [](fir::FirOpBuilder &builder, mlir::Location loc, mlir::Value liveInArg,
          llvm::StringRef name,
          mlir::Value shape) -> Fortran::utils::openmp::LiveInDeclareResult {
-        auto declareOp = fir::DeclareOp::create(
-            builder, loc, liveInArg.getType(), liveInArg, shape,
-            /*typeParams=*/mlir::ValueRange{}, /*dummy_scope=*/nullptr,
-            /*storage=*/nullptr, /*storage_offset=*/0,
-            builder.getStringAttr(name),
-            /*fortran_attrs=*/fir::FortranVariableFlagsAttr{},
-            /*data_attr=*/cuf::DataAttributeAttr{},
-            /*dummy_arg_no=*/mlir::IntegerAttr{});
+        mlir::Value declared = fir::FirOpBuilder::genTempDeclareOp(
+            builder, loc, liveInArg, name, shape, /*typeParams=*/{},
+            fir::FortranVariableFlagsAttr{});
         // A `fir.declare` has a single result, so `originalBase` and `base`
         // alias it.
-        return {declareOp.getResult(), declareOp.getResult()};
+        return {declared, declared};
       });
 
   // Redirect mapped bounds to the copy loaded inside the region, so a bound is
