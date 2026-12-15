@@ -35,22 +35,6 @@ void __ol_tgt_ZeroCopySanityChecksAndDiag(ol_device_handle_t Device,
                                           bool IsAutoZeroCopy,
                                           bool IsEagerMaps);
 
-/// Whether \p Device is a gfx90a that maps memory as coarse grain under USM.
-bool __ol_tgt_IsGfx90aCoarseGrainUsmMapEnabled(ol_device_handle_t Device);
-
-/// Switch the host memory region [\p Ptr, \p Ptr + \p Size) to coarse grain.
-void __ol_tgt_SetCoarseGrainMemRegion(ol_device_handle_t Device, void *Ptr,
-                                      int64_t Size);
-
-/// Record [\p Ptr, \p Ptr + \p Size) as coarse grain, and switch it if
-/// \p SetAttr.
-void __ol_tgt_SetCoarseGrainMem(ol_device_handle_t Device, const void *Ptr,
-                                int64_t Size, bool SetAttr);
-
-/// Whether [\p Ptr, \p Ptr + \p Size) is coarse grain memory.
-int32_t __ol_tgt_QueryCoarseGrainMemRegion(ol_device_handle_t Device,
-                                           const void *Ptr, int64_t Size);
-
 /// Prefault [\p Ptr, \p Ptr + \p Size) in the GPU page table of \p Device.
 void __ol_tgt_PrepopulatePageTable(ol_device_handle_t Device, void *Ptr,
                                    int64_t Size);
