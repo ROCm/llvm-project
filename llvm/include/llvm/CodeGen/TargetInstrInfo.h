@@ -2405,6 +2405,15 @@ public:
     return OptLevel >= CodeGenOptLevel::Aggressive ? 4 : 2;
   }
 
+  /// Returns true if tail duplication in \p MF must not add entries to a
+  /// cycle, e.g. by duplicating a loop header with two successors in the loop
+  /// into its latch, which leaves an irreducible cycle. Not consulted for tail
+  /// duplication during block placement.
+  virtual bool
+  shouldTailDupPreserveCycleEntries(const MachineFunction &MF) const {
+    return false;
+  }
+
   /// Returns the target-specific default value for tail merging.
   /// This value will be used if the tail-merge-size argument is not provided.
   virtual unsigned getTailMergeSize(const MachineFunction &MF) const {
