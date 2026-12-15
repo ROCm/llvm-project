@@ -3,7 +3,7 @@
 
 # Web entry point. This file stays on amd-staging so Run workflow is shown.
 # The selected branch can stay on amd-staging. Build workflows are pinned to
-# amd-compiler-ci.
+# one amd-compiler-ci commit; update all three SHAs together.
 #
 # Linux:: and Windows:: are top-level jobs here. GitHub draws that separator
 # only for job names in the workflow that was started. Wrapping both platforms
@@ -86,7 +86,7 @@ jobs:
           path: ${{ github.run_id }}_PR_params.env
 
   setup:
-    uses: ROCm/llvm-project/.github/workflows/setup_multi_arch.yml@amd-compiler-ci
+    uses: ROCm/llvm-project/.github/workflows/setup_multi_arch.yml@88d27516d441c6a037b7c17738bc4b504296419d # amd-compiler-ci
     with:
       build_variant: "release"
       # Both empty: default Linux and Windows families. Only one set: run
@@ -102,7 +102,6 @@ jobs:
       build_jax: false
       repository: "ROCm/TheRock"
       ref: ""
-    secrets: inherit
 
   linux_build_and_test:
     name: Linux::${{ fromJSON(needs.setup.outputs.linux_build_config || '{}').build_variant_label || 'skip' }}
@@ -110,7 +109,7 @@ jobs:
       - setup
       - multiple_pr_sha_params
     if: ${{ needs.setup.outputs.linux_build_config && needs.setup.outputs.enable_build_jobs == 'true' }}
-    uses: ROCm/llvm-project/.github/workflows/multi_arch_ci_linux.yml@amd-compiler-ci
+    uses: ROCm/llvm-project/.github/workflows/multi_arch_ci_linux.yml@88d27516d441c6a037b7c17738bc4b504296419d # amd-compiler-ci
     with:
       build_config: ${{ needs.setup.outputs.linux_build_config }}
       test_labels: ${{ needs.setup.outputs.linux_test_labels }}
@@ -124,7 +123,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    secrets: inherit
 
   windows_build_and_test:
     name: Windows::${{ fromJSON(needs.setup.outputs.windows_build_config || '{}').build_variant_label || 'skip' }}
@@ -132,7 +130,7 @@ jobs:
       - setup
       - multiple_pr_sha_params
     if: ${{ needs.setup.outputs.windows_build_config && needs.setup.outputs.enable_build_jobs == 'true' }}
-    uses: ROCm/llvm-project/.github/workflows/multi_arch_ci_windows.yml@amd-compiler-ci
+    uses: ROCm/llvm-project/.github/workflows/multi_arch_ci_windows.yml@88d27516d441c6a037b7c17738bc4b504296419d # amd-compiler-ci
     with:
       build_config: ${{ needs.setup.outputs.windows_build_config }}
       test_labels: ${{ needs.setup.outputs.windows_test_labels }}
@@ -144,7 +142,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    secrets: inherit
 
   ci_summary:
     name: CI Summary
