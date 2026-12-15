@@ -1115,19 +1115,6 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
     return Plugin::success();
   }
 
-  // Switch memory region to coarse grain mode
-  Error setCoarseGrainMemory(void *ptr, int64_t size);
-  virtual Error setCoarseGrainMemoryImpl(void *ptr, int64_t size,
-                                         bool set_attr = true) {
-    return Error::success();
-  }
-
-  // Query if memory region is coarse grained
-  uint32_t queryCoarseGrainMemory(const void *ptr, int64_t size);
-  virtual uint32_t queryCoarseGrainMemoryImpl(const void *ptr, int64_t size) {
-    return 0;
-  }
-
   // Prepopulate GPU page table
   Error prepopulatePageTable(void *ptr, int64_t size);
   virtual Error prepopulatePageTableImpl(void *ptr, int64_t size) {
@@ -1142,11 +1129,6 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   // Returns true if the device is a gfx90a.
   bool hasGfx90aDevice();
   virtual bool hasGfx90aDeviceImpl() { return false; }
-
-  // Returns true if coarse graining of mapped variables is
-  // enabled on MI200 GPUs.
-  bool IsGfx90aCoarseGrainUsmMapEnabled();
-  virtual bool IsGfx90aCoarseGrainUsmMapEnabledImpl() { return false; }
 
   /// Enqueue a host call to AsyncInfo
   Error enqueueHostCall(void (*Callback)(void *), void *UserData,
@@ -1646,26 +1628,8 @@ public:
   /// Returns if this device is an APU.
   bool has_apu_device(int32_t DeviceId);
 
-  /// Returns if this discrete GPU is a gfx90a.
-  bool is_gfx90a(int32_t DeviceId);
-
-  /// Returns if GFX90A coarse graining of OpenMP mapped
-  /// variables is enabled under unified shared memory.
-  bool is_gfx90a_coarse_grain_usm_map_enabled(int32_t DeviceId);
-
-  /// Sets the region of memory that is considered coarse grained.
-  int set_coarse_grain_mem_region(int32_t DeviceId, void *ptr, int64_t size);
-
   /// Populates the device page table.
   int prepopulate_page_table(int32_t DeviceId, void *ptr, int64_t size);
-
-  /// Gets the coarse grained memory region.
-  int32_t query_coarse_grain_mem_region(int32_t DeviceId, const void *ptr,
-                                        int64_t size);
-
-  /// Set coarse_grain memory for omp_register_coarse_grain_mem
-  void set_coarse_grain_mem(int32_t DeviceId, const void *ptr, int64_t size,
-                            bool set_attr);
 
   /// Perform some checks when using automatic zero copy.
   int32_t zero_copy_sanity_checks_and_diag(int32_t DeviceId,
