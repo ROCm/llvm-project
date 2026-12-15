@@ -697,7 +697,7 @@ void initializeAMDGPUFinalizeISelWaveTransformLegacyPass(PassRegistry &);
 extern char &AMDGPUFinalizeISelWaveTransformID;
 
 class AMDGPUFinalizeISelWaveTransformPass
-    : public OptionalPassInfoMixin<AMDGPUFinalizeISelWaveTransformPass> {
+    : public RequiredPassInfoMixin<AMDGPUFinalizeISelWaveTransformPass> {
 public:
   PreservedAnalyses run(MachineFunction &MF,
                         MachineFunctionAnalysisManager &MFAM);
