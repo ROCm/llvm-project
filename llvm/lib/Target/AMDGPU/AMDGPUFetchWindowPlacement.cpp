@@ -156,12 +156,15 @@ static unsigned getLoopAlignMetadata(const MachineLoop &L) {
   MDNode *LoopID = L.getLoopID();
   if (!LoopID)
     return 0;
+  // The verifier checks the shape of llvm.loop.align, but accepts an empty node
+  // or a null operand next to it, so do not assume either.
   for (const MDOperand &MDO : drop_begin(LoopID->operands()))
-    if (auto *MD = dyn_cast<MDNode>(MDO))
-      if (auto *S = dyn_cast<MDString>(MD->getOperand(0)))
-        if (S->getString() == "llvm.loop.align")
-          return mdconst::extract<ConstantInt>(MD->getOperand(1))
-              ->getZExtValue();
+    if (auto *MD = dyn_cast_or_null<MDNode>(MDO))
+      if (MD->getNumOperands() == 2 &&
+          MD->getOperand(0).equalsStr("llvm.loop.align"))
+        if (auto *Val =
+                mdconst::dyn_extract_or_null<ConstantInt>(MD->getOperand(1)))
+          return Val->getZExtValue();
   return 0;
 }
 
