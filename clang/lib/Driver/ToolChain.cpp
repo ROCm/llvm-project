@@ -1573,6 +1573,10 @@ void ToolChain::addClangTargetOptions(
 void ToolChain::addClangCC1ASTargetOptions(const ArgList &Args,
                                            ArgStringList &CC1ASArgs) const {}
 
+void ToolChain::addImplicitModulesValidationKeys(const ArgList &DriverArgs,
+                                                 ArgStringList &CC1Args) const {
+}
+
 void ToolChain::addClangWarningOptions(ArgStringList &CC1Args) const {}
 
 void ToolChain::addProfileRTLibs(const llvm::opt::ArgList &Args,
@@ -1957,6 +1961,9 @@ void ToolChain::AddCudaIncludeArgs(const ArgList &DriverArgs,
 
 void ToolChain::AddHIPIncludeArgs(const ArgList &DriverArgs,
                                   ArgStringList &CC1Args) const {}
+
+void ToolChain::AddHIPIncludeArgsLate(const ArgList &DriverArgs,
+                                      ArgStringList &CC1Args) const {}
 
 void ToolChain::addSYCLIncludeArgs(const ArgList &DriverArgs,
                                    ArgStringList &CC1Args) const {}

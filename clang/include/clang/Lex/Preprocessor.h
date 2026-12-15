@@ -313,6 +313,10 @@ class Preprocessor {
   /// True if we are currently preprocessing a #if or #elif directive
   bool ParsingIfOrElifDirective;
 
+  /// True if we are lexing an operand of a #if or #elif expression whose
+  /// value is not used, such as the right-hand side of '0 &&'.
+  bool InUnevaluatedPPOperand = false;
+
   /// True if we are pre-expanding macro arguments.
   bool InMacroArgPreExpansion;
 
@@ -618,7 +622,7 @@ private:
     }
 
     void handleColon() {
-      if (isModuleCandidate())
+      if (!Name.empty() && isModuleCandidate())
         Name += ":";
       else if (!isNamedModule())
         reset();
@@ -1320,6 +1324,14 @@ public:
   /// True if we are currently preprocessing a #if or #elif directive
   bool isParsingIfOrElifDirective() const {
     return ParsingIfOrElifDirective;
+  }
+
+  /// True if we are lexing an operand of a #if or #elif expression whose
+  /// value is not used.  __has_include, __has_include_next and __has_embed
+  /// do not look up the file there.
+  bool isInUnevaluatedPPOperand() const { return InUnevaluatedPPOperand; }
+  void setInUnevaluatedPPOperand(bool Unevaluated) {
+    InUnevaluatedPPOperand = Unevaluated;
   }
 
   /// Control whether the preprocessor retains comments in output.
@@ -2903,7 +2915,7 @@ private:
   void HandleDigitDirective(Token &Tok);
   void HandleUserDiagnosticDirective(Token &Tok, bool isWarning);
   void HandleIdentSCCSDirective(Token &Tok);
-  void HandleMacroPublicDirective(Token &Tok);
+  void HandleMacroPublicDirective();
   void HandleMacroPrivateDirective();
 
   /// An additional notification that can be produced by a header inclusion or
