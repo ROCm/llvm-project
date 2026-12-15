@@ -529,6 +529,9 @@ static const MDNode *getCommonMemCacheHint(const RangeT &Nodes) {
 
     SDValue visitFADDForFMACombine(SDNode *N);
     SDValue visitFSUBForFMACombine(SDNode *N);
+    SDValue foldFAbsOfFMulToFMA(SDValue AbsXY, SDValue Z, const SDLoc &SL,
+                                bool HasFMAD, bool Aggressive, bool NegMul,
+                                bool NegAcc);
     SDValue visitFMULForFMADistributiveCombine(SDNode *N);
 
     SDValue XformToShuffleWithZero(SDNode *N);
@@ -19178,6 +19181,44 @@ static bool isContractableFMUL(SDValue N) {
   return N->getFlags().hasAllowContract();
 }
 
+/// Fold (fabs (fmul x, y)) with addend Z to (fma (fabs x), (fabs y), Z),
+/// using |x * y| == |x| * |y|. Requires the target to report fabs as free.
+/// NegMul negates the product and NegAcc negates Z, for use by FSUB combines.
+SDValue DAGCombiner::foldFAbsOfFMulToFMA(SDValue AbsXY, SDValue Z,
+                                         const SDLoc &SL, bool HasFMAD,
+                                         bool Aggressive, bool NegMul,
+                                         bool NegAcc) {
+  EVT VT = AbsXY.getValueType();
+
+  if (!TLI.isFAbsFree(VT))
+    return SDValue();
+
+  SDValue Mul, X, Y;
+  if (!sd_match(AbsXY,
+                m_OneUse(m_FAbs(m_Value(Mul, m_FMul(m_Value(X), m_Value(Y)))))))
+    return SDValue();
+
+  // The multiply must be contractable: FMAD (with intermediate rounding) is
+  // always safe to form, FMA requires the contract fast-math flag.
+  if (!HasFMAD && !Mul->getFlags().hasAllowContract())
+    return SDValue();
+
+  // Fusing a multiply that has other uses only pays off with aggressive FMA
+  // fusion, since the multiply must be kept alive for those uses anyway.
+  if (!Aggressive && !Mul.hasOneUse())
+    return SDValue();
+
+  SDValue AbsX = DAG.getNode(ISD::FABS, SL, VT, X);
+  SDValue AbsY = DAG.getNode(ISD::FABS, SL, VT, Y);
+  if (NegMul)
+    AbsX = DAG.getNode(ISD::FNEG, SL, VT, AbsX);
+  if (NegAcc)
+    Z = DAG.getNode(ISD::FNEG, SL, VT, Z);
+
+  unsigned PreferredFusedOpcode = HasFMAD ? ISD::FMAD : ISD::FMA;
+  return DAG.getNode(PreferredFusedOpcode, SL, VT, AbsX, AbsY, Z);
+}
+
 /// Try to perform FMA combining on a given FADD node.
 SDValue DAGCombiner::visitFADDForFMACombine(SDNode *N) {
   SDValue N0 = N->getOperand(0);
@@ -19250,6 +19291,16 @@ SDValue DAGCombiner::visitFADDForFMACombine(SDNode *N) {
                        N1.getOperand(1), N0);
   }
 
+  // fold (fadd (fabs (fmul x, y)), z) -> (fma (fabs x), (fabs y), z)
+  if (SDValue R = foldFAbsOfFMulToFMA(N0, N1, SL, HasFMAD, Aggressive,
+                                      /*NegMul=*/false, /*NegAcc=*/false))
+    return R;
+
+  // fold (fadd z, (fabs (fmul x, y))) -> (fma (fabs x), (fabs y), z)
+  if (SDValue R = foldFAbsOfFMulToFMA(N1, N0, SL, HasFMAD, Aggressive,
+                                      /*NegMul=*/false, /*NegAcc=*/false))
+    return R;
+
   // fadd (fma A, B, (fmul C, D)), E --> fma A, B, (fma C, D, E)
   // fadd E, (fma A, B, (fmul C, D)) --> fma A, B, (fma C, D, E)
   // This also works with nested fma instructions:
@@ -19260,34 +19311,34 @@ SDValue DAGCombiner::visitFADDForFMACombine(SDNode *N) {
   // This requires reassociation because it changes the order of operations.
   bool CanReassociate = N->getFlags().hasAllowReassociation();
   if (CanReassociate) {
-    SDValue FMA, E;
-    if (isFusedOp(N0) && N0.hasOneUse()) {
-      FMA = N0;
-      E = N1;
-    } else if (isFusedOp(N1) && N1.hasOneUse()) {
-      FMA = N1;
-      E = N0;
-    }
+    // Both operands may be fused ops, so try both of them as the FMA chain.
+    auto FoldFAddFMAChain = [&](SDValue FMA, SDValue E) {
+      SmallVector<SDValue, 4> FMAChain;
+      SDValue TmpFMA = FMA;
+      while (isFusedOp(TmpFMA) && TmpFMA.hasOneUse()) {
+        FMAChain.push_back(TmpFMA);
+        SDValue FMul = TmpFMA->getOperand(2);
+        if (FMul.getOpcode() == ISD::FMUL && FMul.hasOneUse()) {
+          SDValue C = FMul.getOperand(0);
+          SDValue D = FMul.getOperand(1);
+          SDValue Res = DAG.getNode(PreferredFusedOpcode, SL, VT, C, D, E);
+          // Rebuild the chain; mutating it in place could CSE N away.
+          for (SDValue Outer : reverse(FMAChain))
+            Res = DAG.getNode(Outer.getOpcode(), SDLoc(Outer), VT,
+                              Outer.getOperand(0), Outer.getOperand(1), Res,
+                              Outer->getFlags());
+          return Res;
+        }
 
-    SmallVector<SDValue, 4> FMAChain;
-    SDValue TmpFMA = FMA;
-    while (E && isFusedOp(TmpFMA) && TmpFMA.hasOneUse()) {
-      FMAChain.push_back(TmpFMA);
-      SDValue FMul = TmpFMA->getOperand(2);
-      if (FMul.getOpcode() == ISD::FMUL && FMul.hasOneUse()) {
-        SDValue C = FMul.getOperand(0);
-        SDValue D = FMul.getOperand(1);
-        SDValue Res = DAG.getNode(PreferredFusedOpcode, SL, VT, C, D, E);
-        // Rebuild the chain; mutating it in place could CSE N away.
-        for (SDValue Outer : reverse(FMAChain))
-          Res = DAG.getNode(Outer.getOpcode(), SDLoc(Outer), VT,
-                            Outer.getOperand(0), Outer.getOperand(1), Res,
-                            Outer->getFlags());
-        return Res;
+        TmpFMA = TmpFMA->getOperand(2);
       }
+      return SDValue();
+    };
 
-      TmpFMA = TmpFMA->getOperand(2);
-    }
+    if (SDValue Res = FoldFAddFMAChain(N0, N1))
+      return Res;
+    if (SDValue Res = FoldFAddFMAChain(N1, N0))
+      return Res;
   }
 
   // Look through FP_EXTEND nodes to do more combining.

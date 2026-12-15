@@ -7307,6 +7307,12 @@ def note_counted_by_counter_field : Note<
 
 def err_counted_by_on_nested_pointer : Error<
   "'%select{counted_by|sized_by|counted_by_or_null|sized_by_or_null}0' attribute on nested pointer type is not allowed">;
+def err_counted_by_on_return_type : Error<
+  "'%select{counted_by|sized_by|counted_by_or_null|sized_by_or_null}0' attribute on a function return type is not yet supported">;
+def err_counted_by_on_bounds_attributed_type : Error<
+  "'%select{counted_by|sized_by|counted_by_or_null|sized_by_or_null}0' attribute "
+  "cannot be applied to a pointer that already has a "
+  "'%select{counted_by|sized_by|counted_by_or_null|sized_by_or_null}1' attribute">;
 
 let CategoryName = "ARC Semantic Issue" in {
 
@@ -13767,6 +13773,10 @@ def err_sycl_device_invalid_target : Error<
 def err_sycl_address_space_qualified_object : Error<
   "the top-level type of a variable declaration cannot be qualified with the "
   "'%0' address space attribute">;
+def warn_sycl_dynamic_local_memory_decl : Warning<
+  "'extern' arrays of unknown bound declared with the '%0' attribute are "
+  "reserved for the SYCL implementation">,
+  InGroup<DiagGroup<"sycl-dynamic-local-memory-decl">>;
 
 // SYCL external attribute diagnostics
 def err_sycl_external_invalid_linkage : Error<

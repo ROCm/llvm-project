@@ -12393,9 +12393,22 @@ static SDValue lowerVectorIntrinsicScalars(SDValue Op, SelectionDAG &DAG,
   assert(XLenVT == MVT::i32 && OpVT == MVT::i64 &&
          VT.getVectorElementType() == MVT::i64 && "Unexpected VTs!");
 
-  // If this is a sign-extended 32-bit value, we can truncate it and rely on the
-  // instruction to sign-extend since SEW>XLEN.
-  if (DAG.ComputeNumSignBits(ScalarOp) > 32) {
+  // vclmul.vx and vclmulh.vx zero extend the scalar when SEW>XLEN instead of
+  // sign extending it like most other instructions.
+  bool ZExtScalar = false;
+  switch (IntNo) {
+  case Intrinsic::riscv_vclmul:
+  case Intrinsic::riscv_vclmul_mask:
+  case Intrinsic::riscv_vclmulh:
+  case Intrinsic::riscv_vclmulh_mask:
+    ZExtScalar = true;
+    break;
+  }
+
+  // If this is a sign-extended 32-bit value and ZExtScalar is false,
+  // we can truncate it and rely on the instruction to extend since SEW>XLEN.
+  // FIXME: Check MaskedValueIsZero for ZExtScalar.
+  if (!ZExtScalar && DAG.ComputeNumSignBits(ScalarOp) > 32) {
     ScalarOp = DAG.getNode(ISD::TRUNCATE, DL, MVT::i32, ScalarOp);
     return DAG.getNode(Op->getOpcode(), DL, Op->getVTList(), Operands);
   }
@@ -20571,6 +20584,23 @@ static SDValue combinePExtWideningSubAcc(SDNode *N, SelectionDAG &DAG,
   return DAG.getNode(RISCVISD::PM2SUBA, DL, VT, Acc, Zip, Ones);
 }
 
+// Match (X != Y) - 1, the form combineSubOfBoolean produces for -(X == Y).
+static SDValue combinePExtMSEQ(SDNode *N, TargetLowering::DAGCombinerInfo &DCI,
+                               const RISCVSubtarget &Subtarget) {
+  using namespace SDPatternMatch;
+  if (!DCI.isAfterLegalizeDAG() || !Subtarget.hasStdExtP() ||
+      Subtarget.is64Bit() || N->getValueType(0) != MVT::i32)
+    return SDValue();
+
+  SDValue X, Y;
+  auto NE = m_SpecificSetCC(ISD::SETNE, m_Value(X), m_Value(Y));
+  if (!sd_match(N, m_Add(m_OneUse(NE), m_AllOnes())) ||
+      X.getValueType() != MVT::i32)
+    return SDValue();
+
+  return DCI.DAG.getNode(RISCVISD::MSEQ, SDLoc(N), MVT::i32, X, Y);
+}
+
 static SDValue performADDCombine(SDNode *N,
                                  TargetLowering::DAGCombinerInfo &DCI,
                                  const RISCVSubtarget &Subtarget) {
@@ -20592,6 +20622,8 @@ static SDValue performADDCombine(SDNode *N,
   if (SDValue V = combinePExtWideningAddAcc(N, DAG, Subtarget))
     return V;
   if (SDValue V = combinePExtWideningAddSub(N, DAG, Subtarget))
+    return V;
+  if (SDValue V = combinePExtMSEQ(N, DCI, Subtarget))
     return V;
   if (SDValue V = combineBinOpOfExt(N, DAG))
     return V;
@@ -20732,8 +20764,10 @@ static SDValue combineNegOfSelectCCSubs(SDNode *N, SelectionDAG &DAG) {
                      FalseV, TrueV);
 }
 
-static SDValue performSUBCombine(SDNode *N, SelectionDAG &DAG,
+static SDValue performSUBCombine(SDNode *N,
+                                 TargetLowering::DAGCombinerInfo &DCI,
                                  const RISCVSubtarget &Subtarget) {
+  SelectionDAG &DAG = DCI.DAG;
   if (SDValue V = combineSubOfBoolean(N, DAG))
     return V;
 
@@ -20743,16 +20777,23 @@ static SDValue performSUBCombine(SDNode *N, SelectionDAG &DAG,
   EVT VT = N->getValueType(0);
   SDValue N0 = N->getOperand(0);
   SDValue N1 = N->getOperand(1);
-  // fold (sub 0, (setcc x, 0, setlt)) -> (sra x, xlen - 1)
   if (isNullConstant(N0) && N1.getOpcode() == ISD::SETCC && N1.hasOneUse() &&
-      isNullConstant(N1.getOperand(1)) &&
       N1.getValueType() == N1.getOperand(0).getValueType()) {
     ISD::CondCode CCVal = N1.getOperandCondCode(2);
-    if (CCVal == ISD::SETLT) {
+    // fold (sub 0, (setcc x, 0, setlt)) -> (sra x, xlen - 1)
+    if (CCVal == ISD::SETLT && isNullConstant(N1.getOperand(1))) {
       SDLoc DL(N);
       unsigned ShAmt = N0.getValueSizeInBits() - 1;
       return DAG.getNode(ISD::SRA, DL, VT, N1.getOperand(0),
                          DAG.getConstant(ShAmt, DL, VT));
+    }
+
+    // fold (sub 0, (setcc x, y, setlt/setult)) -> (mslt/msltu x, y)
+    if (DCI.isAfterLegalizeDAG() && Subtarget.hasStdExtP() &&
+        !Subtarget.is64Bit() && VT == MVT::i32 &&
+        (CCVal == ISD::SETLT || CCVal == ISD::SETULT)) {
+      unsigned Opc = CCVal == ISD::SETLT ? RISCVISD::MSLT : RISCVISD::MSLTU;
+      return DAG.getNode(Opc, SDLoc(N), VT, N1.getOperand(0), N1.getOperand(1));
     }
   }
 
@@ -26553,7 +26594,7 @@ SDValue RISCVTargetLowering::PerformDAGCombine(SDNode *N,
   case ISD::SUB: {
     if (SDValue V = combineOp_VLToVWOp_VL(N, DCI, Subtarget))
       return V;
-    return performSUBCombine(N, DAG, Subtarget);
+    return performSUBCombine(N, DCI, Subtarget);
   }
   case ISD::AND:
     return performANDCombine(N, DCI, Subtarget);
