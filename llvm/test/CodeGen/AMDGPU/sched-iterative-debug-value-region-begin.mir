@@ -1,4 +1,4 @@
-# RUN: llc -mtriple=amdgcn-amd-amdhsa -mcpu=gfx1100 -run-pass=machine-scheduler -o - %s | FileCheck %s
+# RUN: llc -mtriple=amdgpu11.00 -passes=machine-scheduler -o - %s | FileCheck %s
 
 # The iterative scheduler computes region pressure bottom-up and, when the next
 # region ends directly above the last tracked instruction, asserts that the

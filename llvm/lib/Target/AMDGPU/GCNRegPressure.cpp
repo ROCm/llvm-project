@@ -910,11 +910,8 @@ GCNRegPressure GCNDownwardRPTrackerBase::bumpDownwardPressure(
 }
 
 bool GCNUpwardRPTracker::isValid() const {
-  // Debug instructions have no slot index. After receding over them the
-  // tracked live set is still the one in front of the next non-debug
-  // instruction, so validate against that. SlotIndexes::getInstructionIndex()
-  // only looks one instruction ahead and asserts on a run of debug
-  // instructions.
+  // Skip debug instructions that were receded over and do not impact the
+  // tracked live set.
   const MachineBasicBlock *MBB = LastTrackedMI->getParent();
   MachineBasicBlock::const_iterator MI = skipDebugInstructionsForward(
       MachineBasicBlock::const_iterator(LastTrackedMI), MBB->end());
