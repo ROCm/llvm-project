@@ -30,8 +30,8 @@
 ; s_add_i32 at the loop head. At offset 0 it starts 4 bytes in, which is the
 ; worst case.
 ;
-; gfx942 has no instruction fetch split penalty. Only the pad is inserted, so
-; the loop is not moved.
+; The VMEM run rule also applies on gfx942. Its performance effect there is not
+; measured. The 8-store run is pushed to the window boundary with 7 s_nop.
 
 define amdgpu_kernel void @vmem(ptr addrspace(1) %out, float %v, i32 %n) {
 ; PAD0-LABEL: vmem:
@@ -291,6 +291,13 @@ define amdgpu_kernel void @vmem(ptr addrspace(1) %out, float %v, i32 %n) {
 ; GFX942-NEXT:    v_mov_b32_e32 v0, 0
 ; GFX942-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX942-NEXT:    v_mov_b32_e32 v1, s2
+; GFX942-NEXT:    s_nop 0
+; GFX942-NEXT:    s_nop 0
+; GFX942-NEXT:    s_nop 0
+; GFX942-NEXT:    s_nop 0
+; GFX942-NEXT:    s_nop 0
+; GFX942-NEXT:    s_nop 0
+; GFX942-NEXT:    s_nop 0
 ; GFX942-NEXT:  .LBB0_1: ; %loop
 ; GFX942-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GFX942-NEXT:    s_add_i32 s3, s3, -1

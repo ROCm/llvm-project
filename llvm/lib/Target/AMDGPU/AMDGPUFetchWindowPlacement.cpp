@@ -7,16 +7,12 @@
 //===----------------------------------------------------------------------===//
 //
 /// \file
-/// GFX950 fetches instructions in aligned 32-byte windows and does not predict
-/// branches. Where an innermost loop sits within the window affects:
-///  - A branch target whose first instruction crosses a window. It waits for
-///    two windows, which at occupancy 1 can also trigger power throttling.
-///  - Runs of consecutive VMEM instructions. The LSU coalesces only within the
-///    current window and the next one, so a run that does not start on a window
-///    boundary can spill into a third window and stall on issue.
-///
-/// A crossing inside a long run of 8-byte instructions is not charged. Where
-/// that term asked for a shift, the new alignment was slower.
+/// GFX940-family targets (gfx942, gfx950) coalesce consecutive VMEM instructions
+/// only within the fetch window where the run starts and the next one. Where an
+/// innermost loop sits within the window affects runs of VMEM instructions in
+/// that loop: a run that does not start on a window boundary can spill into a
+/// third window and stall on issue. Branch-target fetch crossings are not
+/// modeled here.
 ///
 /// This pass runs after all code size changes. It computes exact byte offsets,
 /// scores the eight 4-byte shifts of each innermost loop by the frequency
@@ -55,7 +51,7 @@ using namespace llvm;
 static cl::opt<bool>
     EnablePlacement("amdgpu-enable-fetch-window-placement",
                     cl::desc("Place innermost loops within the 32-byte "
-                             "instruction fetch window (GFX950)"),
+                             "instruction fetch window (GFX940 family)"),
                     cl::init(true), cl::Hidden);
 
 static cl::opt<unsigned>
@@ -72,7 +68,6 @@ namespace {
 
 constexpr unsigned FetchWindow = 32;
 constexpr unsigned NopBytes = 4;
-constexpr double TargetCrossCost = 8.0;
 constexpr double VMEMSpillCost = 2.0;
 constexpr double CostSlack = 1.0;
 
@@ -99,6 +94,7 @@ private:
   unsigned size(const MachineInstr &MI) const;
   bool hasUserAlignment(const MachineBasicBlock &MBB) const;
   void computeOffsets(MachineFunction &MF);
+  bool branchesInRange(const MachineFunction &MF) const;
   unsigned endOfLayoutPred(const MachineBasicBlock &MBB) const;
   double cost(const MachineLoop &L, MachineBasicBlock *First,
               MachineBasicBlock *Last, unsigned Shift, bool KeepAlign) const;
@@ -169,22 +165,6 @@ static unsigned getLoopAlignMetadata(const MachineLoop &L) {
   return 0;
 }
 
-static bool isBranchTarget(const MachineBasicBlock &MBB) {
-  const MachineBasicBlock *Prev = MBB.getIterator() == MBB.getParent()->begin()
-                                      ? nullptr
-                                      : &*std::prev(MBB.getIterator());
-  for (const MachineBasicBlock *P : MBB.predecessors()) {
-    if (P != Prev)
-      return true;
-    for (const MachineInstr &T : P->terminators())
-      if (T.isBranch())
-        for (const MachineOperand &MO : T.operands())
-          if (MO.isMBB() && MO.getMBB() == &MBB)
-            return true;
-  }
-  return false;
-}
-
 /// Cost of the layout range [First, Last] when shifted by \p Shift bytes.
 /// Block alignment inside the range is re-evaluated at the new offsets; the
 /// alignment of \p First is ignored unless \p KeepAlign is set.
@@ -204,22 +184,15 @@ double AMDGPUFetchWindowPlacementImpl::cost(const MachineLoop &L,
     double W = L.contains(&MBB)
                    ? MBFI->getBlockFreq(&MBB).getFrequency() / HeaderFreq
                    : 0;
-    bool Target = isBranchTarget(MBB);
     SmallVector<const MachineInstr *, 64> Insts;
     for (const MachineInstr &MI : MBB.instrs())
       if (size(MI))
         Insts.push_back(&MI);
-    // A crossing starts in one 32-byte fetch window and ends in the next.
-    // Only the first instruction of a branch target is charged. A long run of
-    // 8-byte instructions can cross too, but charging those crossings asked
-    // for shifts that were slower, so they add nothing here.
     bool InRun = false;
     unsigned RunLen = 0, RunWindow = 0;
     for (auto [Idx, MIp] : enumerate(Insts)) {
       const MachineInstr &MI = *MIp;
       unsigned Sz = size(MI);
-      if (Idx == 0 && Target && (Off % FetchWindow) + Sz > FetchWindow)
-        C += W * TargetCrossCost;
       // The load/store unit combines one consecutive VMEM run across the fetch
       // window where the run starts and the next window. Those two windows are
       // 64 bytes. A run that starts at the first byte can use all 64. A run
@@ -263,6 +236,36 @@ AMDGPUFetchWindowPlacementImpl::hotCodeMoved(const MachineLoop &L,
       return &MBB;
   }
   return nullptr;
+}
+
+/// Whether every PC-relative branch of \p MF reaches its target with the
+/// current offsets. A branch that BranchRelaxation left short may be within a
+/// few bytes of its range, and the padding added here counts against it.
+bool AMDGPUFetchWindowPlacementImpl::branchesInRange(
+    const MachineFunction &MF) const {
+  // No branch spans more than the whole function, so a function that is shorter
+  // than the branch reach needs no further check. This is the common case.
+  const MachineBasicBlock &Back = MF.back();
+  int64_t Size = Offset.lookup(&Back);
+  for (const MachineInstr &MI : Back.instrs())
+    Size += size(MI);
+  if (TII->isBranchOffsetInRange(AMDGPU::S_BRANCH, Size) &&
+      TII->isBranchOffsetInRange(AMDGPU::S_BRANCH, -Size))
+    return true;
+
+  for (const MachineBasicBlock &MBB : MF) {
+    unsigned Off = Offset.lookup(&MBB);
+    for (const MachineInstr &MI : MBB.instrs()) {
+      if (MI.isBranch() && (TII->isSOPP(MI) || TII->isSOPK(MI)) &&
+          MI.getNumOperands() && MI.getOperand(0).isMBB() &&
+          !TII->isBranchOffsetInRange(
+              MI.getOpcode(), int64_t(Offset.lookup(MI.getOperand(0).getMBB())) -
+                                  int64_t(Off)))
+        return false;
+      Off += size(MI);
+    }
+  }
+  return true;
 }
 
 bool AMDGPUFetchWindowPlacementImpl::placeLoop(MachineLoop &L,
@@ -380,12 +383,16 @@ bool AMDGPUFetchWindowPlacementImpl::placeLoop(MachineLoop &L,
         BuildMI(*PadMBB, InsertPt, DL, TII->get(AMDGPU::S_NOP)).addImm(0));
   computeOffsets(MF);
 
-  if (any_of(Capped, [&](const MachineBasicBlock *MBB) {
-        return !isAligned(MBB->getAlignment(), Offset.lookup(MBB));
-      })) {
+  // Branch relaxation ran before this pass. The padding must not push a branch
+  // that was in range out of it.
+  bool BreaksAlign = any_of(Capped, [&](const MachineBasicBlock *MBB) {
+    return !isAligned(MBB->getAlignment(), Offset.lookup(MBB));
+  });
+  if (BreaksAlign || !branchesInRange(MF)) {
     LLVM_DEBUG(dbgs() << "fetch-window: " << MF.getName() << " loop "
                       << printMBBReference(*L.getHeader())
-                      << " shift breaks a user alignment, undo\n");
+                      << (BreaksAlign ? " shift breaks a user alignment, undo\n"
+                                      : " shift breaks a branch range, undo\n"));
     for (MachineInstr *MI : Nops)
       MI->eraseFromParent();
     First->setAlignment(OldAlign, OldMaxBytes);
@@ -409,7 +416,7 @@ bool AMDGPUFetchWindowPlacementImpl::run(MachineFunction &MF, bool Skip,
   }
 
   // -align-loops is a user request for every loop.
-  if (!EnablePlacement || !ST.hasLoopHeadInstSplitSensitivity() ||
+  if (!EnablePlacement || !ST.hasGFX940Insts() ||
       MF.getTarget().Options.LoopAlignment || Skip)
     return EntryPadForTesting != 0;
 
