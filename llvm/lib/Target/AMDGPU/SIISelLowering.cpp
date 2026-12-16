@@ -18552,7 +18552,7 @@ SDValue SITargetLowering::performFAddCombine(SDNode *N,
       unsigned FusedOp = getFusedOpcode(DAG, N, LHS.getNode());
       if (FusedOp != 0) {
         const SDValue Two = DAG.getConstantFP(2.0, SL, VT);
-        return DAG.getNode(FusedOp, SL, VT, A, Two, RHS);
+        return DAG.getNode(FusedOp, SL, VT, A, Two, RHS, N->getFlags());
       }
     }
   }
@@ -18564,7 +18564,7 @@ SDValue SITargetLowering::performFAddCombine(SDNode *N,
       unsigned FusedOp = getFusedOpcode(DAG, N, RHS.getNode());
       if (FusedOp != 0) {
         const SDValue Two = DAG.getConstantFP(2.0, SL, VT);
-        return DAG.getNode(FusedOp, SL, VT, A, Two, LHS);
+        return DAG.getNode(FusedOp, SL, VT, A, Two, LHS, N->getFlags());
       }
     }
   }
@@ -18598,7 +18598,7 @@ SDValue SITargetLowering::performFSubCombine(SDNode *N,
         const SDValue Two = DAG.getConstantFP(2.0, SL, VT);
         SDValue NegRHS = DAG.getNode(ISD::FNEG, SL, VT, RHS);
 
-        return DAG.getNode(FusedOp, SL, VT, A, Two, NegRHS);
+        return DAG.getNode(FusedOp, SL, VT, A, Two, NegRHS, N->getFlags());
       }
     }
   }
@@ -18611,7 +18611,7 @@ SDValue SITargetLowering::performFSubCombine(SDNode *N,
       unsigned FusedOp = getFusedOpcode(DAG, N, RHS.getNode());
       if (FusedOp != 0) {
         const SDValue NegTwo = DAG.getConstantFP(-2.0, SL, VT);
-        return DAG.getNode(FusedOp, SL, VT, A, NegTwo, LHS);
+        return DAG.getNode(FusedOp, SL, VT, A, NegTwo, LHS, N->getFlags());
       }
     }
   }
@@ -19439,8 +19439,8 @@ SITargetLowering::performCvtF32UByteNCombine(SDNode *N,
   SDValue Src = N->getOperand(0);
   SDValue Shift = N->getOperand(0);
 
-  // TODO: Extend type shouldn't matter (assuming legal types).
-  if (Shift.getOpcode() == ISD::ZERO_EXTEND)
+  if (Shift.getOpcode() == ISD::ZERO_EXTEND ||
+      Shift.getOpcode() == ISD::ANY_EXTEND)
     Shift = Shift.getOperand(0);
 
   if ((Shift.getOpcode() == ISD::SRL || Shift.getOpcode() == ISD::SHL) &&

@@ -1920,6 +1920,7 @@ def int_amdgcn_s_buffer_prefetch_data : AMDGPUSBufferPrefetch,
 
 // Uses that do not set the done bit should set IntrWriteMem on the
 // call site.
+let TargetFeatures = "export-insts" in
 def int_amdgcn_exp : DefaultAttrsIntrinsic <[], [
   llvm_i32_ty,       // tgt,
   llvm_i32_ty,       // en
@@ -1935,6 +1936,7 @@ def int_amdgcn_exp : DefaultAttrsIntrinsic <[], [
 >;
 
 // exp with row_en bit set. Only supported on GFX11+.
+let TargetFeatures = "export-insts" in
 def int_amdgcn_exp_row : DefaultAttrsIntrinsic <[], [
   llvm_i32_ty,       // tgt,
   llvm_i32_ty,       // en
@@ -1949,7 +1951,7 @@ def int_amdgcn_exp_row : DefaultAttrsIntrinsic <[], [
 >;
 
 // exp with compr bit set. Not supported on GFX11+.
-let TargetFeatures = "-gfx11-insts" in
+let TargetFeatures = "export-insts,-gfx11-insts" in
 def int_amdgcn_exp_compr : DefaultAttrsIntrinsic <[], [
   llvm_i32_ty,       // tgt,
   llvm_i32_ty,       // en
