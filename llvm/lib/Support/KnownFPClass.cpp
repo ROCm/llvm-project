@@ -954,22 +954,6 @@ KnownFPClass KnownFPClass::fdiv(const KnownFPClass &KnownLHS_,
   return applyOutputDenormalMode(Known, Mode);
 }
 
-KnownFPClass KnownFPClass::fdiv_self(const KnownFPClass &KnownSrc_,
-                                     DenormalMode Mode) {
-  KnownFPClass KnownSrc = applyInputDenormalMode(KnownSrc_, Mode);
-
-  // X / X is always exactly 1.0 or a NaN.
-  KnownFPClass Known(fcNan | fcPosNormal);
-
-  Known.propagateNonSNaN(KnownSrc);
-
-  if (KnownSrc.isKnownNeverInfOrNaN() && KnownSrc.isKnownNever(fcZero))
-    Known.knownNot(fcNan);
-
-  // The result is never subnormal, so the output denormal mode does not matter.
-  return Known;
-}
-
 KnownFPClass KnownFPClass::frem(const KnownFPClass &KnownLHS_,
                                 const KnownFPClass &KnownRHS_,
                                 DenormalMode Mode) {
@@ -1004,28 +988,6 @@ KnownFPClass KnownFPClass::frem(const KnownFPClass &KnownLHS_,
     Known.knownNot(fcPosZero);
 
   return applyOutputDenormalMode(Known, Mode);
-}
-
-KnownFPClass KnownFPClass::frem_self(const KnownFPClass &KnownSrc_,
-                                     DenormalMode Mode) {
-  KnownFPClass KnownSrc = applyInputDenormalMode(KnownSrc_, Mode);
-
-  // X % X is always exactly [+-]0.0 or a NaN.
-  KnownFPClass Known(fcNan | fcZero);
-
-  Known.propagateNonSNaN(KnownSrc);
-
-  if (KnownSrc.isKnownNeverInfOrNaN() && KnownSrc.isKnownNever(fcZero))
-    Known.knownNot(fcNan);
-
-  // The sign of a zero result is the sign of the finite non-zero input.
-  if (KnownSrc.isKnownNever(fcPosNormal | fcPosSubnormal))
-    Known.knownNot(fcPosZero);
-  if (KnownSrc.isKnownNever(fcNegNormal | fcNegSubnormal))
-    Known.knownNot(fcNegZero);
-
-  // The result is never subnormal, so the output denormal mode does not matter.
-  return Known;
 }
 
 static KnownFPClass fma_impl(const KnownFPClass &KnownLHS,
@@ -1331,11 +1293,22 @@ KnownFPClass KnownFPClass::cospi(const KnownFPClass &KnownSrc,
   return Known;
 }
 
-KnownFPClass KnownFPClass::tan(const KnownFPClass &KnownSrc) {
+KnownFPClass KnownFPClass::tan(const KnownFPClass &KnownSrc,
+                               const fltSemantics &Flt) {
   KnownFPClass Known;
 
-  // tan never returns Inf (tan(+-Inf) = NaN; tan(finite) = finite).
-  Known.knownNot(fcInf);
+  if (&Flt == &APFloat::IEEEhalf()) {
+    // tan(+177.5) == -66347.418, which overflows for ieee_binary16. No other
+    // input overflows.
+    if (KnownSrc.isKnownNever(fcPosNormal))
+      Known.knownNot(fcNegInf);
+    if (KnownSrc.isKnownNever(fcNegNormal))
+      Known.knownNot(fcPosInf);
+  } else {
+    // TODO: We have not proven that tan(x) will never overflow to infinity for
+    // x86_fp80 and fp128, although it probably does not.
+    Known.knownNot(fcInf);
+  }
 
   Known.propagateNonSNaN(KnownSrc);
 
