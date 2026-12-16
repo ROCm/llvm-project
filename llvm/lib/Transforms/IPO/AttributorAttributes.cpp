@@ -3973,6 +3973,18 @@ struct AAIntraFnReachabilityFunction final
                             IsTemporaryRQI);
     }
 
+    // Only queries that used an exclusion set keep it for rechecks. If an
+    // excluded block strictly dominates the target but does not dominate
+    // the source, making more edges live cannot change the answer.
+    if (!IsTemporaryRQI && DT &&
+        llvm::any_of(ExclusionBlocks, [&](const BasicBlock *BB) {
+          return BB != ToBB && DT->dominates(BB, ToBB) &&
+                 !DT->dominates(BB, FromBB);
+        })) {
+      return rememberResult(A, RQITy::Reachable::No, RQI,
+                            /*UsedExclusionSet=*/true, IsTemporaryRQI);
+    }
+
     // Optimization: Use DT DFS numbers for visited set if available.
     // This avoids SmallPtrSet allocation and hashing overhead.
     if (DT) {
