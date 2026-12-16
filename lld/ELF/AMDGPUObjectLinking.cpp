@@ -272,7 +272,7 @@ public:
   // canonical node's function info so later graph construction sees the same
   // ABI, resource, and call metadata through either symbol.
   void resolveAliases() {
-    DenseMap<std::pair<SectionBase *, uint64_t>, CGNode *> addrToNode;
+    DenseMap<std::pair<InputSectionBase *, uint64_t>, CGNode *> addrToNode;
     for (auto &[sym, node] : symToNode) {
       if (!node->info)
         continue;
@@ -669,7 +669,7 @@ template <class RelTy> static int64_t getAddend(const RelTy &rel) {
 template <class ELFT>
 static DenseMap<uint64_t, RelocInfo> buildRelocMap(ObjFile<ELFT> *obj,
                                                    uint32_t secIndex) {
-  ArrayRef<typename ELFT::Shdr> objSections = obj->template getELFShdrs<ELFT>();
+  ArrayRef<typename ELFT::Shdr> objSections = obj->template getRawShdrs<ELFT>();
   const ELFFile<ELFT> &elfObj = obj->getObj();
   DenseMap<uint64_t, RelocInfo> relocMap;
   for (size_t i = 0, e = objSections.size(); i < e; ++i) {
@@ -703,9 +703,9 @@ static DenseMap<uint64_t, RelocInfo> buildRelocMap(ObjFile<ELFT> *obj,
 // Map function definition addresses back to symbols so section-symbol
 // relocations can recover the original named function.
 template <class ELFT>
-static DenseMap<std::pair<SectionBase *, uint64_t>, Symbol *>
+static DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *>
 buildSymbolAddressMap(ObjFile<ELFT> *obj) {
-  DenseMap<std::pair<SectionBase *, uint64_t>, Symbol *> addrToSym;
+  DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *> addrToSym;
   for (Symbol *sym : obj->getSymbols()) {
     if (!sym || sym->getName().empty())
       continue;
@@ -725,7 +725,8 @@ buildSymbolAddressMap(ObjFile<ELFT> *obj) {
 // find the named Defined symbol at the matching section and offset.
 static Symbol *resolveSecSymbol(
     Symbol &secSym, int64_t addend,
-    const DenseMap<std::pair<SectionBase *, uint64_t>, Symbol *> &addrToSym) {
+    const DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *>
+        &addrToSym) {
   auto *secDef = dyn_cast<Defined>(&secSym);
   if (!secDef || !secDef->section)
     return nullptr;
@@ -741,7 +742,8 @@ using namespace llvm::AMDGPU;
 template <class ELFT>
 static Symbol *resolveRelocSym(
     ObjFile<ELFT> *obj, const DenseMap<uint64_t, RelocInfo> &relocMap,
-    const DenseMap<std::pair<SectionBase *, uint64_t>, Symbol *> &addrToSym,
+    const DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *>
+        &addrToSym,
     uint64_t off, StringRef diagName) {
   auto it = relocMap.find(off);
   if (it == relocMap.end())
@@ -789,7 +791,7 @@ struct AMDGPUInfoSectionIndices {
 template <class ELFT>
 static AMDGPUInfoSectionIndices findAMDGPUInfoSections(ObjFile<ELFT> *obj) {
   AMDGPUInfoSectionIndices result;
-  ArrayRef<typename ELFT::Shdr> sections = obj->template getELFShdrs<ELFT>();
+  ArrayRef<typename ELFT::Shdr> sections = obj->template getRawShdrs<ELFT>();
   StringRef shstrtab = CHECK(obj->getObj().getSectionStringTable(sections),
                              "could not read section string table");
   for (const auto &[index, sec] : llvm::enumerate(sections)) {
@@ -816,7 +818,7 @@ static void parseInfoSection(ObjFile<ELFT> *obj, AMDGPUCallGraph &cg,
   if (indices.info == 0)
     return;
 
-  ArrayRef<typename ELFT::Shdr> objSections = obj->template getELFShdrs<ELFT>();
+  ArrayRef<typename ELFT::Shdr> objSections = obj->template getRawShdrs<ELFT>();
   const auto &sec = objSections[indices.info];
   ArrayRef<uint8_t> data = CHECK(obj->getObj().getSectionContents(sec),
                                  "could not read .amdgpu.info section");
@@ -824,7 +826,7 @@ static void parseInfoSection(ObjFile<ELFT> *obj, AMDGPUCallGraph &cg,
     return;
 
   DenseMap<uint64_t, RelocInfo> relocMap = buildRelocMap(obj, indices.info);
-  DenseMap<std::pair<SectionBase *, uint64_t>, Symbol *> addrToSym =
+  DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *> addrToSym =
       buildSymbolAddressMap(obj);
 
   StringRef strtab;
@@ -1316,7 +1318,7 @@ static void collectLDSSymbols(Ctx &ctx,
   for (ELFFileBase *file : ctx.objectFiles) {
     auto *obj = cast<ObjFile<ELFT>>(file);
     ArrayRef<Symbol *> symbols = obj->getGlobalSymbols();
-    typename ELFT::SymRange elfSymbols = obj->template getGlobalELFSyms<ELFT>();
+    ArrayRef<ELF64LE::Sym> elfSymbols = obj->getGlobalELFSyms();
     assert(symbols.size() == elfSymbols.size());
     for (size_t i = 0, e = symbols.size(); i != e; ++i) {
       Symbol *sym = symbols[i];
