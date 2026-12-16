@@ -17,7 +17,6 @@
 #include "omptarget.h"
 #include "rtl.h"
 
-#include "OpenMP/AMDGPUSupport.h"
 #include "OpenMP/InternalTypes.h"
 #include "OpenMP/InteropAPI.h"
 #include "OpenMP/Mapping.h"
@@ -726,43 +725,6 @@ EXTERN int omp_target_disassociate_ptr(const void *HostPtr, int DeviceNum) {
       const_cast<void *>(HostPtr));
   ODBG(ODT_Interface) << __func__ << " returns " << Rc;
   return Rc;
-}
-
-EXTERN int omp_is_coarse_grain_mem_region(void *ptr, size_t size) {
-  if (!(PM->getRequirements() & OMP_REQ_UNIFIED_SHARED_MEMORY))
-    return 0;
-  auto DeviceOrErr = PM->getDevice(omp_get_default_device());
-  if (!DeviceOrErr)
-    FATAL_MESSAGE(omp_get_default_device(), "%s",
-                  toString(DeviceOrErr.takeError()).c_str());
-
-  if (!DeviceOrErr->getConfig().SupportsCoarseGrainMemory)
-    return 0;
-  return llvm::offload::tmp::__ol_tgt_QueryCoarseGrainMemRegion(
-      DeviceOrErr->DeviceHandle, ptr, size);
-}
-
-// This user-callable function allows host overlays of HIP mem alloc functions
-// to register memory as coarse grain in the openmp runtime. This will
-// prevent duplicate HSA memory registration when OpenMP sees same memory
-// in map clauses.
-EXTERN void omp_register_coarse_grain_mem(void *ptr, size_t size, int setattr) {
-  if (!(PM->getRequirements() & OMP_REQ_UNIFIED_SHARED_MEMORY))
-    return;
-  auto DeviceOrErr = PM->getDevice(omp_get_default_device());
-  if (!DeviceOrErr)
-    FATAL_MESSAGE(omp_get_default_device(), "%s",
-                  toString(DeviceOrErr.takeError()).c_str());
-
-  if (!DeviceOrErr->getConfig().SupportsCoarseGrainMemory ||
-      !llvm::offload::tmp::__ol_tgt_IsGfx90aCoarseGrainUsmMapEnabled(
-          DeviceOrErr->DeviceHandle))
-    return;
-
-  bool set_attr = (setattr == 1) ? true : false;
-  llvm::offload::tmp::__ol_tgt_SetCoarseGrainMem(DeviceOrErr->DeviceHandle, ptr,
-                                                 size, set_attr);
-  return;
 }
 
 EXTERN void *omp_get_mapped_ptr(const void *Ptr, int DeviceNum) {
