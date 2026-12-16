@@ -70,8 +70,6 @@ VERS1.0 {
     llvm_omp_target_unlock_mem;
     __tgt_set_info_flag;
     __tgt_print_device_info;
-    omp_is_coarse_grain_mem_region;
-    omp_register_coarse_grain_mem;
     omp_get_interop_ptr;
     omp_get_interop_str;
     omp_get_interop_int;

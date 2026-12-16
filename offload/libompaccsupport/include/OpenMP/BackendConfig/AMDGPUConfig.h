@@ -18,7 +18,6 @@ struct AMDGPUConfig final : BackendConfig {
   AMDGPUConfig() {
     DefaultGenericSPMDTeamsPerCU = 6;
     // Downstream: see BackendConfig.
-    SupportsCoarseGrainMemory = true;
     SupportsEagerZeroCopyMaps = true;
     ChecksZeroCopyConfig = true;
     ExplainsIncompatibleImages = true;

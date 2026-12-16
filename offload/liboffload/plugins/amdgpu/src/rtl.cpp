@@ -44,8 +44,6 @@
 
 #include "print_tracing.h"
 
-#include "memtype.h"
-
 #include "llvm/ADT/SmallString.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringRef.h"
@@ -2975,10 +2973,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
         OMPX_ForceSyncRegions("OMPX_FORCE_SYNC_REGIONS", 0),
         OMPX_StreamBusyWait("LIBOMPTARGET_AMDGPU_STREAM_BUSYWAIT", 2000000),
         OMPX_ApuMaps("OMPX_APU_MAPS", false),
-        OMPX_EnableGFX90ACoarseGrainUsmMaps(
-            "OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS", false),
-        OMPX_EnableGFX90ACoarseGrainSharedAlloc(
-            "OMPX_ENABLE_GFX90A_COARSE_GRAIN_SHARED_ALLOC", false),
         OMPX_StrictSanityChecks("OMPX_STRICT_SANITY_CHECKS", false),
         OMPX_SyncCopyBack("LIBOMPTARGET_SYNC_COPY_BACK", true),
         OMPX_APUPrefaultMemcopy("LIBOMPTARGET_APU_PREFAULT_MEMCOPY", true),
@@ -3186,9 +3180,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     if (auto Err = checkIfGFX90a())
       return Err;
 
-    // detect special cases for MI200
-    specialBehaviorHandling();
-
     // Retrieve the size of the group memory.
     for (const auto *Pool : AllMemoryPools) {
       if (Pool->isGroup()) {
@@ -3313,8 +3304,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
 
     // Invalidate agent reference.
     Agent = {0};
-
-    delete CoarseGrainMemoryTable;
 
     return Plugin::success();
   }
@@ -4059,51 +4048,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
         Size / PatternSize);
   }
 
-  Error setCoarseGrainMemoryImpl(void *ptr, int64_t size,
-                                 bool set_attr = true) override final {
-    // If the table has not yet been created, check if the gpu arch is
-    // MI200 and create it, but only if USM Map is enabled.
-    if (!IsEquippedWithGFX90A || !EnableGFX90ACoarseGrainUsmMaps)
-      return Plugin::error(ErrorCode::UNKNOWN,
-                           "Invalid request to set coarse grain mode");
-    if (!CoarseGrainMemoryTable)
-      CoarseGrainMemoryTable = new AMDGPUMemTypeBitFieldTable(
-          AMDGPU_X86_64_SystemConfiguration::max_addressable_byte +
-              1, // memory size
-          AMDGPU_X86_64_SystemConfiguration::page_size);
-
-    if (CoarseGrainMemoryTable->contains((const uintptr_t)ptr, size))
-      return Plugin::success();
-
-    // track coarse grain memory pages in local table for user queries.
-    CoarseGrainMemoryTable->insert((const uintptr_t)ptr, size);
-
-    if (set_attr) {
-      // Ask ROCr to turn [ptr, ptr+size-1] pages to
-      // coarse grain.
-      hsa_amd_svm_attribute_pair_t tt;
-      tt.attribute = HSA_AMD_SVM_ATTRIB_GLOBAL_FLAG;
-      tt.value = HSA_AMD_SVM_GLOBAL_FLAG_COARSE_GRAINED;
-      hsa_status_t err = hsa_amd_svm_attributes_set(ptr, size, &tt, 1);
-      if (err != HSA_STATUS_SUCCESS) {
-        return Plugin::error(ErrorCode::UNKNOWN,
-                             "Failed to switch memotry to coarse grain mode.");
-      }
-    }
-
-    return Plugin::success();
-  }
-
-  uint32_t queryCoarseGrainMemoryImpl(const void *ptr,
-                                      int64_t size) override final {
-    // If the table has not yet been created it means that
-    // no memory has yet been set to coarse grain.
-    if (!CoarseGrainMemoryTable)
-      return 0;
-
-    return CoarseGrainMemoryTable->contains((const uintptr_t)ptr, size);
-  }
-
   Error prepopulatePageTableImpl(void *ptr, int64_t size) override final {
     // Instruct runtimes that the [ptr, ptr+size-1] pages will be accessed by
     // devices but should not be migrated (only perform page faults, if needed).
@@ -4796,18 +4740,6 @@ private:
     return 0;
   }
 
-  /// Determines if
-  /// - Coarse graining upon USM map on MI200 needs to be enabled.
-  void specialBehaviorHandling() {
-    EnableGFX90ACoarseGrainUsmMaps = OMPX_EnableGFX90ACoarseGrainUsmMaps;
-    EnableGFX90ACoarseGrainSharedAlloc =
-        OMPX_EnableGFX90ACoarseGrainSharedAlloc;
-  }
-
-  bool IsGfx90aCoarseGrainUsmMapEnabledImpl() override final {
-    return EnableGFX90ACoarseGrainUsmMaps;
-  }
-
   bool hasAPUDeviceImpl() override final { return IsAPU; }
 
   /// Returns whether the device is a gfx90a.
@@ -4854,23 +4786,6 @@ private:
   /// Value of OMPX_APU_MAPS env var used to force
   /// automatic zero-copy behavior on non-APU GPUs.
   BoolEnvar OMPX_ApuMaps;
-
-  /// Value of OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS.
-  /// Use on MI200 systems to enable coarse graining
-  /// of mapped variables (and other variables partially
-  /// or fully on the same memory page) under unified
-  /// shared memory.
-  ///
-  /// It was enabled by default up to Rocm6.3
-  /// and env var spelling for controlling it was
-  /// OMPX_DISABLE_USM_MAPS
-  BoolEnvar OMPX_EnableGFX90ACoarseGrainUsmMaps;
-
-  /// Value of OMPX_ENABLE_GFX90A_COARSE_GRAIN_SHARED_ALLOC.
-  /// Use on MI200 systems to enable coarse grain
-  /// allocation of TARGET_ALLOC_SHARED memory.
-  /// Default is fine grain allocation.
-  BoolEnvar OMPX_EnableGFX90ACoarseGrainSharedAlloc;
 
   /// Makes warnings turn into fatal errors
   BoolEnvar OMPX_StrictSanityChecks;
@@ -4926,10 +4841,6 @@ private:
   /// Reference to the host device.
   AMDHostDeviceTy &HostDevice;
 
-  // Data structure used to keep track of coarse grain memory regions
-  // on MI200 in unified_shared_memory programs only.
-  AMDGPUMemTypeBitFieldTable *CoarseGrainMemoryTable = nullptr;
-
   /// Whether the host can map this device's memory (large BAR) and write small
   /// transfers into it directly.
   bool HostWritesDeviceMemory = false;
@@ -4959,16 +4870,6 @@ private:
   /// True if the system is configured with XNACK-Enabled.
   /// False otherwise.
   bool IsXnackEnabled = false;
-
-  // Set by OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS environment variable.
-  // If set, under unified shared memory on MI200, fine grained memory page
-  // is switched to coarse grain (and stay coarse grain) if a variable
-  // residing on the page goes through implicit/explicit OpenMP map.
-  bool EnableGFX90ACoarseGrainUsmMaps = false;
-
-  // Set by OMPX_ENABLE_GFX90A_COARSE_GRAIN_SHARED_ALLOC environment variable.
-  // If set, TARGET_ALLOC_SHARED is allocated on coarse grain memory on MI200
-  bool EnableGFX90ACoarseGrainSharedAlloc = false;
 
   /// Arguments for device memory initialization.
   void *DMHeapPtr = nullptr;
@@ -5977,11 +5878,6 @@ Expected<void *> AMDGPUDeviceTy::allocate(size_t Size, ol_alloc_type_t Kind,
     llvm_unreachable("unexpected allocation type");
   }
 
-  if (Kind == OL_ALLOC_TYPE_MANAGED && IsEquippedWithGFX90A &&
-      EnableGFX90ACoarseGrainSharedAlloc) {
-    MemoryPool = CoarseGrainedMemoryPools[0];
-  }
-
   if (!MemoryPool)
     return Plugin::error(ErrorCode::UNSUPPORTED,
                          "no memory pool for the specified allocation kind");
@@ -5990,16 +5886,6 @@ Expected<void *> AMDGPUDeviceTy::allocate(size_t Size, ol_alloc_type_t Kind,
   void *Alloc = nullptr;
   if (auto Err = MemoryPool->allocate(Size, &Alloc, Alignment))
     return std::move(Err);
-
-  if (MemoryPool == CoarseGrainedMemoryPools[0] && IsEquippedWithGFX90A &&
-      EnableGFX90ACoarseGrainUsmMaps) {
-    // Need to register in the coarse grain usm map table
-    // if not already registered.
-    if (auto Err = setCoarseGrainMemoryImpl(Alloc, Size, /*set_attr=*/false)) {
-      REPORT() << toString(std::move(Err)).data();
-      return nullptr;
-    }
-  }
 
   if (Alloc) {
     // Get a list of agents that can access this memory pool. Inherently
