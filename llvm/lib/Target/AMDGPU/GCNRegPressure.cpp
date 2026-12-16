@@ -910,7 +910,14 @@ GCNRegPressure GCNDownwardRPTrackerBase::bumpDownwardPressure(
 }
 
 bool GCNUpwardRPTracker::isValid() const {
-  const auto &SI = LIS.getInstructionIndex(*LastTrackedMI).getBaseIndex();
+  // Skip debug instructions that were receded over and do not impact the
+  // tracked live set.
+  const MachineBasicBlock *MBB = LastTrackedMI->getParent();
+  MachineBasicBlock::const_iterator MI = skipDebugInstructionsForward(
+      MachineBasicBlock::const_iterator(LastTrackedMI), MBB->end());
+  if (MI == MBB->end())
+    return true;
+  const auto &SI = LIS.getInstructionIndex(*MI).getBaseIndex();
   const auto LISLR = llvm::getLiveRegs(SI, LIS, *MRI);
   const auto &TrackedLR = LiveRegs;
 
