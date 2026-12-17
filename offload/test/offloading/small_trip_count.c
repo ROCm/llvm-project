@@ -34,8 +34,8 @@
 __attribute__((optnone)) void optnone() {}
 
 int main() {
-  // DEFAULT: Launching kernel {{.+_main_.+}} with [4,1,1] blocks and [32,1,1] threads in SPMD mode
-  // EIGHT: Launching kernel {{.+_main_.+}} with [16,1,1] blocks and [8,1,1] threads in SPMD mode
+  // DEFAULT: Launching kernel {{.+_main_.+}} with [4,1,1] blocks and [32,1,1] threads in SPMD-Grid-Stride-Loop mode
+  // EIGHT: Launching kernel {{.+_main_.+}} with [16,1,1] blocks and [8,1,1] threads in SPMD-Grid-Stride-Loop mode
   // NOLOOP: Launching kernel {{.+_main_.+}} with [4,1,1] blocks and [32,1,1] threads in SPMD-No-Loop mode
   // BJL: Launching kernel {{.+_main_.+}} with [4,1,1] blocks and [32,1,1] threads in SPMD-Big-Jump-Loop mode
   // KNOBS: Launching kernel {{.+_main_.+}} with [2,1,1] blocks and [16,1,1] threads in SPMD mode
@@ -45,8 +45,8 @@ int main() {
   for (int i = 0; i < N; ++i) {
     optnone();
   }
-  // DEFAULT: Launching kernel {{.+_main_.+}} with [4,1,1] blocks and [32,1,1] threads in SPMD mode
-  // EIGHT: Launching kernel {{.+_main_.+}} with [16,1,1] blocks and [8,1,1] threads in SPMD mode
+  // DEFAULT: Launching kernel {{.+_main_.+}} with [4,1,1] blocks and [32,1,1] threads in SPMD-Grid-Stride-Loop mode
+  // EIGHT: Launching kernel {{.+_main_.+}} with [16,1,1] blocks and [8,1,1] threads in SPMD-Grid-Stride-Loop mode
   // NOLOOP: Launching kernel {{.+_main_.+}} with [4,1,1] blocks and [32,1,1] threads in SPMD-No-Loop mode
   // BJL: Launching kernel {{.+_main_.+}} with [4,1,1] blocks and [32,1,1] threads in SPMD-Big-Jump-Loop mode
   // KNOBS: Launching kernel {{.+_main_.+}} with [2,1,1] blocks and [16,1,1] threads in SPMD mode
@@ -56,8 +56,8 @@ int main() {
   for (int i = 0; i < N - 1; ++i) {
     optnone();
   }
-  // DEFAULT: Launching kernel {{.+_main_.+}} with [5,1,1] blocks and [32,1,1] threads in SPMD mode
-  // EIGHT: Launching kernel {{.+_main_.+}} with [17,1,1] blocks and [8,1,1] threads in SPMD mode
+  // DEFAULT: Launching kernel {{.+_main_.+}} with [5,1,1] blocks and [32,1,1] threads in SPMD-Grid-Stride-Loop mode
+  // EIGHT: Launching kernel {{.+_main_.+}} with [17,1,1] blocks and [8,1,1] threads in SPMD-Grid-Stride-Loop mode
   // NOLOOP: Launching kernel {{.+_main_.+}} with [5,1,1] blocks and [32,1,1] threads in SPMD-No-Loop mode
   // BJL: Launching kernel {{.+_main_.+}} with [5,1,1] blocks and [32,1,1] threads in SPMD-Big-Jump-Loop mode
   // KNOBS: Launching kernel {{.+_main_.+}} with [9,1,1] blocks and [16,1,1] threads in SPMD mode
@@ -67,8 +67,8 @@ int main() {
   for (int i = 0; i < N + 1; ++i) {
     optnone();
   }
-  // DEFAULT: Launching kernel {{.+_main_.+}} with [32,1,1] blocks and [4,1,1] threads in SPMD mode
-  // EIGHT: Launching kernel {{.+_main_.+}} with [32,1,1] blocks and [4,1,1] threads in SPMD mode
+  // DEFAULT: Launching kernel {{.+_main_.+}} with [32,1,1] blocks and [4,1,1] threads in SPMD-Grid-Stride-Loop mode
+  // EIGHT: Launching kernel {{.+_main_.+}} with [32,1,1] blocks and [4,1,1] threads in SPMD-Grid-Stride-Loop mode
   // NOLOOP: Launching kernel {{.+_main_.+}} with [32,1,1] blocks and [4,1,1] threads in SPMD-No-Loop mode
   // BJL: Launching kernel {{.+_main_.+}} with [32,1,1] blocks and [4,1,1] threads in SPMD-Big-Jump-Loop mode
   // KNOBS: Launching kernel {{.+_main_.+}} with [32,1,1] blocks and [4,1,1] threads in SPMD mode
