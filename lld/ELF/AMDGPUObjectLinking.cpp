@@ -667,10 +667,10 @@ template <class RelTy> static int64_t getAddend(const RelTy &rel) {
 
 // Build the relocation lookup for one .amdgpu.info section.
 template <class ELFT>
-static DenseMap<uint64_t, RelocInfo> buildRelocMap(ObjFile<ELFT> *obj,
+static DenseMap<uint64_t, RelocInfo> buildRelocMap(ObjFile *obj,
                                                    uint32_t secIndex) {
-  ArrayRef<typename ELFT::Shdr> objSections = obj->template getRawShdrs<ELFT>();
-  const ELFFile<ELFT> &elfObj = obj->getObj();
+  ArrayRef<typename ELFT::Shdr> objSections = obj->getRawShdrs<ELFT>();
+  const ELFFile<ELFT> &elfObj = obj->getObj<ELFT>();
   DenseMap<uint64_t, RelocInfo> relocMap;
   for (size_t i = 0, e = objSections.size(); i < e; ++i) {
     const auto &relSec = objSections[i];
@@ -702,9 +702,8 @@ static DenseMap<uint64_t, RelocInfo> buildRelocMap(ObjFile<ELFT> *obj,
 
 // Map function definition addresses back to symbols so section-symbol
 // relocations can recover the original named function.
-template <class ELFT>
 static DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *>
-buildSymbolAddressMap(ObjFile<ELFT> *obj) {
+buildSymbolAddressMap(ObjFile *obj) {
   DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *> addrToSym;
   for (Symbol *sym : obj->getSymbols()) {
     if (!sym || sym->getName().empty())
@@ -739,9 +738,8 @@ using namespace llvm::AMDGPU;
 // Resolve a relocation attached to a .amdgpu.info payload field. The result is
 // either the referenced symbol or the named function represented by a
 // section-symbol relocation.
-template <class ELFT>
 static Symbol *resolveRelocSym(
-    ObjFile<ELFT> *obj, const DenseMap<uint64_t, RelocInfo> &relocMap,
+    ObjFile *obj, const DenseMap<uint64_t, RelocInfo> &relocMap,
     const DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *>
         &addrToSym,
     uint64_t off, StringRef diagName) {
@@ -788,16 +786,15 @@ struct AMDGPUInfoSectionIndices {
   uint32_t strtab = 0;
 };
 
-template <class ELFT>
-static AMDGPUInfoSectionIndices findAMDGPUInfoSections(ObjFile<ELFT> *obj) {
+static AMDGPUInfoSectionIndices findAMDGPUInfoSections(ObjFile *obj) {
   AMDGPUInfoSectionIndices result;
-  ArrayRef<typename ELFT::Shdr> sections = obj->template getRawShdrs<ELFT>();
-  StringRef shstrtab = CHECK(obj->getObj().getSectionStringTable(sections),
+  ArrayRef<ELF64LE::Shdr> sections = obj->getELFShdrs();
+  StringRef shstrtab = CHECK(obj->getSectionStringTable(),
                              "could not read section string table");
   for (const auto &[index, sec] : llvm::enumerate(sections)) {
     if (sec.sh_type != SHT_PROGBITS && sec.sh_type != SHT_STRTAB)
       continue;
-    StringRef name = CHECK(obj->getObj().getSectionName(sec, shstrtab),
+    StringRef name = CHECK(obj->getSectionName(sec, shstrtab),
                            "could not read section name");
     if (name == ".amdgpu.info")
       result.info = static_cast<uint32_t>(index);
@@ -811,21 +808,22 @@ static AMDGPUInfoSectionIndices findAMDGPUInfoSections(ObjFile<ELFT> *obj) {
 // Parse one object's .amdgpu.info and .amdgpu.strtab sections into the shared
 // call graph, direct resource records, and direct LDS/barrier uses.
 template <class ELFT>
-static void parseInfoSection(ObjFile<ELFT> *obj, AMDGPUCallGraph &cg,
+static void parseInfoSection(ObjFile *obj, AMDGPUCallGraph &cg,
                              const DenseMap<Symbol *, size_t> &ldsSymToIndex,
                              const DenseMap<Symbol *, size_t> &barSymToIndex) {
   AMDGPUInfoSectionIndices indices = findAMDGPUInfoSections(obj);
   if (indices.info == 0)
     return;
 
-  ArrayRef<typename ELFT::Shdr> objSections = obj->template getRawShdrs<ELFT>();
+  ArrayRef<ELF64LE::Shdr> objSections = obj->getELFShdrs();
   const auto &sec = objSections[indices.info];
-  ArrayRef<uint8_t> data = CHECK(obj->getObj().getSectionContents(sec),
+  ArrayRef<uint8_t> data = CHECK(obj->getSectionContents(sec),
                                  "could not read .amdgpu.info section");
   if (data.empty())
     return;
 
-  DenseMap<uint64_t, RelocInfo> relocMap = buildRelocMap(obj, indices.info);
+  DenseMap<uint64_t, RelocInfo> relocMap =
+      buildRelocMap<ELFT>(obj, indices.info);
   DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *> addrToSym =
       buildSymbolAddressMap(obj);
 
@@ -833,7 +831,7 @@ static void parseInfoSection(ObjFile<ELFT> *obj, AMDGPUCallGraph &cg,
   if (indices.strtab != 0) {
     const auto &strtabSec = objSections[indices.strtab];
     ArrayRef<uint8_t> strtabData =
-        CHECK(obj->getObj().getSectionContents(strtabSec),
+        CHECK(obj->getSectionContents(strtabSec),
               "could not read .amdgpu.strtab section");
     strtab = StringRef(reinterpret_cast<const char *>(strtabData.data()),
                        strtabData.size());
@@ -1308,7 +1306,6 @@ void AMDGPUCallGraph::buildSCCEdges() {
 // Collect every distinct SHN_AMDGPU_LDS common symbol that needs a final
 // link-time offset. Named barrier symbols (identified by the
 // __amdgpu_named_barrier prefix) are routed to a separate barriers array.
-template <class ELFT>
 static void collectLDSSymbols(Ctx &ctx,
                               SmallVectorImpl<LDSSymbolInfo> &ldsSymbols,
                               SmallVectorImpl<NamedBarrierInfo> &barriers) {
@@ -1316,7 +1313,7 @@ static void collectLDSSymbols(Ctx &ctx,
   DenseSet<Symbol *> seenLDS;
   DenseSet<Symbol *> regularCommons;
   for (ELFFileBase *file : ctx.objectFiles) {
-    auto *obj = cast<ObjFile<ELFT>>(file);
+    auto *obj = cast<ObjFile>(file);
     ArrayRef<Symbol *> symbols = obj->getGlobalSymbols();
     ArrayRef<ELF64LE::Sym> elfSymbols = obj->getGlobalELFSyms();
     assert(symbols.size() == elfSymbols.size());
@@ -1771,7 +1768,6 @@ static void patchHSAMetadataKernel(msgpack::MapDocNode &kernMap,
 
 // Rewrite AMDHSA metadata notes so the YAML/msgpack-visible kernel resource
 // fields match the patched kernel descriptors.
-template <class ELFT>
 static void patchHSAMetadata(Ctx &ctx, AMDGPUCallGraph &cg,
                              const AMDGPU::TargetID &targetInfo, bool hasLDS) {
   DenseMap<StringRef, CGNode *> nameToKernel;
@@ -1779,7 +1775,7 @@ static void patchHSAMetadata(Ctx &ctx, AMDGPUCallGraph &cg,
     nameToKernel[kernel->sym->getName()] = kernel;
 
   for (ELFFileBase *file : ctx.objectFiles) {
-    auto *obj = cast<ObjFile<ELFT>>(file);
+    auto *obj = cast<ObjFile>(file);
     for (InputSectionBase *sec : obj->getSections()) {
       if (!sec || sec == ctx.discardedSec)
         continue;
@@ -1898,7 +1894,7 @@ template <class ELFT> static void resolveAMDGPUObjectLinkingImpl(Ctx &ctx) {
   LLVM_DEBUG(dbgs() << "AMDGPU: collecting LDS symbols\n");
   SmallVector<LDSSymbolInfo, 16> ldsSymbols;
   SmallVector<NamedBarrierInfo, 4> barriers;
-  collectLDSSymbols<ELFT>(ctx, ldsSymbols, barriers);
+  collectLDSSymbols(ctx, ldsSymbols, barriers);
   LLVM_DEBUG(dbgs() << "AMDGPU: found " << ldsSymbols.size() << " LDS symbols, "
                     << barriers.size() << " named barriers\n");
 
@@ -1921,8 +1917,8 @@ template <class ELFT> static void resolveAMDGPUObjectLinkingImpl(Ctx &ctx) {
 
   LLVM_DEBUG(dbgs() << "AMDGPU: parsing sections\n");
   for (ELFFileBase *file : ctx.objectFiles) {
-    auto *obj = cast<ObjFile<ELFT>>(file);
-    parseInfoSection(obj, cg, ldsSymToIndex, barSymToIndex);
+    auto *obj = cast<ObjFile>(file);
+    parseInfoSection<ELFT>(obj, cg, ldsSymToIndex, barSymToIndex);
   }
 
   if (ldsSymbols.empty() && barriers.empty() && cg.empty()) {
@@ -2005,7 +2001,7 @@ template <class ELFT> static void resolveAMDGPUObjectLinkingImpl(Ctx &ctx) {
   patchKernelDescriptors(ctx, cg, targetInfo, hasLDS);
 
   LLVM_DEBUG(dbgs() << "AMDGPU: patching HSA metadata\n");
-  patchHSAMetadata<ELFT>(ctx, cg, targetInfo, hasLDS);
+  patchHSAMetadata(ctx, cg, targetInfo, hasLDS);
 }
 
 void elf::resolveAMDGPUObjectLinking(Ctx &ctx) {
