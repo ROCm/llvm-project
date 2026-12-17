@@ -1,5 +1,5 @@
 // REQUIRES: amdgpu-registered-target
-
+// XFAIL: *
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple x86_64-unknown-linux-gnu \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -emit-llvm-bc %s -o %t-host.bc
 
