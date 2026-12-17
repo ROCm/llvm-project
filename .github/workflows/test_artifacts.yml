@@ -152,6 +152,9 @@ jobs:
             --changed-projects "$CHANGED_PROJECTS" \
             --gha-output
 
+      # hipblaslt is temporarily disabled: its hipblaslt-rocjitsu-race test runs on a
+      # CPU-only runner and fails the GPU driver check before it starts.
+      # Re-add hipblaslt in PROJECTS_TO_TEST when the test is fixed.
       - name: "Configuring CI options"
         id: configure
         env:
@@ -166,7 +169,7 @@ jobs:
           TEST_RUNS_ON: ${{ inputs.test_runs_on }}
         run: |
           if [[ "${TEST_TYPE:-}" == "quick" ]]; then
-               PROJECTS_TO_TEST='rocroller,hipblas,hipblaslt,hipsolver,rocsolver,rocprim,hipcub,hipsparse,rocsparse,rocrand,hiprand,rocfft,hipfft,rocwmma,rocgdb-gpu'
+               PROJECTS_TO_TEST='rocroller,hipblas,hipsolver,rocsolver,rocprim,hipcub,hipsparse,rocsparse,rocrand,hiprand,rocfft,hipfft,rocwmma,rocgdb-gpu'
                export PROJECTS_TO_TEST
                echo "PROJECTS_TO_TEST=$PROJECTS_TO_TEST" >> "$GITHUB_ENV"
           fi            
