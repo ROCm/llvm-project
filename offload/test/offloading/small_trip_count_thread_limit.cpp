@@ -1,5 +1,5 @@
 // clang-format off
-// RUN: %libomptarget-compilexx-generic
+// RUN: %libomptarget-compilexx-generic -fno-openmp-target-big-jump-loop
 // RUN: env LIBOMPTARGET_INFO=16 \
 // RUN:   %libomptarget-run-generic 2>&1 | %fcheck-generic
 
