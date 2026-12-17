@@ -722,7 +722,7 @@ void LinkerDriver::linkerMain(ArrayRef<const char *> argsArr) {
     if (errCount(ctx))
       return;
 
-    invokeELFT(link, args);
+    link(args);
   }
 
   // LTO cleanup may create time trace events. Wait for it to complete before
@@ -2721,7 +2721,6 @@ static void markAddrsig(bool icfSafe, Symbol *s) {
 // Record sections that define symbols mentioned in --keep-unique <symbol>
 // and symbols referred to by address-significance tables. These sections are
 // ineligible for ICF.
-template <class ELFT>
 static void findKeepUniqueSections(Ctx &ctx, opt::InputArgList &args) {
   for (auto *arg : args.filtered(OPT_keep_unique)) {
     StringRef name = arg->getValue();
@@ -2809,7 +2808,6 @@ void elf::markBuffersAsDontNeed(Ctx &ctx, bool skipLinkedOutput) {
 // using LLVM functions and replaces bitcode symbols with the results.
 // Because all bitcode files that the program consists of are passed to
 // the compiler at once, it can do a whole-program optimization.
-template <class ELFT>
 void LinkerDriver::compileBitcodeFiles(bool skipLinkedOutput) {
   llvm::TimeTraceScope timeScope("LTO");
 
@@ -3236,7 +3234,6 @@ static void readSecurityNotes(Ctx &ctx) {
 // extract these embedded ELF files to make a consolidated unoptimized
 // relocatable ELF file to embed in an ELF Dynamic Debugging section in the
 // output. See llvm/docs/DynamicDebugging.md for more details.
-template <class ELFT>
 static void linkDynamicDebug(Ctx &ctx, ArrayRef<WrappedSymbol> wrapped) {
   Ctx dctx;
   LinkerScript script(dctx);
@@ -3277,7 +3274,7 @@ static void linkDynamicDebug(Ctx &ctx, ArrayRef<WrappedSymbol> wrapped) {
 
 // Do actual linking. Note that when this function is called,
 // all linker scripts have already been parsed.
-template <class ELFT> void LinkerDriver::link(opt::InputArgList &args) {
+void LinkerDriver::link(opt::InputArgList &args) {
   llvm::TimeTraceScope timeScope("Link", StringRef("LinkerDriver::Link"));
 
   // Handle --trace-symbol.
@@ -3450,7 +3447,7 @@ template <class ELFT> void LinkerDriver::link(opt::InputArgList &args) {
   // except a few linker-synthesized ones will be added to the symbol table.
   const size_t numObjsBeforeLTO = ctx.objectFiles.size();
   const size_t numInputFilesBeforeLTO = ctx.driver.files.size();
-  compileBitcodeFiles<ELFT>(skipLinkedOutput);
+  compileBitcodeFiles(skipLinkedOutput);
 
   // Symbol resolution finished. Report backward reference problems,
   // --print-archive-stats=, and --why-extract=.
@@ -3576,7 +3573,7 @@ template <class ELFT> void LinkerDriver::link(opt::InputArgList &args) {
     ctx.inputSections.push_back(createCommentSection(ctx));
 
   // Split SHF_MERGE and .eh_frame sections into pieces in preparation for garbage collection.
-  splitSections<ELFT>(ctx);
+  splitSections(ctx);
 
   // Garbage collection and removal of shared symbols from unused shared objects.
   markLive(ctx);
@@ -3588,14 +3585,14 @@ template <class ELFT> void LinkerDriver::link(opt::InputArgList &args) {
 
   if (ctx.hasDynDbg) {
     llvm::TimeTraceScope timeScope("Link dynamic debugging");
-    linkDynamicDebug<ELFT>(ctx, wrapped);
+    linkDynamicDebug(ctx, wrapped);
     if (errCount(ctx))
       return;
   }
 
   // Create synthesized sections such as .got and .plt. This is called before
   // processSectionCommands() so that they can be placed by SECTIONS commands.
-  createSyntheticSections<ELFT>(ctx);
+  createSyntheticSections(ctx);
 
   // Some input sections that are used for exception handling need to be moved
   // into synthetic sections. Do that now so that they aren't assigned to
@@ -3639,7 +3636,7 @@ template <class ELFT> void LinkerDriver::link(opt::InputArgList &args) {
   // Two input sections with different output sections should not be folded.
   // ICF runs after processSectionCommands() so that we know the output sections.
   if (ctx.arg.icf != ICFLevel::None) {
-    findKeepUniqueSections<ELFT>(ctx, args);
+    findKeepUniqueSections(ctx, args);
     doIcf(ctx);
   }
 
@@ -3650,11 +3647,11 @@ template <class ELFT> void LinkerDriver::link(opt::InputArgList &args) {
               readFile(ctx, arg->getValue()))
         readCallGraph(ctx, *buffer);
     } else
-      readCallGraphsFromObjectFiles<ELFT>(ctx);
+      invokeELFT(readCallGraphsFromObjectFiles, ctx);
   }
 
   // Write the result to the file.
-  writeResult<ELFT>(ctx);
+  writeResult(ctx);
 
   // Linux unmaps serially at exit, so drop input file mappings in parallel.
   if (ctx.e.exitEarly && ctx.arg.threadCount > 1) {
