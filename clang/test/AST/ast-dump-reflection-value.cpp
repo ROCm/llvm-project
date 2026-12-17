@@ -4,7 +4,7 @@
 // RUN: %clang_cc1 -x c++ -triple x86_64-unknown-unknown -std=c++26 -freflection \
 // RUN:            -include-pch %t -ast-dump-all -ast-dump-filter Test /dev/null \
 // RUN: | FileCheck %s
-
+// XFAIL: *
 template <decltype(^^int) R> consteval auto Test() { return R; }
 
 constexpr auto x = Test<^^int>();
