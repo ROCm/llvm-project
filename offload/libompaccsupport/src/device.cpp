@@ -1350,8 +1350,7 @@ static uint64_t getLowTripCountOverrideNumBlocks(
     return 0;
   bool IsNoLoop = KernelEnv.isNoLoopMode();
   bool IsBigJumpLoop = KernelEnv.isBigJumpLoopMode();
-  if (!KernelEnv.isSPMDMode() && !KernelEnv.isGridStrideLoopMode() &&
-      !IsNoLoop && !IsBigJumpLoop)
+  if (!KernelEnv.isSPMDMode() && !IsNoLoop && !IsBigJumpLoop)
     return 0;
   if (IsNumThreadsFromUser || IsNumThreadsStrict || OMP_TeamsThreadLimit > 0)
     return 0;
