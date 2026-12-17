@@ -23,6 +23,7 @@ THE SOFTWARE.
 #include "CUDA2HIP.h"
 
 // Map of all functions
+// clang-format off
 const std::map<llvm::StringRef, hipCounter> CUDA_SOLVER_FUNCTION_MAP = [] {
   std::map<llvm::StringRef, hipCounter> m;
 
@@ -741,7 +742,9 @@ const std::map<llvm::StringRef, hipCounter> CUDA_SOLVER_FUNCTION_MAP = [] {
 
   return m;
 }();
+// clang-format on
 
+// clang-format off
 const std::map<llvm::StringRef, cudaAPIversions> CUDA_SOLVER_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIversions> m;
 
@@ -1302,7 +1305,9 @@ const std::map<llvm::StringRef, cudaAPIversions> CUDA_SOLVER_FUNCTION_VER_MAP = 
 
   return m;
 }();
+// clang-format on
 
+// clang-format off
 const std::map<llvm::StringRef, hipAPIversions> HIP_SOLVER_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, hipAPIversions> m;
 
@@ -1599,7 +1604,9 @@ const std::map<llvm::StringRef, hipAPIversions> HIP_SOLVER_FUNCTION_VER_MAP = []
 
   return m;
 }();
+// clang-format on
 
+// clang-format off
 const std::map<unsigned int, llvm::StringRef> CUDA_SOLVER_API_SECTION_MAP = [] {
   std::map<unsigned int, llvm::StringRef> m;
 
@@ -1608,3 +1615,4 @@ const std::map<unsigned int, llvm::StringRef> CUDA_SOLVER_API_SECTION_MAP = [] {
 
   return m;
 }();
+// clang-format on
