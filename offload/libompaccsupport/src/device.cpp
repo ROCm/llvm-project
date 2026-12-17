@@ -1350,7 +1350,8 @@ static uint64_t getLowTripCountOverrideNumBlocks(
     return 0;
   bool IsNoLoop = KernelEnv.isNoLoopMode();
   bool IsBigJumpLoop = KernelEnv.isBigJumpLoopMode();
-  if (!KernelEnv.isSPMDMode() && !IsNoLoop && !IsBigJumpLoop)
+  if (!KernelEnv.isSPMDMode() && !KernelEnv.isGridStrideLoopMode() &&
+      !IsNoLoop && !IsBigJumpLoop)
     return 0;
   if (IsNumThreadsFromUser || IsNumThreadsStrict || OMP_TeamsThreadLimit > 0)
     return 0;
@@ -1439,7 +1440,7 @@ static uint64_t getEffectiveNumBlocks(const DeviceGeometryPropsTy &Props,
                                   : Props.DefaultNumBlocks;
   uint64_t TripCountNumBlocks = std::numeric_limits<uint64_t>::max();
   if (LoopTripCount > 0) {
-    if (KernelEnv.isSPMDMode()) {
+    if (KernelEnv.isSPMDMode() || KernelEnv.isGridStrideLoopMode()) {
       // We have a combined construct, i.e. `target teams distribute
       // parallel for [simd]`. We launch so many blocks so that each thread
       // will execute one iteration of the loop; rounded up to the nearest
