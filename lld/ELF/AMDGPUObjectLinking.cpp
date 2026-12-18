@@ -1782,7 +1782,7 @@ static void patchHSAMetadata(Ctx &ctx, AMDGPUCallGraph &cg,
       auto *isec = dyn_cast<InputSection>(sec);
       if (!isec || isec->type != SHT_NOTE)
         continue;
-      if (isec->name != ".note")
+      if (isec->name() != ".note")
         continue;
 
       ArrayRef<uint8_t> data = isec->contentMaybeDecompress();
