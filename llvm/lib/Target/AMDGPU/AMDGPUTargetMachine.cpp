@@ -544,6 +544,7 @@ extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void LLVMInitializeAMDGPUTarget() {
   initializeAMDGPUAlignWideVALURunsLegacyPass(*PR);
   initializeAMDGPULowerVGPREncodingLegacyPass(*PR);
   initializeSIInsertHardClausesLegacyPass(*PR);
+  initializeAMDGPUFetchWindowPlacementLegacyPass(*PR);
   initializeSIInsertAsyncBarrierArriveWorkaroundLegacyPass(*PR);
   initializeSIInsertWaitcntsLegacyPass(*PR);
   initializeSIModeRegisterLegacyPass(*PR);
@@ -1912,6 +1913,9 @@ void GCNPassConfig::addPreEmitPass() {
     addPass(&AMDGPUAlignWideVALURunsID);
 
   addPass(&BranchRelaxationPassID);
+
+  if (getOptLevel() > CodeGenOptLevel::None)
+    addPass(&AMDGPUFetchWindowPlacementID);
 }
 
 void GCNPassConfig::addPostBBSections() {
@@ -2684,6 +2688,9 @@ void AMDGPUCodeGenPassBuilder::addPreEmitPass(PassManagerWrapper &PMW) {
     addMachineFunctionPass(AMDGPUAlignWideVALURunsPass(), PMW);
 
   addMachineFunctionPass(BranchRelaxationPass(), PMW);
+
+  if (TM.getOptLevel() > CodeGenOptLevel::None)
+    addMachineFunctionPass(AMDGPUFetchWindowPlacementPass(), PMW);
 }
 
 bool AMDGPUCodeGenPassBuilder::isPassEnabled(BoolOrDefault Opt,

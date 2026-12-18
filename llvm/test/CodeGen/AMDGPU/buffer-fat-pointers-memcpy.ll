@@ -246,6 +246,12 @@ define amdgpu_kernel void @memcpy_known(ptr addrspace(7) %src, ptr addrspace(7) 
 ; SDAG-GFX942-NEXT:    s_mov_b32 s6, s3
 ; SDAG-GFX942-NEXT:    s_mov_b32 s13, s10
 ; SDAG-GFX942-NEXT:    s_mov_b32 s14, s11
+; SDAG-GFX942-NEXT:    s_nop 0
+; SDAG-GFX942-NEXT:    s_nop 0
+; SDAG-GFX942-NEXT:    s_nop 0
+; SDAG-GFX942-NEXT:    s_nop 0
+; SDAG-GFX942-NEXT:    s_nop 0
+; SDAG-GFX942-NEXT:    s_nop 0
 ; SDAG-GFX942-NEXT:  .LBB0_1: ; %static-memcpy-expansion-main-body
 ; SDAG-GFX942-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; SDAG-GFX942-NEXT:    s_add_i32 s1, s0, s16
@@ -397,6 +403,9 @@ define amdgpu_kernel void @memcpy_known(ptr addrspace(7) %src, ptr addrspace(7) 
 ; GISEL-GFX942-NEXT:    s_mov_b32 s6, s3
 ; GISEL-GFX942-NEXT:    s_mov_b32 s13, s10
 ; GISEL-GFX942-NEXT:    s_mov_b32 s14, s11
+; GISEL-GFX942-NEXT:    s_nop 0
+; GISEL-GFX942-NEXT:    s_nop 0
+; GISEL-GFX942-NEXT:    s_nop 0
 ; GISEL-GFX942-NEXT:  .LBB0_1: ; %static-memcpy-expansion-main-body
 ; GISEL-GFX942-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GISEL-GFX942-NEXT:    s_add_i32 s1, s0, s16
@@ -767,6 +776,12 @@ define amdgpu_kernel void @memcpy_known_medium(ptr addrspace(7) %src, ptr addrsp
 ; SDAG-GFX942-NEXT:    s_mov_b32 s6, s3
 ; SDAG-GFX942-NEXT:    s_mov_b32 s13, s10
 ; SDAG-GFX942-NEXT:    s_mov_b32 s14, s11
+; SDAG-GFX942-NEXT:    s_nop 0
+; SDAG-GFX942-NEXT:    s_nop 0
+; SDAG-GFX942-NEXT:    s_nop 0
+; SDAG-GFX942-NEXT:    s_nop 0
+; SDAG-GFX942-NEXT:    s_nop 0
+; SDAG-GFX942-NEXT:    s_nop 0
 ; SDAG-GFX942-NEXT:  .LBB1_1: ; %static-memcpy-expansion-main-body
 ; SDAG-GFX942-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; SDAG-GFX942-NEXT:    s_add_i32 s1, s0, s16
@@ -918,6 +933,9 @@ define amdgpu_kernel void @memcpy_known_medium(ptr addrspace(7) %src, ptr addrsp
 ; GISEL-GFX942-NEXT:    s_mov_b32 s6, s3
 ; GISEL-GFX942-NEXT:    s_mov_b32 s13, s10
 ; GISEL-GFX942-NEXT:    s_mov_b32 s14, s11
+; GISEL-GFX942-NEXT:    s_nop 0
+; GISEL-GFX942-NEXT:    s_nop 0
+; GISEL-GFX942-NEXT:    s_nop 0
 ; GISEL-GFX942-NEXT:  .LBB1_1: ; %static-memcpy-expansion-main-body
 ; GISEL-GFX942-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GISEL-GFX942-NEXT:    s_add_i32 s1, s0, s16
