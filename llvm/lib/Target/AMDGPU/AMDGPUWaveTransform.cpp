@@ -454,7 +454,7 @@ void ReconvergeCFGHelper::run() {
   // Every reachable block must have gotten a WaveNode. HAPO silently drops
   // blocks for some irreducible cycles.
   assert(Nodes.size() == DomTree.getRoot()->getParent()->size() &&
-         "HAPO did not produce a WaveNode for every MBB");
+         "WaveNodes not created for all MBB");
 
   // Link up CFG edges. Note that we ignore unreachable predecessors.
   for (const auto &NodePtr : Nodes) {
