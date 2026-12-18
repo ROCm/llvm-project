@@ -6,9 +6,6 @@
 // RUN: | FileCheck %s
 // XFAIL: *
 
-// Crashes on 32-bit Arm, disabled waiting on a fix.
-// UNSUPPORTED: target=arm{{.*}}
-
 template <decltype(^^int) R> consteval auto Test() { return R; }
 
 constexpr auto x = Test<^^int>();
