@@ -10,8 +10,6 @@ define amdgpu_kernel void @histogram_i8_keys(i1 %in.range, ptr addrspace(1) %key
 ; GFX11-LABEL: histogram_i8_keys:
 ; GFX11:       ; %bb.0: ; %entry
 ; GFX11-NEXT:    s_load_b32 s0, s[4:5], 0x24
-; GFX11-NEXT:    ; implicit-def: $vgpr1_lo16
-; GFX11-NEXT:    ; implicit-def: $vgpr1_lo16
 ; GFX11-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX11-NEXT:    s_bitcmp1_b32 s0, 0
 ; GFX11-NEXT:    s_cbranch_scc0 .LBB0_2
@@ -43,8 +41,6 @@ define amdgpu_kernel void @histogram_i8_keys(i1 %in.range, ptr addrspace(1) %key
 ; GFX12-LABEL: histogram_i8_keys:
 ; GFX12:       ; %bb.0: ; %entry
 ; GFX12-NEXT:    s_load_b32 s0, s[4:5], 0x24
-; GFX12-NEXT:    ; implicit-def: $vgpr1_lo16
-; GFX12-NEXT:    ; implicit-def: $vgpr1_lo16
 ; GFX12-NEXT:    s_wait_kmcnt 0x0
 ; GFX12-NEXT:    s_bitcmp1_b32 s0, 0
 ; GFX12-NEXT:    s_cbranch_scc0 .LBB0_2

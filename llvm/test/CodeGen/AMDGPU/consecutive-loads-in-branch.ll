@@ -9,14 +9,6 @@ define amdgpu_kernel void @straightline_kernel(ptr addrspace(1) noalias %in, ptr
 ; GFX12-NEXT:    s_load_b128 s[0:3], s[4:5], 0x0
 ; GFX12-NEXT:    v_and_b32_e32 v0, 0x3ff, v0
 ; GFX12-NEXT:    s_mov_b32 s4, 0
-; GFX12-NEXT:    ; implicit-def: $vgpr1
-; GFX12-NEXT:    ; implicit-def: $vgpr1
-; GFX12-NEXT:    ; implicit-def: $vgpr1
-; GFX12-NEXT:    ; implicit-def: $vgpr1
-; GFX12-NEXT:    ; implicit-def: $sgpr5
-; GFX12-NEXT:    ; implicit-def: $sgpr5
-; GFX12-NEXT:    ; implicit-def: $sgpr5
-; GFX12-NEXT:    ; implicit-def: $sgpr5
 ; GFX12-NEXT:    s_wait_kmcnt 0x0
 ; GFX12-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX12-NEXT:    v_add_nc_u32_e32 v0, s6, v0

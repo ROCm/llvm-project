@@ -45,15 +45,19 @@ define void @sgpr_scavenge_fi_stack_id(double %input, i1 %enter_fma_path, i1 %re
 ; CHECK-NEXT:    s_mov_b32 s25, 0x7ff80000
 ; CHECK-NEXT:    v_cndmask_b32_e64 v13, 0, -1, s[4:5]
 ; CHECK-NEXT:    v_cndmask_b32_e64 v14, 0, -1, s[4:5]
+; CHECK-NEXT:    ; implicit-def: $vgpr16
+; CHECK-NEXT:    ; implicit-def: $sgpr4_sgpr5
+; CHECK-NEXT:    ; implicit-def: $sgpr40_sgpr41
+; CHECK-NEXT:    ; implicit-def: $vgpr15
 ; CHECK-NEXT:    s_branch .LBB0_2
 ; CHECK-NEXT:  .LBB0_1: ; %loop.exit.guard
 ; CHECK-NEXT:    ; in Loop: Header=BB0_2 Depth=1
 ; CHECK-NEXT:    s_or_b64 exec, exec, s[14:15]
-; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v15
-; CHECK-NEXT:    s_xor_b64 s[4:5], vcc, exec
+; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v16
+; CHECK-NEXT:    s_xor_b64 s[26:27], vcc, exec
 ; CHECK-NEXT:    s_mov_b64 s[14:15], 0
 ; CHECK-NEXT:    s_or_b64 s[10:11], s[10:11], vcc
-; CHECK-NEXT:    s_mov_b64 exec, s[4:5]
+; CHECK-NEXT:    s_mov_b64 exec, s[26:27]
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_16
 ; CHECK-NEXT:  .LBB0_2: ; %outer_header
@@ -64,7 +68,6 @@ define void @sgpr_scavenge_fi_stack_id(double %input, i1 %enter_fma_path, i1 %re
 ; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v9
 ; CHECK-NEXT:    s_xor_b64 s[26:27], vcc, exec
 ; CHECK-NEXT:    s_mov_b64 s[28:29], s[26:27]
-; CHECK-NEXT:    ; implicit-def: $vgpr15
 ; CHECK-NEXT:    s_mov_b64 exec, vcc
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_14
@@ -78,10 +81,10 @@ define void @sgpr_scavenge_fi_stack_id(double %input, i1 %enter_fma_path, i1 %re
 ; CHECK-NEXT:    ; Child Loop BB0_5 Depth 3
 ; CHECK-NEXT:    ; Child Loop BB0_7 Depth 4
 ; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v7
-; CHECK-NEXT:    s_xor_b64 s[4:5], exec, vcc
-; CHECK-NEXT:    v_mov_b32_e32 v15, v10
-; CHECK-NEXT:    v_mov_b32_e32 v16, v11
-; CHECK-NEXT:    s_or_b64 s[12:13], s[12:13], s[4:5]
+; CHECK-NEXT:    s_xor_b64 s[42:43], exec, vcc
+; CHECK-NEXT:    v_mov_b32_e32 v16, v10
+; CHECK-NEXT:    v_mov_b32_e32 v17, v11
+; CHECK-NEXT:    s_or_b64 s[12:13], s[12:13], s[42:43]
 ; CHECK-NEXT:    s_mov_b64 exec, vcc
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_13
@@ -91,18 +94,15 @@ define void @sgpr_scavenge_fi_stack_id(double %input, i1 %enter_fma_path, i1 %re
 ; CHECK-NEXT:    ; => This Loop Header: Depth=3
 ; CHECK-NEXT:    ; Child Loop BB0_7 Depth 4
 ; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v6
-; CHECK-NEXT:    s_xor_b64 s[40:41], vcc, exec
-; CHECK-NEXT:    s_mov_b64 s[42:43], s[40:41]
-; CHECK-NEXT:    ; implicit-def: $sgpr4_sgpr5
-; CHECK-NEXT:    ; implicit-def: $sgpr44_sgpr45
-; CHECK-NEXT:    ; implicit-def: $vgpr15
+; CHECK-NEXT:    s_xor_b64 s[42:43], vcc, exec
+; CHECK-NEXT:    s_mov_b64 s[44:45], s[42:43]
 ; CHECK-NEXT:    s_mov_b64 exec, vcc
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_9
 ; CHECK-NEXT:  .LBB0_6: ; %inner_stack_loop.preheader
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=3
 ; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v4
-; CHECK-NEXT:    s_mov_b32 s44, 0
+; CHECK-NEXT:    s_mov_b32 s40, 0
 ; CHECK-NEXT:    v_cndmask_b32_e64 v15, v3, 0, vcc
 ; CHECK-NEXT:    v_cndmask_b32_e64 v16, v2, 0, vcc
 ; CHECK-NEXT:  .LBB0_7: ; %inner_stack_loop
@@ -111,7 +111,7 @@ define void @sgpr_scavenge_fi_stack_id(double %input, i1 %enter_fma_path, i1 %re
 ; CHECK-NEXT:    ; Parent Loop BB0_5 Depth=3
 ; CHECK-NEXT:    ; => This Inner Loop Header: Depth=4
 ; CHECK-NEXT:    s_lshr_b32 s5, s32, 6
-; CHECK-NEXT:    s_lshl3_add_u32 s4, s44, s5
+; CHECK-NEXT:    s_lshl3_add_u32 s4, s40, s5
 ; CHECK-NEXT:    v_mov_b32_e32 v17, s4
 ; CHECK-NEXT:    buffer_load_dword v18, v17, s[0:3], 0 offen glc
 ; CHECK-NEXT:    s_waitcnt vmcnt(0)
@@ -125,8 +125,8 @@ define void @sgpr_scavenge_fi_stack_id(double %input, i1 %enter_fma_path, i1 %re
 ; CHECK-NEXT:    v_mul_f64 v[20:21], v[20:21], s[22:23]
 ; CHECK-NEXT:    s_xor_b64 s[46:47], s[4:5], exec
 ; CHECK-NEXT:    v_mul_f64 v[20:21], v[20:21], s[24:25]
-; CHECK-NEXT:    v_mov_b32_e32 v17, s44
-; CHECK-NEXT:    s_mov_b32 s44, 1
+; CHECK-NEXT:    v_mov_b32_e32 v17, s40
+; CHECK-NEXT:    s_mov_b32 s40, 1
 ; CHECK-NEXT:    s_or_b64 s[6:7], s[6:7], s[4:5]
 ; CHECK-NEXT:    v_mul_f64 v[18:19], v[20:21], v[18:19]
 ; CHECK-NEXT:    buffer_store_dword v19, off, s[0:3], 0 offset:4
@@ -141,72 +141,72 @@ define void @sgpr_scavenge_fi_stack_id(double %input, i1 %enter_fma_path, i1 %re
 ; CHECK-NEXT:    s_or_b64 exec, exec, s[6:7]
 ; CHECK-NEXT:    s_mov_b64 vcc, 0
 ; CHECK-NEXT:    s_and_b64 vcc, vcc, vcc
-; CHECK-NEXT:    s_mov_b64 s[44:45], -1
+; CHECK-NEXT:    s_mov_b64 s[40:41], -1
 ; CHECK-NEXT:    s_cselect_b64 s[46:47], 0, exec
 ; CHECK-NEXT:    s_mov_b64 s[6:7], 0
 ; CHECK-NEXT:    s_mov_b64 s[4:5], 0
-; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, s[44:45]
-; CHECK-NEXT:    s_or_b64 s[40:41], s[40:41], s[46:47]
+; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, s[40:41]
+; CHECK-NEXT:    s_or_b64 s[42:43], s[42:43], s[46:47]
 ; CHECK-NEXT:  .LBB0_9: ; in Loop: Header=BB0_5 Depth=3
-; CHECK-NEXT:    s_or_b64 exec, exec, s[42:43]
-; CHECK-NEXT:    s_xor_b64 s[42:43], exec, s[40:41]
-; CHECK-NEXT:    s_or_b64 s[8:9], s[8:9], s[42:43]
-; CHECK-NEXT:    s_mov_b64 exec, s[40:41]
+; CHECK-NEXT:    s_or_b64 exec, exec, s[44:45]
+; CHECK-NEXT:    s_xor_b64 s[44:45], exec, s[42:43]
+; CHECK-NEXT:    s_or_b64 s[8:9], s[8:9], s[44:45]
+; CHECK-NEXT:    s_mov_b64 exec, s[42:43]
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_11
 ; CHECK-NEXT:  .LBB0_10: ; %sgpr_loop_merge
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=3
-; CHECK-NEXT:    v_cmp_ne_u32_e64 s[40:41], 0, v9
-; CHECK-NEXT:    s_xor_b64 s[42:43], exec, s[40:41]
+; CHECK-NEXT:    v_cmp_ne_u32_e64 s[42:43], 0, v9
+; CHECK-NEXT:    s_xor_b64 s[44:45], exec, s[42:43]
 ; CHECK-NEXT:    v_mov_b32_e32 v15, v13
-; CHECK-NEXT:    s_or_b64 s[8:9], s[8:9], s[42:43]
+; CHECK-NEXT:    s_or_b64 s[8:9], s[8:9], s[44:45]
 ; CHECK-NEXT:    ; implicit-def: $sgpr4_sgpr5
-; CHECK-NEXT:    ; implicit-def: $sgpr44_sgpr45
-; CHECK-NEXT:    s_mov_b64 exec, s[40:41]
+; CHECK-NEXT:    ; implicit-def: $sgpr40_sgpr41
+; CHECK-NEXT:    s_mov_b64 exec, s[42:43]
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execnz .LBB0_5
 ; CHECK-NEXT:  .LBB0_11: ; %loop.exit.guard6
 ; CHECK-NEXT:    ; in Loop: Header=BB0_4 Depth=2
 ; CHECK-NEXT:    s_or_b64 exec, exec, s[8:9]
 ; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v15
-; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, s[4:5]
-; CHECK-NEXT:    s_xor_b64 s[4:5], vcc, exec
+; CHECK-NEXT:    s_xor_b64 s[42:43], vcc, exec
 ; CHECK-NEXT:    s_mov_b64 s[8:9], 0
-; CHECK-NEXT:    v_cndmask_b32_e64 v15, 0, -1, s[44:45]
+; CHECK-NEXT:    v_cndmask_b32_e64 v16, 0, -1, s[40:41]
+; CHECK-NEXT:    v_cndmask_b32_e64 v17, 0, -1, s[4:5]
 ; CHECK-NEXT:    s_or_b64 s[12:13], s[12:13], vcc
-; CHECK-NEXT:    s_mov_b64 exec, s[4:5]
+; CHECK-NEXT:    s_mov_b64 exec, s[42:43]
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_13
 ; CHECK-NEXT:  .LBB0_12: ; %after_sgpr_loop
 ; CHECK-NEXT:    ; in Loop: Header=BB0_4 Depth=2
-; CHECK-NEXT:    v_cmp_ne_u32_e64 s[4:5], 0, v7
-; CHECK-NEXT:    s_xor_b64 s[40:41], exec, s[4:5]
-; CHECK-NEXT:    v_mov_b32_e32 v15, v14
-; CHECK-NEXT:    v_mov_b32_e32 v16, v11
-; CHECK-NEXT:    s_or_b64 s[12:13], s[12:13], s[40:41]
-; CHECK-NEXT:    s_mov_b64 exec, s[4:5]
+; CHECK-NEXT:    v_cmp_ne_u32_e64 s[42:43], 0, v7
+; CHECK-NEXT:    s_xor_b64 s[44:45], exec, s[42:43]
+; CHECK-NEXT:    v_mov_b32_e32 v16, v14
+; CHECK-NEXT:    v_mov_b32_e32 v17, v11
+; CHECK-NEXT:    s_or_b64 s[12:13], s[12:13], s[44:45]
+; CHECK-NEXT:    s_mov_b64 exec, s[42:43]
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execnz .LBB0_4
 ; CHECK-NEXT:  .LBB0_13: ; %loop.exit.guard5
 ; CHECK-NEXT:    ; in Loop: Header=BB0_2 Depth=1
 ; CHECK-NEXT:    s_or_b64 exec, exec, s[12:13]
-; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v16
+; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v17
 ; CHECK-NEXT:    s_mov_b64 s[12:13], 0
 ; CHECK-NEXT:    s_or_b64 s[26:27], s[26:27], vcc
 ; CHECK-NEXT:  .LBB0_14: ; in Loop: Header=BB0_2 Depth=1
 ; CHECK-NEXT:    s_or_b64 exec, exec, s[28:29]
-; CHECK-NEXT:    s_xor_b64 s[4:5], exec, s[26:27]
-; CHECK-NEXT:    s_or_b64 s[14:15], s[14:15], s[4:5]
+; CHECK-NEXT:    s_xor_b64 s[28:29], exec, s[26:27]
+; CHECK-NEXT:    s_or_b64 s[14:15], s[14:15], s[28:29]
 ; CHECK-NEXT:    s_mov_b64 exec, s[26:27]
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_1
 ; CHECK-NEXT:  .LBB0_15: ; %outer_exit
 ; CHECK-NEXT:    ; in Loop: Header=BB0_2 Depth=1
-; CHECK-NEXT:    v_cmp_ne_u32_e64 s[4:5], 0, v8
-; CHECK-NEXT:    s_xor_b64 s[26:27], exec, s[4:5]
-; CHECK-NEXT:    v_mov_b32_e32 v15, v13
-; CHECK-NEXT:    s_or_b64 s[14:15], s[14:15], s[26:27]
-; CHECK-NEXT:    s_mov_b64 exec, s[4:5]
+; CHECK-NEXT:    v_cmp_ne_u32_e64 s[26:27], 0, v8
+; CHECK-NEXT:    s_xor_b64 s[28:29], exec, s[26:27]
+; CHECK-NEXT:    v_mov_b32_e32 v16, v13
+; CHECK-NEXT:    s_or_b64 s[14:15], s[14:15], s[28:29]
+; CHECK-NEXT:    s_mov_b64 exec, s[26:27]
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execnz .LBB0_2
 ; CHECK-NEXT:    s_branch .LBB0_1

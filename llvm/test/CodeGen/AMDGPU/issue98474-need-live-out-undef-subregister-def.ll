@@ -9,8 +9,6 @@ define amdgpu_vs void @test(i32 inreg %cmp, i32 %e0) {
 ; CHECK:       ; %bb.0: ; %entry
 ; CHECK-NEXT:    s_cmp_eq_u32 s0, 0
 ; CHECK-NEXT:    s_mov_b32 s0, 0
-; CHECK-NEXT:    ; implicit-def: $vgpr1
-; CHECK-NEXT:    ; implicit-def: $vgpr1
 ; CHECK-NEXT:    s_cbranch_scc1 .LBB0_2
 ; CHECK-NEXT:  ; %bb.1: ; %load
 ; CHECK-NEXT:    s_mov_b32 s1, s0
