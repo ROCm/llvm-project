@@ -4,10 +4,6 @@
 // RUN: %clang_cc1 -x c++ -triple x86_64-unknown-unknown -std=c++26 -freflection \
 // RUN:            -include-pch %t -ast-dump-all -ast-dump-filter Test /dev/null \
 // RUN: | FileCheck %s
-// XFAIL: *
-
-// Crashes on 32-bit Arm, disabled waiting on a fix.
-// UNSUPPORTED: target=arm{{.*}}
 
 template <decltype(^^int) R> consteval auto Test() { return R; }
 
