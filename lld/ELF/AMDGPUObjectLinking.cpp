@@ -272,7 +272,7 @@ public:
   // canonical node's function info so later graph construction sees the same
   // ABI, resource, and call metadata through either symbol.
   void resolveAliases() {
-    DenseMap<std::pair<InputSectionBase *, uint64_t>, CGNode *> addrToNode;
+    DenseMap<std::pair<InputSection *, uint64_t>, CGNode *> addrToNode;
     for (auto &[sym, node] : symToNode) {
       if (!node->info)
         continue;
@@ -702,9 +702,9 @@ static DenseMap<uint64_t, RelocInfo> buildRelocMap(ObjFile *obj,
 
 // Map function definition addresses back to symbols so section-symbol
 // relocations can recover the original named function.
-static DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *>
+static DenseMap<std::pair<InputSection *, uint64_t>, Symbol *>
 buildSymbolAddressMap(ObjFile *obj) {
-  DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *> addrToSym;
+  DenseMap<std::pair<InputSection *, uint64_t>, Symbol *> addrToSym;
   for (Symbol *sym : obj->getSymbols()) {
     if (!sym || sym->getName().empty())
       continue;
@@ -724,7 +724,7 @@ buildSymbolAddressMap(ObjFile *obj) {
 // find the named Defined symbol at the matching section and offset.
 static Symbol *resolveSecSymbol(
     Symbol &secSym, int64_t addend,
-    const DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *>
+    const DenseMap<std::pair<InputSection *, uint64_t>, Symbol *>
         &addrToSym) {
   auto *secDef = dyn_cast<Defined>(&secSym);
   if (!secDef || !secDef->section)
@@ -740,7 +740,7 @@ using namespace llvm::AMDGPU;
 // section-symbol relocation.
 static Symbol *resolveRelocSym(
     ObjFile *obj, const DenseMap<uint64_t, RelocInfo> &relocMap,
-    const DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *>
+    const DenseMap<std::pair<InputSection *, uint64_t>, Symbol *>
         &addrToSym,
     uint64_t off, StringRef diagName) {
   auto it = relocMap.find(off);
@@ -824,7 +824,7 @@ static void parseInfoSection(ObjFile *obj, AMDGPUCallGraph &cg,
 
   DenseMap<uint64_t, RelocInfo> relocMap =
       buildRelocMap<ELFT>(obj, indices.info);
-  DenseMap<std::pair<InputSectionBase *, uint64_t>, Symbol *> addrToSym =
+  DenseMap<std::pair<InputSection *, uint64_t>, Symbol *> addrToSym =
       buildSymbolAddressMap(obj);
 
   StringRef strtab;
@@ -1776,7 +1776,7 @@ static void patchHSAMetadata(Ctx &ctx, AMDGPUCallGraph &cg,
 
   for (ELFFileBase *file : ctx.objectFiles) {
     auto *obj = cast<ObjFile>(file);
-    for (InputSectionBase *sec : obj->getSections()) {
+    for (InputSection *sec : obj->getSections()) {
       if (!sec || sec == ctx.discardedSec)
         continue;
       auto *isec = dyn_cast<InputSection>(sec);
