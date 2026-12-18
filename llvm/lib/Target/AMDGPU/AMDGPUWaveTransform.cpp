@@ -1,4 +1,4 @@
-//===- AMDGPUWaveTransform.cpp - AMDGPU Wave Transform ----------------*- C++ -*-===//
+//===- AMDGPUWaveTransform.cpp - AMDGPU Wave Transform ----------*- C++ -*-===//
 //
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
@@ -7,7 +7,7 @@
 //===----------------------------------------------------------------------===//
 //
 /// \file
-/// \brief Transform a function from thread-level to wave-level control flow.
+/// Transform a function from thread-level to wave-level control flow.
 ///
 /// This pass is responsible for:
 /// - Building the wave-level reconverging CFG and selecting corresponding
@@ -47,9 +47,9 @@
 ///                       |/
 ///                       D
 ///
-/// The reconvergence algorithm traverses blocks in heart-adjusted reverse post
-/// order (HARPO), i.e. blocks of every cycle are contiguous, and the cycle's
-/// heart is visited first (or the header, if there is no heart).
+/// The reconvergence algorithm traverses blocks in header-first,
+/// cycle-contiguous reverse post order, i.e. blocks of every cycle are
+/// contiguous, and the cycle header is visited first.
 ///
 /// Flow blocks are inserted when a visited block has a predecessor with
 /// divergent terminator that requires a flow block for the reconverging
@@ -61,16 +61,7 @@
 //  - double-check order of successor nodes for divergent WaveNode.
 //
 // TODO:
-//  - _actually_ implement HARPO.
 //  - multiple function return blocks.
-//  - complex heart regions:
-//  -- multiple backward edges from within the pre-heart region.
-//  -- multiple backward edges _into_ the pre-heart region.
-//  -- second pass of core transform with post-heart regions rotated to the
-//     front.
-//  -- extra flow nodes for back edges in the pre-heart region?
-//  -- problem of entry into the heart region: do the "second pass" of the
-//     core transform first?
 //
 //===----------------------------------------------------------------------===//
 
@@ -101,12 +92,12 @@ using namespace llvm;
 
 static cl::opt<bool>
     AMDGPUWaveTransformPrintFinal("amdgpu-wave-transform-print-final",
-                               cl::desc("Print the final wave CFG"),
-                               cl::init(false));
+                                  cl::desc("Print the final wave CFG"),
+                                  cl::init(false), cl::Hidden);
 
 namespace {
 
-static bool isHardwareManagedBranch(MachineInstr &MI) {
+static bool isHardwareManagedBranch(const MachineInstr &MI) {
   switch (MI.getOpcode()) {
   case AMDGPU::S_SUBVECTOR_LOOP_BEGIN:
   case AMDGPU::S_SUBVECTOR_LOOP_END:
@@ -116,7 +107,7 @@ static bool isHardwareManagedBranch(MachineInstr &MI) {
   }
 }
 
-static bool isArtificialTerminator(MachineInstr &MI) {
+static bool isArtificialTerminator(const MachineInstr &MI) {
   // Return true for instructions that are marked as terminators to support
   // special exec management.
   switch (MI.getOpcode()) {
@@ -156,7 +147,7 @@ struct LaneEdge {
   LaneEdge(WaveNode *Lane, WaveNode *Wave) : Lane(Lane), Wave(Wave) {}
 };
 
-/// \brief Representation of a node / basic block in the wave CFG.
+/// Representation of a node / basic block in the wave CFG.
 struct WaveNode {
   MachineBasicBlock *Block = nullptr;
   CycleRef Cycle;
@@ -174,8 +165,6 @@ struct WaveNode {
   /// fly.
   WaveNode *LatestPostDom = nullptr;
 
-  Register RejoinMask;
-
   /// Debug location of the original branch of \ref Block, carried over to the
   /// wave-level branches that replace it.
   DebugLoc BranchDL;
@@ -188,31 +177,17 @@ struct WaveNode {
   WaveNode(WaveNode &&) = delete;
   WaveNode &operator=(const WaveNode &) = delete;
   WaveNode &operator=(WaveNode &&) = delete;
-
-  Printable printableName() const {
-    return Printable([this](raw_ostream &Out) {
-      if (Block) {
-        // FIXME: remove the need to build a context everytime.
-        Out << MachineSSAContext().print(Block);
-      }
-      if (Block && FlowNum)
-        Out << '.';
-      if (FlowNum)
-        Out << "<flow-" << FlowNum << '>';
-    });
-  }
 };
 
-/// \brief Helper class for making a CFG reconverging.
+/// Helper class for making a CFG reconverging.
 class ReconvergeCFGHelper {
 private:
-  // MachineConvergenceInfo &ConvergenceInfo;
-  MachineCycleInfo &CycleInfo;
-  MachineDominatorTree &DomTree;
+  const MachineCycleInfo &CycleInfo;
+  const MachineDominatorTree &DomTree;
 
   unsigned NumFlowNodes = 0;
 
-  /// Current HAPO-ordered list of nodes.
+  /// Current list of nodes in cycle-contiguous reverse post order.
   ///
   /// During individual transform steps, a prefix of this vector may have been
   /// moved to \ref NextNodes already.
@@ -232,19 +207,18 @@ private:
   } OpenSetScan;
 
 public:
-  ReconvergeCFGHelper(MachineCycleInfo &CycleInfo,
-                      MachineDominatorTree &DomTree)
-      : /*ConvergenceInfo(convergenceInfo),*/
-        CycleInfo(CycleInfo), DomTree(DomTree) {}
+  ReconvergeCFGHelper(const MachineCycleInfo &CycleInfo,
+                      const MachineDominatorTree &DomTree)
+      : CycleInfo(CycleInfo), DomTree(DomTree) {}
 
   void run();
 
-  MachineDominatorTree &getDomTree() { return DomTree; }
-  MachineCycleInfo &getCycleInfo() { return CycleInfo; }
+  const MachineDominatorTree &getDomTree() const { return DomTree; }
+  const MachineCycleInfo &getCycleInfo() const { return CycleInfo; }
 
   WaveNode *rerouteViaNewNode(ArrayRef<WaveNode *> FromList, WaveNode *ToNode);
 
-  WaveNode *nodeForBlock(MachineBasicBlock *Block) {
+  WaveNode *nodeForBlock(MachineBasicBlock *Block) const {
     return NodeForBlock.lookup(Block);
   }
   void setNodeForBlock(MachineBasicBlock *Block, WaveNode *Node) {
@@ -252,72 +226,29 @@ public:
     NodeForBlock.try_emplace(Block, Node);
   }
 
-  template <typename WrappedIteratorT, typename WaveNodeT>
-  struct node_iterator_impl;
-
-  template <typename WrappedIteratorT, typename WaveNodeT>
-  using node_iterator_impl_base = iterator_adaptor_base<
-      node_iterator_impl<WrappedIteratorT, WaveNodeT>, WrappedIteratorT,
-      typename std::iterator_traits<WrappedIteratorT>::iterator_category,
-      WaveNodeT *, // value type.
-      typename std::iterator_traits<WrappedIteratorT>::difference_type,
-      WaveNodeT **, // pointer type.
-      WaveNodeT *>; // reference type.
-
-  template <typename WrappedIteratorT, typename WaveNodeT>
-  struct node_iterator_impl
-      : node_iterator_impl_base<WrappedIteratorT, WaveNodeT> {
-    node_iterator_impl() = default;
-    explicit node_iterator_impl(WrappedIteratorT it)
-        : node_iterator_impl_base<WrappedIteratorT, WaveNodeT>(it) {}
-
-    WaveNodeT *operator*() const { return this->I->get(); }
-  };
-
-  using const_node_iterator =
-      node_iterator_impl<std::vector<std::unique_ptr<WaveNode>>::const_iterator,
-                         const WaveNode>;
-  using node_iterator =
-      node_iterator_impl<std::vector<std::unique_ptr<WaveNode>>::const_iterator,
-                         WaveNode>;
-
-  const_node_iterator nodes_begin() const {
-    return const_node_iterator(Nodes.begin());
-  }
-  const_node_iterator nodes_end() const {
-    return const_node_iterator(Nodes.end());
-  }
-  iterator_range<const_node_iterator> nodes() const {
-    return {nodes_begin(), nodes_end()};
+  auto nodes() const {
+    return map_range(
+        Nodes, [](const std::unique_ptr<WaveNode> &N) { return N.get(); });
   }
 
-  node_iterator nodes_begin() { return node_iterator(Nodes.begin()); }
-  node_iterator nodes_end() { return node_iterator(Nodes.end()); }
-  iterator_range<node_iterator> nodes() { return {nodes_begin(), nodes_end()}; }
+  void printNodes(raw_ostream &Out) const;
 
-  void printNodes(raw_ostream &out);
-  void dumpNodes();
+  /// Verify some basic invariants on WaveNodes.
+  void verifyNodes() const;
 
 private:
   void cleanupSimpleFlowNodes();
 
-  MachineBasicBlock *getEffectiveHeart(CycleRef Cycle);
-  void prepareNodesEnterCycle(WaveNode *HeaderNode);
-  void prepareNodesExitCycle(CycleRef Cycle, WaveNode *NextNode);
-  bool appendOpenSet(WaveNode *Grom, WaveNode *Nound,
+  void prepareNodesEnterCycle(const WaveNode *HeaderNode);
+  void prepareNodesExitCycle(CycleRef Cycle, const WaveNode *NextNode);
+  bool appendOpenSet(WaveNode *From, WaveNode *Bound,
                      SmallVectorImpl<WaveNode *> &OpenSet);
   void reroute(ArrayRef<WaveNode *> FromList, WaveNode *ToNode,
                WaveNode *ViaNode);
-  void rerouteEdgesBeyond(ArrayRef<WaveNode *> from, WaveNode *ToBeyond,
+  void rerouteEdgesBeyond(ArrayRef<WaveNode *> FromList, WaveNode *ToBeyond,
                           WaveNode *ViaNode);
   void rerouteLane(WaveNode *FromNode, WaveNode *ToNode, WaveNode *ViaNode);
-
-  void verifyNodes();
 };
-
-} // anonymous namespace
-
-static MachineBasicBlock *getHeartBlock(CycleRef Cycle) { return nullptr; }
 
 /// Check if Outer contains Inner, where Inner may be an invalid CycleRef
 /// (i.e. a block not in any cycle). Returns false if Inner is invalid.
@@ -331,65 +262,58 @@ static bool isUnnestedReducibleCycle(const MachineCycleInfo &CI, CycleRef C) {
   return CI.isReducible(C) && !CI.getParentCycle(C) && CI.children(C).empty();
 }
 
-class HeartAdjustedPostOrder {
+/// Computes a post order of the blocks in which the blocks of every cycle are
+/// contiguous and each cycle's header is visited first.
+class CycleContiguousPostOrder {
 public:
   using BlockT = MachineBasicBlock;
   using DominatorTreeT = MachineDominatorTree;
   using CycleInfoT = MachineCycleInfo;
-  using const_iterator = typename std::vector<BlockT *>::const_iterator;
+  using const_iterator = std::vector<BlockT *>::const_iterator;
 
-  bool empty() const { return Order.empty(); }
   size_t size() const { return Order.size(); }
-
-  void clear() { Order.clear(); }
-  // void compute(const ConvergenceInfoT &convergenceInfo,
-  //              const CycleInfoT &CycleInfo, const DominatorTreeT &domTree);
 
   const_iterator begin() const { return Order.begin(); }
   const_iterator end() const { return Order.end(); }
-  BlockT *operator[](size_t Idx) const { return Order[Idx]; }
 
 private:
   std::vector<BlockT *> Order;
 
 public:
-  void compute(const CycleInfoT &CycleInfo, const DominatorTreeT &domTree) {
-    // In our forward traversal, the modification bullets from the description
-    // of heart-adjusted reverse post order happen in reverse: within each
-    // cycle, we do a depth-first post-order traversal of only the blocks
-    // belonging to the cycle, starting with the heart.
+  void compute(const CycleInfoT &CycleInfo, const DominatorTreeT &DomTree) {
+    // Within each cycle, we do a depth-first post-order traversal of only the
+    // blocks belonging to the cycle, starting with the header.
     //
     // The depth-first search mainly uses a stack of blocks, with a look-aside
     // stack of cycles. Cycles remain on the stack until their final post-order
     // visit, at which time their Blocks are added to the parent cycle's order.
     // We also maintain a linked list of cycles that are active in the sense
     // that we're currently visiting blocks inside them.
-    struct HapoCycle {
+    struct CycleFrame {
       CycleRef Cycle;
-      BlockT *Heart;
       unsigned ParentStackIdx;
       std::vector<BlockT *> Order;
       SmallVector<BlockT *, 4> PostponedBlocks;
 
-      explicit HapoCycle(CycleRef Cycle, BlockT *Heart, unsigned ParentStackIdx)
-          : Cycle(Cycle), Heart(Heart), ParentStackIdx(ParentStackIdx) {}
+      explicit CycleFrame(CycleRef Cycle, unsigned ParentStackIdx)
+          : Cycle(Cycle), ParentStackIdx(ParentStackIdx) {}
     };
 
     DenseSet<BlockT *> VisitedBlocks;
     SmallVector<BlockT *, 32> BlockStack;
     struct DoneIdxStackElt {
       unsigned SizeOfBlockStackBeforePop : 31;
-      bool IsCycleHeart : 1;
+      bool IsCycleHeader : 1;
 
       DoneIdxStackElt(unsigned Size, bool IsCycle)
-          : SizeOfBlockStackBeforePop(Size), IsCycleHeart(IsCycle) {}
+          : SizeOfBlockStackBeforePop(Size), IsCycleHeader(IsCycle) {}
     };
     SmallVector<DoneIdxStackElt, 32> DoneIdxStack;
-    SmallVector<HapoCycle, 8> CycleStack;
+    SmallVector<CycleFrame, 8> CycleStack;
     unsigned CurrentCycleStackIdx = 0;
 
-    BlockT *EntryBlock = domTree.getRootNode()->getBlock();
-    CycleStack.emplace_back(CycleRef(), nullptr, 0);
+    BlockT *EntryBlock = DomTree.getRootNode()->getBlock();
+    CycleStack.emplace_back(CycleRef(), 0);
     BlockStack.push_back(EntryBlock);
 
     // The entry block is not marked as a cycle header, so that we don't attempt
@@ -407,7 +331,7 @@ public:
       const DoneIdxStackElt &DoneBack = DoneIdxStack.back();
 
       if (BlockStack.size() == DoneBack.SizeOfBlockStackBeforePop) {
-        if (!DoneBack.IsCycleHeart) {
+        if (!DoneBack.IsCycleHeader) {
           // Post-order visit of a regular Block.
           CycleStack[CurrentCycleStackIdx].Order.push_back(Block);
           BlockStack.pop_back();
@@ -415,8 +339,8 @@ public:
           continue;
         }
 
-        // This is the post-order visit of an effective Cycle heart.
-        HapoCycle &Cycle = CycleStack.back();
+        // This is the post-order visit of a Cycle header.
+        CycleFrame &Cycle = CycleStack.back();
         if (CurrentCycleStackIdx == CycleStack.size() - 1)
           CurrentCycleStackIdx = Cycle.ParentStackIdx;
 
@@ -424,10 +348,10 @@ public:
           // Enqueue the Cycle's postponed exit Blocks if there are any. In this
           // case, we aren't actually at the post-order visit of the Cycle yet,
           // if we interpret it as a contracted node contained in its parent.
-          for (BlockT *postponed : Cycle.PostponedBlocks) {
-            assert(VisitedBlocks.count(postponed));
-            VisitedBlocks.erase(postponed);
-            BlockStack.push_back(postponed);
+          for (BlockT *Postponed : Cycle.PostponedBlocks) {
+            assert(VisitedBlocks.count(Postponed));
+            VisitedBlocks.erase(Postponed);
+            BlockStack.push_back(Postponed);
           }
           Cycle.PostponedBlocks.clear();
           continue;
@@ -452,11 +376,9 @@ public:
 
       // Pre-order visit of the block.
       CycleRef CurrentCycle = CycleStack[CurrentCycleStackIdx].Cycle;
-      BlockT *CurrentHeart = CycleStack[CurrentCycleStackIdx].Heart;
       CycleRef BlockCycle = CycleInfo.getCycle(Block);
 
-      if (BlockCycle == CurrentCycle ||
-          (CurrentHeart && CurrentHeart == getHeartBlock(BlockCycle))) {
+      if (BlockCycle == CurrentCycle) {
         DoneIdxStack.emplace_back(BlockStack.size(), false);
         llvm::append_range(BlockStack, llvm::reverse(successors(Block)));
         continue;
@@ -465,25 +387,20 @@ public:
       if (!CurrentCycle || cycleContains(CycleInfo, CurrentCycle, BlockCycle)) {
         // Entering a child cycle. In the case of irreducible control flow,
         // BlockCycle might not be a direct child -- find it.
-        while ((CycleInfo.getParentCycle(BlockCycle) != CurrentCycle) &&
-               (!CurrentHeart ||
-                CurrentHeart !=
-                    getHeartBlock(CycleInfo.getParentCycle(BlockCycle))))
+        while (CycleInfo.getParentCycle(BlockCycle) != CurrentCycle)
           BlockCycle = CycleInfo.getParentCycle(BlockCycle);
 
-        BlockT *Heart = getHeartBlock(BlockCycle);
-        BlockT *EffectiveHeart =
-            Heart ? Heart : CycleInfo.getHeader(BlockCycle);
+        BlockT *Header = CycleInfo.getHeader(BlockCycle);
 
-        CycleStack.emplace_back(BlockCycle, Heart, CurrentCycleStackIdx);
+        CycleStack.emplace_back(BlockCycle, CurrentCycleStackIdx);
         CurrentCycleStackIdx = CycleStack.size() - 1;
 
-        // Fixup state as-if we're visiting the effective heart.
-        if (Block != EffectiveHeart) {
+        // Fixup state as-if we're visiting the header.
+        if (Block != Header) {
           BlockStack.pop_back();
-          BlockStack.push_back(EffectiveHeart);
+          BlockStack.push_back(Header);
           VisitedBlocks.erase(Block);
-          VisitedBlocks.insert(EffectiveHeart);
+          VisitedBlocks.insert(Header);
         }
 
         DoneIdxStack.emplace_back(BlockStack.size(), true);
@@ -495,13 +412,13 @@ public:
       // it.
       BlockStack.pop_back();
 
-      HapoCycle *PostponeCycle = &CycleStack[CurrentCycleStackIdx];
+      CycleFrame *PostponeCycle = &CycleStack[CurrentCycleStackIdx];
       for (;;) {
-        HapoCycle *parent = &CycleStack[PostponeCycle->ParentStackIdx];
-        if (!parent->Cycle ||
-            cycleContains(CycleInfo, parent->Cycle, BlockCycle))
+        CycleFrame *Parent = &CycleStack[PostponeCycle->ParentStackIdx];
+        if (!Parent->Cycle ||
+            cycleContains(CycleInfo, Parent->Cycle, BlockCycle))
           break;
-        PostponeCycle = parent;
+        PostponeCycle = Parent;
       }
       PostponeCycle->PostponedBlocks.push_back(Block);
     } while (!BlockStack.empty());
@@ -511,13 +428,15 @@ public:
   }
 };
 
+} // anonymous namespace
+
 void ReconvergeCFGHelper::run() {
-  HeartAdjustedPostOrder hapo;
-  hapo.compute(CycleInfo, DomTree);
+  CycleContiguousPostOrder PostOrder;
+  PostOrder.compute(CycleInfo, DomTree);
 
   // Step 1: Create initial set of WaveNodes mirroring the thread-level CFG.
-  Nodes.reserve(hapo.size());
-  for (MachineBasicBlock *Block : llvm::reverse(hapo)) {
+  Nodes.reserve(PostOrder.size());
+  for (MachineBasicBlock *Block : llvm::reverse(PostOrder)) {
     Nodes.emplace_back(
         std::make_unique<WaveNode>(Block, CycleInfo.getCycle(Block)));
     WaveNode *WN = Nodes.back().get();
@@ -548,10 +467,9 @@ void ReconvergeCFGHelper::run() {
 
   // Step 2: Create helper nodes for cycles:
   //
-  // At the end of every maximal cycle for a heart block, reroute every
+  // At the end of every maximal cycle for a header block, reroute every
   // backwards edge within the ordering span of the cycle (i.e., back edge to
-  // the header of any cycle with the same heart, or edge from after heart block
-  // to before) through a single flow node. (A single flow node
+  // the header of any cycle with the same header) through a single flow node.
   for (unsigned Index = 0; Index != Nodes.size(); ++Index)
     Nodes[Index]->OrderIndex = Index;
 
@@ -575,7 +493,6 @@ void ReconvergeCFGHelper::run() {
 
         prepareNodesEnterCycle(Node);
         CurrentCycle = Node->Cycle;
-
       }
     }
 
@@ -731,7 +648,6 @@ void ReconvergeCFGHelper::run() {
     }
 
     NextNodes.push_back(std::move(NodePtr));
-
   }
   Nodes = std::move(NextNodes);
   NextNodes.clear();
@@ -805,23 +721,9 @@ void ReconvergeCFGHelper::cleanupSimpleFlowNodes() {
     Nodes = std::move(NextNodes);
     NextNodes.clear();
   } while (Changed);
-
 }
 
-/// Return the given cycle's effective heart. If a cycle has no explicitly
-/// specified heart, with use the cycle header as heart. This leads to a more
-/// intuitive wave transform on natural loops with multiple back edges.
-MachineBasicBlock *ReconvergeCFGHelper::getEffectiveHeart(CycleRef Cycle) {
-  if (!Cycle)
-    return nullptr;
-
-  MachineBasicBlock *Heart = nullptr; // ConvergenceInfo.getHeartBlock(Cycle);
-  if (Heart)
-    return Heart;
-  return CycleInfo.getHeader(Cycle);
-}
-
-/// \brief Insert preparatory flow nodes for entering a cycle.
+/// Insert preparatory flow nodes for entering a cycle.
 ///
 /// This method is called just before a cycle is entered, i.e. just before the
 /// cycle's header is moved to \ref NextNodes.
@@ -852,23 +754,19 @@ MachineBasicBlock *ReconvergeCFGHelper::getEffectiveHeart(CycleRef Cycle) {
 /// cycle. A pre-entry node for C that is processed before the cycle header
 /// avoids this.
 ///
-/// Dedicated, per-entry nodes are established to avoid triggering unneded
-/// reroutes.
-///
 /// Pre-entry nodes are created unconditionally to guard against a situation
 /// where the core transform creates a flow node that becomes a new entering
 /// node with successors outside the cycle. We rely on a later cleanup to
 /// remove unnecessary flow nodes in the end.
 //
 // TODO: Deal with nodes that are reachable without going through the cycle's
-//       heart and that have two back edges. Keep various possible heart
-//       structures in mind.
-void ReconvergeCFGHelper::prepareNodesEnterCycle(WaveNode *headerNode) {
-  CycleRef Cycle = headerNode->Cycle;
+//       header and that have two back edges.
+void ReconvergeCFGHelper::prepareNodesEnterCycle(const WaveNode *HeaderNode) {
+  CycleRef Cycle = HeaderNode->Cycle;
   WaveNodeVec Entering;
 
   assert(Cycle);
-  for (unsigned Index = headerNode->OrderIndex;
+  for (unsigned Index = HeaderNode->OrderIndex;
        Index < Nodes.size() &&
        cycleContains(CycleInfo, Cycle, Nodes[Index]->Cycle);
        ++Index) {
@@ -884,26 +782,26 @@ void ReconvergeCFGHelper::prepareNodesEnterCycle(WaveNode *headerNode) {
       NextNodes.push_back(std::make_unique<WaveNode>(
           CycleInfo.getParentCycle(Cycle), ++NumFlowNodes));
       WaveNode *FlowNode = NextNodes.back().get();
-      FlowNode->OrderIndex = headerNode->OrderIndex;
+      FlowNode->OrderIndex = HeaderNode->OrderIndex;
       reroute(Entering, Entry, FlowNode);
       Entering.clear();
     }
   }
 }
 
-/// \brief Insert preparatory flow nodes for latches and cycle exits.
+/// Insert preparatory flow nodes for latches and cycle exits.
 ///
 /// This method is called just after a cycle is left, i.e. just after the node
 /// corresponding to the last block in the cycle is moved to \ref NextNodes.
 ///
-/// If the cycle is the outer-most cycle for its heart, we reroute all backward
-/// edges that cross the cycle's heart in the order (including backward edges of
-/// a natural loop with heart at the header) through new flow nodes, with a
-/// dedicated flow node per backwards target.
+/// If the cycle is the outer-most cycle for its header, we reroute all backward
+/// edges that cross the cycle's header in the order (including backward edges
+/// of a natural loop) through new flow nodes, with a dedicated flow node per
+/// backwards target.
 ///
 /// The purpose of these flow nodes is to ensure reconvergence before backwards
-/// edges to satisfy the convergence rules of cycle hearts. Example (natural
-/// loop with header as heart having a self-loop):
+/// edges to satisfy the convergence rules of cycle headers. Example (natural
+/// loop having a self-loop):
 ///
 ///     |           |
 ///  /-[A           A<---\
@@ -918,8 +816,8 @@ void ReconvergeCFGHelper::prepareNodesEnterCycle(WaveNode *headerNode) {
 /// way.
 ///
 /// Additionally, these flow nodes ensure correct handling of the most common
-/// case of nodes with multiple back edges. Example (A and B are hearts for the
-/// cycles they head):
+/// case of nodes with multiple back edges. Example (A and B are the headers of
+/// the cycles they head):
 ///
 ///      |                   |
 ///      A<---\              A<---\
@@ -939,19 +837,16 @@ void ReconvergeCFGHelper::prepareNodesEnterCycle(WaveNode *headerNode) {
 /// If C has a divergent terminator, the core transform will reroute the
 /// exiting edge from B through a new flow block when handling X to ensure
 /// the reconverging condition at C.
-///
-/// Note: Nodes in the pre-heart region with multiple back edges need to be
-///       handled separately!
-///
 void ReconvergeCFGHelper::prepareNodesExitCycle(CycleRef Cycle,
-                                                WaveNode *nextNode) {
+                                                const WaveNode *NextNode) {
   WaveNodeVec FromNodes;
   WaveNodeVec ToNodes;
 
   assert(Cycle);
-  MachineBasicBlock *Heart = getEffectiveHeart(Cycle);
-  if (Heart && Heart != getEffectiveHeart(CycleInfo.getParentCycle(Cycle))) {
-    WaveNode *HeartNode = NodeForBlock.lookup(Heart);
+  MachineBasicBlock *Header = CycleInfo.getHeader(Cycle);
+  CycleRef ParentCycle = CycleInfo.getParentCycle(Cycle);
+  if (!ParentCycle || Header != CycleInfo.getHeader(ParentCycle)) {
+    WaveNode *HeaderNode = NodeForBlock.lookup(Header);
 
     for (unsigned nextIndex = NextNodes.size() - 1;; nextIndex--) {
       WaveNode *Node = NextNodes[nextIndex].get();
@@ -959,7 +854,7 @@ void ReconvergeCFGHelper::prepareNodesExitCycle(CycleRef Cycle,
 
       bool isFromNode = false;
       for (WaveNode *Succ : Node->Successors) {
-        if (Succ->OrderIndex <= HeartNode->OrderIndex) {
+        if (Succ->OrderIndex <= HeaderNode->OrderIndex) {
           isFromNode = true;
           if (!is_contained(ToNodes, Succ))
             ToNodes.push_back(Succ);
@@ -969,7 +864,7 @@ void ReconvergeCFGHelper::prepareNodesExitCycle(CycleRef Cycle,
       if (isFromNode)
         FromNodes.push_back(Node);
 
-      if (Node->Block == Heart)
+      if (Node->Block == Header)
         break;
     }
 
@@ -988,7 +883,7 @@ void ReconvergeCFGHelper::prepareNodesExitCycle(CycleRef Cycle,
 
       NextNodes.push_back(std::make_unique<WaveNode>(toCycle, ++NumFlowNodes));
       WaveNode *FlowNode = NextNodes.back().get();
-      FlowNode->OrderIndex = nextNode->OrderIndex;
+      FlowNode->OrderIndex = NextNode->OrderIndex;
       reroute(FromNodes, ToNode, FlowNode);
     }
   }
@@ -1087,8 +982,6 @@ void ReconvergeCFGHelper::reroute(ArrayRef<WaveNode *> FromList,
   assert(!is_contained(ToNode->Predecessors, ViaNode));
   ViaNode->Successors.push_back(ToNode);
   ToNode->Predecessors.push_back(ViaNode);
-
-  verifyNodes();
 }
 
 /// Collect all outgoing edges from nodes in \p FromList to \p ToBeyond or
@@ -1129,8 +1022,6 @@ void ReconvergeCFGHelper::rerouteEdgesBeyond(ArrayRef<WaveNode *> FromList,
     assert(!is_contained(ViaNode->Predecessors, FromNode));
     ViaNode->Predecessors.push_back(FromNode);
   }
-
-  verifyNodes();
 }
 
 /// Helper for rerouting methods: update the WaveNode::LaneSuccessors and
@@ -1173,8 +1064,8 @@ void ReconvergeCFGHelper::rerouteLane(WaveNode *FromNode, WaveNode *ToNode,
 }
 
 /// Print all WaveNodes to the given stream.
-void ReconvergeCFGHelper::printNodes(raw_ostream &Out) {
-  auto printNodeName = [&](WaveNode *Node) {
+void ReconvergeCFGHelper::printNodes(raw_ostream &Out) const {
+  auto printNodeName = [&](const WaveNode *Node) {
     if (Node->Block) {
       Out << printMBBReference(*Node->Block);
     }
@@ -1188,14 +1079,14 @@ void ReconvergeCFGHelper::printNodes(raw_ostream &Out) {
     }
   };
 
-  auto printNode = [&](WaveNode *Node) {
+  auto printNode = [&](const WaveNode *Node) {
     Out << "  ";
     printNodeName(Node);
     Out << " (#" << Node->OrderIndex << ")";
 
     if (!Node->Successors.empty()) {
       Out << " ->";
-      for (WaveNode *Succ : Node->Successors) {
+      for (const WaveNode *Succ : Node->Successors) {
         Out << ' ';
         printNodeName(Succ);
 
@@ -1244,20 +1135,11 @@ void ReconvergeCFGHelper::printNodes(raw_ostream &Out) {
   Out << '\n';
 }
 
-/// Dump all WaveNodes to debug out.
-LLVM_ATTRIBUTE_UNUSED
-void ReconvergeCFGHelper::dumpNodes() {
-  printNodes(dbgs());
-
-  verifyNodes();
-}
-
-/// Verify some basic invariants on WaveNodes.
-void ReconvergeCFGHelper::verifyNodes() {
+void ReconvergeCFGHelper::verifyNodes() const {
+#ifndef NDEBUG
   WaveNodeSet SeenNodes;
 
   auto verifyNode = [&](WaveNode *Node) {
-    LLVM_ATTRIBUTE_UNUSED
     bool Inserted = SeenNodes.insert(Node).second;
     assert(Inserted);
   };
@@ -1272,8 +1154,6 @@ void ReconvergeCFGHelper::verifyNodes() {
   WaveNodeSet LanePreds;
   WaveNodeSet LaneSuccs;
 
-  // FIXME: these only contain assertions so are "unused variables" in release
-  // build.
   for (WaveNode *Node : SeenNodes) {
     for (WaveNode *Pred : Node->Predecessors) {
       assert(SeenNodes.count(Pred));
@@ -1299,7 +1179,7 @@ void ReconvergeCFGHelper::verifyNodes() {
         assert(!is_contained(Node->Predecessors, LanePred.Lane));
         assert(llvm::any_of(
             LanePred.Wave->LanePredecessors,
-            [&](const auto &next) { return next.Lane == LanePred.Lane; }));
+            [&](const auto &Next) { return Next.Lane == LanePred.Lane; }));
       }
     }
     LanePreds.clear();
@@ -1314,13 +1194,14 @@ void ReconvergeCFGHelper::verifyNodes() {
         assert(LaneSucc.Wave->FlowNum != 0);
         assert(!is_contained(Node->Successors, LaneSucc.Lane));
         assert(
-            llvm::any_of(LaneSucc.Wave->LaneSuccessors, [&](const auto &next) {
-              return next.Lane == LaneSucc.Lane;
+            llvm::any_of(LaneSucc.Wave->LaneSuccessors, [&](const auto &Next) {
+              return Next.Lane == LaneSucc.Lane;
             }));
       }
     }
     LaneSuccs.clear();
   }
+#endif // NDEBUG
 }
 
 namespace {
@@ -1345,7 +1226,7 @@ struct ResetUpdaterContext {
 
 class ResetUpdater {
 public:
-  ResetUpdater(MachineDominatorTree &DomTree, ResetUpdaterContext &Ctx)
+  ResetUpdater(const MachineDominatorTree &DomTree, ResetUpdaterContext &Ctx)
       : DomTree(DomTree), Ctx(Ctx) {}
 
   // Region root: only blocks dominated by BB are analyzed.
@@ -1397,7 +1278,7 @@ private:
   // (see getLaterDefKind).
   enum class DefKind : uint8_t { Start, NonZero, End };
 
-  MachineDominatorTree &DomTree;
+  const MachineDominatorTree &DomTree;
   ResetUpdaterContext &Ctx;
 
   // Inputs, filled before the first query.
@@ -1666,7 +1547,7 @@ private:
 
     /// Information about nodes from which lanes targeting this node can
     /// originate.
-    SmallVector<LaneOriginInfo, 4> origins;
+    SmallVector<LaneOriginInfo, 4> Origins;
 
     /// (origin, divergent) pairs of origin nodes that have a branch towards
     /// this node with the property that immediately after the corresponding
@@ -1685,20 +1566,7 @@ private:
     explicit CFGNodeInfo(WaveNode *Node) : Node(Node) {}
   };
 
-  /// Information required to synthesize divergent terminators with a common
-  /// primary successor.
-  struct DivergentTargetInfo {
-    /// Nodes containing divergent terminators whose primary successor targets
-    /// the node in question.
-    SmallVector<WaveNode *, 2> BranchNodes;
-
-    /// Flow nodes that are targeted by one or more of the terminators in
-    /// \ref BranchNodes, but are themselves only intermediate steps to the
-    /// targets in question.
-    WaveNodeSet FlowNodes;
-  };
-
-  MachineFunction &Function;
+  MachineFunction &MF;
   ReconvergeCFGHelper &ReconvergeCfg;
   AMDGPULaneMaskUtils LMU;
   MachineRegisterInfo &MRI;
@@ -1750,10 +1618,9 @@ private:
 
   DenseMap<WaveNode *, Register> PrimAccMap;
   DenseMap<MachineBasicBlock *, MachineBasicBlock::iterator> TopInsertionPoint;
-  AccRegSet SectionTempRegs;
   Register ZeroReg;
 
-  // CopyMap[(BB, Src)] — registers copied from Src in BB.
+  // CopyMap[(BB, Src)] -- registers copied from Src in BB.
   // XorExecMap[(BB, R)] = S means Exec XOR R is S in BB.
   using BBRegKey = std::pair<MachineBasicBlock *, Register>;
   DenseMap<BBRegKey, SmallVector<Register, 2>> CopyMap;
@@ -1766,7 +1633,6 @@ private:
   // Nearest common dominator of Blocks, hoisted out of its outermost cycle.
   MachineBasicBlock *getInitBlock(ArrayRef<MachineBasicBlock *> Blocks) const;
   void insertLaneMaskInstrs();
-  Register freshTemp();
   MachineInstrBuilder emit(MachineBasicBlock &Block,
                            MachineBasicBlock::iterator I, unsigned Opc,
                            Register Dst);
@@ -1796,11 +1662,9 @@ private:
   void createSetExecZeroSection();
 
 public:
-  ControlFlowRewriter(MachineFunction &function,
-                      ReconvergeCFGHelper &ReconvergeCfg)
-      : Function(function), ReconvergeCfg(ReconvergeCfg), LMU(function),
-        MRI(function.getRegInfo()),
-        TII(*function.getSubtarget<GCNSubtarget>().getInstrInfo()) {}
+  ControlFlowRewriter(MachineFunction &MF, ReconvergeCFGHelper &ReconvergeCfg)
+      : MF(MF), ReconvergeCfg(ReconvergeCfg), LMU(MF), MRI(MF.getRegInfo()),
+        TII(*MF.getSubtarget<GCNSubtarget>().getInstrInfo()) {}
 
   void prepareWaveCfg();
   void rewrite();
@@ -1821,9 +1685,9 @@ void ControlFlowRewriter::prepareWaveCfg() {
   // Step 1: Analyze original successors and branch conditions and record them
   // as well as related info that we will need to generate divergent branches.
   //
-  // uniformCandidateEdges maps (ToNode, viaFlowNode) -> FromNodes for edges
-  // _fro a node with uniform conditional terminator _to_ an original
-  // predecessor _via_ a flow node with multiple successors.
+  // UniformSplitEdges maps (ToNode, ViaFlowNode) -> FromNodes for edges
+  // _from_ a node with uniform conditional terminator _to_ an original
+  // successor _via_ a flow node with multiple successors.
   MapVector<std::pair<WaveNode *, WaveNode *>, SmallVector<WaveNode *, 2>>
       UniformSplitEdges;
 
@@ -1832,10 +1696,10 @@ void ControlFlowRewriter::prepareWaveCfg() {
 
     if (Node->IsDivergent && Node->Successors.size() >= 2) {
       assert(Node->Successors.size() == 2);
-      WaveNode *primaryWave = Node->Successors[0];
+      WaveNode *PrimaryWave = Node->Successors[0];
       WaveNode *primaryLane = nullptr;
       for (const LaneEdge &LaneSucc : Node->LaneSuccessors) {
-        if (LaneSucc.Wave == primaryWave) {
+        if (LaneSucc.Wave == PrimaryWave) {
           assert(!primaryLane);
           primaryLane = LaneSucc.Lane;
 #ifdef NDEBUG
@@ -1878,7 +1742,7 @@ void ControlFlowRewriter::prepareWaveCfg() {
     bool ZVariant = false;
 
     // Analyze original terminators.
-    for (MachineInstr &Terminator : Node->Block->terminators()) {
+    for (const MachineInstr &Terminator : Node->Block->terminators()) {
       unsigned Opcode = Terminator.getOpcode();
 
       assert(!Info.OrigSuccFinal);
@@ -1920,7 +1784,7 @@ void ControlFlowRewriter::prepareWaveCfg() {
       // Fall-through in the original code.
       auto BlockIt = Node->Block->getIterator();
       ++BlockIt;
-      assert(BlockIt != Function.end());
+      assert(BlockIt != MF.end());
       assert(is_contained(Node->Block->successors(), &*BlockIt));
       Info.OrigSuccFinal = ReconvergeCfg.nodeForBlock(&*BlockIt);
     }
@@ -1938,7 +1802,7 @@ void ControlFlowRewriter::prepareWaveCfg() {
     // Record information for reconstructing lane masks.
     if (!Info.OrigSuccCond) {
       if (Info.OrigSuccFinal) {
-        NodeInfo.find(Info.OrigSuccFinal)->second.origins.emplace_back(Node);
+        NodeInfo.find(Info.OrigSuccFinal)->second.Origins.emplace_back(Node);
       }
     } else {
       if (!Node->IsDivergent && Node->Successors.size() >= 2) {
@@ -1965,12 +1829,12 @@ void ControlFlowRewriter::prepareWaveCfg() {
             UniformSplitEdges[std::make_pair(LaneEdge.Lane, LaneEdge.Wave)]
                 .emplace_back(Node);
           } else {
-            CFGNodeInfo &succInfo = NodeInfo.find(LaneEdge.Lane)->second;
-            if (!llvm::any_of(succInfo.origins,
+            CFGNodeInfo &SuccInfo = NodeInfo.find(LaneEdge.Lane)->second;
+            if (!llvm::any_of(SuccInfo.Origins,
                               [&](const LaneOriginInfo &origin) {
                                 return origin.Node == LaneEdge.Wave;
                               }))
-              succInfo.origins.emplace_back(
+              SuccInfo.Origins.emplace_back(
                   LaneEdge.Wave, /*CondReg=*/Register(),
                   /*InvertCondition=*/false, /*CondIsUndef=*/false,
                   Info.ImplicitBranchOpc);
@@ -1978,11 +1842,11 @@ void ControlFlowRewriter::prepareWaveCfg() {
         }
       } else {
         NodeInfo.find(Info.OrigSuccCond)
-            ->second.origins.emplace_back(Node, Info.OrigCondition, ZVariant,
+            ->second.Origins.emplace_back(Node, Info.OrigCondition, ZVariant,
                                           Info.OrigConditionUndef,
                                           Info.ImplicitBranchOpc);
         NodeInfo.find(Info.OrigSuccFinal)
-            ->second.origins.emplace_back(Node, Info.OrigCondition, !ZVariant,
+            ->second.Origins.emplace_back(Node, Info.OrigCondition, !ZVariant,
                                           Info.OrigConditionUndef,
                                           Info.ImplicitBranchOpc);
       }
@@ -2023,13 +1887,13 @@ void ControlFlowRewriter::prepareWaveCfg() {
     if (NodeInfo.try_emplace(FlowNode, FlowNode).second)
       NodeOrder.push_back(FlowNode);
     NodeInfo.find(UniformSplit.first.first)
-        ->second.origins.emplace_back(FlowNode);
+        ->second.Origins.emplace_back(FlowNode);
   }
 }
 
 MachineBasicBlock *ControlFlowRewriter::getCycleDomBB(CycleRef C) const {
-  MachineDominatorTree &MDT = ReconvergeCfg.getDomTree();
-  MachineCycleInfo &MCI = ReconvergeCfg.getCycleInfo();
+  const MachineDominatorTree &MDT = ReconvergeCfg.getDomTree();
+  const MachineCycleInfo &MCI = ReconvergeCfg.getCycleInfo();
 
   // If the insertion point lands on a cycle entry, move it to a block that
   // dominates all entries.
@@ -2051,8 +1915,8 @@ MachineBasicBlock *ControlFlowRewriter::getCycleDomBB(CycleRef C) const {
 MachineBasicBlock *
 ControlFlowRewriter::getInitBlock(ArrayRef<MachineBasicBlock *> Blocks) const {
   assert(!Blocks.empty());
-  MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
-  MachineCycleInfo &CycleInfo = ReconvergeCfg.getCycleInfo();
+  const MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
+  const MachineCycleInfo &CycleInfo = ReconvergeCfg.getCycleInfo();
   MachineBasicBlock *L =
       DomTree.findNearestCommonDominator(llvm::iterator_range(Blocks));
 
@@ -2062,7 +1926,7 @@ ControlFlowRewriter::getInitBlock(ArrayRef<MachineBasicBlock *> Blocks) const {
   return getCycleDomBB(C);
 }
 
-// Schema v2 lane-mask insertion. Replaces rewrite() steps 2.1, 2.2, and 3.
+/// Insert lane-mask accumulators, exec updates and wave branches.
 void ControlFlowRewriter::insertLaneMaskInstrs() {
   if (!ZeroReg)
     ZeroReg = LMU.createLaneMaskReg();
@@ -2070,13 +1934,13 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
   PrimAccMap.clear();
   LiveAccResetAtEndBlocks.clear();
 
-  MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
-  MachineCycleInfo &CI = ReconvergeCfg.getCycleInfo();
+  const MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
+  const MachineCycleInfo &CI = ReconvergeCfg.getCycleInfo();
 
-  ResetUpdaterContext Ctx(Function);
+  ResetUpdaterContext Ctx(MF);
 
   for (WaveNode *LaneTarget : NodeOrder) {
-    CFGNodeInfo &LaneTargetInfo = NodeInfo.find(LaneTarget)->second;
+    const CFGNodeInfo &LaneTargetInfo = NodeInfo.find(LaneTarget)->second;
     // No divergent branches towards this node; nothing to be done.
     if (!llvm::any_of(
             LaneTargetInfo.OriginBranch,
@@ -2088,14 +1952,14 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
     // Bypass if the only origin is in no cycle and dominates every divergent
     // origin branch.
     const bool HasSingleDomOrigin =
-        LaneTargetInfo.origins.size() == 1 &&
-        !LaneTargetInfo.origins[0].Node->Cycle &&
+        LaneTargetInfo.Origins.size() == 1 &&
+        !LaneTargetInfo.Origins[0].Node->Cycle &&
         llvm::all_of(LaneTargetInfo.OriginBranch,
                      [&](const PointerIntPair<WaveNode *, 1, bool> &OB) {
                        if (!OB.getInt()) // Skip uniform OriginBranch
                          return true;
                        return DomTree.dominates(
-                           LaneTargetInfo.origins[0].Node->Block,
+                           LaneTargetInfo.Origins[0].Node->Block,
                            OB.getPointer()->Block);
                      });
 
@@ -2107,7 +1971,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
     if (!HasSingleDomOrigin) {
       SmallVector<MachineBasicBlock *, 8> InitBlocks;
       InitBlocks.push_back(LaneTarget->Block);
-      for (const LaneOriginInfo &Origin : LaneTargetInfo.origins)
+      for (const LaneOriginInfo &Origin : LaneTargetInfo.Origins)
         InitBlocks.push_back(Origin.Node->Block);
       for (const PointerIntPair<WaveNode *, 1, bool> &OB :
            LaneTargetInfo.OriginBranch)
@@ -2119,7 +1983,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
       Upd.addDomBB(PrimAccInitBB);
       Upd.addResetAtStart(PrimAccInitBB);
       Upd.addResetAtStart(LaneTarget->Block);
-      for (const LaneOriginInfo &Origin : LaneTargetInfo.origins)
+      for (const LaneOriginInfo &Origin : LaneTargetInfo.Origins)
         Upd.addNonZeroWrite(Origin.Node->Block);
       for (const PointerIntPair<WaveNode *, 1, bool> &OB :
            LaneTargetInfo.OriginBranch) {
@@ -2127,7 +1991,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
           Upd.addResetAtEnd(OB.getPointer()->Block);
       }
 
-      for (const LaneOriginInfo &Origin : LaneTargetInfo.origins)
+      for (const LaneOriginInfo &Origin : LaneTargetInfo.Origins)
         if (Origin.Node->Block != LaneTarget->Block &&
             Origin.Node->Block != PrimAccInitBB)
           Upd.addQuery(Origin.Node->Block);
@@ -2137,13 +2001,13 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
         if (!OB.getInt() || N == LaneTarget)
           continue;
         if (llvm::none_of(
-                LaneTargetInfo.origins,
+                LaneTargetInfo.Origins,
                 [&](const LaneOriginInfo &Origin) { return Origin.Node == N; }))
           Upd.addQuery(N->Block);
       }
     }
 
-    for (const LaneOriginInfo &Origin : LaneTargetInfo.origins) {
+    for (const LaneOriginInfo &Origin : LaneTargetInfo.Origins) {
       WaveNode *O = Origin.Node;
       const bool Accumulate = !HasSingleDomOrigin &&
                               O->Block != LaneTarget->Block &&
@@ -2163,7 +2027,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
 
       WaveNode *OB = OBPair.getPointer();
       const bool InOrigins = llvm::any_of(
-          LaneTargetInfo.origins,
+          LaneTargetInfo.Origins,
           [&](const LaneOriginInfo &Origin) { return Origin.Node == OB; });
       const bool ExecIsZero =
           !InOrigins &&
@@ -2261,7 +2125,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
   applyHintCandidates();
 }
 
-// Transfer RA hints from Src to single-def copy destinations.
+/// Transfer RA hints from Src to single-def copy destinations.
 void ControlFlowRewriter::applyHintCandidates() {
   for (auto [Dst, Src] : HintCandidates) {
     if (!MRI.hasOneDef(Dst) || MRI.getSimpleHint(Dst))
@@ -2272,14 +2136,7 @@ void ControlFlowRewriter::applyHintCandidates() {
   HintCandidates.clear();
 }
 
-// Allocate a lane-mask temporary.
-Register ControlFlowRewriter::freshTemp() {
-  Register Reg = LMU.createLaneMaskReg();
-  SectionTempRegs.insert(Reg);
-  return Reg;
-}
-
-// Insert Dst = Opc at I.
+/// Insert Dst = Opc at I.
 MachineInstrBuilder
 ControlFlowRewriter::emit(MachineBasicBlock &Block,
                           MachineBasicBlock::iterator I, unsigned Opc,
@@ -2288,7 +2145,7 @@ ControlFlowRewriter::emit(MachineBasicBlock &Block,
   return MIB;
 }
 
-// First terminator, or one instruction above a trailing INLINEASM_BR.
+/// First terminator, or one instruction above a trailing INLINEASM_BR.
 static MachineBasicBlock::iterator
 saluInsertionAtEnd(MachineBasicBlock &Block) {
   MachineBasicBlock::iterator I = Block.getFirstTerminator();
@@ -2298,9 +2155,9 @@ saluInsertionAtEnd(MachineBasicBlock &Block) {
   return I;
 }
 
-// Emit every recorded lane-mask section.
+/// Emit every recorded lane-mask section.
 void ControlFlowRewriter::createSections() {
-  AMDGPULaneMaskAnalysis LMA(Function);
+  AMDGPULaneMaskAnalysis LMA(MF);
   TopInsertionPoint.clear();
   for (const AccReset &Rec : ResetAtStartSection)
     TopInsertionPoint[Rec.Block] = Rec.Block->getFirstNonPHI();
@@ -2318,6 +2175,7 @@ void ControlFlowRewriter::createSections() {
   createSetExecZeroSection();
 }
 
+/// Move zero into each accumulator at the start of its block.
 void ControlFlowRewriter::createResetAtStartSection() {
   const AMDGPU::LaneMaskConstants &LMC = LMU.getLaneMaskConsts();
   for (const AccReset &Rec : ResetAtStartSection)
@@ -2325,7 +2183,7 @@ void ControlFlowRewriter::createResetAtStartSection() {
         .addImm(0);
 }
 
-// Restore exec by or-ing it with the rejoin accumulator.
+/// Restore exec by or-ing it with the rejoin accumulator.
 void ControlFlowRewriter::createRestoreExecSection() {
   const AMDGPU::LaneMaskConstants &LMC = LMU.getLaneMaskConsts();
   for (const AccReset &Rec : RestoreExecSectionList)
@@ -2334,7 +2192,7 @@ void ControlFlowRewriter::createRestoreExecSection() {
         .addReg(Rec.Acc);
 }
 
-// Contribute the implicit branch condition into the primary accumulator.
+/// Contribute the implicit branch condition into the primary accumulator.
 void ControlFlowRewriter::createImplicitContribSection() {
   const AMDGPU::LaneMaskConstants &LMC = LMU.getLaneMaskConsts();
 
@@ -2352,7 +2210,7 @@ void ControlFlowRewriter::createImplicitContribSection() {
     auto emitCSelect = [&](bool ExecThenZero) {
       Register Dst = Rec.Dst;
       if (Rec.Accumulate) {
-        Rec.CondReg = freshTemp();
+        Rec.CondReg = LMU.createLaneMaskReg();
         Dst = Rec.CondReg;
       }
       MachineInstrBuilder MIB = emit(*Rec.Block, I, LMC.CSelectOpc, Dst);
@@ -2391,7 +2249,7 @@ void ControlFlowRewriter::createImplicitContribSection() {
   }
 
   // Merge Or defs SCC, so it follows every CSelect in the block.
-  for (OriginContrib &Rec : ImplicitContribSectionList) {
+  for (const OriginContrib &Rec : ImplicitContribSectionList) {
     MachineBasicBlock::iterator I = saluInsertionAtEnd(*Rec.Block);
     if (Rec.CondKind == LaneMaskKind::Exec) {
       if (Rec.Accumulate)
@@ -2411,7 +2269,7 @@ void ControlFlowRewriter::createImplicitContribSection() {
   }
 }
 
-// Record that Dst copies Src in BB.
+/// Record that Dst copies Src in BB.
 void ControlFlowRewriter::noteCopy(MachineBasicBlock *BB, Register Dst,
                                     Register Src) {
   CopyMap[{BB, Src}].push_back(Dst);
@@ -2420,7 +2278,7 @@ void ControlFlowRewriter::noteCopy(MachineBasicBlock *BB, Register Dst,
     XorExecMap[{BB, Dst}] = XorIt->second;
 }
 
-// Record that Dst is exec xor Src in BB.
+/// Record that Dst is exec xor Src in BB.
 void ControlFlowRewriter::noteXor(MachineBasicBlock *BB, Register Dst,
                                   Register Src) {
   XorExecMap[{BB, Src}] = Dst;
@@ -2432,7 +2290,7 @@ void ControlFlowRewriter::noteXor(MachineBasicBlock *BB, Register Dst,
     XorExecMap[{BB, Reg}] = Dst;
 }
 
-// Exec-xor of PrimaryExec in BB, if one was recorded.
+/// Exec-xor of PrimaryExec in BB, if one was recorded.
 Register
 ControlFlowRewriter::lookupXorExec(MachineBasicBlock *BB,
                                    Register PrimaryExec) const {
@@ -2442,14 +2300,14 @@ ControlFlowRewriter::lookupXorExec(MachineBasicBlock *BB,
   return It->second;
 }
 
-// Contribute an explicit condition into the primary accumulator.
+/// Contribute an explicit condition into the primary accumulator.
 void ControlFlowRewriter::createExplicitContribSection(
     AMDGPULaneMaskAnalysis &LMA) {
   const AMDGPU::LaneMaskConstants &LMC = LMU.getLaneMaskConsts();
   CopyMap.clear();
   XorExecMap.clear();
 
-  for (OriginContrib &Rec : ExplicitContribSectionList) {
+  for (const OriginContrib &Rec : ExplicitContribSectionList) {
     MachineBasicBlock::iterator I = saluInsertionAtEnd(*Rec.Block);
     assert(!Rec.LOI.CondIsUndef && "Lane mask is undef");
     bool Invert = Rec.LOI.InvertCondition;
@@ -2482,7 +2340,7 @@ void ControlFlowRewriter::createExplicitContribSection(
       }
     } else if (CondKind == LaneMaskKind::Subset && Invert) {
       if (Rec.Accumulate) {
-        Register CondReg = freshTemp();
+        Register CondReg = LMU.createLaneMaskReg();
         emit(*Rec.Block, I, LMC.XorOpc, CondReg)
             .addReg(PrevCond)
             .addReg(LMC.ExecReg);
@@ -2498,7 +2356,7 @@ void ControlFlowRewriter::createExplicitContribSection(
       }
     } else if (CondKind == LaneMaskKind::None && !Invert) {
       if (Rec.Accumulate) {
-        Register CondReg = freshTemp();
+        Register CondReg = LMU.createLaneMaskReg();
         emit(*Rec.Block, I, LMC.AndOpc, CondReg)
             .addReg(LMC.ExecReg)
             .addReg(PrevCond);
@@ -2511,12 +2369,12 @@ void ControlFlowRewriter::createExplicitContribSection(
             .addReg(PrevCond);
       }
     } else if (CondKind == LaneMaskKind::None && Invert) {
-      Register Masked = freshTemp();
+      Register Masked = LMU.createLaneMaskReg();
       emit(*Rec.Block, I, LMC.AndOpc, Masked)
           .addReg(LMC.ExecReg)
           .addReg(PrevCond);
       if (Rec.Accumulate) {
-        Register CondReg = freshTemp();
+        Register CondReg = LMU.createLaneMaskReg();
         emit(*Rec.Block, I, LMC.XorOpc, CondReg)
             .addReg(Masked)
             .addReg(LMC.ExecReg);
@@ -2534,7 +2392,7 @@ void ControlFlowRewriter::createExplicitContribSection(
   }
 }
 
-// Or inverted primary exec into the rejoin accumulator.
+/// Or inverted primary exec into the rejoin accumulator.
 void ControlFlowRewriter::createRejoinContribSection() {
   const AMDGPU::LaneMaskConstants &LMC = LMU.getLaneMaskConsts();
   for (const RejoinContrib &Rec : RejoinContribSectionList) {
@@ -2557,7 +2415,7 @@ void ControlFlowRewriter::createRejoinContribSection() {
         noteHintCandidate(Rec.Dst, S);
       }
     } else if (Rec.Accumulate) {
-      Register Rejoin = freshTemp();
+      Register Rejoin = LMU.createLaneMaskReg();
       emit(*Rec.Block, I, LMC.XorOpc, Rejoin)
           .addReg(LMC.ExecReg)
           .addReg(Rec.PrimaryExec);
@@ -2570,7 +2428,7 @@ void ControlFlowRewriter::createRejoinContribSection() {
   }
 }
 
-// Move zero into each rejoin accumulator at the secondary block.
+/// Move zero into each rejoin accumulator at the secondary block.
 void ControlFlowRewriter::createResetRejoinAccSection() {
   const AMDGPU::LaneMaskConstants &LMC = LMU.getLaneMaskConsts();
   for (const AccReset &Rec : ResetRejoinAccSectionList)
@@ -2578,14 +2436,14 @@ void ControlFlowRewriter::createResetRejoinAccSection() {
         .addImm(0);
 }
 
-// Set exec from the primary accumulator and emit the wave branch.
+/// Set exec from the primary accumulator and emit the wave branch.
 void ControlFlowRewriter::createSetExecSection() {
   const AMDGPU::LaneMaskConstants &LMC = LMU.getLaneMaskConsts();
   for (const ExecTerm &Rec : SetExecSectionList) {
     MachineBasicBlock::iterator I = Rec.Block->end();
     if (Rec.Acc &&
         LiveAccResetAtEndBlocks.contains({Rec.Block, Rec.PrimaryAcc})) {
-      Register Staged = freshTemp();
+      Register Staged = LMU.createLaneMaskReg();
       emit(*Rec.Block, I, AMDGPU::COPY, Staged).addReg(Rec.PrimaryAcc);
       emit(*Rec.Block, I, LMC.MovOpc, Rec.PrimaryAcc).addImm(0);
       emit(*Rec.Block, I, LMC.MovTermOpc, LMC.ExecReg).addReg(Staged);
@@ -2600,7 +2458,7 @@ void ControlFlowRewriter::createSetExecSection() {
   }
 }
 
-// Set exec to zero and emit the wave branch.
+/// Set exec to zero and emit the wave branch.
 void ControlFlowRewriter::createSetExecZeroSection() {
   const AMDGPU::LaneMaskConstants &LMC = LMU.getLaneMaskConsts();
   for (const ExecTerm &Rec : SetExecZeroSectionList) {
@@ -2630,7 +2488,7 @@ void ControlFlowRewriter::rewrite() {
 
   // Step 1: Remove old terminators and insert new ones for uniform branches.
   for (WaveNode *Node : NodeOrder) {
-    CFGNodeInfo &Info = NodeInfo.find(Node)->second;
+    const CFGNodeInfo &Info = NodeInfo.find(Node)->second;
     MachineBasicBlock::iterator MBBINodeEnd = Node->Block->end();
 
     if (!Info.OrigExit) {
@@ -2650,7 +2508,7 @@ void ControlFlowRewriter::rewrite() {
       }
     }
 
-    if (Node->Successors.size() == 0)
+    if (Node->Successors.empty())
       continue;
 
     assert(!Info.OrigExit);
@@ -2698,7 +2556,7 @@ void ControlFlowRewriter::rewrite() {
     assert(Node->Successors.size() == 2);
 
     // Hardware-managed branches handle their own EXEC and control flow
-    // atomically — no new branches needed.
+    // atomically -- no new branches needed.
     if (!Node->Block->empty() && Node->Block->back().isBranch() &&
         isHardwareManagedBranch(Node->Block->back()))
       continue;
@@ -2753,7 +2611,7 @@ void ControlFlowRewriter::rewrite() {
 /// in the restructured CFG by inserting IMPLICIT_DEF at the nearest
 /// common ancestor (NCA) of all its defining blocks.
 static void fixMissingDominatingDefs(MachineFunction &MF,
-                                     MachineDominatorTree &DomTree,
+                                     const MachineDominatorTree &DomTree,
                                      const TargetInstrInfo &TII) {
   MachineRegisterInfo &MRI = MF.getRegInfo();
   unsigned NumVirtRegs = MRI.getNumVirtRegs();
@@ -2802,12 +2660,12 @@ static void fixMissingDominatingDefs(MachineFunction &MF,
   }
 }
 
-// Fix physical-register liveness after structurization routes a live-out value
-// through a block whose regmask clobbers it without redefining it.
-//
-// Scan blocks affected by changed live-ins and add IMPLICIT_DEFs for registers
-// that are still demanded by successors but would be dropped by the regmask
-// clobber during live-in recomputation.
+/// Fix physical-register liveness after structurization routes a live-out value
+/// through a block whose regmask clobbers it without redefining it.
+///
+/// Scan blocks affected by changed live-ins and add IMPLICIT_DEFs for registers
+/// that are still demanded by successors but would be dropped by the regmask
+/// clobber during live-in recomputation.
 static bool fixRegMaskClobberedPhysRegLiveness(
     MachineFunction &MF, const TargetInstrInfo &TII,
     const SmallPtrSetImpl<MachineBasicBlock *> &ChangedLiveIns) {
@@ -2828,17 +2686,17 @@ static bool fixRegMaskClobberedPhysRegLiveness(
 
   for (MachineBasicBlock *MBB : Candidates) {
     // Locate the first MI with a regmask operand in MBB via forward walk.
-    // So, later during backward traversl during liveness computation, it can
+    // So, later during backward traversal during liveness computation, it can
     // stop once it reaches this MI.
-    MachineInstr *FirstRegMaskMO = nullptr;
-    for (MachineInstr &MI : *MBB) {
+    const MachineInstr *FirstRegMaskMI = nullptr;
+    for (const MachineInstr &MI : *MBB) {
       if (any_of(MI.operands(),
                  [](const MachineOperand &MO) { return MO.isRegMask(); })) {
-        FirstRegMaskMO = &MI;
+        FirstRegMaskMI = &MI;
         break;
       }
     }
-    if (!FirstRegMaskMO)
+    if (!FirstRegMaskMI)
       continue;
 
     LivePhysRegs LiveRegs(TRI);
@@ -2848,7 +2706,7 @@ static bool fixRegMaskClobberedPhysRegLiveness(
 
     SmallDenseSet<MCPhysReg, 8> RegsWithLivenessGap;
     SmallVector<MCPhysReg, 8> SortedRegs;
-    for (MachineInstr &MI : reverse(*MBB)) {
+    for (const MachineInstr &MI : reverse(*MBB)) {
       for (const MachineOperand &MO : MI.operands()) {
         if (!MO.isRegMask())
           continue;
@@ -2862,7 +2720,7 @@ static bool fixRegMaskClobberedPhysRegLiveness(
         }
       }
       // Instructions above the first regmask cannot expose this clobber.
-      if (&MI == FirstRegMaskMO)
+      if (&MI == FirstRegMaskMI)
         break;
       LiveRegs.stepBackward(MI);
     }
@@ -2873,8 +2731,9 @@ static bool fixRegMaskClobberedPhysRegLiveness(
     // Remove any sub-regs already covered by a super-register in the gap.
     SmallVector<MCPhysReg, 4> SubRegsToRemove;
     for (MCPhysReg Reg : RegsWithLivenessGap) {
-      if (any_of(TRI.superregs(Reg),
-                 [&](MCPhysReg Super) { return RegsWithLivenessGap.contains(Super); }))
+      if (any_of(TRI.superregs(Reg), [&](MCPhysReg Super) {
+            return RegsWithLivenessGap.contains(Super);
+          }))
         SubRegsToRemove.push_back(Reg);
     }
     for (MCPhysReg Reg : SubRegsToRemove)
@@ -2898,22 +2757,23 @@ static bool fixRegMaskClobberedPhysRegLiveness(
 
 namespace {
 
-/// \brief Core wave transform logic.
+/// Core wave transform logic.
 class AMDGPUWaveTransform {
 public:
-  AMDGPUWaveTransform(MachineDominatorTree &DomTree,
+  AMDGPUWaveTransform(MachineFunction &MF, MachineDominatorTree &DomTree,
                       MachineCycleInfo &CycleInfo)
-      : DomTree(&DomTree), CycleInfo(&CycleInfo) {}
+      : DomTree(DomTree), CycleInfo(CycleInfo),
+        TII(*MF.getSubtarget<GCNSubtarget>().getInstrInfo()) {}
 
   bool run(MachineFunction &MF);
 
 private:
-  MachineDominatorTree *DomTree = nullptr;
-  MachineCycleInfo *CycleInfo;
-  const SIInstrInfo *TII;
+  MachineDominatorTree &DomTree;
+  MachineCycleInfo &CycleInfo;
+  const SIInstrInfo &TII;
 };
 
-/// \brief Legacy wave transform machine function pass.
+/// Legacy wave transform machine function pass.
 class AMDGPUWaveTransformLegacy : public MachineFunctionPass {
 public:
   static char ID;
@@ -2935,12 +2795,6 @@ public:
     MachineFunctionPass::getAnalysisUsage(AU);
   }
 
-  // TODO-WAVETRANSFORM: This pass should not add PHI instructions.
-  // MachineFunctionProperties getSetProperties() const override {
-  //   return MachineFunctionProperties().set(
-  //       MachineFunctionProperties::Property::NoPHIs);
-  // }
-
   MachineFunctionProperties getClearedProperties() const override {
     // New virtual registers will be introduced.
     return MachineFunctionProperties().setIsSSA().setNoVRegs();
@@ -2950,11 +2804,11 @@ public:
 } // End anonymous namespace.
 
 INITIALIZE_PASS_BEGIN(AMDGPUWaveTransformLegacy, DEBUG_TYPE,
-                      "AMDGPU Wave Transform", false, false)
+                      "AMDGPU Control Flow Wave Transform", false, false)
 INITIALIZE_PASS_DEPENDENCY(MachineCycleInfoWrapperPass)
 INITIALIZE_PASS_DEPENDENCY(MachineDominatorTreeWrapperPass)
 INITIALIZE_PASS_END(AMDGPUWaveTransformLegacy, DEBUG_TYPE,
-                    "AMDGPU Wave Transform", false, false)
+                    "AMDGPU Control Flow Wave Transform", false, false)
 
 char AMDGPUWaveTransformLegacy::ID = 0;
 char &llvm::AMDGPUWaveTransformID = AMDGPUWaveTransformLegacy::ID;
@@ -2963,7 +2817,7 @@ FunctionPass *llvm::createAMDGPUWaveTransformPass() {
   return new AMDGPUWaveTransformLegacy();
 }
 
-/// \brief Run the wave transform.
+/// Run the wave transform.
 bool AMDGPUWaveTransform::run(MachineFunction &MF) {
   SIMachineFunctionInfo *MFI = MF.getInfo<SIMachineFunctionInfo>();
   if (MF.size() <= 1) {
@@ -2972,14 +2826,13 @@ bool AMDGPUWaveTransform::run(MachineFunction &MF) {
     return false;
   }
 
-  TII = MF.getSubtarget<GCNSubtarget>().getInstrInfo();
-
   // Step 1: Compute reconverging Wave CFG.
-  ReconvergeCFGHelper ReconvergeHelper(*CycleInfo, *DomTree);
+  ReconvergeCFGHelper ReconvergeHelper(CycleInfo, DomTree);
   ReconvergeHelper.run();
 
   ControlFlowRewriter CFRewriter(MF, ReconvergeHelper);
   CFRewriter.prepareWaveCfg();
+  ReconvergeHelper.verifyNodes();
 
   if (AMDGPUWaveTransformPrintFinal) {
     dbgs() << "Wave CFG for " << MF.getName() << ":\n";
@@ -2987,14 +2840,14 @@ bool AMDGPUWaveTransform::run(MachineFunction &MF) {
   }
   // Step 2: Create basic blocks for flow nodes and adjust MachineBasicBlock
   // successor and predecessor lists.
-  MachineFunction::iterator insertIt = MF.end();
+  MachineFunction::iterator InsertIt = MF.end();
   for (auto *WN : llvm::reverse(ReconvergeHelper.nodes())) {
     if (!WN->Block) {
       WN->Block = MF.CreateMachineBasicBlock();
-      MF.insert(insertIt, WN->Block);
+      MF.insert(InsertIt, WN->Block);
       ReconvergeHelper.setNodeForBlock(WN->Block, WN);
     }
-    insertIt = WN->Block->getIterator();
+    InsertIt = WN->Block->getIterator();
   }
 
   SmallVector<cfg::Update<MachineBasicBlock *>, 8> CFGUpdates;
@@ -3022,15 +2875,15 @@ bool AMDGPUWaveTransform::run(MachineFunction &MF) {
     }
   }
 
-  DomTree->applyUpdates(CFGUpdates);
+  DomTree.applyUpdates(CFGUpdates);
   CFGUpdates.clear();
 
   // Recompute cycle info.
-  CycleInfo->compute(MF);
+  CycleInfo.compute(MF);
 
   // compute() renumbers cycles; refresh the now-stale CycleRef handles.
   for (WaveNode *WN : ReconvergeHelper.nodes())
-    WN->Cycle = CycleInfo->getCycle(WN->Block);
+    WN->Cycle = CycleInfo.getCycle(WN->Block);
 
   // Step 3: Fix up terminators and insert rejoin masks.
   CFRewriter.rewrite();
@@ -3038,12 +2891,7 @@ bool AMDGPUWaveTransform::run(MachineFunction &MF) {
   // The wave transform inserts flow blocks and reroutes edges, which can
   // create CFG paths to a use that bypass all defs of a register, violating
   // the CFG dominance relations.
-  fixMissingDominatingDefs(MF, *DomTree, *TII);
-
-  // FIXME: restore the following 1 line:
-  // UI.clear();
-  // ConvergenceInfo.clear();
-  DomTree = nullptr;
+  fixMissingDominatingDefs(MF, DomTree, TII);
 
   // Recompute LiveIns and record blocks whose live-ins are affected by CFG
   // rewiring.
@@ -3065,7 +2913,7 @@ bool AMDGPUWaveTransform::run(MachineFunction &MF) {
   } while (LiveInChanged);
 
   // Repair live-out physical registers clobbered by regmasks on rewired paths.
-  fixRegMaskClobberedPhysRegLiveness(MF, *TII, ChangedLiveIns);
+  fixRegMaskClobberedPhysRegLiveness(MF, TII, ChangedLiveIns);
 
   MFI->setWaveCFG(true);
 
@@ -3077,7 +2925,7 @@ bool AMDGPUWaveTransformLegacy::runOnMachineFunction(MachineFunction &MF) {
       getAnalysis<MachineDominatorTreeWrapperPass>().getDomTree();
   MachineCycleInfo &CycleInfo =
       getAnalysis<MachineCycleInfoWrapperPass>().getCycleInfo();
-  return AMDGPUWaveTransform(DomTree, CycleInfo).run(MF);
+  return AMDGPUWaveTransform(MF, DomTree, CycleInfo).run(MF);
 }
 
 PreservedAnalyses
@@ -3089,7 +2937,7 @@ llvm::AMDGPUWaveTransformPass::run(MachineFunction &MF,
       MFAM.getResult<MachineDominatorTreeAnalysis>(MF);
   MachineCycleInfo &CycleInfo = MFAM.getResult<MachineCycleAnalysis>(MF);
 
-  if (!AMDGPUWaveTransform(DomTree, CycleInfo).run(MF))
+  if (!AMDGPUWaveTransform(MF, DomTree, CycleInfo).run(MF))
     return PreservedAnalyses::all();
 
   auto PA = getMachineFunctionPassPreservedAnalyses();
