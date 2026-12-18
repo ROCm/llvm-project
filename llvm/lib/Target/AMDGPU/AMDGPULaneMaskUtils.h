@@ -109,7 +109,7 @@ inline const LaneMaskConstants &LaneMaskConstants::get(const GCNSubtarget &ST) {
 
 } // end namespace AMDGPU
 
-/// How a lane mask relates to EXEC. Derive it for an arbitrary register with
+/// How a lane mask relates to EXEC is derived for an arbitrary register using
 /// \ref AMDGPULaneMaskUtils::classifyLaneMask.
 enum class LaneMaskKind {
   None,   ///< Superset/unknown; emit Reg & EXEC.

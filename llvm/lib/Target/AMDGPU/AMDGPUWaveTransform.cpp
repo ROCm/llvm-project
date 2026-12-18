@@ -233,7 +233,7 @@ public:
 
   void printNodes(raw_ostream &Out) const;
 
-  /// Verify some basic invariants on WaveNodes (no-op in release builds).
+  /// Verify some basic invariants on WaveNodes.
   void verifyNodes() const;
 
 private:
