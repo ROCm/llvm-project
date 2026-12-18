@@ -6799,6 +6799,7 @@ static void workshareLoopTargetCallback(
     LoopBodyArg = Constant::getNullValue(Builder.getPtrTy());
   OutlinedFnCallInstruction->eraseFromParent();
 
+  OutlinedFn.setCallingConv(OMPIRBuilder->Config.getRuntimeCC());
   createTargetLoopWorkshareCall(OMPIRBuilder, LoopType, Preheader, Ident,
                                 LoopBodyArg, TripCount, OutlinedFn, NoLoop);
 
