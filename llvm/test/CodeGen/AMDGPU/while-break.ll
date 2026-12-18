@@ -7,10 +7,10 @@ define amdgpu_ps float @while_break(i32 %z, float %v, i32 %x, i32 %y) #0 {
 ; GCN-NEXT:    s_mov_b32 s2, 0
 ; GCN-NEXT:    s_mov_b32 s0, 0
 ; GCN-NEXT:    s_mov_b32 s1, -1
+; GCN-NEXT:    ; implicit-def: $vgpr4
 ; GCN-NEXT:  .LBB0_1: ; %header
 ; GCN-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GCN-NEXT:    s_add_i32 s1, s1, 1
-; GCN-NEXT:    ; implicit-def: $vgpr4
 ; GCN-NEXT:    v_cmp_ge_i32_e32 vcc_lo, s1, v2
 ; GCN-NEXT:    s_xor_b32 s3, vcc_lo, exec_lo
 ; GCN-NEXT:    s_mov_b32 exec_lo, vcc_lo
@@ -87,13 +87,12 @@ define amdgpu_ps float @while_break2(i32 %z, float %v, i32 %x, i32 %y) #0 {
 ; GCN-NEXT:    s_mov_b32 s2, 0
 ; GCN-NEXT:    s_mov_b32 s0, 0
 ; GCN-NEXT:    s_mov_b32 s1, -1
+; GCN-NEXT:    ; implicit-def: $vgpr4
 ; GCN-NEXT:  .LBB1_1: ; %header
 ; GCN-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; GCN-NEXT:    s_add_i32 s1, s1, 1
-; GCN-NEXT:    ; implicit-def: $vgpr4
 ; GCN-NEXT:    v_cmp_lt_i32_e32 vcc_lo, s1, v2
-; GCN-NEXT:    s_xor_b32 s3, vcc_lo, exec_lo
-; GCN-NEXT:    s_mov_b32 exec_lo, s3
+; GCN-NEXT:    s_xor_b32 exec_lo, vcc_lo, exec_lo
 ; GCN-NEXT:    ; divergent control-flow edge
 ; GCN-NEXT:    s_cbranch_execz .LBB1_3
 ; GCN-NEXT:  .LBB1_2: ; %if

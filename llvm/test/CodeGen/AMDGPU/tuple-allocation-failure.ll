@@ -118,7 +118,6 @@ define amdgpu_kernel void @kernel(ptr addrspace(1) %arg1.global, i1 %tmp3.i.i, i
 ; GLOBALNESS1-NEXT:  ; %bb.3: ; %NodeBlock
 ; GLOBALNESS1-NEXT:    ; in Loop: Header=BB1_2 Depth=1
 ; GLOBALNESS1-NEXT:    s_cmp_lt_i32 s99, 1
-; GLOBALNESS1-NEXT:    ; implicit-def: $sgpr4_sgpr5
 ; GLOBALNESS1-NEXT:    s_cbranch_scc1 .LBB1_5
 ; GLOBALNESS1-NEXT:  ; %bb.4: ; %LeafBlock12
 ; GLOBALNESS1-NEXT:    ; in Loop: Header=BB1_2 Depth=1
@@ -365,7 +364,6 @@ define amdgpu_kernel void @kernel(ptr addrspace(1) %arg1.global, i1 %tmp3.i.i, i
 ; GLOBALNESS0-NEXT:  ; %bb.3: ; %NodeBlock
 ; GLOBALNESS0-NEXT:    ; in Loop: Header=BB1_2 Depth=1
 ; GLOBALNESS0-NEXT:    s_cmp_lt_i32 s87, 1
-; GLOBALNESS0-NEXT:    ; implicit-def: $sgpr4_sgpr5
 ; GLOBALNESS0-NEXT:    s_cbranch_scc1 .LBB1_5
 ; GLOBALNESS0-NEXT:  ; %bb.4: ; %LeafBlock12
 ; GLOBALNESS0-NEXT:    ; in Loop: Header=BB1_2 Depth=1

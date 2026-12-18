@@ -1322,7 +1322,6 @@ define amdgpu_kernel void @ctpop_i32_in_br(ptr addrspace(1) %out, ptr addrspace(
 ; SI-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x9
 ; SI-NEXT:    s_waitcnt lgkmcnt(0)
 ; SI-NEXT:    s_cmp_lg_u32 s6, 0
-; SI-NEXT:    ; implicit-def: $sgpr6
 ; SI-NEXT:    s_cbranch_scc0 .LBB14_2
 ; SI-NEXT:  ; %bb.1: ; %else
 ; SI-NEXT:    s_load_dword s4, s[2:3], 0x1
@@ -1345,7 +1344,6 @@ define amdgpu_kernel void @ctpop_i32_in_br(ptr addrspace(1) %out, ptr addrspace(
 ; VI-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x24
 ; VI-NEXT:    s_waitcnt lgkmcnt(0)
 ; VI-NEXT:    s_cmp_lg_u32 s6, 0
-; VI-NEXT:    ; implicit-def: $sgpr6
 ; VI-NEXT:    s_cbranch_scc0 .LBB14_2
 ; VI-NEXT:  ; %bb.1: ; %else
 ; VI-NEXT:    s_load_dword s4, s[2:3], 0x4
@@ -1368,7 +1366,6 @@ define amdgpu_kernel void @ctpop_i32_in_br(ptr addrspace(1) %out, ptr addrspace(
 ; SI-GISEL-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x9
 ; SI-GISEL-NEXT:    s_waitcnt lgkmcnt(0)
 ; SI-GISEL-NEXT:    s_cmp_lg_u32 s6, 0
-; SI-GISEL-NEXT:    ; implicit-def: $sgpr6
 ; SI-GISEL-NEXT:    s_cbranch_scc0 .LBB14_2
 ; SI-GISEL-NEXT:  ; %bb.1: ; %else
 ; SI-GISEL-NEXT:    s_load_dword s2, s[2:3], 0x1
@@ -1391,7 +1388,6 @@ define amdgpu_kernel void @ctpop_i32_in_br(ptr addrspace(1) %out, ptr addrspace(
 ; VI-GISEL-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x24
 ; VI-GISEL-NEXT:    s_waitcnt lgkmcnt(0)
 ; VI-GISEL-NEXT:    s_cmp_lg_u32 s6, 0
-; VI-GISEL-NEXT:    ; implicit-def: $sgpr6
 ; VI-GISEL-NEXT:    s_cbranch_scc0 .LBB14_2
 ; VI-GISEL-NEXT:  ; %bb.1: ; %else
 ; VI-GISEL-NEXT:    s_load_dword s2, s[2:3], 0x4

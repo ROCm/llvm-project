@@ -37,8 +37,6 @@ define amdgpu_kernel void @negated_cond(ptr addrspace(1) %arg1) {
 ; GCN-NEXT:    ; => This Inner Loop Header: Depth=2
 ; GCN-NEXT:    s_lshl_b32 s2, s2, 5
 ; GCN-NEXT:    s_mov_b64 vcc, s[0:1]
-; GCN-NEXT:    ; implicit-def: $sgpr3
-; GCN-NEXT:    ; implicit-def: $sgpr12_sgpr13
 ; GCN-NEXT:    s_cbranch_vccz .LBB0_3
 ; GCN-NEXT:  ; %bb.5: ; %bb3
 ; GCN-NEXT:    ; in Loop: Header=BB0_4 Depth=2
@@ -102,7 +100,6 @@ define amdgpu_kernel void @negated_cond_dominated_blocks(ptr addrspace(1) %arg1)
 ; GCN-NEXT:    s_cbranch_scc1 .LBB1_5
 ; GCN-NEXT:  .LBB1_3: ; %bb4
 ; GCN-NEXT:    ; =>This Inner Loop Header: Depth=1
-; GCN-NEXT:    ; implicit-def: $sgpr5
 ; GCN-NEXT:    s_mov_b64 vcc, vcc
 ; GCN-NEXT:    s_cbranch_vccz .LBB1_1
 ; GCN-NEXT:  ; %bb.4: ; %bb5

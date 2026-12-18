@@ -628,11 +628,6 @@ define amdgpu_kernel void @introduced_copy_to_sgpr(i64 %arg, i32 %arg1, i32 %arg
 ; GFX908-NEXT:    ds_read_b64 v[10:11], v0
 ; GFX908-NEXT:    s_mov_b64 vcc, s[2:3]
 ; GFX908-NEXT:    ; kill: killed $sgpr26 killed $sgpr27
-; GFX908-NEXT:    ; implicit-def: $vgpr17_vgpr18
-; GFX908-NEXT:    ; implicit-def: $vgpr17_vgpr18
-; GFX908-NEXT:    ; implicit-def: $vgpr17_vgpr18
-; GFX908-NEXT:    ; implicit-def: $vgpr17_vgpr18
-; GFX908-NEXT:    ; implicit-def: $sgpr26_sgpr27
 ; GFX908-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX908-NEXT:    s_cbranch_vccnz .LBB3_4
 ; GFX908-NEXT:  ; %bb.6: ; %bb51
@@ -767,11 +762,6 @@ define amdgpu_kernel void @introduced_copy_to_sgpr(i64 %arg, i32 %arg1, i32 %arg
 ; GFX90A-NEXT:    ds_read_b64 v[12:13], v0
 ; GFX90A-NEXT:    s_mov_b64 vcc, s[2:3]
 ; GFX90A-NEXT:    ; kill: killed $sgpr26 killed $sgpr27
-; GFX90A-NEXT:    ; implicit-def: $vgpr18_vgpr19
-; GFX90A-NEXT:    ; implicit-def: $vgpr18_vgpr19
-; GFX90A-NEXT:    ; implicit-def: $vgpr18_vgpr19
-; GFX90A-NEXT:    ; implicit-def: $vgpr18_vgpr19
-; GFX90A-NEXT:    ; implicit-def: $sgpr26_sgpr27
 ; GFX90A-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX90A-NEXT:    s_cbranch_vccnz .LBB3_4
 ; GFX90A-NEXT:  ; %bb.6: ; %bb51

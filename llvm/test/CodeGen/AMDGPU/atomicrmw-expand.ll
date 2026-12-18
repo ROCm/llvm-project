@@ -467,7 +467,6 @@ define i64 @optnone_atomicrmw_add_i64_expand(i64 %val) #1 {
 ; GFX908-NEXT:    s_add_u32 s6, s6, global@rel32@lo+4
 ; GFX908-NEXT:    s_addc_u32 s7, s7, global@rel32@hi+12
 ; GFX908-NEXT:    s_cmp_eq_u32 s7, s5
-; GFX908-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX908-NEXT:    s_cbranch_scc1 .LBB4_1
 ; GFX908-NEXT:    s_branch .LBB4_2
 ; GFX908-NEXT:  .LBB4_1: ; %atomicrmw.private
@@ -505,7 +504,6 @@ define i64 @optnone_atomicrmw_add_i64_expand(i64 %val) #1 {
 ; GFX90A-NEXT:    s_add_u32 s6, s6, global@rel32@lo+4
 ; GFX90A-NEXT:    s_addc_u32 s7, s7, global@rel32@hi+12
 ; GFX90A-NEXT:    s_cmp_eq_u32 s7, s5
-; GFX90A-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX90A-NEXT:    s_cbranch_scc1 .LBB4_1
 ; GFX90A-NEXT:    s_branch .LBB4_2
 ; GFX90A-NEXT:  .LBB4_1: ; %atomicrmw.private
@@ -542,7 +540,6 @@ define i64 @optnone_atomicrmw_add_i64_expand(i64 %val) #1 {
 ; GFX942-NEXT:    s_add_u32 s2, s2, global@rel32@lo+4
 ; GFX942-NEXT:    s_addc_u32 s3, s3, global@rel32@hi+12
 ; GFX942-NEXT:    s_cmp_eq_u32 s3, s1
-; GFX942-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX942-NEXT:    s_cbranch_scc1 .LBB4_1
 ; GFX942-NEXT:    s_branch .LBB4_2
 ; GFX942-NEXT:  .LBB4_1: ; %atomicrmw.private
@@ -576,7 +573,6 @@ define i64 @optnone_atomicrmw_add_i64_expand(i64 %val) #1 {
 ; GFX1100-NEXT:    s_add_u32 s2, s2, global@rel32@lo+4
 ; GFX1100-NEXT:    s_addc_u32 s3, s3, global@rel32@hi+12
 ; GFX1100-NEXT:    s_cmp_eq_u32 s3, s1
-; GFX1100-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1100-NEXT:    s_cbranch_scc1 .LBB4_1
 ; GFX1100-NEXT:    s_branch .LBB4_2
 ; GFX1100-NEXT:  .LBB4_1: ; %atomicrmw.private
@@ -620,7 +616,6 @@ define i64 @optnone_atomicrmw_add_i64_expand(i64 %val) #1 {
 ; GFX1200-NEXT:    s_add_co_ci_u32 s3, s3, global@rel32@hi+24
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    s_cmp_eq_u32 s3, s1
-; GFX1200-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1200-NEXT:    s_cbranch_scc1 .LBB4_1
 ; GFX1200-NEXT:    s_branch .LBB4_2
 ; GFX1200-NEXT:  .LBB4_1: ; %atomicrmw.private
@@ -667,7 +662,6 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX908-NEXT:    s_add_u32 s6, s6, global@rel32@lo+4
 ; GFX908-NEXT:    s_addc_u32 s7, s7, global@rel32@hi+12
 ; GFX908-NEXT:    s_cmp_eq_u32 s7, s5
-; GFX908-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX908-NEXT:    s_cbranch_scc1 .LBB5_1
 ; GFX908-NEXT:    s_branch .LBB5_2
 ; GFX908-NEXT:  .LBB5_1: ; %atomicrmw.private
@@ -727,7 +721,6 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX90A-NEXT:    s_add_u32 s6, s6, global@rel32@lo+4
 ; GFX90A-NEXT:    s_addc_u32 s7, s7, global@rel32@hi+12
 ; GFX90A-NEXT:    s_cmp_eq_u32 s7, s5
-; GFX90A-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX90A-NEXT:    s_cbranch_scc1 .LBB5_1
 ; GFX90A-NEXT:    s_branch .LBB5_2
 ; GFX90A-NEXT:  .LBB5_1: ; %atomicrmw.shared
@@ -797,7 +790,6 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX942-NEXT:    s_add_u32 s2, s2, global@rel32@lo+4
 ; GFX942-NEXT:    s_addc_u32 s3, s3, global@rel32@hi+12
 ; GFX942-NEXT:    s_cmp_eq_u32 s3, s1
-; GFX942-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX942-NEXT:    s_cbranch_scc1 .LBB5_1
 ; GFX942-NEXT:    s_branch .LBB5_2
 ; GFX942-NEXT:  .LBB5_1: ; %atomicrmw.shared
@@ -865,7 +857,6 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX1100-NEXT:    s_add_u32 s2, s2, global@rel32@lo+4
 ; GFX1100-NEXT:    s_addc_u32 s3, s3, global@rel32@hi+12
 ; GFX1100-NEXT:    s_cmp_eq_u32 s3, s1
-; GFX1100-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1100-NEXT:    s_cbranch_scc1 .LBB5_1
 ; GFX1100-NEXT:    s_branch .LBB5_2
 ; GFX1100-NEXT:  .LBB5_1: ; %atomicrmw.private
@@ -930,7 +921,6 @@ define double @optnone_atomicrmw_fadd_f64_expand(double %val) #1 {
 ; GFX1200-NEXT:    s_add_co_ci_u32 s3, s3, global@rel32@hi+24
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    s_cmp_eq_u32 s3, s1
-; GFX1200-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1200-NEXT:    s_cbranch_scc1 .LBB5_1
 ; GFX1200-NEXT:    s_branch .LBB5_2
 ; GFX1200-NEXT:  .LBB5_1: ; %atomicrmw.private

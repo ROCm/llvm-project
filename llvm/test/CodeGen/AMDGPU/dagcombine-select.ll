@@ -592,7 +592,6 @@ define amdgpu_kernel void @frem_constant_sel_constants(ptr addrspace(1) %p, i1 %
 ; GFX9-NEXT:    v_cndmask_b32_e64 v1, v0, -4.0, s[0:1]
 ; GFX9-NEXT:    s_mov_b32 s0, 0x40a00000
 ; GFX9-NEXT:    v_cmp_lt_f32_e64 vcc, |v1|, s0
-; GFX9-NEXT:    ; implicit-def: $vgpr0
 ; GFX9-NEXT:    s_cbranch_vccz .LBB26_5
 ; GFX9-NEXT:  ; %bb.1: ; %frem.compute
 ; GFX9-NEXT:    v_frexp_mant_f32_e64 v0, |v1|
@@ -664,7 +663,6 @@ define amdgpu_kernel void @frem_constant_sel_constants(ptr addrspace(1) %p, i1 %
 ; GFX942-NEXT:    v_cndmask_b32_e64 v1, v0, -4.0, s[0:1]
 ; GFX942-NEXT:    s_mov_b32 s0, 0x40a00000
 ; GFX942-NEXT:    v_cmp_lt_f32_e64 vcc, |v1|, s0
-; GFX942-NEXT:    ; implicit-def: $vgpr0
 ; GFX942-NEXT:    s_cbranch_vccz .LBB26_5
 ; GFX942-NEXT:  ; %bb.1: ; %frem.compute
 ; GFX942-NEXT:    v_frexp_mant_f32_e64 v0, |v1|

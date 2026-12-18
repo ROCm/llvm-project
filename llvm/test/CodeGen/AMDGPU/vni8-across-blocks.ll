@@ -355,7 +355,6 @@ define amdgpu_kernel void @repeat_successor(i32 %in, ptr addrspace(1) %src1, ptr
 ; GFX942-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x2c
 ; GFX942-NEXT:    s_load_dwordx2 s[6:7], s[4:5], 0x3c
 ; GFX942-NEXT:    v_and_b32_e32 v0, 0x3ff, v0
-; GFX942-NEXT:    ; implicit-def: $vgpr1
 ; GFX942-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX942-NEXT:    s_cmp_lt_i32 s8, 3
 ; GFX942-NEXT:    s_cbranch_scc0 .LBB7_3

@@ -28,7 +28,6 @@ define amdgpu_ps void @divergent_i1_phi_uniform_branch(ptr addrspace(1) %out, i3
 ; GFX10-LABEL: divergent_i1_phi_uniform_branch:
 ; GFX10:       ; %bb.0: ; %A
 ; GFX10-NEXT:    s_cmp_lg_u32 s0, 0
-; GFX10-NEXT:    ; implicit-def: $vgpr5
 ; GFX10-NEXT:    s_cbranch_scc0 .LBB0_2
 ; GFX10-NEXT:  ; %bb.1:
 ; GFX10-NEXT:    v_cmp_le_u32_e32 vcc_lo, 6, v2
@@ -69,7 +68,6 @@ define amdgpu_ps void @divergent_i1_phi_uniform_branch_simple(ptr addrspace(1) %
 ; GFX10-LABEL: divergent_i1_phi_uniform_branch_simple:
 ; GFX10:       ; %bb.0: ; %A
 ; GFX10-NEXT:    s_cmp_lg_u32 s0, 0
-; GFX10-NEXT:    ; implicit-def: $vgpr3
 ; GFX10-NEXT:    s_cbranch_scc0 .LBB1_2
 ; GFX10-NEXT:  ; %bb.1:
 ; GFX10-NEXT:    v_cmp_le_u32_e32 vcc_lo, 6, v2
