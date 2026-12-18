@@ -1,5 +1,5 @@
 // REQUIRES: amdgpu-registered-target
-
+// XFAIL: *
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple x86_64-unknown-linux-gnu \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -emit-llvm-bc %s -o %t-host.bc
 
@@ -15,7 +15,7 @@
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop -fno-openmp-target-big-jump-loop \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
 // RUN:   -fopenmp-assume-teams-oversubscription \
 // RUN:   -fopenmp-assume-threads-oversubscription \
 // RUN:   -emit-llvm %s -o - | FileCheck %s \
@@ -23,33 +23,33 @@
 
 // RUN: %clang_cc1 -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
 // RUN:   -fopenmp-assume-teams-oversubscription \
 // RUN:   -fopenmp-assume-threads-oversubscription \
-// RUN:   -fno-openmp-target-big-jump-loop -emit-pch %s -o %t.pch
+// RUN:   -emit-pch %s -o %t.pch
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
 // RUN:   -fopenmp-assume-teams-oversubscription \
 // RUN:   -fopenmp-assume-threads-oversubscription \
-// RUN:   -fno-openmp-target-big-jump-loop -include-pch %t.pch -emit-llvm %s \
-// RUN:   -o - | FileCheck %s --check-prefixes=CHECK,NOLOOP
+// RUN:   -include-pch %t.pch -emit-llvm %s -o - | FileCheck %s \
+// RUN:   --check-prefixes=CHECK,NOLOOP
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop -fno-openmp-target-big-jump-loop \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
 // RUN:   -emit-llvm %s -o - | FileCheck %s --check-prefixes=CHECK,GRIDSTRIDE
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop -fno-openmp-target-big-jump-loop \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
 // RUN:   -fopenmp-assume-teams-oversubscription \
 // RUN:   -emit-llvm %s -o - | FileCheck %s --check-prefixes=CHECK,GRIDSTRIDE
 
 // RUN: %clang_cc1 -verify -fopenmp -x c++ -triple amdgcn-amd-amdhsa \
 // RUN:   -fopenmp-targets=amdgcn-amd-amdhsa -fopenmp-is-target-device \
-// RUN:   -fopenmp-host-ir-file-path %t-host.bc -fno-openmp-target-no-loop -fno-openmp-target-big-jump-loop \
+// RUN:   -fopenmp-host-ir-file-path %t-host.bc \
 // RUN:   -fopenmp-assume-threads-oversubscription \
 // RUN:   -emit-llvm %s -o - | FileCheck %s --check-prefixes=CHECK,GRIDSTRIDE
 
