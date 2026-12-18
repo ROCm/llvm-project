@@ -30,8 +30,6 @@ define amdgpu_kernel void @shared_sink(ptr addrspace(1) %out, i32 %guard_limit, 
 ; CHECK-NEXT:    v_add_u32_e32 v2, -2, v2
 ; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v1
 ; CHECK-NEXT:    s_barrier
-; CHECK-NEXT:    ; implicit-def: $vgpr3
-; CHECK-NEXT:    ; implicit-def: $vgpr3
 ; CHECK-NEXT:    s_cbranch_scc0 .LBB0_4
 ; CHECK-NEXT:  ; %bb.1: ; %armA
 ; CHECK-NEXT:    v_mov_b32_e32 v1, 11

@@ -157,8 +157,6 @@ define amdgpu_ps void @i1_copy_assert(i1 %v4) {
 ; ISA-NEXT:  .LBB1_3: ; %loop
 ; ISA-NEXT:    ; =>This Inner Loop Header: Depth=1
 ; ISA-NEXT:    s_cmp_lg_u32 s4, 0
-; ISA-NEXT:    ; implicit-def: $vgpr1
-; ISA-NEXT:    ; implicit-def: $sgpr2_sgpr3
 ; ISA-NEXT:    s_cbranch_scc1 .LBB1_1
 ; ISA-NEXT:  ; %bb.4: ; in Loop: Header=BB1_3 Depth=1
 ; ISA-NEXT:    s_mov_b64 s[2:3], -1

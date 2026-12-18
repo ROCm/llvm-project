@@ -33,8 +33,6 @@ define amdgpu_kernel void @triangular_loop_scc_liveness(i64 %n) {
 ; GFX942-NEXT:  .LBB0_4: ; %inner
 ; GFX942-NEXT:    ; Parent Loop BB0_2 Depth=1
 ; GFX942-NEXT:    ; => This Inner Loop Header: Depth=2
-; GFX942-NEXT:    ; implicit-def: $sgpr4_sgpr5
-; GFX942-NEXT:    ; implicit-def: $sgpr4_sgpr5
 ; GFX942-NEXT:  ; %bb.5: ; %TransitionBlock
 ; GFX942-NEXT:    ; in Loop: Header=BB0_4 Depth=2
 ; GFX942-NEXT:    s_mov_b64 vcc, s[0:1]
@@ -72,8 +70,6 @@ define amdgpu_kernel void @triangular_loop_scc_liveness(i64 %n) {
 ; GFX1100-NEXT:  .LBB0_4: ; %inner
 ; GFX1100-NEXT:    ; Parent Loop BB0_2 Depth=1
 ; GFX1100-NEXT:    ; => This Inner Loop Header: Depth=2
-; GFX1100-NEXT:    ; implicit-def: $sgpr4_sgpr5
-; GFX1100-NEXT:    ; implicit-def: $sgpr1
 ; GFX1100-NEXT:  ; %bb.5: ; %TransitionBlock
 ; GFX1100-NEXT:    ; in Loop: Header=BB0_4 Depth=2
 ; GFX1100-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)

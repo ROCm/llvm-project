@@ -18528,7 +18528,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; SI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; SI-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; SI-NEXT:    v_cvt_f32_f16_e64 v0, |s17|
-; SI-NEXT:    ; implicit-def: $vgpr2
 ; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; SI-NEXT:    s_cbranch_vccz .LBB17_4
 ; SI-NEXT:  ; %bb.1: ; %frem.compute
@@ -18566,8 +18565,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; SI-NEXT:    v_div_fmas_f32 v2, v2, v4, v5
 ; SI-NEXT:    v_div_fixup_f32 v2, v2, v0, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 12
-; SI-NEXT:    ; implicit-def: $vgpr3
-; SI-NEXT:    ; implicit-def: $sgpr8
 ; SI-NEXT:    s_cbranch_scc1 .LBB17_5
 ; SI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
 ; SI-NEXT:    s_sub_i32 s5, s6, s7
@@ -18625,7 +18622,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; CI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CI-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v0, |s17|
-; CI-NEXT:    ; implicit-def: $vgpr2
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; CI-NEXT:    s_cbranch_vccz .LBB17_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute
@@ -18651,8 +18647,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v2
-; CI-NEXT:    ; implicit-def: $vgpr7
-; CI-NEXT:    ; implicit-def: $vgpr7
 ; CI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB17_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -18711,7 +18705,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; VI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v0, |s17|
-; VI-NEXT:    ; implicit-def: $vgpr2
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; VI-NEXT:    s_cbranch_vccz .LBB17_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute
@@ -18737,8 +18730,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v2
-; VI-NEXT:    ; implicit-def: $vgpr7
-; VI-NEXT:    ; implicit-def: $vgpr7
 ; VI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB17_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -18795,7 +18786,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX9-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v0, |s17|
-; GFX9-NEXT:    ; implicit-def: $vgpr2
 ; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; GFX9-NEXT:    s_cbranch_vccz .LBB17_4
 ; GFX9-NEXT:  ; %bb.1: ; %frem.compute
@@ -18821,8 +18811,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v2
-; GFX9-NEXT:    ; implicit-def: $vgpr7
-; GFX9-NEXT:    ; implicit-def: $vgpr7
 ; GFX9-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB17_5
 ; GFX9-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -18879,7 +18867,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX10-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v0, |s17|
-; GFX10-NEXT:    ; implicit-def: $vgpr2
 ; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v1, v0
 ; GFX10-NEXT:    s_cbranch_vccz .LBB17_5
 ; GFX10-NEXT:  ; %bb.1: ; %frem.compute
@@ -18905,8 +18892,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX10-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX10-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr5
-; GFX10-NEXT:    ; implicit-def: $vgpr5
 ; GFX10-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
 ; GFX10-NEXT:    v_div_fixup_f32 v3, v3, v1, 1.0
@@ -18962,7 +18947,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v1, |s0|
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v0, |s1|
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v1, v0
 ; GFX11-TRUE16-NEXT:    s_cbranch_vccz .LBB17_5
@@ -18997,8 +18981,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX11-TRUE16-NEXT:    s_denorm_mode 12
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr5
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-TRUE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -19069,7 +19051,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v1, |s0|
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v0, |s1|
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v1, v0
 ; GFX11-FAKE16-NEXT:    s_cbranch_vccz .LBB17_5
@@ -19104,8 +19085,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX11-FAKE16-NEXT:    s_denorm_mode 12
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr5
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-FAKE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -19175,7 +19154,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX1150-TRUE16-NEXT:    s_and_b32 s4, s1, 0x7fff
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s3, s2
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s4, s4
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-TRUE16-NEXT:    s_cmp_gt_f32 s3, s4
 ; GFX1150-TRUE16-NEXT:    s_cbranch_scc0 .LBB17_5
@@ -19209,8 +19187,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX1150-TRUE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1150-TRUE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1150-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-TRUE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX1150-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
@@ -19288,7 +19264,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX1150-FAKE16-NEXT:    s_and_b32 s4, s1, 0x7fff
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s3, s2
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s4, s4
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-FAKE16-NEXT:    s_cmp_gt_f32 s3, s4
 ; GFX1150-FAKE16-NEXT:    s_cbranch_scc0 .LBB17_5
@@ -19322,8 +19297,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX1150-FAKE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1150-FAKE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1150-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-FAKE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX1150-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
@@ -19404,7 +19377,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s3, s2
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s4, s4
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-TRUE16-NEXT:    s_cmp_gt_f32 s3, s4
@@ -19439,8 +19411,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX1200-TRUE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1200-TRUE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1200-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-TRUE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
@@ -19530,7 +19500,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s3, s2
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s4, s4
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-FAKE16-NEXT:    s_cmp_gt_f32 s3, s4
@@ -19565,8 +19534,6 @@ define half @frem_f16_uniform(half inreg %in1, half inreg %in2) #0 {
 ; GFX1200-FAKE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1200-FAKE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1200-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-FAKE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
@@ -20374,7 +20341,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; SI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; SI-NEXT:    v_mov_b32_e32 v0, s17
 ; SI-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; SI-NEXT:    ; implicit-def: $vgpr0
 ; SI-NEXT:    s_cbranch_vccz .LBB20_4
 ; SI-NEXT:  ; %bb.1: ; %frem.compute
 ; SI-NEXT:    v_mov_b32_e32 v0, 0x7f800000
@@ -20413,8 +20379,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; SI-NEXT:    v_div_fmas_f32 v2, v2, v4, v5
 ; SI-NEXT:    v_div_fixup_f32 v2, v2, v0, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 13
-; SI-NEXT:    ; implicit-def: $vgpr3
-; SI-NEXT:    ; implicit-def: $sgpr8
 ; SI-NEXT:    s_cbranch_scc1 .LBB20_5
 ; SI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
 ; SI-NEXT:    s_sub_i32 s5, s6, s7
@@ -20470,7 +20434,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; CI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CI-NEXT:    v_mov_b32_e32 v0, s17
 ; CI-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; CI-NEXT:    ; implicit-def: $vgpr0
 ; CI-NEXT:    s_cbranch_vccz .LBB20_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute
 ; CI-NEXT:    v_frexp_mant_f32_e64 v1, |s17|
@@ -20495,8 +20458,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v2
-; CI-NEXT:    ; implicit-def: $vgpr7
-; CI-NEXT:    ; implicit-def: $vgpr7
 ; CI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB20_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -20553,7 +20514,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; VI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; VI-NEXT:    v_mov_b32_e32 v0, s17
 ; VI-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; VI-NEXT:    ; implicit-def: $vgpr0
 ; VI-NEXT:    s_cbranch_vccz .LBB20_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute
 ; VI-NEXT:    v_frexp_mant_f32_e64 v1, |s17|
@@ -20578,8 +20538,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v2
-; VI-NEXT:    ; implicit-def: $vgpr7
-; VI-NEXT:    ; implicit-def: $vgpr7
 ; VI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB20_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -20636,7 +20594,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; GFX9-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX9-NEXT:    v_mov_b32_e32 v0, s17
 ; GFX9-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; GFX9-NEXT:    ; implicit-def: $vgpr0
 ; GFX9-NEXT:    s_cbranch_vccz .LBB20_4
 ; GFX9-NEXT:  ; %bb.1: ; %frem.compute
 ; GFX9-NEXT:    v_frexp_mant_f32_e64 v1, |s17|
@@ -20661,8 +20618,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v2
-; GFX9-NEXT:    ; implicit-def: $vgpr7
-; GFX9-NEXT:    ; implicit-def: $vgpr7
 ; GFX9-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB20_5
 ; GFX9-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -20718,7 +20673,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; GFX10:       ; %bb.0:
 ; GFX10-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s16|, |s17|
-; GFX10-NEXT:    ; implicit-def: $vgpr0
 ; GFX10-NEXT:    s_cbranch_vccz .LBB20_5
 ; GFX10-NEXT:  ; %bb.1: ; %frem.compute
 ; GFX10-NEXT:    v_frexp_mant_f32_e64 v1, |s17|
@@ -20743,8 +20697,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; GFX10-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX10-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr5
-; GFX10-NEXT:    ; implicit-def: $vgpr5
 ; GFX10-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v4
 ; GFX10-NEXT:    v_div_fixup_f32 v3, v3, v1, 1.0
@@ -20798,7 +20750,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; GFX11:       ; %bb.0:
 ; GFX11-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s0|, |s1|
-; GFX11-NEXT:    ; implicit-def: $vgpr0
 ; GFX11-NEXT:    s_cbranch_vccz .LBB20_5
 ; GFX11-NEXT:  ; %bb.1: ; %frem.compute
 ; GFX11-NEXT:    v_frexp_mant_f32_e64 v1, |s1|
@@ -20831,8 +20782,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX11-NEXT:    s_denorm_mode 12
-; GFX11-NEXT:    ; implicit-def: $vgpr5
-; GFX11-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v4
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -20899,7 +20848,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; GFX1150-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX1150-NEXT:    s_and_b32 s2, s0, 0x7fffffff
 ; GFX1150-NEXT:    s_and_b32 s3, s1, 0x7fffffff
-; GFX1150-NEXT:    ; implicit-def: $vgpr0
 ; GFX1150-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1150-NEXT:    s_cmp_gt_f32 s2, s3
 ; GFX1150-NEXT:    s_cbranch_scc0 .LBB20_5
@@ -20933,8 +20881,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; GFX1150-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1150-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1150-NEXT:    s_denorm_mode 12
-; GFX1150-NEXT:    ; implicit-def: $vgpr5
-; GFX1150-NEXT:    ; implicit-def: $vgpr5
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v4
@@ -21010,7 +20956,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; GFX1200-NEXT:    s_wait_kmcnt 0x0
 ; GFX1200-NEXT:    s_and_b32 s2, s0, 0x7fffffff
 ; GFX1200-NEXT:    s_and_b32 s3, s1, 0x7fffffff
-; GFX1200-NEXT:    ; implicit-def: $vgpr0
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    s_cmp_gt_f32 s2, s3
 ; GFX1200-NEXT:    s_cbranch_scc0 .LBB20_5
@@ -21044,8 +20989,6 @@ define float @frem_f32_uniform(float inreg %in1, float inreg %in2) #0 {
 ; GFX1200-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1200-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1200-NEXT:    s_denorm_mode 12
-; GFX1200-NEXT:    ; implicit-def: $vgpr5
-; GFX1200-NEXT:    ; implicit-def: $vgpr5
 ; GFX1200-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
@@ -21522,7 +21465,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; SI-NEXT:    v_mov_b32_e32 v0, s18
 ; SI-NEXT:    v_mov_b32_e32 v1, s19
 ; SI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, |v[0:1]|
-; SI-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; SI-NEXT:    s_cbranch_vccz .LBB23_4
 ; SI-NEXT:  ; %bb.1: ; %frem.compute
 ; SI-NEXT:    s_and_b32 s4, s17, 0x7fffffff
@@ -21569,8 +21511,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; SI-NEXT:    s_xor_b64 vcc, s[4:5], vcc
 ; SI-NEXT:    v_div_fmas_f64 v[4:5], v[12:13], v[6:7], v[10:11]
 ; SI-NEXT:    s_cmp_lt_i32 s10, 27
-; SI-NEXT:    ; implicit-def: $vgpr6_vgpr7
-; SI-NEXT:    ; implicit-def: $sgpr4
 ; SI-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; SI-NEXT:    s_cbranch_scc1 .LBB23_5
 ; SI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -21652,7 +21592,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; CI-NEXT:    v_mov_b32_e32 v0, s18
 ; CI-NEXT:    v_mov_b32_e32 v1, s19
 ; CI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, |v[0:1]|
-; CI-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; CI-NEXT:    s_cbranch_vccz .LBB23_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute
 ; CI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
@@ -21676,8 +21615,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; CI-NEXT:    s_nop 1
 ; CI-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[10:11], v[14:15]
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v9
-; CI-NEXT:    ; implicit-def: $vgpr10_vgpr11
-; CI-NEXT:    ; implicit-def: $vgpr10
 ; CI-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB23_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -21744,7 +21681,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; VI-NEXT:    v_mov_b32_e32 v0, s18
 ; VI-NEXT:    v_mov_b32_e32 v1, s19
 ; VI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, |v[0:1]|
-; VI-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; VI-NEXT:    s_cbranch_vccz .LBB23_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute
 ; VI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
@@ -21768,8 +21704,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; VI-NEXT:    s_nop 1
 ; VI-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[10:11], v[14:15]
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v9
-; VI-NEXT:    ; implicit-def: $vgpr10_vgpr11
-; VI-NEXT:    ; implicit-def: $vgpr10
 ; VI-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB23_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -21836,7 +21770,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; GFX9-NEXT:    v_mov_b32_e32 v0, s18
 ; GFX9-NEXT:    v_mov_b32_e32 v1, s19
 ; GFX9-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, |v[0:1]|
-; GFX9-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX9-NEXT:    s_cbranch_vccz .LBB23_4
 ; GFX9-NEXT:  ; %bb.1: ; %frem.compute
 ; GFX9-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
@@ -21860,8 +21793,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; GFX9-NEXT:    s_nop 1
 ; GFX9-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[10:11], v[14:15]
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v9
-; GFX9-NEXT:    ; implicit-def: $vgpr10_vgpr11
-; GFX9-NEXT:    ; implicit-def: $vgpr10
 ; GFX9-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB23_5
 ; GFX9-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -21926,7 +21857,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; GFX10:       ; %bb.0:
 ; GFX10-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX10-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[16:17]|, |s[18:19]|
-; GFX10-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX10-NEXT:    s_cbranch_vccz .LBB23_5
 ; GFX10-NEXT:  ; %bb.1: ; %frem.compute
 ; GFX10-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
@@ -21951,8 +21881,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; GFX10-NEXT:    v_fma_f64 v[4:5], -v[4:5], v[12:13], v[10:11]
 ; GFX10-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[6:7], v[12:13]
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v9
-; GFX10-NEXT:    ; implicit-def: $vgpr6_vgpr7
-; GFX10-NEXT:    ; implicit-def: $vgpr6
 ; GFX10-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB23_6
 ; GFX10-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -22012,7 +21940,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; GFX11:       ; %bb.0:
 ; GFX11-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[0:1]|, |s[2:3]|
-; GFX11-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX11-NEXT:    s_cbranch_vccz .LBB23_5
 ; GFX11-NEXT:  ; %bb.1: ; %frem.compute
 ; GFX11-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[0:1]|
@@ -22044,8 +21971,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; GFX11-NEXT:    v_fma_f64 v[4:5], -v[4:5], v[12:13], v[10:11]
 ; GFX11-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[6:7], v[12:13]
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v9
-; GFX11-NEXT:    ; implicit-def: $vgpr6_vgpr7
-; GFX11-NEXT:    ; implicit-def: $vgpr6
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX11-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB23_6
@@ -22112,7 +22037,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; GFX1150:       ; %bb.0:
 ; GFX1150-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX1150-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[0:1]|, |s[2:3]|
-; GFX1150-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX1150-NEXT:    s_cbranch_vccz .LBB23_5
 ; GFX1150-NEXT:  ; %bb.1: ; %frem.compute
 ; GFX1150-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[0:1]|
@@ -22144,8 +22068,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[6:7], v[12:13]
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v9
-; GFX1150-NEXT:    ; implicit-def: $vgpr6_vgpr7
-; GFX1150-NEXT:    ; implicit-def: $vgpr6
 ; GFX1150-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; GFX1150-NEXT:    s_cbranch_vccnz .LBB23_6
 ; GFX1150-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -22215,7 +22137,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; GFX1200-NEXT:    s_wait_bvhcnt 0x0
 ; GFX1200-NEXT:    s_wait_kmcnt 0x0
 ; GFX1200-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[0:1]|, |s[2:3]|
-; GFX1200-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX1200-NEXT:    s_cbranch_vccz .LBB23_5
 ; GFX1200-NEXT:  ; %bb.1: ; %frem.compute
 ; GFX1200-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[0:1]|
@@ -22248,8 +22169,6 @@ define double @frem_f64_uniform(double inreg %in1, double inreg %in2) #0 {
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[6:7], v[12:13]
 ; GFX1200-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v9
-; GFX1200-NEXT:    ; implicit-def: $vgpr6_vgpr7
-; GFX1200-NEXT:    ; implicit-def: $vgpr6
 ; GFX1200-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; GFX1200-NEXT:    s_cbranch_vccnz .LBB23_6
 ; GFX1200-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -22741,7 +22660,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; SI-NEXT:    v_cvt_f32_f16_e64 v0, |s17|
 ; SI-NEXT:    s_lshr_b32 s7, s17, 16
 ; SI-NEXT:    s_lshr_b32 s6, s16, 16
-; SI-NEXT:    ; implicit-def: $vgpr2
 ; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; SI-NEXT:    s_cbranch_vccz .LBB26_4
 ; SI-NEXT:  ; %bb.1: ; %frem.compute19
@@ -22779,8 +22697,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; SI-NEXT:    v_div_fmas_f32 v2, v2, v4, v5
 ; SI-NEXT:    v_div_fixup_f32 v2, v2, v0, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 12
-; SI-NEXT:    ; implicit-def: $vgpr3
-; SI-NEXT:    ; implicit-def: $sgpr10
 ; SI-NEXT:    s_cbranch_scc1 .LBB26_5
 ; SI-NEXT:  ; %bb.2: ; %frem.loop_body27.preheader
 ; SI-NEXT:    s_sub_i32 s5, s8, s9
@@ -22825,7 +22741,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; SI-NEXT:  .LBB26_7:
 ; SI-NEXT:    v_cvt_f32_f16_e64 v2, |s6|
 ; SI-NEXT:    v_cvt_f32_f16_e64 v1, |s7|
-; SI-NEXT:    ; implicit-def: $vgpr3
 ; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v2, v1
 ; SI-NEXT:    s_cbranch_vccz .LBB26_11
 ; SI-NEXT:  ; %bb.8: ; %frem.compute
@@ -22863,8 +22778,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; SI-NEXT:    v_div_fmas_f32 v3, v3, v5, v6
 ; SI-NEXT:    v_div_fixup_f32 v3, v3, v1, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 12
-; SI-NEXT:    ; implicit-def: $vgpr4
-; SI-NEXT:    ; implicit-def: $sgpr10
 ; SI-NEXT:    s_cbranch_scc1 .LBB26_12
 ; SI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
 ; SI-NEXT:    s_sub_i32 s5, s8, s9
@@ -22933,7 +22846,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; CI-NEXT:    v_cvt_f32_f16_e64 v0, |s17|
 ; CI-NEXT:    s_lshr_b32 s7, s17, 16
 ; CI-NEXT:    s_lshr_b32 s6, s16, 16
-; CI-NEXT:    ; implicit-def: $vgpr2
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; CI-NEXT:    s_cbranch_vccz .LBB26_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute19
@@ -22959,8 +22871,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v2
-; CI-NEXT:    ; implicit-def: $vgpr7
-; CI-NEXT:    ; implicit-def: $vgpr7
 ; CI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB26_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body27.preheader
@@ -23006,7 +22916,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; CI-NEXT:  .LBB26_7:
 ; CI-NEXT:    v_cvt_f32_f16_e64 v2, |s6|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v1, |s7|
-; CI-NEXT:    ; implicit-def: $vgpr3
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v2, v1
 ; CI-NEXT:    s_cbranch_vccz .LBB26_11
 ; CI-NEXT:  ; %bb.8: ; %frem.compute
@@ -23032,8 +22941,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v3
-; CI-NEXT:    ; implicit-def: $vgpr8
-; CI-NEXT:    ; implicit-def: $vgpr8
 ; CI-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB26_12
 ; CI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -23101,7 +23008,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; VI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v0, |s17|
-; VI-NEXT:    ; implicit-def: $vgpr2
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; VI-NEXT:    s_cbranch_vccz .LBB26_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute19
@@ -23127,8 +23033,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v2
-; VI-NEXT:    ; implicit-def: $vgpr7
-; VI-NEXT:    ; implicit-def: $vgpr7
 ; VI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB26_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body27.preheader
@@ -23176,7 +23080,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; VI-NEXT:    s_lshr_b32 s5, s17, 16
 ; VI-NEXT:    v_cvt_f32_f16_e64 v2, |s4|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s5|
-; VI-NEXT:    ; implicit-def: $vgpr3
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v2, v1
 ; VI-NEXT:    s_cbranch_vccz .LBB26_11
 ; VI-NEXT:  ; %bb.8: ; %frem.compute
@@ -23202,8 +23105,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v3
-; VI-NEXT:    ; implicit-def: $vgpr8
-; VI-NEXT:    ; implicit-def: $vgpr8
 ; VI-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB26_12
 ; VI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -23265,7 +23166,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX9-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v0, |s17|
-; GFX9-NEXT:    ; implicit-def: $vgpr2
 ; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; GFX9-NEXT:    s_cbranch_vccz .LBB26_4
 ; GFX9-NEXT:  ; %bb.1: ; %frem.compute19
@@ -23291,8 +23191,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v2
-; GFX9-NEXT:    ; implicit-def: $vgpr7
-; GFX9-NEXT:    ; implicit-def: $vgpr7
 ; GFX9-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB26_5
 ; GFX9-NEXT:  ; %bb.2: ; %frem.loop_body27.preheader
@@ -23340,7 +23238,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX9-NEXT:    s_lshr_b32 s5, s17, 16
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v2, |s4|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v1, |s5|
-; GFX9-NEXT:    ; implicit-def: $vgpr3
 ; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v2, v1
 ; GFX9-NEXT:    s_cbranch_vccz .LBB26_11
 ; GFX9-NEXT:  ; %bb.8: ; %frem.compute
@@ -23366,8 +23263,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v3
-; GFX9-NEXT:    ; implicit-def: $vgpr8
-; GFX9-NEXT:    ; implicit-def: $vgpr8
 ; GFX9-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB26_12
 ; GFX9-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -23429,7 +23324,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX10-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v0, |s17|
-; GFX10-NEXT:    ; implicit-def: $vgpr2
 ; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v1, v0
 ; GFX10-NEXT:    s_cbranch_vccz .LBB26_5
 ; GFX10-NEXT:  ; %bb.1: ; %frem.compute19
@@ -23455,8 +23349,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX10-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX10-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr5
-; GFX10-NEXT:    ; implicit-def: $vgpr5
 ; GFX10-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
 ; GFX10-NEXT:    v_div_fixup_f32 v3, v3, v1, 1.0
@@ -23505,7 +23397,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX10-NEXT:    s_lshr_b32 s5, s17, 16
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v2, |s4|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v1, |s5|
-; GFX10-NEXT:    ; implicit-def: $vgpr3
 ; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v2, v1
 ; GFX10-NEXT:    s_cbranch_vccz .LBB26_13
 ; GFX10-NEXT:  ; %bb.9: ; %frem.compute
@@ -23531,8 +23422,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX10-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX10-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr6
-; GFX10-NEXT:    ; implicit-def: $vgpr6
 ; GFX10-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v5
 ; GFX10-NEXT:    v_div_fixup_f32 v4, v4, v2, 1.0
@@ -23594,7 +23483,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v1, |s0|
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v0, |s1|
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v1, v0
 ; GFX11-TRUE16-NEXT:    s_cbranch_vccz .LBB26_5
@@ -23629,8 +23517,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX11-TRUE16-NEXT:    s_denorm_mode 12
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr5
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-TRUE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -23693,7 +23579,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_lshr_b32 s3, s1, 16
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v2, |s2|
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v1, |s3|
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr3
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v2, v1
 ; GFX11-TRUE16-NEXT:    s_cbranch_vccz .LBB26_13
@@ -23728,8 +23613,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX11-TRUE16-NEXT:    s_denorm_mode 12
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr6
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX11-TRUE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v5
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -23804,7 +23687,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v1, |s0|
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v0, |s1|
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v1, v0
 ; GFX11-FAKE16-NEXT:    s_cbranch_vccz .LBB26_5
@@ -23839,8 +23721,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX11-FAKE16-NEXT:    s_denorm_mode 12
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr5
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-FAKE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -23901,7 +23781,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_lshr_b32 s3, s1, 16
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v2, |s2|
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v1, |s3|
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr3
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v2, v1
 ; GFX11-FAKE16-NEXT:    s_cbranch_vccz .LBB26_13
@@ -23936,8 +23815,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX11-FAKE16-NEXT:    s_denorm_mode 12
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr6
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX11-FAKE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v5
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -24014,7 +23891,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    s_and_b32 s4, s1, 0x7fff
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s3, s2
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s4, s4
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-TRUE16-NEXT:    s_cmp_gt_f32 s3, s4
 ; GFX1150-TRUE16-NEXT:    s_cbranch_scc0 .LBB26_5
@@ -24048,8 +23924,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1150-TRUE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1150-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-TRUE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX1150-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
@@ -24118,7 +23992,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    s_and_b32 s6, s3, 0x7fff
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s5, s0
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s6, s6
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr1
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-TRUE16-NEXT:    s_cmp_gt_f32 s5, s6
 ; GFX1150-TRUE16-NEXT:    s_cbranch_scc0 .LBB26_13
@@ -24152,8 +24025,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1150-TRUE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1150-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr6
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-TRUE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX1150-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v5
@@ -24236,7 +24107,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    s_and_b32 s4, s1, 0x7fff
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s3, s2
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s4, s4
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-FAKE16-NEXT:    s_cmp_gt_f32 s3, s4
 ; GFX1150-FAKE16-NEXT:    s_cbranch_scc0 .LBB26_5
@@ -24270,8 +24140,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1150-FAKE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1150-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-FAKE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX1150-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
@@ -24339,7 +24207,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    s_and_b32 s6, s3, 0x7fff
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s5, s0
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s6, s6
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr1
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-FAKE16-NEXT:    s_cmp_gt_f32 s5, s6
 ; GFX1150-FAKE16-NEXT:    s_cbranch_scc0 .LBB26_13
@@ -24373,8 +24240,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1150-FAKE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1150-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr6
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-FAKE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX1150-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v5
@@ -24463,7 +24328,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s3, s2
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s4, s4
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-TRUE16-NEXT:    s_cmp_gt_f32 s3, s4
@@ -24498,8 +24362,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1200-TRUE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1200-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-TRUE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
@@ -24576,7 +24438,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s5, s0
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s6, s6
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr1
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-TRUE16-NEXT:    s_cmp_gt_f32 s5, s6
@@ -24611,8 +24472,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1200-TRUE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1200-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr6
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-TRUE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
@@ -24709,7 +24568,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s3, s2
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s4, s4
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-FAKE16-NEXT:    s_cmp_gt_f32 s3, s4
@@ -24744,8 +24602,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1200-FAKE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1200-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-FAKE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
@@ -24821,7 +24677,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s5, s0
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s6, s6
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr1
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-FAKE16-NEXT:    s_cmp_gt_f32 s5, s6
@@ -24856,8 +24711,6 @@ define <2 x half> @frem_v2f16_uniform(<2 x half> inreg %in1, <2 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1200-FAKE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1200-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr6
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-FAKE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
@@ -24955,7 +24808,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; SI-NEXT:    v_cvt_f32_f16_e64 v0, |s18|
 ; SI-NEXT:    s_lshr_b32 s7, s18, 16
 ; SI-NEXT:    s_lshr_b32 s6, s16, 16
-; SI-NEXT:    ; implicit-def: $vgpr2
 ; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; SI-NEXT:    s_cbranch_vccz .LBB27_4
 ; SI-NEXT:  ; %bb.1: ; %frem.compute85
@@ -24993,8 +24845,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; SI-NEXT:    v_div_fmas_f32 v2, v2, v4, v5
 ; SI-NEXT:    v_div_fixup_f32 v2, v2, v0, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 12
-; SI-NEXT:    ; implicit-def: $vgpr3
-; SI-NEXT:    ; implicit-def: $sgpr10
 ; SI-NEXT:    s_cbranch_scc1 .LBB27_5
 ; SI-NEXT:  ; %bb.2: ; %frem.loop_body93.preheader
 ; SI-NEXT:    s_sub_i32 s5, s8, s9
@@ -25039,7 +24889,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; SI-NEXT:  .LBB27_7:
 ; SI-NEXT:    v_cvt_f32_f16_e64 v2, |s6|
 ; SI-NEXT:    v_cvt_f32_f16_e64 v1, |s7|
-; SI-NEXT:    ; implicit-def: $vgpr3
 ; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v2, v1
 ; SI-NEXT:    s_cbranch_vccz .LBB27_11
 ; SI-NEXT:  ; %bb.8: ; %frem.compute52
@@ -25077,8 +24926,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; SI-NEXT:    v_div_fmas_f32 v3, v3, v5, v6
 ; SI-NEXT:    v_div_fixup_f32 v3, v3, v1, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 12
-; SI-NEXT:    ; implicit-def: $vgpr4
-; SI-NEXT:    ; implicit-def: $sgpr10
 ; SI-NEXT:    s_cbranch_scc1 .LBB27_12
 ; SI-NEXT:  ; %bb.9: ; %frem.loop_body60.preheader
 ; SI-NEXT:    s_sub_i32 s5, s8, s9
@@ -25125,7 +24972,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; SI-NEXT:    v_cvt_f32_f16_e64 v2, |s19|
 ; SI-NEXT:    s_lshr_b32 s9, s19, 16
 ; SI-NEXT:    s_lshr_b32 s8, s17, 16
-; SI-NEXT:    ; implicit-def: $vgpr4
 ; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v3, v2
 ; SI-NEXT:    s_cbranch_vccz .LBB27_18
 ; SI-NEXT:  ; %bb.15: ; %frem.compute19
@@ -25163,8 +25009,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; SI-NEXT:    v_div_fmas_f32 v4, v4, v6, v7
 ; SI-NEXT:    v_div_fixup_f32 v4, v4, v2, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 12
-; SI-NEXT:    ; implicit-def: $vgpr5
-; SI-NEXT:    ; implicit-def: $sgpr12
 ; SI-NEXT:    s_cbranch_scc1 .LBB27_19
 ; SI-NEXT:  ; %bb.16: ; %frem.loop_body27.preheader
 ; SI-NEXT:    s_sub_i32 s5, s10, s11
@@ -25209,7 +25053,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; SI-NEXT:  .LBB27_21:
 ; SI-NEXT:    v_cvt_f32_f16_e64 v4, |s8|
 ; SI-NEXT:    v_cvt_f32_f16_e64 v3, |s9|
-; SI-NEXT:    ; implicit-def: $vgpr5
 ; SI-NEXT:    v_cmp_gt_f32_e32 vcc, v4, v3
 ; SI-NEXT:    s_cbranch_vccz .LBB27_25
 ; SI-NEXT:  ; %bb.22: ; %frem.compute
@@ -25247,8 +25090,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; SI-NEXT:    v_div_fmas_f32 v5, v5, v7, v8
 ; SI-NEXT:    v_div_fixup_f32 v5, v5, v3, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 12
-; SI-NEXT:    ; implicit-def: $vgpr6
-; SI-NEXT:    ; implicit-def: $sgpr12
 ; SI-NEXT:    s_cbranch_scc1 .LBB27_26
 ; SI-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
 ; SI-NEXT:    s_sub_i32 s5, s10, s11
@@ -25332,7 +25173,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; CI-NEXT:    v_cvt_f32_f16_e64 v0, |s18|
 ; CI-NEXT:    s_lshr_b32 s7, s18, 16
 ; CI-NEXT:    s_lshr_b32 s6, s16, 16
-; CI-NEXT:    ; implicit-def: $vgpr2
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; CI-NEXT:    s_cbranch_vccz .LBB27_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute85
@@ -25358,8 +25198,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v2
-; CI-NEXT:    ; implicit-def: $vgpr7
-; CI-NEXT:    ; implicit-def: $vgpr7
 ; CI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB27_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body93.preheader
@@ -25405,7 +25243,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; CI-NEXT:  .LBB27_7:
 ; CI-NEXT:    v_cvt_f32_f16_e64 v2, |s6|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v1, |s7|
-; CI-NEXT:    ; implicit-def: $vgpr3
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v2, v1
 ; CI-NEXT:    s_cbranch_vccz .LBB27_11
 ; CI-NEXT:  ; %bb.8: ; %frem.compute52
@@ -25431,8 +25268,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v3
-; CI-NEXT:    ; implicit-def: $vgpr8
-; CI-NEXT:    ; implicit-def: $vgpr8
 ; CI-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB27_12
 ; CI-NEXT:  ; %bb.9: ; %frem.loop_body60.preheader
@@ -25480,7 +25315,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; CI-NEXT:    v_cvt_f32_f16_e64 v2, |s19|
 ; CI-NEXT:    s_lshr_b32 s9, s19, 16
 ; CI-NEXT:    s_lshr_b32 s8, s17, 16
-; CI-NEXT:    ; implicit-def: $vgpr4
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v3, v2
 ; CI-NEXT:    s_cbranch_vccz .LBB27_18
 ; CI-NEXT:  ; %bb.15: ; %frem.compute19
@@ -25506,8 +25340,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v6, v6, v10, v11
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v4
-; CI-NEXT:    ; implicit-def: $vgpr9
-; CI-NEXT:    ; implicit-def: $vgpr9
 ; CI-NEXT:    v_div_fixup_f32 v6, v6, v3, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB27_19
 ; CI-NEXT:  ; %bb.16: ; %frem.loop_body27.preheader
@@ -25553,7 +25385,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; CI-NEXT:  .LBB27_21:
 ; CI-NEXT:    v_cvt_f32_f16_e64 v4, |s8|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v3, |s9|
-; CI-NEXT:    ; implicit-def: $vgpr5
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v4, v3
 ; CI-NEXT:    s_cbranch_vccz .LBB27_25
 ; CI-NEXT:  ; %bb.22: ; %frem.compute
@@ -25579,8 +25410,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v7, v7, v11, v12
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v5
-; CI-NEXT:    ; implicit-def: $vgpr10
-; CI-NEXT:    ; implicit-def: $vgpr10
 ; CI-NEXT:    v_div_fixup_f32 v7, v7, v4, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB27_26
 ; CI-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
@@ -25663,7 +25492,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; VI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v0, |s18|
-; VI-NEXT:    ; implicit-def: $vgpr2
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; VI-NEXT:    s_cbranch_vccz .LBB27_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute85
@@ -25689,8 +25517,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v2
-; VI-NEXT:    ; implicit-def: $vgpr7
-; VI-NEXT:    ; implicit-def: $vgpr7
 ; VI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB27_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body93.preheader
@@ -25738,7 +25564,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; VI-NEXT:    s_lshr_b32 s5, s18, 16
 ; VI-NEXT:    v_cvt_f32_f16_e64 v2, |s4|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s5|
-; VI-NEXT:    ; implicit-def: $vgpr3
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v2, v1
 ; VI-NEXT:    s_cbranch_vccz .LBB27_11
 ; VI-NEXT:  ; %bb.8: ; %frem.compute52
@@ -25764,8 +25589,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v3
-; VI-NEXT:    ; implicit-def: $vgpr8
-; VI-NEXT:    ; implicit-def: $vgpr8
 ; VI-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB27_12
 ; VI-NEXT:  ; %bb.9: ; %frem.loop_body60.preheader
@@ -25811,7 +25634,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; VI-NEXT:  .LBB27_14:
 ; VI-NEXT:    v_cvt_f32_f16_e64 v3, |s17|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v2, |s19|
-; VI-NEXT:    ; implicit-def: $vgpr4
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v3, v2
 ; VI-NEXT:    s_cbranch_vccz .LBB27_18
 ; VI-NEXT:  ; %bb.15: ; %frem.compute19
@@ -25837,8 +25659,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v6, v6, v10, v11
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v4
-; VI-NEXT:    ; implicit-def: $vgpr9
-; VI-NEXT:    ; implicit-def: $vgpr9
 ; VI-NEXT:    v_div_fixup_f32 v6, v6, v3, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB27_19
 ; VI-NEXT:  ; %bb.16: ; %frem.loop_body27.preheader
@@ -25886,7 +25706,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; VI-NEXT:    s_lshr_b32 s7, s19, 16
 ; VI-NEXT:    v_cvt_f32_f16_e64 v4, |s6|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v3, |s7|
-; VI-NEXT:    ; implicit-def: $vgpr5
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v4, v3
 ; VI-NEXT:    s_cbranch_vccz .LBB27_25
 ; VI-NEXT:  ; %bb.22: ; %frem.compute
@@ -25912,8 +25731,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v7, v7, v11, v12
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v5
-; VI-NEXT:    ; implicit-def: $vgpr10
-; VI-NEXT:    ; implicit-def: $vgpr10
 ; VI-NEXT:    v_div_fixup_f32 v7, v7, v4, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB27_26
 ; VI-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
@@ -25984,7 +25801,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX9-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v0, |s18|
-; GFX9-NEXT:    ; implicit-def: $vgpr2
 ; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; GFX9-NEXT:    s_cbranch_vccz .LBB27_4
 ; GFX9-NEXT:  ; %bb.1: ; %frem.compute85
@@ -26010,8 +25826,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v2
-; GFX9-NEXT:    ; implicit-def: $vgpr7
-; GFX9-NEXT:    ; implicit-def: $vgpr7
 ; GFX9-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB27_5
 ; GFX9-NEXT:  ; %bb.2: ; %frem.loop_body93.preheader
@@ -26059,7 +25873,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX9-NEXT:    s_lshr_b32 s5, s18, 16
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v2, |s4|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v1, |s5|
-; GFX9-NEXT:    ; implicit-def: $vgpr3
 ; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v2, v1
 ; GFX9-NEXT:    s_cbranch_vccz .LBB27_11
 ; GFX9-NEXT:  ; %bb.8: ; %frem.compute52
@@ -26085,8 +25898,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v3
-; GFX9-NEXT:    ; implicit-def: $vgpr8
-; GFX9-NEXT:    ; implicit-def: $vgpr8
 ; GFX9-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB27_12
 ; GFX9-NEXT:  ; %bb.9: ; %frem.loop_body60.preheader
@@ -26132,7 +25943,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX9-NEXT:  .LBB27_14:
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v3, |s17|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v2, |s19|
-; GFX9-NEXT:    ; implicit-def: $vgpr4
 ; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v3, v2
 ; GFX9-NEXT:    s_cbranch_vccz .LBB27_18
 ; GFX9-NEXT:  ; %bb.15: ; %frem.compute19
@@ -26158,8 +25968,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v6, v6, v10, v11
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v4
-; GFX9-NEXT:    ; implicit-def: $vgpr9
-; GFX9-NEXT:    ; implicit-def: $vgpr9
 ; GFX9-NEXT:    v_div_fixup_f32 v6, v6, v3, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB27_19
 ; GFX9-NEXT:  ; %bb.16: ; %frem.loop_body27.preheader
@@ -26207,7 +26015,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX9-NEXT:    s_lshr_b32 s7, s19, 16
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v4, |s6|
 ; GFX9-NEXT:    v_cvt_f32_f16_e64 v3, |s7|
-; GFX9-NEXT:    ; implicit-def: $vgpr5
 ; GFX9-NEXT:    v_cmp_gt_f32_e32 vcc, v4, v3
 ; GFX9-NEXT:    s_cbranch_vccz .LBB27_25
 ; GFX9-NEXT:  ; %bb.22: ; %frem.compute
@@ -26233,8 +26040,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v7, v7, v11, v12
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 12, v5
-; GFX9-NEXT:    ; implicit-def: $vgpr10
-; GFX9-NEXT:    ; implicit-def: $vgpr10
 ; GFX9-NEXT:    v_div_fixup_f32 v7, v7, v4, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB27_26
 ; GFX9-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
@@ -26305,7 +26110,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX10-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v1, |s16|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v0, |s18|
-; GFX10-NEXT:    ; implicit-def: $vgpr2
 ; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v1, v0
 ; GFX10-NEXT:    s_cbranch_vccz .LBB27_5
 ; GFX10-NEXT:  ; %bb.1: ; %frem.compute85
@@ -26331,8 +26135,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX10-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX10-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr5
-; GFX10-NEXT:    ; implicit-def: $vgpr5
 ; GFX10-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
 ; GFX10-NEXT:    v_div_fixup_f32 v3, v3, v1, 1.0
@@ -26381,7 +26183,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX10-NEXT:    s_lshr_b32 s5, s18, 16
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v2, |s4|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v1, |s5|
-; GFX10-NEXT:    ; implicit-def: $vgpr3
 ; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v2, v1
 ; GFX10-NEXT:    s_cbranch_vccz .LBB27_13
 ; GFX10-NEXT:  ; %bb.9: ; %frem.compute52
@@ -26407,8 +26208,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX10-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX10-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr6
-; GFX10-NEXT:    ; implicit-def: $vgpr6
 ; GFX10-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v5
 ; GFX10-NEXT:    v_div_fixup_f32 v4, v4, v2, 1.0
@@ -26455,7 +26254,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX10-NEXT:  .LBB27_16:
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v3, |s17|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v2, |s19|
-; GFX10-NEXT:    ; implicit-def: $vgpr4
 ; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v3, v2
 ; GFX10-NEXT:    s_cbranch_vccz .LBB27_21
 ; GFX10-NEXT:  ; %bb.17: ; %frem.compute19
@@ -26481,8 +26279,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX10-NEXT:    v_fmac_f32_e32 v9, v10, v8
 ; GFX10-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr7
-; GFX10-NEXT:    ; implicit-def: $vgpr7
 ; GFX10-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v6
 ; GFX10-NEXT:    v_div_fixup_f32 v5, v5, v3, 1.0
@@ -26531,7 +26327,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX10-NEXT:    s_lshr_b32 s7, s19, 16
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v4, |s6|
 ; GFX10-NEXT:    v_cvt_f32_f16_e64 v3, |s7|
-; GFX10-NEXT:    ; implicit-def: $vgpr5
 ; GFX10-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v4, v3
 ; GFX10-NEXT:    s_cbranch_vccz .LBB27_29
 ; GFX10-NEXT:  ; %bb.25: ; %frem.compute
@@ -26557,8 +26352,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX10-NEXT:    v_fmac_f32_e32 v10, v11, v9
 ; GFX10-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr8
-; GFX10-NEXT:    ; implicit-def: $vgpr8
 ; GFX10-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v7
 ; GFX10-NEXT:    v_div_fixup_f32 v6, v6, v4, 1.0
@@ -26629,7 +26422,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v1, |s0|
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v0, |s2|
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v1, v0
 ; GFX11-TRUE16-NEXT:    s_cbranch_vccz .LBB27_5
@@ -26664,8 +26456,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX11-TRUE16-NEXT:    s_denorm_mode 12
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr5
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-TRUE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -26728,7 +26518,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_lshr_b32 s5, s2, 16
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v2, |s4|
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v1, |s5|
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr3
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v2, v1
 ; GFX11-TRUE16-NEXT:    s_cbranch_vccz .LBB27_13
@@ -26763,8 +26552,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX11-TRUE16-NEXT:    s_denorm_mode 12
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr6
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX11-TRUE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v5
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -26825,7 +26612,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-TRUE16-NEXT:  .LBB27_16:
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v3, |s1|
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v2, |s3|
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr4
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v3, v2
 ; GFX11-TRUE16-NEXT:    s_cbranch_vccz .LBB27_21
@@ -26860,8 +26646,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX11-TRUE16-NEXT:    s_denorm_mode 12
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr7
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr7
 ; GFX11-TRUE16-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v6
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -26924,7 +26708,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_lshr_b32 s7, s3, 16
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v4, |s6|
 ; GFX11-TRUE16-NEXT:    v_cvt_f32_f16_e64 v3, |s7|
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v4, v3
 ; GFX11-TRUE16-NEXT:    s_cbranch_vccz .LBB27_29
@@ -26959,8 +26742,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-TRUE16-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX11-TRUE16-NEXT:    s_denorm_mode 12
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr8
-; GFX11-TRUE16-NEXT:    ; implicit-def: $vgpr8
 ; GFX11-TRUE16-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
 ; GFX11-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v7
 ; GFX11-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -27044,7 +26825,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v1, |s0|
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v0, |s2|
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v1, v0
 ; GFX11-FAKE16-NEXT:    s_cbranch_vccz .LBB27_5
@@ -27079,8 +26859,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX11-FAKE16-NEXT:    s_denorm_mode 12
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr5
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-FAKE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -27141,7 +26919,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_lshr_b32 s5, s2, 16
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v2, |s4|
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v1, |s5|
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr3
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v2, v1
 ; GFX11-FAKE16-NEXT:    s_cbranch_vccz .LBB27_13
@@ -27176,8 +26953,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX11-FAKE16-NEXT:    s_denorm_mode 12
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr6
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX11-FAKE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v5
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -27236,7 +27011,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-FAKE16-NEXT:  .LBB27_16:
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v3, |s1|
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v2, |s3|
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr4
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v3, v2
 ; GFX11-FAKE16-NEXT:    s_cbranch_vccz .LBB27_21
@@ -27271,8 +27045,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX11-FAKE16-NEXT:    s_denorm_mode 12
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr7
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr7
 ; GFX11-FAKE16-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v6
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -27333,7 +27105,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_lshr_b32 s7, s3, 16
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v4, |s6|
 ; GFX11-FAKE16-NEXT:    v_cvt_f32_f16_e64 v3, |s7|
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v4, v3
 ; GFX11-FAKE16-NEXT:    s_cbranch_vccz .LBB27_29
@@ -27368,8 +27139,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-FAKE16-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX11-FAKE16-NEXT:    s_denorm_mode 12
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr8
-; GFX11-FAKE16-NEXT:    ; implicit-def: $vgpr8
 ; GFX11-FAKE16-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
 ; GFX11-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v7
 ; GFX11-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -27457,7 +27226,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    s_and_b32 s6, s2, 0x7fff
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s5, s4
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s6, s6
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-TRUE16-NEXT:    s_cmp_gt_f32 s5, s6
 ; GFX1150-TRUE16-NEXT:    s_cbranch_scc0 .LBB27_5
@@ -27491,8 +27259,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1150-TRUE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1150-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-TRUE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX1150-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
@@ -27561,7 +27327,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    s_and_b32 s8, s5, 0x7fff
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s7, s0
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s8, s8
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr1
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-TRUE16-NEXT:    s_cmp_gt_f32 s7, s8
 ; GFX1150-TRUE16-NEXT:    s_cbranch_scc0 .LBB27_13
@@ -27595,8 +27360,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1150-TRUE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1150-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr6
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-TRUE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX1150-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v5
@@ -27663,7 +27426,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    s_and_b32 s8, s3, 0x7fff
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s7, s6
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s8, s8
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-TRUE16-NEXT:    s_cmp_gt_f32 s7, s8
 ; GFX1150-TRUE16-NEXT:    s_cbranch_scc0 .LBB27_21
@@ -27697,8 +27459,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    v_fmac_f32_e32 v9, v10, v8
 ; GFX1150-TRUE16-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX1150-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr7
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr7
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-TRUE16-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
 ; GFX1150-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v6
@@ -27767,7 +27527,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    s_and_b32 s10, s7, 0x7fff
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s9, s1
 ; GFX1150-TRUE16-NEXT:    s_cvt_f32_f16 s10, s10
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr3
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-TRUE16-NEXT:    s_cmp_gt_f32 s9, s10
 ; GFX1150-TRUE16-NEXT:    s_cbranch_scc0 .LBB27_29
@@ -27801,8 +27560,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-TRUE16-NEXT:    v_fmac_f32_e32 v10, v11, v9
 ; GFX1150-TRUE16-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX1150-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr8
-; GFX1150-TRUE16-NEXT:    ; implicit-def: $vgpr8
 ; GFX1150-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-TRUE16-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
 ; GFX1150-TRUE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v7
@@ -27895,7 +27652,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    s_and_b32 s6, s2, 0x7fff
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s5, s4
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s6, s6
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-FAKE16-NEXT:    s_cmp_gt_f32 s5, s6
 ; GFX1150-FAKE16-NEXT:    s_cbranch_scc0 .LBB27_5
@@ -27929,8 +27685,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1150-FAKE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1150-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-FAKE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX1150-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v4
@@ -27998,7 +27752,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    s_and_b32 s8, s5, 0x7fff
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s7, s0
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s8, s8
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr1
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-FAKE16-NEXT:    s_cmp_gt_f32 s7, s8
 ; GFX1150-FAKE16-NEXT:    s_cbranch_scc0 .LBB27_13
@@ -28032,8 +27785,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1150-FAKE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1150-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr6
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-FAKE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX1150-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v5
@@ -28099,7 +27850,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    s_and_b32 s8, s3, 0x7fff
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s7, s6
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s8, s8
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-FAKE16-NEXT:    s_cmp_gt_f32 s7, s8
 ; GFX1150-FAKE16-NEXT:    s_cbranch_scc0 .LBB27_21
@@ -28133,8 +27883,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    v_fmac_f32_e32 v9, v10, v8
 ; GFX1150-FAKE16-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX1150-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr7
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr7
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-FAKE16-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
 ; GFX1150-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v6
@@ -28202,7 +27950,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    s_and_b32 s10, s7, 0x7fff
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s9, s1
 ; GFX1150-FAKE16-NEXT:    s_cvt_f32_f16 s10, s10
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr3
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_3)
 ; GFX1150-FAKE16-NEXT:    s_cmp_gt_f32 s9, s10
 ; GFX1150-FAKE16-NEXT:    s_cbranch_scc0 .LBB27_29
@@ -28236,8 +27983,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1150-FAKE16-NEXT:    v_fmac_f32_e32 v10, v11, v9
 ; GFX1150-FAKE16-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX1150-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr8
-; GFX1150-FAKE16-NEXT:    ; implicit-def: $vgpr8
 ; GFX1150-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-FAKE16-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
 ; GFX1150-FAKE16-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 12, v7
@@ -28339,7 +28084,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s5, s4
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s6, s6
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-TRUE16-NEXT:    s_cmp_gt_f32 s5, s6
@@ -28374,8 +28118,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1200-TRUE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1200-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-TRUE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
@@ -28452,7 +28194,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s7, s0
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s8, s8
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr1
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-TRUE16-NEXT:    s_cmp_gt_f32 s7, s8
@@ -28487,8 +28228,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1200-TRUE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1200-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr6
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-TRUE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
@@ -28562,7 +28301,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s7, s6
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s8, s8
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-TRUE16-NEXT:    s_cmp_gt_f32 s7, s8
@@ -28597,8 +28335,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    v_fmac_f32_e32 v9, v10, v8
 ; GFX1200-TRUE16-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX1200-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr7
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr7
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-TRUE16-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
@@ -28675,7 +28411,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s9, s1
 ; GFX1200-TRUE16-NEXT:    s_cvt_f32_f16 s10, s10
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr3
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-TRUE16-NEXT:    s_cmp_gt_f32 s9, s10
@@ -28710,8 +28445,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-TRUE16-NEXT:    v_fmac_f32_e32 v10, v11, v9
 ; GFX1200-TRUE16-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX1200-TRUE16-NEXT:    s_denorm_mode 12
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr8
-; GFX1200-TRUE16-NEXT:    ; implicit-def: $vgpr8
 ; GFX1200-TRUE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-TRUE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-TRUE16-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
@@ -28822,7 +28555,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s5, s4
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s6, s6
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr0
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-FAKE16-NEXT:    s_cmp_gt_f32 s5, s6
@@ -28857,8 +28589,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1200-FAKE16-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1200-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr5
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr5
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-FAKE16-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
@@ -28934,7 +28664,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s7, s0
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s8, s8
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr1
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-FAKE16-NEXT:    s_cmp_gt_f32 s7, s8
@@ -28969,8 +28698,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1200-FAKE16-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1200-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr6
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr6
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-FAKE16-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
@@ -29043,7 +28770,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s7, s6
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s8, s8
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr2
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-FAKE16-NEXT:    s_cmp_gt_f32 s7, s8
@@ -29078,8 +28804,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    v_fmac_f32_e32 v9, v10, v8
 ; GFX1200-FAKE16-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX1200-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr7
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr7
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-FAKE16-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
@@ -29155,7 +28879,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s9, s1
 ; GFX1200-FAKE16-NEXT:    s_cvt_f32_f16 s10, s10
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr3
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_2)
 ; GFX1200-FAKE16-NEXT:    s_cmp_gt_f32 s9, s10
@@ -29190,8 +28913,6 @@ define <4 x half> @frem_v4f16_uniform(<4 x half> inreg %in1, <4 x half> inreg %i
 ; GFX1200-FAKE16-NEXT:    v_fmac_f32_e32 v10, v11, v9
 ; GFX1200-FAKE16-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX1200-FAKE16-NEXT:    s_denorm_mode 12
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr8
-; GFX1200-FAKE16-NEXT:    ; implicit-def: $vgpr8
 ; GFX1200-FAKE16-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-FAKE16-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-FAKE16-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
@@ -29304,7 +29025,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; SI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; SI-NEXT:    v_mov_b32_e32 v0, s18
 ; SI-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; SI-NEXT:    ; implicit-def: $vgpr0
 ; SI-NEXT:    s_cbranch_vccz .LBB28_4
 ; SI-NEXT:  ; %bb.1: ; %frem.compute15
 ; SI-NEXT:    v_mov_b32_e32 v0, 0x7f800000
@@ -29343,8 +29063,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; SI-NEXT:    v_div_fmas_f32 v2, v2, v4, v5
 ; SI-NEXT:    v_div_fixup_f32 v2, v2, v0, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 13
-; SI-NEXT:    ; implicit-def: $vgpr3
-; SI-NEXT:    ; implicit-def: $sgpr8
 ; SI-NEXT:    s_cbranch_scc1 .LBB28_5
 ; SI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
 ; SI-NEXT:    s_sub_i32 s5, s6, s7
@@ -29389,7 +29107,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; SI-NEXT:  .LBB28_7:
 ; SI-NEXT:    v_mov_b32_e32 v1, s19
 ; SI-NEXT:    v_cmp_gt_f32_e64 vcc, |s17|, |v1|
-; SI-NEXT:    ; implicit-def: $vgpr1
 ; SI-NEXT:    s_cbranch_vccz .LBB28_11
 ; SI-NEXT:  ; %bb.8: ; %frem.compute
 ; SI-NEXT:    v_mov_b32_e32 v1, 0x7f800000
@@ -29428,8 +29145,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; SI-NEXT:    v_div_fmas_f32 v3, v3, v5, v6
 ; SI-NEXT:    v_div_fixup_f32 v3, v3, v1, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 13
-; SI-NEXT:    ; implicit-def: $vgpr4
-; SI-NEXT:    ; implicit-def: $sgpr8
 ; SI-NEXT:    s_cbranch_scc1 .LBB28_12
 ; SI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
 ; SI-NEXT:    s_sub_i32 s5, s6, s7
@@ -29489,7 +29204,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; CI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CI-NEXT:    v_mov_b32_e32 v0, s18
 ; CI-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; CI-NEXT:    ; implicit-def: $vgpr0
 ; CI-NEXT:    s_cbranch_vccz .LBB28_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute15
 ; CI-NEXT:    v_frexp_mant_f32_e64 v1, |s18|
@@ -29514,8 +29228,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v2
-; CI-NEXT:    ; implicit-def: $vgpr7
-; CI-NEXT:    ; implicit-def: $vgpr7
 ; CI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB28_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -29561,7 +29273,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; CI-NEXT:  .LBB28_7:
 ; CI-NEXT:    v_mov_b32_e32 v1, s19
 ; CI-NEXT:    v_cmp_gt_f32_e64 vcc, |s17|, |v1|
-; CI-NEXT:    ; implicit-def: $vgpr1
 ; CI-NEXT:    s_cbranch_vccz .LBB28_11
 ; CI-NEXT:  ; %bb.8: ; %frem.compute
 ; CI-NEXT:    v_frexp_mant_f32_e64 v2, |s19|
@@ -29586,8 +29297,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v3
-; CI-NEXT:    ; implicit-def: $vgpr8
-; CI-NEXT:    ; implicit-def: $vgpr8
 ; CI-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB28_12
 ; CI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -29648,7 +29357,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; VI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; VI-NEXT:    v_mov_b32_e32 v0, s18
 ; VI-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; VI-NEXT:    ; implicit-def: $vgpr0
 ; VI-NEXT:    s_cbranch_vccz .LBB28_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute15
 ; VI-NEXT:    v_frexp_mant_f32_e64 v1, |s18|
@@ -29673,8 +29381,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v2
-; VI-NEXT:    ; implicit-def: $vgpr7
-; VI-NEXT:    ; implicit-def: $vgpr7
 ; VI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB28_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -29720,7 +29426,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; VI-NEXT:  .LBB28_7:
 ; VI-NEXT:    v_mov_b32_e32 v1, s19
 ; VI-NEXT:    v_cmp_gt_f32_e64 vcc, |s17|, |v1|
-; VI-NEXT:    ; implicit-def: $vgpr1
 ; VI-NEXT:    s_cbranch_vccz .LBB28_11
 ; VI-NEXT:  ; %bb.8: ; %frem.compute
 ; VI-NEXT:    v_frexp_mant_f32_e64 v2, |s19|
@@ -29745,8 +29450,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v3
-; VI-NEXT:    ; implicit-def: $vgpr8
-; VI-NEXT:    ; implicit-def: $vgpr8
 ; VI-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB28_12
 ; VI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -29807,7 +29510,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX9-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX9-NEXT:    v_mov_b32_e32 v0, s18
 ; GFX9-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; GFX9-NEXT:    ; implicit-def: $vgpr0
 ; GFX9-NEXT:    s_cbranch_vccz .LBB28_4
 ; GFX9-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX9-NEXT:    v_frexp_mant_f32_e64 v1, |s18|
@@ -29832,8 +29534,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v2
-; GFX9-NEXT:    ; implicit-def: $vgpr7
-; GFX9-NEXT:    ; implicit-def: $vgpr7
 ; GFX9-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB28_5
 ; GFX9-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -29879,7 +29579,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX9-NEXT:  .LBB28_7:
 ; GFX9-NEXT:    v_mov_b32_e32 v1, s19
 ; GFX9-NEXT:    v_cmp_gt_f32_e64 vcc, |s17|, |v1|
-; GFX9-NEXT:    ; implicit-def: $vgpr1
 ; GFX9-NEXT:    s_cbranch_vccz .LBB28_11
 ; GFX9-NEXT:  ; %bb.8: ; %frem.compute
 ; GFX9-NEXT:    v_frexp_mant_f32_e64 v2, |s19|
@@ -29904,8 +29603,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v3
-; GFX9-NEXT:    ; implicit-def: $vgpr8
-; GFX9-NEXT:    ; implicit-def: $vgpr8
 ; GFX9-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB28_12
 ; GFX9-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -29965,7 +29662,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX10:       ; %bb.0:
 ; GFX10-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s16|, |s18|
-; GFX10-NEXT:    ; implicit-def: $vgpr0
 ; GFX10-NEXT:    s_cbranch_vccz .LBB28_5
 ; GFX10-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX10-NEXT:    v_frexp_mant_f32_e64 v1, |s18|
@@ -29990,8 +29686,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX10-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX10-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr5
-; GFX10-NEXT:    ; implicit-def: $vgpr5
 ; GFX10-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v4
 ; GFX10-NEXT:    v_div_fixup_f32 v3, v3, v1, 1.0
@@ -30021,7 +29715,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX10-NEXT:    v_mov_b32_e32 v0, s4
 ; GFX10-NEXT:    v_cndmask_b32_e32 v0, s16, v0, vcc_lo
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s17|, |s19|
-; GFX10-NEXT:    ; implicit-def: $vgpr1
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB28_9
 ; GFX10-NEXT:  .LBB28_6: ; %frem.else
 ; GFX10-NEXT:    s_and_b32 s4, 0x80000000, s17
@@ -30043,7 +29736,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX10-NEXT:    v_ldexp_f32 v0, v1, v0
 ; GFX10-NEXT:    v_bfi_b32 v0, 0x7fffffff, v0, s16
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s17|, |s19|
-; GFX10-NEXT:    ; implicit-def: $vgpr1
 ; GFX10-NEXT:    s_cbranch_vccz .LBB28_6
 ; GFX10-NEXT:  .LBB28_9: ; %frem.compute
 ; GFX10-NEXT:    v_frexp_mant_f32_e64 v2, |s19|
@@ -30068,8 +29760,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX10-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX10-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr6
-; GFX10-NEXT:    ; implicit-def: $vgpr6
 ; GFX10-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v5
 ; GFX10-NEXT:    v_div_fixup_f32 v4, v4, v2, 1.0
@@ -30121,7 +29811,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX11:       ; %bb.0:
 ; GFX11-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s0|, |s2|
-; GFX11-NEXT:    ; implicit-def: $vgpr0
 ; GFX11-NEXT:    s_cbranch_vccz .LBB28_5
 ; GFX11-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX11-NEXT:    v_frexp_mant_f32_e64 v1, |s2|
@@ -30154,8 +29843,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX11-NEXT:    s_denorm_mode 12
-; GFX11-NEXT:    ; implicit-def: $vgpr5
-; GFX11-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v4
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -30192,7 +29879,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-NEXT:    v_cndmask_b32_e32 v0, s0, v0, vcc_lo
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s1|, |s3|
-; GFX11-NEXT:    ; implicit-def: $vgpr1
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB28_9
 ; GFX11-NEXT:  .LBB28_6: ; %frem.else
 ; GFX11-NEXT:    s_and_b32 s4, 0x80000000, s1
@@ -30220,7 +29906,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-NEXT:    v_bfi_b32 v0, 0x7fffffff, v0, s0
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s1|, |s3|
-; GFX11-NEXT:    ; implicit-def: $vgpr1
 ; GFX11-NEXT:    s_cbranch_vccz .LBB28_6
 ; GFX11-NEXT:  .LBB28_9: ; %frem.compute
 ; GFX11-NEXT:    v_frexp_mant_f32_e64 v2, |s3|
@@ -30253,8 +29938,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX11-NEXT:    s_denorm_mode 12
-; GFX11-NEXT:    ; implicit-def: $vgpr6
-; GFX11-NEXT:    ; implicit-def: $vgpr6
 ; GFX11-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v5
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -30318,7 +30001,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX1150-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX1150-NEXT:    s_and_b32 s4, s0, 0x7fffffff
 ; GFX1150-NEXT:    s_and_b32 s5, s2, 0x7fffffff
-; GFX1150-NEXT:    ; implicit-def: $vgpr0
 ; GFX1150-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1150-NEXT:    s_cmp_gt_f32 s4, s5
 ; GFX1150-NEXT:    s_cbranch_scc0 .LBB28_5
@@ -30352,8 +30034,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX1150-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1150-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1150-NEXT:    s_denorm_mode 12
-; GFX1150-NEXT:    ; implicit-def: $vgpr5
-; GFX1150-NEXT:    ; implicit-def: $vgpr5
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v4
@@ -30415,7 +30095,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX1150-NEXT:  .LBB28_8:
 ; GFX1150-NEXT:    s_and_b32 s0, s1, 0x7fffffff
 ; GFX1150-NEXT:    s_and_b32 s5, s3, 0x7fffffff
-; GFX1150-NEXT:    ; implicit-def: $vgpr1
 ; GFX1150-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1150-NEXT:    s_cmp_gt_f32 s0, s5
 ; GFX1150-NEXT:    s_cbranch_scc0 .LBB28_13
@@ -30449,8 +30128,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX1150-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1150-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1150-NEXT:    s_denorm_mode 12
-; GFX1150-NEXT:    ; implicit-def: $vgpr6
-; GFX1150-NEXT:    ; implicit-def: $vgpr6
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v5
@@ -30531,7 +30208,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX1200-NEXT:    s_wait_kmcnt 0x0
 ; GFX1200-NEXT:    s_and_b32 s4, s0, 0x7fffffff
 ; GFX1200-NEXT:    s_and_b32 s5, s2, 0x7fffffff
-; GFX1200-NEXT:    ; implicit-def: $vgpr0
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    s_cmp_gt_f32 s4, s5
 ; GFX1200-NEXT:    s_cbranch_scc0 .LBB28_5
@@ -30565,8 +30241,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX1200-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1200-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1200-NEXT:    s_denorm_mode 12
-; GFX1200-NEXT:    ; implicit-def: $vgpr5
-; GFX1200-NEXT:    ; implicit-def: $vgpr5
 ; GFX1200-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
@@ -30632,7 +30306,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX1200-NEXT:  .LBB28_8:
 ; GFX1200-NEXT:    s_and_b32 s0, s1, 0x7fffffff
 ; GFX1200-NEXT:    s_and_b32 s5, s3, 0x7fffffff
-; GFX1200-NEXT:    ; implicit-def: $vgpr1
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    s_cmp_gt_f32 s0, s5
 ; GFX1200-NEXT:    s_cbranch_scc0 .LBB28_13
@@ -30666,8 +30339,6 @@ define <2 x float> @frem_v2f32_uniform(<2 x float> inreg %in1, <2 x float> inreg
 ; GFX1200-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1200-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1200-NEXT:    s_denorm_mode 12
-; GFX1200-NEXT:    ; implicit-def: $vgpr6
-; GFX1200-NEXT:    ; implicit-def: $vgpr6
 ; GFX1200-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
@@ -30756,7 +30427,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; SI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; SI-NEXT:    v_mov_b32_e32 v0, s20
 ; SI-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; SI-NEXT:    ; implicit-def: $vgpr0
 ; SI-NEXT:    s_cbranch_vccz .LBB29_4
 ; SI-NEXT:  ; %bb.1: ; %frem.compute77
 ; SI-NEXT:    v_mov_b32_e32 v0, 0x7f800000
@@ -30795,8 +30465,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; SI-NEXT:    v_div_fmas_f32 v2, v2, v4, v5
 ; SI-NEXT:    v_div_fixup_f32 v2, v2, v0, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 13
-; SI-NEXT:    ; implicit-def: $vgpr3
-; SI-NEXT:    ; implicit-def: $sgpr8
 ; SI-NEXT:    s_cbranch_scc1 .LBB29_5
 ; SI-NEXT:  ; %bb.2: ; %frem.loop_body85.preheader
 ; SI-NEXT:    s_sub_i32 s5, s6, s7
@@ -30841,7 +30509,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; SI-NEXT:  .LBB29_7:
 ; SI-NEXT:    v_mov_b32_e32 v1, s21
 ; SI-NEXT:    v_cmp_gt_f32_e64 vcc, |s17|, |v1|
-; SI-NEXT:    ; implicit-def: $vgpr1
 ; SI-NEXT:    s_cbranch_vccz .LBB29_11
 ; SI-NEXT:  ; %bb.8: ; %frem.compute46
 ; SI-NEXT:    v_mov_b32_e32 v1, 0x7f800000
@@ -30880,8 +30547,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; SI-NEXT:    v_div_fmas_f32 v3, v3, v5, v6
 ; SI-NEXT:    v_div_fixup_f32 v3, v3, v1, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 13
-; SI-NEXT:    ; implicit-def: $vgpr4
-; SI-NEXT:    ; implicit-def: $sgpr8
 ; SI-NEXT:    s_cbranch_scc1 .LBB29_12
 ; SI-NEXT:  ; %bb.9: ; %frem.loop_body54.preheader
 ; SI-NEXT:    s_sub_i32 s5, s6, s7
@@ -30926,7 +30591,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; SI-NEXT:  .LBB29_14:
 ; SI-NEXT:    v_mov_b32_e32 v2, s22
 ; SI-NEXT:    v_cmp_gt_f32_e64 vcc, |s18|, |v2|
-; SI-NEXT:    ; implicit-def: $vgpr2
 ; SI-NEXT:    s_cbranch_vccz .LBB29_18
 ; SI-NEXT:  ; %bb.15: ; %frem.compute15
 ; SI-NEXT:    v_mov_b32_e32 v2, 0x7f800000
@@ -30965,8 +30629,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; SI-NEXT:    v_div_fmas_f32 v4, v4, v6, v7
 ; SI-NEXT:    v_div_fixup_f32 v4, v4, v2, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 13
-; SI-NEXT:    ; implicit-def: $vgpr5
-; SI-NEXT:    ; implicit-def: $sgpr8
 ; SI-NEXT:    s_cbranch_scc1 .LBB29_19
 ; SI-NEXT:  ; %bb.16: ; %frem.loop_body23.preheader
 ; SI-NEXT:    s_sub_i32 s5, s6, s7
@@ -31011,7 +30673,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; SI-NEXT:  .LBB29_21:
 ; SI-NEXT:    v_mov_b32_e32 v3, s23
 ; SI-NEXT:    v_cmp_gt_f32_e64 vcc, |s19|, |v3|
-; SI-NEXT:    ; implicit-def: $vgpr3
 ; SI-NEXT:    s_cbranch_vccz .LBB29_25
 ; SI-NEXT:  ; %bb.22: ; %frem.compute
 ; SI-NEXT:    v_mov_b32_e32 v3, 0x7f800000
@@ -31050,8 +30711,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; SI-NEXT:    v_div_fmas_f32 v5, v5, v7, v8
 ; SI-NEXT:    v_div_fixup_f32 v5, v5, v3, 1.0
 ; SI-NEXT:    s_cmp_lt_i32 s5, 13
-; SI-NEXT:    ; implicit-def: $vgpr6
-; SI-NEXT:    ; implicit-def: $sgpr8
 ; SI-NEXT:    s_cbranch_scc1 .LBB29_26
 ; SI-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
 ; SI-NEXT:    s_sub_i32 s5, s6, s7
@@ -31119,7 +30778,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; CI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CI-NEXT:    v_mov_b32_e32 v0, s20
 ; CI-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; CI-NEXT:    ; implicit-def: $vgpr0
 ; CI-NEXT:    s_cbranch_vccz .LBB29_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute77
 ; CI-NEXT:    v_frexp_mant_f32_e64 v1, |s20|
@@ -31144,8 +30802,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v2
-; CI-NEXT:    ; implicit-def: $vgpr7
-; CI-NEXT:    ; implicit-def: $vgpr7
 ; CI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB29_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body85.preheader
@@ -31191,7 +30847,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; CI-NEXT:  .LBB29_7:
 ; CI-NEXT:    v_mov_b32_e32 v1, s21
 ; CI-NEXT:    v_cmp_gt_f32_e64 vcc, |s17|, |v1|
-; CI-NEXT:    ; implicit-def: $vgpr1
 ; CI-NEXT:    s_cbranch_vccz .LBB29_11
 ; CI-NEXT:  ; %bb.8: ; %frem.compute46
 ; CI-NEXT:    v_frexp_mant_f32_e64 v2, |s21|
@@ -31216,8 +30871,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v3
-; CI-NEXT:    ; implicit-def: $vgpr8
-; CI-NEXT:    ; implicit-def: $vgpr8
 ; CI-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB29_12
 ; CI-NEXT:  ; %bb.9: ; %frem.loop_body54.preheader
@@ -31263,7 +30916,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; CI-NEXT:  .LBB29_14:
 ; CI-NEXT:    v_mov_b32_e32 v2, s22
 ; CI-NEXT:    v_cmp_gt_f32_e64 vcc, |s18|, |v2|
-; CI-NEXT:    ; implicit-def: $vgpr2
 ; CI-NEXT:    s_cbranch_vccz .LBB29_18
 ; CI-NEXT:  ; %bb.15: ; %frem.compute15
 ; CI-NEXT:    v_frexp_mant_f32_e64 v3, |s22|
@@ -31288,8 +30940,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v6, v6, v10, v11
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v4
-; CI-NEXT:    ; implicit-def: $vgpr9
-; CI-NEXT:    ; implicit-def: $vgpr9
 ; CI-NEXT:    v_div_fixup_f32 v6, v6, v3, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB29_19
 ; CI-NEXT:  ; %bb.16: ; %frem.loop_body23.preheader
@@ -31335,7 +30985,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; CI-NEXT:  .LBB29_21:
 ; CI-NEXT:    v_mov_b32_e32 v3, s23
 ; CI-NEXT:    v_cmp_gt_f32_e64 vcc, |s19|, |v3|
-; CI-NEXT:    ; implicit-def: $vgpr3
 ; CI-NEXT:    s_cbranch_vccz .LBB29_25
 ; CI-NEXT:  ; %bb.22: ; %frem.compute
 ; CI-NEXT:    v_frexp_mant_f32_e64 v4, |s23|
@@ -31360,8 +31009,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; CI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; CI-NEXT:    v_div_fmas_f32 v7, v7, v11, v12
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v5
-; CI-NEXT:    ; implicit-def: $vgpr10
-; CI-NEXT:    ; implicit-def: $vgpr10
 ; CI-NEXT:    v_div_fixup_f32 v7, v7, v4, 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB29_26
 ; CI-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
@@ -31430,7 +31077,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; VI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; VI-NEXT:    v_mov_b32_e32 v0, s20
 ; VI-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; VI-NEXT:    ; implicit-def: $vgpr0
 ; VI-NEXT:    s_cbranch_vccz .LBB29_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute77
 ; VI-NEXT:    v_frexp_mant_f32_e64 v1, |s20|
@@ -31455,8 +31101,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v2
-; VI-NEXT:    ; implicit-def: $vgpr7
-; VI-NEXT:    ; implicit-def: $vgpr7
 ; VI-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB29_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body85.preheader
@@ -31502,7 +31146,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; VI-NEXT:  .LBB29_7:
 ; VI-NEXT:    v_mov_b32_e32 v1, s21
 ; VI-NEXT:    v_cmp_gt_f32_e64 vcc, |s17|, |v1|
-; VI-NEXT:    ; implicit-def: $vgpr1
 ; VI-NEXT:    s_cbranch_vccz .LBB29_11
 ; VI-NEXT:  ; %bb.8: ; %frem.compute46
 ; VI-NEXT:    v_frexp_mant_f32_e64 v2, |s21|
@@ -31527,8 +31170,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v3
-; VI-NEXT:    ; implicit-def: $vgpr8
-; VI-NEXT:    ; implicit-def: $vgpr8
 ; VI-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB29_12
 ; VI-NEXT:  ; %bb.9: ; %frem.loop_body54.preheader
@@ -31574,7 +31215,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; VI-NEXT:  .LBB29_14:
 ; VI-NEXT:    v_mov_b32_e32 v2, s22
 ; VI-NEXT:    v_cmp_gt_f32_e64 vcc, |s18|, |v2|
-; VI-NEXT:    ; implicit-def: $vgpr2
 ; VI-NEXT:    s_cbranch_vccz .LBB29_18
 ; VI-NEXT:  ; %bb.15: ; %frem.compute15
 ; VI-NEXT:    v_frexp_mant_f32_e64 v3, |s22|
@@ -31599,8 +31239,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v6, v6, v10, v11
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v4
-; VI-NEXT:    ; implicit-def: $vgpr9
-; VI-NEXT:    ; implicit-def: $vgpr9
 ; VI-NEXT:    v_div_fixup_f32 v6, v6, v3, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB29_19
 ; VI-NEXT:  ; %bb.16: ; %frem.loop_body23.preheader
@@ -31646,7 +31284,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; VI-NEXT:  .LBB29_21:
 ; VI-NEXT:    v_mov_b32_e32 v3, s23
 ; VI-NEXT:    v_cmp_gt_f32_e64 vcc, |s19|, |v3|
-; VI-NEXT:    ; implicit-def: $vgpr3
 ; VI-NEXT:    s_cbranch_vccz .LBB29_25
 ; VI-NEXT:  ; %bb.22: ; %frem.compute
 ; VI-NEXT:    v_frexp_mant_f32_e64 v4, |s23|
@@ -31671,8 +31308,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; VI-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; VI-NEXT:    v_div_fmas_f32 v7, v7, v11, v12
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v5
-; VI-NEXT:    ; implicit-def: $vgpr10
-; VI-NEXT:    ; implicit-def: $vgpr10
 ; VI-NEXT:    v_div_fixup_f32 v7, v7, v4, 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB29_26
 ; VI-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
@@ -31741,7 +31376,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX9-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX9-NEXT:    v_mov_b32_e32 v0, s20
 ; GFX9-NEXT:    v_cmp_gt_f32_e64 vcc, |s16|, |v0|
-; GFX9-NEXT:    ; implicit-def: $vgpr0
 ; GFX9-NEXT:    s_cbranch_vccz .LBB29_4
 ; GFX9-NEXT:  ; %bb.1: ; %frem.compute77
 ; GFX9-NEXT:    v_frexp_mant_f32_e64 v1, |s20|
@@ -31766,8 +31400,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v4, v4, v8, v9
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v2
-; GFX9-NEXT:    ; implicit-def: $vgpr7
-; GFX9-NEXT:    ; implicit-def: $vgpr7
 ; GFX9-NEXT:    v_div_fixup_f32 v4, v4, v1, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB29_5
 ; GFX9-NEXT:  ; %bb.2: ; %frem.loop_body85.preheader
@@ -31813,7 +31445,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX9-NEXT:  .LBB29_7:
 ; GFX9-NEXT:    v_mov_b32_e32 v1, s21
 ; GFX9-NEXT:    v_cmp_gt_f32_e64 vcc, |s17|, |v1|
-; GFX9-NEXT:    ; implicit-def: $vgpr1
 ; GFX9-NEXT:    s_cbranch_vccz .LBB29_11
 ; GFX9-NEXT:  ; %bb.8: ; %frem.compute46
 ; GFX9-NEXT:    v_frexp_mant_f32_e64 v2, |s21|
@@ -31838,8 +31469,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v5, v5, v9, v10
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v3
-; GFX9-NEXT:    ; implicit-def: $vgpr8
-; GFX9-NEXT:    ; implicit-def: $vgpr8
 ; GFX9-NEXT:    v_div_fixup_f32 v5, v5, v2, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB29_12
 ; GFX9-NEXT:  ; %bb.9: ; %frem.loop_body54.preheader
@@ -31885,7 +31514,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX9-NEXT:  .LBB29_14:
 ; GFX9-NEXT:    v_mov_b32_e32 v2, s22
 ; GFX9-NEXT:    v_cmp_gt_f32_e64 vcc, |s18|, |v2|
-; GFX9-NEXT:    ; implicit-def: $vgpr2
 ; GFX9-NEXT:    s_cbranch_vccz .LBB29_18
 ; GFX9-NEXT:  ; %bb.15: ; %frem.compute15
 ; GFX9-NEXT:    v_frexp_mant_f32_e64 v3, |s22|
@@ -31910,8 +31538,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v6, v6, v10, v11
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v4
-; GFX9-NEXT:    ; implicit-def: $vgpr9
-; GFX9-NEXT:    ; implicit-def: $vgpr9
 ; GFX9-NEXT:    v_div_fixup_f32 v6, v6, v3, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB29_19
 ; GFX9-NEXT:  ; %bb.16: ; %frem.loop_body23.preheader
@@ -31957,7 +31583,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX9-NEXT:  .LBB29_21:
 ; GFX9-NEXT:    v_mov_b32_e32 v3, s23
 ; GFX9-NEXT:    v_cmp_gt_f32_e64 vcc, |s19|, |v3|
-; GFX9-NEXT:    ; implicit-def: $vgpr3
 ; GFX9-NEXT:    s_cbranch_vccz .LBB29_25
 ; GFX9-NEXT:  ; %bb.22: ; %frem.compute
 ; GFX9-NEXT:    v_frexp_mant_f32_e64 v4, |s23|
@@ -31982,8 +31607,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX9-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0
 ; GFX9-NEXT:    v_div_fmas_f32 v7, v7, v11, v12
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 13, v5
-; GFX9-NEXT:    ; implicit-def: $vgpr10
-; GFX9-NEXT:    ; implicit-def: $vgpr10
 ; GFX9-NEXT:    v_div_fixup_f32 v7, v7, v4, 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB29_26
 ; GFX9-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
@@ -32051,7 +31674,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10:       ; %bb.0:
 ; GFX10-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s16|, |s20|
-; GFX10-NEXT:    ; implicit-def: $vgpr0
 ; GFX10-NEXT:    s_cbranch_vccz .LBB29_5
 ; GFX10-NEXT:  ; %bb.1: ; %frem.compute77
 ; GFX10-NEXT:    v_frexp_mant_f32_e64 v1, |s20|
@@ -32076,8 +31698,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX10-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr5
-; GFX10-NEXT:    ; implicit-def: $vgpr5
 ; GFX10-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v4
 ; GFX10-NEXT:    v_div_fixup_f32 v3, v3, v1, 1.0
@@ -32107,7 +31727,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10-NEXT:    v_mov_b32_e32 v0, s4
 ; GFX10-NEXT:    v_cndmask_b32_e32 v0, s16, v0, vcc_lo
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s17|, |s21|
-; GFX10-NEXT:    ; implicit-def: $vgpr1
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB29_11
 ; GFX10-NEXT:  .LBB29_6: ; %frem.else47
 ; GFX10-NEXT:    s_and_b32 s4, 0x80000000, s17
@@ -32115,7 +31734,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10-NEXT:    v_mov_b32_e32 v1, s4
 ; GFX10-NEXT:    v_cndmask_b32_e32 v1, s17, v1, vcc_lo
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s18|, |s22|
-; GFX10-NEXT:    ; implicit-def: $vgpr2
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB29_17
 ; GFX10-NEXT:  .LBB29_7: ; %frem.else16
 ; GFX10-NEXT:    s_and_b32 s4, 0x80000000, s18
@@ -32123,7 +31741,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10-NEXT:    v_mov_b32_e32 v2, s4
 ; GFX10-NEXT:    v_cndmask_b32_e32 v2, s18, v2, vcc_lo
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s19|, |s23|
-; GFX10-NEXT:    ; implicit-def: $vgpr3
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB29_23
 ; GFX10-NEXT:  .LBB29_8: ; %frem.else
 ; GFX10-NEXT:    s_and_b32 s4, 0x80000000, s19
@@ -32145,7 +31762,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10-NEXT:    v_ldexp_f32 v0, v1, v0
 ; GFX10-NEXT:    v_bfi_b32 v0, 0x7fffffff, v0, s16
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s17|, |s21|
-; GFX10-NEXT:    ; implicit-def: $vgpr1
 ; GFX10-NEXT:    s_cbranch_vccz .LBB29_6
 ; GFX10-NEXT:  .LBB29_11: ; %frem.compute46
 ; GFX10-NEXT:    v_frexp_mant_f32_e64 v2, |s21|
@@ -32170,8 +31786,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX10-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr6
-; GFX10-NEXT:    ; implicit-def: $vgpr6
 ; GFX10-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v5
 ; GFX10-NEXT:    v_div_fixup_f32 v4, v4, v2, 1.0
@@ -32209,7 +31823,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10-NEXT:    v_ldexp_f32 v1, v2, v1
 ; GFX10-NEXT:    v_bfi_b32 v1, 0x7fffffff, v1, s17
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s18|, |s22|
-; GFX10-NEXT:    ; implicit-def: $vgpr2
 ; GFX10-NEXT:    s_cbranch_vccz .LBB29_7
 ; GFX10-NEXT:  .LBB29_17: ; %frem.compute15
 ; GFX10-NEXT:    v_frexp_mant_f32_e64 v3, |s22|
@@ -32234,8 +31847,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10-NEXT:    v_fmac_f32_e32 v9, v10, v8
 ; GFX10-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr7
-; GFX10-NEXT:    ; implicit-def: $vgpr7
 ; GFX10-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v6
 ; GFX10-NEXT:    v_div_fixup_f32 v5, v5, v3, 1.0
@@ -32273,7 +31884,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10-NEXT:    v_ldexp_f32 v2, v3, v2
 ; GFX10-NEXT:    v_bfi_b32 v2, 0x7fffffff, v2, s18
 ; GFX10-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s19|, |s23|
-; GFX10-NEXT:    ; implicit-def: $vgpr3
 ; GFX10-NEXT:    s_cbranch_vccz .LBB29_8
 ; GFX10-NEXT:  .LBB29_23: ; %frem.compute
 ; GFX10-NEXT:    v_frexp_mant_f32_e64 v4, |s23|
@@ -32298,8 +31908,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX10-NEXT:    v_fmac_f32_e32 v10, v11, v9
 ; GFX10-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX10-NEXT:    s_denorm_mode 12
-; GFX10-NEXT:    ; implicit-def: $vgpr8
-; GFX10-NEXT:    ; implicit-def: $vgpr8
 ; GFX10-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v7
 ; GFX10-NEXT:    v_div_fixup_f32 v6, v6, v4, 1.0
@@ -32359,7 +31967,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11:       ; %bb.0:
 ; GFX11-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s0|, |s16|
-; GFX11-NEXT:    ; implicit-def: $vgpr0
 ; GFX11-NEXT:    s_cbranch_vccz .LBB29_5
 ; GFX11-NEXT:  ; %bb.1: ; %frem.compute77
 ; GFX11-NEXT:    v_frexp_mant_f32_e64 v1, |s16|
@@ -32392,8 +31999,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX11-NEXT:    s_denorm_mode 12
-; GFX11-NEXT:    ; implicit-def: $vgpr5
-; GFX11-NEXT:    ; implicit-def: $vgpr5
 ; GFX11-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v4
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -32430,7 +32035,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-NEXT:    v_cndmask_b32_e32 v0, s0, v0, vcc_lo
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s1|, |s17|
-; GFX11-NEXT:    ; implicit-def: $vgpr1
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB29_11
 ; GFX11-NEXT:  .LBB29_6: ; %frem.else47
 ; GFX11-NEXT:    s_and_b32 s4, 0x80000000, s1
@@ -32439,7 +32043,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-NEXT:    v_cndmask_b32_e32 v1, s1, v1, vcc_lo
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s2|, |s18|
-; GFX11-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB29_17
 ; GFX11-NEXT:  .LBB29_7: ; %frem.else16
 ; GFX11-NEXT:    s_and_b32 s4, 0x80000000, s2
@@ -32448,7 +32051,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-NEXT:    v_cndmask_b32_e32 v2, s2, v2, vcc_lo
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s3|, |s19|
-; GFX11-NEXT:    ; implicit-def: $vgpr3
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB29_23
 ; GFX11-NEXT:  .LBB29_8: ; %frem.else
 ; GFX11-NEXT:    s_and_b32 s4, 0x80000000, s3
@@ -32476,7 +32078,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-NEXT:    v_bfi_b32 v0, 0x7fffffff, v0, s0
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s1|, |s17|
-; GFX11-NEXT:    ; implicit-def: $vgpr1
 ; GFX11-NEXT:    s_cbranch_vccz .LBB29_6
 ; GFX11-NEXT:  .LBB29_11: ; %frem.compute46
 ; GFX11-NEXT:    v_frexp_mant_f32_e64 v2, |s17|
@@ -32509,8 +32110,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX11-NEXT:    s_denorm_mode 12
-; GFX11-NEXT:    ; implicit-def: $vgpr6
-; GFX11-NEXT:    ; implicit-def: $vgpr6
 ; GFX11-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v5
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -32559,7 +32158,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-NEXT:    v_bfi_b32 v1, 0x7fffffff, v1, s1
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s2|, |s18|
-; GFX11-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-NEXT:    s_cbranch_vccz .LBB29_7
 ; GFX11-NEXT:  .LBB29_17: ; %frem.compute15
 ; GFX11-NEXT:    v_frexp_mant_f32_e64 v3, |s18|
@@ -32592,8 +32190,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX11-NEXT:    s_denorm_mode 12
-; GFX11-NEXT:    ; implicit-def: $vgpr7
-; GFX11-NEXT:    ; implicit-def: $vgpr7
 ; GFX11-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v6
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -32642,7 +32238,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-NEXT:    v_bfi_b32 v2, 0x7fffffff, v2, s2
 ; GFX11-NEXT:    v_cmp_gt_f32_e64 vcc_lo, |s3|, |s19|
-; GFX11-NEXT:    ; implicit-def: $vgpr3
 ; GFX11-NEXT:    s_cbranch_vccz .LBB29_8
 ; GFX11-NEXT:  .LBB29_23: ; %frem.compute
 ; GFX11-NEXT:    v_frexp_mant_f32_e64 v4, |s19|
@@ -32675,8 +32270,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)
 ; GFX11-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX11-NEXT:    s_denorm_mode 12
-; GFX11-NEXT:    ; implicit-def: $vgpr8
-; GFX11-NEXT:    ; implicit-def: $vgpr8
 ; GFX11-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v7
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
@@ -32748,7 +32341,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1150-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX1150-NEXT:    s_and_b32 s4, s0, 0x7fffffff
 ; GFX1150-NEXT:    s_and_b32 s5, s16, 0x7fffffff
-; GFX1150-NEXT:    ; implicit-def: $vgpr0
 ; GFX1150-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1150-NEXT:    s_cmp_gt_f32 s4, s5
 ; GFX1150-NEXT:    s_cbranch_scc0 .LBB29_5
@@ -32782,8 +32374,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1150-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1150-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1150-NEXT:    s_denorm_mode 12
-; GFX1150-NEXT:    ; implicit-def: $vgpr5
-; GFX1150-NEXT:    ; implicit-def: $vgpr5
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v4
@@ -32845,7 +32435,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1150-NEXT:  .LBB29_8:
 ; GFX1150-NEXT:    s_and_b32 s0, s1, 0x7fffffff
 ; GFX1150-NEXT:    s_and_b32 s5, s17, 0x7fffffff
-; GFX1150-NEXT:    ; implicit-def: $vgpr1
 ; GFX1150-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1150-NEXT:    s_cmp_gt_f32 s0, s5
 ; GFX1150-NEXT:    s_cbranch_scc0 .LBB29_13
@@ -32879,8 +32468,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1150-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1150-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1150-NEXT:    s_denorm_mode 12
-; GFX1150-NEXT:    ; implicit-def: $vgpr6
-; GFX1150-NEXT:    ; implicit-def: $vgpr6
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v5
@@ -32942,7 +32529,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1150-NEXT:  .LBB29_16:
 ; GFX1150-NEXT:    s_and_b32 s1, s2, 0x7fffffff
 ; GFX1150-NEXT:    s_and_b32 s5, s18, 0x7fffffff
-; GFX1150-NEXT:    ; implicit-def: $vgpr2
 ; GFX1150-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1150-NEXT:    s_cmp_gt_f32 s1, s5
 ; GFX1150-NEXT:    s_cbranch_scc0 .LBB29_21
@@ -32976,8 +32562,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1150-NEXT:    v_fmac_f32_e32 v9, v10, v8
 ; GFX1150-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX1150-NEXT:    s_denorm_mode 12
-; GFX1150-NEXT:    ; implicit-def: $vgpr7
-; GFX1150-NEXT:    ; implicit-def: $vgpr7
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v6
@@ -33039,7 +32623,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1150-NEXT:  .LBB29_24:
 ; GFX1150-NEXT:    s_and_b32 s2, s3, 0x7fffffff
 ; GFX1150-NEXT:    s_and_b32 s5, s19, 0x7fffffff
-; GFX1150-NEXT:    ; implicit-def: $vgpr3
 ; GFX1150-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1150-NEXT:    s_cmp_gt_f32 s2, s5
 ; GFX1150-NEXT:    s_cbranch_scc0 .LBB29_29
@@ -33073,8 +32656,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1150-NEXT:    v_fmac_f32_e32 v10, v11, v9
 ; GFX1150-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX1150-NEXT:    s_denorm_mode 12
-; GFX1150-NEXT:    ; implicit-def: $vgpr8
-; GFX1150-NEXT:    ; implicit-def: $vgpr8
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 13, v7
@@ -33165,7 +32746,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1200-NEXT:    s_wait_kmcnt 0x0
 ; GFX1200-NEXT:    s_and_b32 s4, s0, 0x7fffffff
 ; GFX1200-NEXT:    s_and_b32 s5, s16, 0x7fffffff
-; GFX1200-NEXT:    ; implicit-def: $vgpr0
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    s_cmp_gt_f32 s4, s5
 ; GFX1200-NEXT:    s_cbranch_scc0 .LBB29_5
@@ -33199,8 +32779,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1200-NEXT:    v_fmac_f32_e32 v7, v8, v6
 ; GFX1200-NEXT:    v_fma_f32 v3, -v5, v7, v3
 ; GFX1200-NEXT:    s_denorm_mode 12
-; GFX1200-NEXT:    ; implicit-def: $vgpr5
-; GFX1200-NEXT:    ; implicit-def: $vgpr5
 ; GFX1200-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-NEXT:    v_div_fmas_f32 v3, v3, v6, v7
@@ -33266,7 +32844,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1200-NEXT:  .LBB29_8:
 ; GFX1200-NEXT:    s_and_b32 s0, s1, 0x7fffffff
 ; GFX1200-NEXT:    s_and_b32 s5, s17, 0x7fffffff
-; GFX1200-NEXT:    ; implicit-def: $vgpr1
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    s_cmp_gt_f32 s0, s5
 ; GFX1200-NEXT:    s_cbranch_scc0 .LBB29_13
@@ -33300,8 +32877,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1200-NEXT:    v_fmac_f32_e32 v8, v9, v7
 ; GFX1200-NEXT:    v_fma_f32 v4, -v6, v8, v4
 ; GFX1200-NEXT:    s_denorm_mode 12
-; GFX1200-NEXT:    ; implicit-def: $vgpr6
-; GFX1200-NEXT:    ; implicit-def: $vgpr6
 ; GFX1200-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-NEXT:    v_div_fmas_f32 v4, v4, v7, v8
@@ -33367,7 +32942,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1200-NEXT:  .LBB29_16:
 ; GFX1200-NEXT:    s_and_b32 s1, s2, 0x7fffffff
 ; GFX1200-NEXT:    s_and_b32 s5, s18, 0x7fffffff
-; GFX1200-NEXT:    ; implicit-def: $vgpr2
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    s_cmp_gt_f32 s1, s5
 ; GFX1200-NEXT:    s_cbranch_scc0 .LBB29_21
@@ -33401,8 +32975,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1200-NEXT:    v_fmac_f32_e32 v9, v10, v8
 ; GFX1200-NEXT:    v_fma_f32 v5, -v7, v9, v5
 ; GFX1200-NEXT:    s_denorm_mode 12
-; GFX1200-NEXT:    ; implicit-def: $vgpr7
-; GFX1200-NEXT:    ; implicit-def: $vgpr7
 ; GFX1200-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-NEXT:    v_div_fmas_f32 v5, v5, v8, v9
@@ -33468,7 +33040,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1200-NEXT:  .LBB29_24:
 ; GFX1200-NEXT:    s_and_b32 s2, s3, 0x7fffffff
 ; GFX1200-NEXT:    s_and_b32 s5, s19, 0x7fffffff
-; GFX1200-NEXT:    ; implicit-def: $vgpr3
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    s_cmp_gt_f32 s2, s5
 ; GFX1200-NEXT:    s_cbranch_scc0 .LBB29_29
@@ -33502,8 +33073,6 @@ define <4 x float> @frem_v4f32_uniform(<4 x float> inreg %in1, <4 x float> inreg
 ; GFX1200-NEXT:    v_fmac_f32_e32 v10, v11, v9
 ; GFX1200-NEXT:    v_fma_f32 v6, -v8, v10, v6
 ; GFX1200-NEXT:    s_denorm_mode 12
-; GFX1200-NEXT:    ; implicit-def: $vgpr8
-; GFX1200-NEXT:    ; implicit-def: $vgpr8
 ; GFX1200-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-NEXT:    v_div_fmas_f32 v6, v6, v9, v10
@@ -33607,7 +33176,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; SI-NEXT:    v_mov_b32_e32 v0, s20
 ; SI-NEXT:    v_mov_b32_e32 v1, s21
 ; SI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, |v[0:1]|
-; SI-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; SI-NEXT:    s_cbranch_vccz .LBB30_4
 ; SI-NEXT:  ; %bb.1: ; %frem.compute15
 ; SI-NEXT:    s_and_b32 s4, s17, 0x7fffffff
@@ -33654,8 +33222,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; SI-NEXT:    s_xor_b64 vcc, s[4:5], vcc
 ; SI-NEXT:    v_div_fmas_f64 v[4:5], v[12:13], v[6:7], v[10:11]
 ; SI-NEXT:    s_cmp_lt_i32 s10, 27
-; SI-NEXT:    ; implicit-def: $vgpr6_vgpr7
-; SI-NEXT:    ; implicit-def: $sgpr4
 ; SI-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; SI-NEXT:    s_cbranch_scc1 .LBB30_5
 ; SI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -33724,7 +33290,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; SI-NEXT:    v_mov_b32_e32 v2, s22
 ; SI-NEXT:    v_mov_b32_e32 v3, s23
 ; SI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, |v[2:3]|
-; SI-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; SI-NEXT:    s_cbranch_vccz .LBB30_11
 ; SI-NEXT:  ; %bb.8: ; %frem.compute
 ; SI-NEXT:    s_and_b32 s4, s19, 0x7fffffff
@@ -33771,8 +33336,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; SI-NEXT:    s_xor_b64 vcc, s[4:5], vcc
 ; SI-NEXT:    v_div_fmas_f64 v[6:7], v[14:15], v[8:9], v[12:13]
 ; SI-NEXT:    s_cmp_lt_i32 s10, 27
-; SI-NEXT:    ; implicit-def: $vgpr8_vgpr9
-; SI-NEXT:    ; implicit-def: $sgpr4
 ; SI-NEXT:    v_div_fixup_f64 v[6:7], v[6:7], v[2:3], 1.0
 ; SI-NEXT:    s_cbranch_scc1 .LBB30_12
 ; SI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -33859,7 +33422,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; CI-NEXT:    v_mov_b32_e32 v0, s20
 ; CI-NEXT:    v_mov_b32_e32 v1, s21
 ; CI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, |v[0:1]|
-; CI-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; CI-NEXT:    s_cbranch_vccz .LBB30_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute15
 ; CI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
@@ -33883,8 +33445,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; CI-NEXT:    s_nop 1
 ; CI-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[10:11], v[14:15]
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v9
-; CI-NEXT:    ; implicit-def: $vgpr10_vgpr11
-; CI-NEXT:    ; implicit-def: $vgpr10
 ; CI-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB30_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -33938,7 +33498,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; CI-NEXT:    v_mov_b32_e32 v2, s22
 ; CI-NEXT:    v_mov_b32_e32 v3, s23
 ; CI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, |v[2:3]|
-; CI-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; CI-NEXT:    s_cbranch_vccz .LBB30_11
 ; CI-NEXT:  ; %bb.8: ; %frem.compute
 ; CI-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[18:19]|
@@ -33962,8 +33521,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; CI-NEXT:    s_nop 1
 ; CI-NEXT:    v_div_fmas_f64 v[6:7], v[6:7], v[12:13], v[16:17]
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v11
-; CI-NEXT:    ; implicit-def: $vgpr12_vgpr13
-; CI-NEXT:    ; implicit-def: $vgpr12
 ; CI-NEXT:    v_div_fixup_f64 v[6:7], v[6:7], v[2:3], 1.0
 ; CI-NEXT:    s_cbranch_vccnz .LBB30_12
 ; CI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -34035,7 +33592,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; VI-NEXT:    v_mov_b32_e32 v0, s20
 ; VI-NEXT:    v_mov_b32_e32 v1, s21
 ; VI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, |v[0:1]|
-; VI-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; VI-NEXT:    s_cbranch_vccz .LBB30_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute15
 ; VI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
@@ -34059,8 +33615,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; VI-NEXT:    s_nop 1
 ; VI-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[10:11], v[14:15]
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v9
-; VI-NEXT:    ; implicit-def: $vgpr10_vgpr11
-; VI-NEXT:    ; implicit-def: $vgpr10
 ; VI-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB30_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -34114,7 +33668,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; VI-NEXT:    v_mov_b32_e32 v2, s22
 ; VI-NEXT:    v_mov_b32_e32 v3, s23
 ; VI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, |v[2:3]|
-; VI-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; VI-NEXT:    s_cbranch_vccz .LBB30_11
 ; VI-NEXT:  ; %bb.8: ; %frem.compute
 ; VI-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[18:19]|
@@ -34138,8 +33691,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; VI-NEXT:    s_nop 1
 ; VI-NEXT:    v_div_fmas_f64 v[6:7], v[6:7], v[12:13], v[16:17]
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v11
-; VI-NEXT:    ; implicit-def: $vgpr12_vgpr13
-; VI-NEXT:    ; implicit-def: $vgpr12
 ; VI-NEXT:    v_div_fixup_f64 v[6:7], v[6:7], v[2:3], 1.0
 ; VI-NEXT:    s_cbranch_vccnz .LBB30_12
 ; VI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -34211,7 +33762,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX9-NEXT:    v_mov_b32_e32 v0, s20
 ; GFX9-NEXT:    v_mov_b32_e32 v1, s21
 ; GFX9-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, |v[0:1]|
-; GFX9-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX9-NEXT:    s_cbranch_vccz .LBB30_4
 ; GFX9-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX9-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
@@ -34235,8 +33785,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX9-NEXT:    s_nop 1
 ; GFX9-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[10:11], v[14:15]
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v9
-; GFX9-NEXT:    ; implicit-def: $vgpr10_vgpr11
-; GFX9-NEXT:    ; implicit-def: $vgpr10
 ; GFX9-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB30_5
 ; GFX9-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -34290,7 +33838,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX9-NEXT:    v_mov_b32_e32 v2, s22
 ; GFX9-NEXT:    v_mov_b32_e32 v3, s23
 ; GFX9-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, |v[2:3]|
-; GFX9-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX9-NEXT:    s_cbranch_vccz .LBB30_11
 ; GFX9-NEXT:  ; %bb.8: ; %frem.compute
 ; GFX9-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[18:19]|
@@ -34314,8 +33861,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX9-NEXT:    s_nop 1
 ; GFX9-NEXT:    v_div_fmas_f64 v[6:7], v[6:7], v[12:13], v[16:17]
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v11
-; GFX9-NEXT:    ; implicit-def: $vgpr12_vgpr13
-; GFX9-NEXT:    ; implicit-def: $vgpr12
 ; GFX9-NEXT:    v_div_fixup_f64 v[6:7], v[6:7], v[2:3], 1.0
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB30_12
 ; GFX9-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -34385,7 +33930,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX10:       ; %bb.0:
 ; GFX10-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX10-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[16:17]|, |s[20:21]|
-; GFX10-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX10-NEXT:    s_cbranch_vccz .LBB30_5
 ; GFX10-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX10-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
@@ -34410,8 +33954,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX10-NEXT:    v_fma_f64 v[4:5], -v[4:5], v[12:13], v[10:11]
 ; GFX10-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[6:7], v[12:13]
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v9
-; GFX10-NEXT:    ; implicit-def: $vgpr6_vgpr7
-; GFX10-NEXT:    ; implicit-def: $vgpr6
 ; GFX10-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB30_7
 ; GFX10-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -34444,7 +33986,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX10-NEXT:    v_mov_b32_e32 v1, s5
 ; GFX10-NEXT:    v_mov_b32_e32 v0, s4
 ; GFX10-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[18:19]|, |s[22:23]|
-; GFX10-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB30_9
 ; GFX10-NEXT:  .LBB30_6: ; %frem.else
 ; GFX10-NEXT:    v_cmp_eq_f64_e64 s5, |s[18:19]|, |s[22:23]|
@@ -34471,7 +34012,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX10-NEXT:    v_ldexp_f64 v[0:1], v[0:1], v8
 ; GFX10-NEXT:    v_bfi_b32 v1, 0x7fffffff, v1, s17
 ; GFX10-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[18:19]|, |s[22:23]|
-; GFX10-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX10-NEXT:    s_cbranch_vccz .LBB30_6
 ; GFX10-NEXT:  .LBB30_9: ; %frem.compute
 ; GFX10-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[18:19]|
@@ -34496,8 +34036,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX10-NEXT:    v_fma_f64 v[6:7], -v[6:7], v[14:15], v[12:13]
 ; GFX10-NEXT:    v_div_fmas_f64 v[6:7], v[6:7], v[8:9], v[14:15]
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v11
-; GFX10-NEXT:    ; implicit-def: $vgpr8_vgpr9
-; GFX10-NEXT:    ; implicit-def: $vgpr8
 ; GFX10-NEXT:    v_div_fixup_f64 v[6:7], v[6:7], v[2:3], 1.0
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB30_13
 ; GFX10-NEXT:  ; %bb.10: ; %frem.loop_body.preheader
@@ -34553,7 +34091,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX11:       ; %bb.0:
 ; GFX11-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[0:1]|, |s[16:17]|
-; GFX11-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX11-NEXT:    s_cbranch_vccz .LBB30_5
 ; GFX11-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX11-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[0:1]|
@@ -34585,8 +34122,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX11-NEXT:    v_fma_f64 v[4:5], -v[4:5], v[12:13], v[10:11]
 ; GFX11-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[6:7], v[12:13]
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v9
-; GFX11-NEXT:    ; implicit-def: $vgpr6_vgpr7
-; GFX11-NEXT:    ; implicit-def: $vgpr6
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX11-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB30_7
@@ -34624,7 +34159,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX11-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX11-NEXT:    v_dual_mov_b32 v1, s5 :: v_dual_mov_b32 v0, s4
 ; GFX11-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, |s[18:19]|
-; GFX11-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB30_9
 ; GFX11-NEXT:  .LBB30_6: ; %frem.else
 ; GFX11-NEXT:    v_cmp_eq_f64_e64 s5, |s[2:3]|, |s[18:19]|
@@ -34654,7 +34188,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-NEXT:    v_bfi_b32 v1, 0x7fffffff, v1, s1
 ; GFX11-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, |s[18:19]|
-; GFX11-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX11-NEXT:    s_cbranch_vccz .LBB30_6
 ; GFX11-NEXT:  .LBB30_9: ; %frem.compute
 ; GFX11-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[2:3]|
@@ -34686,8 +34219,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX11-NEXT:    v_fma_f64 v[6:7], -v[6:7], v[14:15], v[12:13]
 ; GFX11-NEXT:    v_div_fmas_f64 v[6:7], v[6:7], v[8:9], v[14:15]
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v11
-; GFX11-NEXT:    ; implicit-def: $vgpr8_vgpr9
-; GFX11-NEXT:    ; implicit-def: $vgpr8
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX11-NEXT:    v_div_fixup_f64 v[6:7], v[6:7], v[2:3], 1.0
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB30_13
@@ -34749,7 +34280,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX1150:       ; %bb.0:
 ; GFX1150-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX1150-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[0:1]|, |s[16:17]|
-; GFX1150-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX1150-NEXT:    s_cbranch_vccz .LBB30_5
 ; GFX1150-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX1150-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[0:1]|
@@ -34781,8 +34311,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[6:7], v[12:13]
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v9
-; GFX1150-NEXT:    ; implicit-def: $vgpr6_vgpr7
-; GFX1150-NEXT:    ; implicit-def: $vgpr6
 ; GFX1150-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; GFX1150-NEXT:    s_cbranch_vccnz .LBB30_7
 ; GFX1150-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -34819,7 +34347,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX1150-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1150-NEXT:    v_dual_mov_b32 v1, s5 :: v_dual_mov_b32 v0, s4
 ; GFX1150-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, |s[18:19]|
-; GFX1150-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1150-NEXT:    s_cbranch_vccnz .LBB30_9
 ; GFX1150-NEXT:  .LBB30_6: ; %frem.else
 ; GFX1150-NEXT:    v_cmp_eq_f64_e64 s5, |s[2:3]|, |s[18:19]|
@@ -34849,7 +34376,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX1150-NEXT:    v_bfi_b32 v1, 0x7fffffff, v1, s1
 ; GFX1150-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, |s[18:19]|
-; GFX1150-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1150-NEXT:    s_cbranch_vccz .LBB30_6
 ; GFX1150-NEXT:  .LBB30_9: ; %frem.compute
 ; GFX1150-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[2:3]|
@@ -34881,8 +34407,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1150-NEXT:    v_div_fmas_f64 v[6:7], v[6:7], v[8:9], v[14:15]
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v11
-; GFX1150-NEXT:    ; implicit-def: $vgpr8_vgpr9
-; GFX1150-NEXT:    ; implicit-def: $vgpr8
 ; GFX1150-NEXT:    v_div_fixup_f64 v[6:7], v[6:7], v[2:3], 1.0
 ; GFX1150-NEXT:    s_cbranch_vccnz .LBB30_13
 ; GFX1150-NEXT:  ; %bb.10: ; %frem.loop_body.preheader
@@ -34947,7 +34471,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX1200-NEXT:    s_wait_bvhcnt 0x0
 ; GFX1200-NEXT:    s_wait_kmcnt 0x0
 ; GFX1200-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[0:1]|, |s[16:17]|
-; GFX1200-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX1200-NEXT:    s_cbranch_vccz .LBB30_5
 ; GFX1200-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX1200-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[0:1]|
@@ -34980,8 +34503,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-NEXT:    v_div_fmas_f64 v[4:5], v[4:5], v[6:7], v[12:13]
 ; GFX1200-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v9
-; GFX1200-NEXT:    ; implicit-def: $vgpr6_vgpr7
-; GFX1200-NEXT:    ; implicit-def: $vgpr6
 ; GFX1200-NEXT:    v_div_fixup_f64 v[4:5], v[4:5], v[0:1], 1.0
 ; GFX1200-NEXT:    s_cbranch_vccnz .LBB30_7
 ; GFX1200-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -35021,7 +34542,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    v_dual_mov_b32 v1, s5 :: v_dual_mov_b32 v0, s4
 ; GFX1200-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, |s[18:19]|
-; GFX1200-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1200-NEXT:    s_cbranch_vccnz .LBB30_9
 ; GFX1200-NEXT:  .LBB30_6: ; %frem.else
 ; GFX1200-NEXT:    v_cmp_eq_f64_e64 s5, |s[2:3]|, |s[18:19]|
@@ -35053,7 +34573,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX1200-NEXT:    v_bfi_b32 v1, 0x7fffffff, v1, s1
 ; GFX1200-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, |s[18:19]|
-; GFX1200-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1200-NEXT:    s_cbranch_vccz .LBB30_6
 ; GFX1200-NEXT:  .LBB30_9: ; %frem.compute
 ; GFX1200-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[2:3]|
@@ -35086,8 +34605,6 @@ define <2 x double> @frem_v2f64_uniform(<2 x double> inreg %in1, <2 x double> in
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)
 ; GFX1200-NEXT:    v_div_fmas_f64 v[6:7], v[6:7], v[8:9], v[14:15]
 ; GFX1200-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v11
-; GFX1200-NEXT:    ; implicit-def: $vgpr8_vgpr9
-; GFX1200-NEXT:    ; implicit-def: $vgpr8
 ; GFX1200-NEXT:    v_div_fixup_f64 v[6:7], v[6:7], v[2:3], 1.0
 ; GFX1200-NEXT:    s_cbranch_vccnz .LBB30_13
 ; GFX1200-NEXT:  ; %bb.10: ; %frem.loop_body.preheader
@@ -35157,7 +34674,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; SI:       ; %bb.0:
 ; SI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; SI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, 1.0
-; SI-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; SI-NEXT:    s_cbranch_vccz .LBB31_4
 ; SI-NEXT:  ; %bb.1: ; %frem.compute15
 ; SI-NEXT:    s_and_b32 s4, s17, 0x7fffffff
@@ -35176,8 +34692,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; SI-NEXT:    s_brev_b32 s6, -2
 ; SI-NEXT:    s_mov_b32 s4, -1
 ; SI-NEXT:    s_cmp_lt_i32 s7, 27
-; SI-NEXT:    ; implicit-def: $vgpr0_vgpr1
-; SI-NEXT:    ; implicit-def: $sgpr8
 ; SI-NEXT:    s_cbranch_scc1 .LBB31_6
 ; SI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
 ; SI-NEXT:    s_add_i32 s7, s5, 25
@@ -35213,7 +34727,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; SI-NEXT:    v_mov_b32_e32 v0, s4
 ; SI-NEXT:    v_mov_b32_e32 v1, s5
 ; SI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, 1.0
-; SI-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; SI-NEXT:    s_cbranch_vccnz .LBB31_8
 ; SI-NEXT:  .LBB31_5: ; %frem.else
 ; SI-NEXT:    v_cmp_eq_f64_e64 s[4:5], |s[18:19]|, 1.0
@@ -35247,7 +34760,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; SI-NEXT:    v_mov_b32_e32 v2, s17
 ; SI-NEXT:    v_bfi_b32 v1, s6, v1, v2
 ; SI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, 1.0
-; SI-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; SI-NEXT:    s_cbranch_vccz .LBB31_5
 ; SI-NEXT:  .LBB31_8: ; %frem.compute
 ; SI-NEXT:    s_and_b32 s4, s19, 0x7fffffff
@@ -35266,8 +34778,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; SI-NEXT:    s_brev_b32 s6, -2
 ; SI-NEXT:    s_mov_b32 s4, -1
 ; SI-NEXT:    s_cmp_lt_i32 s7, 27
-; SI-NEXT:    ; implicit-def: $vgpr2_vgpr3
-; SI-NEXT:    ; implicit-def: $sgpr8
 ; SI-NEXT:    s_cbranch_scc1 .LBB31_11
 ; SI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
 ; SI-NEXT:    s_add_i32 s7, s5, 25
@@ -35332,30 +34842,27 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; CI:       ; %bb.0:
 ; CI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; CI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, 1.0
-; CI-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; CI-NEXT:    s_cbranch_vccz .LBB31_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute15
-; CI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
-; CI-NEXT:    v_frexp_exp_i32_f64_e32 v2, s[16:17]
-; CI-NEXT:    ; implicit-def: $vgpr5_vgpr6
-; CI-NEXT:    ; implicit-def: $vgpr3
-; CI-NEXT:    v_ldexp_f64 v[0:1], v[0:1], 26
-; CI-NEXT:    v_add_i32_e32 v4, vcc, -1, v2
+; CI-NEXT:    v_frexp_mant_f64_e64 v[1:2], |s[16:17]|
+; CI-NEXT:    v_frexp_exp_i32_f64_e32 v0, s[16:17]
+; CI-NEXT:    v_ldexp_f64 v[2:3], v[1:2], 26
+; CI-NEXT:    v_add_i32_e32 v4, vcc, -1, v0
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v4
 ; CI-NEXT:    s_cbranch_vccnz .LBB31_6
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
-; CI-NEXT:    v_add_i32_e32 v4, vcc, 25, v2
+; CI-NEXT:    v_add_i32_e32 v4, vcc, 25, v0
 ; CI-NEXT:  .LBB31_3: ; %frem.loop_body23
 ; CI-NEXT:    ; =>This Inner Loop Header: Depth=1
-; CI-NEXT:    v_mov_b32_e32 v3, v1
-; CI-NEXT:    v_mov_b32_e32 v2, v0
-; CI-NEXT:    v_rndne_f64_e32 v[0:1], v[2:3]
-; CI-NEXT:    v_add_f64 v[0:1], v[2:3], -v[0:1]
-; CI-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[0:1]
-; CI-NEXT:    v_add_f64 v[5:6], v[0:1], 1.0
-; CI-NEXT:    v_cndmask_b32_e32 v1, v1, v6, vcc
-; CI-NEXT:    v_cndmask_b32_e32 v0, v0, v5, vcc
-; CI-NEXT:    v_ldexp_f64 v[0:1], v[0:1], 26
+; CI-NEXT:    v_mov_b32_e32 v0, v2
+; CI-NEXT:    v_mov_b32_e32 v1, v3
+; CI-NEXT:    v_rndne_f64_e32 v[2:3], v[0:1]
+; CI-NEXT:    v_add_f64 v[2:3], v[0:1], -v[2:3]
+; CI-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[2:3]
+; CI-NEXT:    v_add_f64 v[5:6], v[2:3], 1.0
+; CI-NEXT:    v_cndmask_b32_e32 v3, v3, v6, vcc
+; CI-NEXT:    v_cndmask_b32_e32 v2, v2, v5, vcc
+; CI-NEXT:    v_ldexp_f64 v[2:3], v[2:3], 26
 ; CI-NEXT:    v_subrev_i32_e32 v4, vcc, 26, v4
 ; CI-NEXT:    v_cmp_lt_i32_e32 vcc, 26, v4
 ; CI-NEXT:    s_cbranch_vccnz .LBB31_3
@@ -35369,7 +34876,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; CI-NEXT:    v_mov_b32_e32 v0, s4
 ; CI-NEXT:    v_mov_b32_e32 v1, s5
 ; CI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, 1.0
-; CI-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; CI-NEXT:    s_cbranch_vccnz .LBB31_8
 ; CI-NEXT:  .LBB31_5: ; %frem.else
 ; CI-NEXT:    v_cmp_eq_f64_e64 s[4:5], |s[18:19]|, 1.0
@@ -35381,11 +34887,11 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; CI-NEXT:    v_mov_b32_e32 v3, s5
 ; CI-NEXT:    s_branch .LBB31_13
 ; CI-NEXT:  .LBB31_6:
-; CI-NEXT:    v_mov_b32_e32 v3, v1
-; CI-NEXT:    v_mov_b32_e32 v2, v0
+; CI-NEXT:    v_mov_b32_e32 v0, v2
+; CI-NEXT:    v_mov_b32_e32 v1, v3
 ; CI-NEXT:  .LBB31_7: ; %frem.loop_exit24
-; CI-NEXT:    v_subrev_i32_e32 v0, vcc, 25, v4
-; CI-NEXT:    v_ldexp_f64 v[0:1], v[2:3], v0
+; CI-NEXT:    v_subrev_i32_e32 v2, vcc, 25, v4
+; CI-NEXT:    v_ldexp_f64 v[0:1], v[0:1], v2
 ; CI-NEXT:    s_brev_b32 s4, -2
 ; CI-NEXT:    v_rndne_f64_e32 v[2:3], v[0:1]
 ; CI-NEXT:    v_add_f64 v[0:1], v[0:1], -v[2:3]
@@ -35396,40 +34902,37 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; CI-NEXT:    v_mov_b32_e32 v2, s17
 ; CI-NEXT:    v_bfi_b32 v1, s4, v1, v2
 ; CI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, 1.0
-; CI-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; CI-NEXT:    s_cbranch_vccz .LBB31_5
 ; CI-NEXT:  .LBB31_8: ; %frem.compute
-; CI-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[18:19]|
-; CI-NEXT:    v_frexp_exp_i32_f64_e32 v4, s[18:19]
-; CI-NEXT:    ; implicit-def: $vgpr7_vgpr8
-; CI-NEXT:    ; implicit-def: $vgpr5
-; CI-NEXT:    v_ldexp_f64 v[2:3], v[2:3], 26
-; CI-NEXT:    v_add_i32_e32 v6, vcc, -1, v4
+; CI-NEXT:    v_frexp_mant_f64_e64 v[3:4], |s[18:19]|
+; CI-NEXT:    v_frexp_exp_i32_f64_e32 v2, s[18:19]
+; CI-NEXT:    v_ldexp_f64 v[4:5], v[3:4], 26
+; CI-NEXT:    v_add_i32_e32 v6, vcc, -1, v2
 ; CI-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v6
 ; CI-NEXT:    s_cbranch_vccnz .LBB31_11
 ; CI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
-; CI-NEXT:    v_add_i32_e32 v6, vcc, 25, v4
+; CI-NEXT:    v_add_i32_e32 v6, vcc, 25, v2
 ; CI-NEXT:  .LBB31_10: ; %frem.loop_body
 ; CI-NEXT:    ; =>This Inner Loop Header: Depth=1
-; CI-NEXT:    v_mov_b32_e32 v5, v3
-; CI-NEXT:    v_mov_b32_e32 v4, v2
-; CI-NEXT:    v_rndne_f64_e32 v[2:3], v[4:5]
-; CI-NEXT:    v_add_f64 v[2:3], v[4:5], -v[2:3]
-; CI-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[2:3]
-; CI-NEXT:    v_add_f64 v[7:8], v[2:3], 1.0
-; CI-NEXT:    v_cndmask_b32_e32 v3, v3, v8, vcc
-; CI-NEXT:    v_cndmask_b32_e32 v2, v2, v7, vcc
-; CI-NEXT:    v_ldexp_f64 v[2:3], v[2:3], 26
+; CI-NEXT:    v_mov_b32_e32 v2, v4
+; CI-NEXT:    v_mov_b32_e32 v3, v5
+; CI-NEXT:    v_rndne_f64_e32 v[4:5], v[2:3]
+; CI-NEXT:    v_add_f64 v[4:5], v[2:3], -v[4:5]
+; CI-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[4:5]
+; CI-NEXT:    v_add_f64 v[7:8], v[4:5], 1.0
+; CI-NEXT:    v_cndmask_b32_e32 v5, v5, v8, vcc
+; CI-NEXT:    v_cndmask_b32_e32 v4, v4, v7, vcc
+; CI-NEXT:    v_ldexp_f64 v[4:5], v[4:5], 26
 ; CI-NEXT:    v_subrev_i32_e32 v6, vcc, 26, v6
 ; CI-NEXT:    v_cmp_lt_i32_e32 vcc, 26, v6
 ; CI-NEXT:    s_cbranch_vccnz .LBB31_10
 ; CI-NEXT:    s_branch .LBB31_12
 ; CI-NEXT:  .LBB31_11:
-; CI-NEXT:    v_mov_b32_e32 v5, v3
-; CI-NEXT:    v_mov_b32_e32 v4, v2
+; CI-NEXT:    v_mov_b32_e32 v2, v4
+; CI-NEXT:    v_mov_b32_e32 v3, v5
 ; CI-NEXT:  .LBB31_12: ; %frem.loop_exit
-; CI-NEXT:    v_subrev_i32_e32 v2, vcc, 25, v6
-; CI-NEXT:    v_ldexp_f64 v[2:3], v[4:5], v2
+; CI-NEXT:    v_subrev_i32_e32 v4, vcc, 25, v6
+; CI-NEXT:    v_ldexp_f64 v[2:3], v[2:3], v4
 ; CI-NEXT:    s_brev_b32 s4, -2
 ; CI-NEXT:    v_rndne_f64_e32 v[4:5], v[2:3]
 ; CI-NEXT:    v_add_f64 v[2:3], v[2:3], -v[4:5]
@@ -35455,30 +34958,27 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; VI:       ; %bb.0:
 ; VI-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; VI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, 1.0
-; VI-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; VI-NEXT:    s_cbranch_vccz .LBB31_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute15
-; VI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
-; VI-NEXT:    v_frexp_exp_i32_f64_e32 v2, s[16:17]
-; VI-NEXT:    ; implicit-def: $vgpr5_vgpr6
-; VI-NEXT:    ; implicit-def: $vgpr3
-; VI-NEXT:    v_ldexp_f64 v[0:1], v[0:1], 26
-; VI-NEXT:    v_add_u32_e32 v4, vcc, -1, v2
+; VI-NEXT:    v_frexp_mant_f64_e64 v[1:2], |s[16:17]|
+; VI-NEXT:    v_frexp_exp_i32_f64_e32 v0, s[16:17]
+; VI-NEXT:    v_ldexp_f64 v[2:3], v[1:2], 26
+; VI-NEXT:    v_add_u32_e32 v4, vcc, -1, v0
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v4
 ; VI-NEXT:    s_cbranch_vccnz .LBB31_6
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
-; VI-NEXT:    v_add_u32_e32 v4, vcc, 25, v2
+; VI-NEXT:    v_add_u32_e32 v4, vcc, 25, v0
 ; VI-NEXT:  .LBB31_3: ; %frem.loop_body23
 ; VI-NEXT:    ; =>This Inner Loop Header: Depth=1
-; VI-NEXT:    v_mov_b32_e32 v3, v1
-; VI-NEXT:    v_mov_b32_e32 v2, v0
-; VI-NEXT:    v_rndne_f64_e32 v[0:1], v[2:3]
-; VI-NEXT:    v_add_f64 v[0:1], v[2:3], -v[0:1]
-; VI-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[0:1]
-; VI-NEXT:    v_add_f64 v[5:6], v[0:1], 1.0
-; VI-NEXT:    v_cndmask_b32_e32 v1, v1, v6, vcc
-; VI-NEXT:    v_cndmask_b32_e32 v0, v0, v5, vcc
-; VI-NEXT:    v_ldexp_f64 v[0:1], v[0:1], 26
+; VI-NEXT:    v_mov_b32_e32 v0, v2
+; VI-NEXT:    v_mov_b32_e32 v1, v3
+; VI-NEXT:    v_rndne_f64_e32 v[2:3], v[0:1]
+; VI-NEXT:    v_add_f64 v[2:3], v[0:1], -v[2:3]
+; VI-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[2:3]
+; VI-NEXT:    v_add_f64 v[5:6], v[2:3], 1.0
+; VI-NEXT:    v_cndmask_b32_e32 v3, v3, v6, vcc
+; VI-NEXT:    v_cndmask_b32_e32 v2, v2, v5, vcc
+; VI-NEXT:    v_ldexp_f64 v[2:3], v[2:3], 26
 ; VI-NEXT:    v_subrev_u32_e32 v4, vcc, 26, v4
 ; VI-NEXT:    v_cmp_lt_i32_e32 vcc, 26, v4
 ; VI-NEXT:    s_cbranch_vccnz .LBB31_3
@@ -35492,7 +34992,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; VI-NEXT:    v_mov_b32_e32 v0, s4
 ; VI-NEXT:    v_mov_b32_e32 v1, s5
 ; VI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, 1.0
-; VI-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; VI-NEXT:    s_cbranch_vccnz .LBB31_8
 ; VI-NEXT:  .LBB31_5: ; %frem.else
 ; VI-NEXT:    v_cmp_eq_f64_e64 s[4:5], |s[18:19]|, 1.0
@@ -35504,11 +35003,11 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; VI-NEXT:    v_mov_b32_e32 v3, s5
 ; VI-NEXT:    s_branch .LBB31_13
 ; VI-NEXT:  .LBB31_6:
-; VI-NEXT:    v_mov_b32_e32 v3, v1
-; VI-NEXT:    v_mov_b32_e32 v2, v0
+; VI-NEXT:    v_mov_b32_e32 v0, v2
+; VI-NEXT:    v_mov_b32_e32 v1, v3
 ; VI-NEXT:  .LBB31_7: ; %frem.loop_exit24
-; VI-NEXT:    v_subrev_u32_e32 v0, vcc, 25, v4
-; VI-NEXT:    v_ldexp_f64 v[0:1], v[2:3], v0
+; VI-NEXT:    v_subrev_u32_e32 v2, vcc, 25, v4
+; VI-NEXT:    v_ldexp_f64 v[0:1], v[0:1], v2
 ; VI-NEXT:    s_brev_b32 s4, -2
 ; VI-NEXT:    v_rndne_f64_e32 v[2:3], v[0:1]
 ; VI-NEXT:    v_add_f64 v[0:1], v[0:1], -v[2:3]
@@ -35519,40 +35018,37 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; VI-NEXT:    v_mov_b32_e32 v2, s17
 ; VI-NEXT:    v_bfi_b32 v1, s4, v1, v2
 ; VI-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, 1.0
-; VI-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; VI-NEXT:    s_cbranch_vccz .LBB31_5
 ; VI-NEXT:  .LBB31_8: ; %frem.compute
-; VI-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[18:19]|
-; VI-NEXT:    v_frexp_exp_i32_f64_e32 v4, s[18:19]
-; VI-NEXT:    ; implicit-def: $vgpr7_vgpr8
-; VI-NEXT:    ; implicit-def: $vgpr5
-; VI-NEXT:    v_ldexp_f64 v[2:3], v[2:3], 26
-; VI-NEXT:    v_add_u32_e32 v6, vcc, -1, v4
+; VI-NEXT:    v_frexp_mant_f64_e64 v[3:4], |s[18:19]|
+; VI-NEXT:    v_frexp_exp_i32_f64_e32 v2, s[18:19]
+; VI-NEXT:    v_ldexp_f64 v[4:5], v[3:4], 26
+; VI-NEXT:    v_add_u32_e32 v6, vcc, -1, v2
 ; VI-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v6
 ; VI-NEXT:    s_cbranch_vccnz .LBB31_11
 ; VI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
-; VI-NEXT:    v_add_u32_e32 v6, vcc, 25, v4
+; VI-NEXT:    v_add_u32_e32 v6, vcc, 25, v2
 ; VI-NEXT:  .LBB31_10: ; %frem.loop_body
 ; VI-NEXT:    ; =>This Inner Loop Header: Depth=1
-; VI-NEXT:    v_mov_b32_e32 v5, v3
-; VI-NEXT:    v_mov_b32_e32 v4, v2
-; VI-NEXT:    v_rndne_f64_e32 v[2:3], v[4:5]
-; VI-NEXT:    v_add_f64 v[2:3], v[4:5], -v[2:3]
-; VI-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[2:3]
-; VI-NEXT:    v_add_f64 v[7:8], v[2:3], 1.0
-; VI-NEXT:    v_cndmask_b32_e32 v3, v3, v8, vcc
-; VI-NEXT:    v_cndmask_b32_e32 v2, v2, v7, vcc
-; VI-NEXT:    v_ldexp_f64 v[2:3], v[2:3], 26
+; VI-NEXT:    v_mov_b32_e32 v2, v4
+; VI-NEXT:    v_mov_b32_e32 v3, v5
+; VI-NEXT:    v_rndne_f64_e32 v[4:5], v[2:3]
+; VI-NEXT:    v_add_f64 v[4:5], v[2:3], -v[4:5]
+; VI-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[4:5]
+; VI-NEXT:    v_add_f64 v[7:8], v[4:5], 1.0
+; VI-NEXT:    v_cndmask_b32_e32 v5, v5, v8, vcc
+; VI-NEXT:    v_cndmask_b32_e32 v4, v4, v7, vcc
+; VI-NEXT:    v_ldexp_f64 v[4:5], v[4:5], 26
 ; VI-NEXT:    v_subrev_u32_e32 v6, vcc, 26, v6
 ; VI-NEXT:    v_cmp_lt_i32_e32 vcc, 26, v6
 ; VI-NEXT:    s_cbranch_vccnz .LBB31_10
 ; VI-NEXT:    s_branch .LBB31_12
 ; VI-NEXT:  .LBB31_11:
-; VI-NEXT:    v_mov_b32_e32 v5, v3
-; VI-NEXT:    v_mov_b32_e32 v4, v2
+; VI-NEXT:    v_mov_b32_e32 v2, v4
+; VI-NEXT:    v_mov_b32_e32 v3, v5
 ; VI-NEXT:  .LBB31_12: ; %frem.loop_exit
-; VI-NEXT:    v_subrev_u32_e32 v2, vcc, 25, v6
-; VI-NEXT:    v_ldexp_f64 v[2:3], v[4:5], v2
+; VI-NEXT:    v_subrev_u32_e32 v4, vcc, 25, v6
+; VI-NEXT:    v_ldexp_f64 v[2:3], v[2:3], v4
 ; VI-NEXT:    s_brev_b32 s4, -2
 ; VI-NEXT:    v_rndne_f64_e32 v[4:5], v[2:3]
 ; VI-NEXT:    v_add_f64 v[2:3], v[2:3], -v[4:5]
@@ -35578,31 +35074,28 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX9:       ; %bb.0:
 ; GFX9-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX9-NEXT:    v_cmp_gt_f64_e64 vcc, |s[16:17]|, 1.0
-; GFX9-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX9-NEXT:    s_cbranch_vccz .LBB31_4
 ; GFX9-NEXT:  ; %bb.1: ; %frem.compute15
-; GFX9-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
-; GFX9-NEXT:    v_frexp_exp_i32_f64_e32 v2, s[16:17]
-; GFX9-NEXT:    ; implicit-def: $vgpr5_vgpr6
-; GFX9-NEXT:    ; implicit-def: $vgpr3
-; GFX9-NEXT:    v_ldexp_f64 v[0:1], v[0:1], 26
-; GFX9-NEXT:    v_add_u32_e32 v4, -1, v2
+; GFX9-NEXT:    v_frexp_mant_f64_e64 v[1:2], |s[16:17]|
+; GFX9-NEXT:    v_frexp_exp_i32_f64_e32 v0, s[16:17]
+; GFX9-NEXT:    v_ldexp_f64 v[2:3], v[1:2], 26
+; GFX9-NEXT:    v_add_u32_e32 v4, -1, v0
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v4
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB31_6
 ; GFX9-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
-; GFX9-NEXT:    v_add_u32_e32 v4, 25, v2
+; GFX9-NEXT:    v_add_u32_e32 v4, 25, v0
 ; GFX9-NEXT:  .LBB31_3: ; %frem.loop_body23
 ; GFX9-NEXT:    ; =>This Inner Loop Header: Depth=1
-; GFX9-NEXT:    v_mov_b32_e32 v3, v1
-; GFX9-NEXT:    v_mov_b32_e32 v2, v0
-; GFX9-NEXT:    v_rndne_f64_e32 v[0:1], v[2:3]
+; GFX9-NEXT:    v_mov_b32_e32 v0, v2
+; GFX9-NEXT:    v_mov_b32_e32 v1, v3
+; GFX9-NEXT:    v_rndne_f64_e32 v[2:3], v[0:1]
 ; GFX9-NEXT:    v_subrev_u32_e32 v4, 26, v4
-; GFX9-NEXT:    v_add_f64 v[0:1], v[2:3], -v[0:1]
-; GFX9-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[0:1]
-; GFX9-NEXT:    v_add_f64 v[5:6], v[0:1], 1.0
-; GFX9-NEXT:    v_cndmask_b32_e32 v1, v1, v6, vcc
-; GFX9-NEXT:    v_cndmask_b32_e32 v0, v0, v5, vcc
-; GFX9-NEXT:    v_ldexp_f64 v[0:1], v[0:1], 26
+; GFX9-NEXT:    v_add_f64 v[2:3], v[0:1], -v[2:3]
+; GFX9-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[2:3]
+; GFX9-NEXT:    v_add_f64 v[5:6], v[2:3], 1.0
+; GFX9-NEXT:    v_cndmask_b32_e32 v3, v3, v6, vcc
+; GFX9-NEXT:    v_cndmask_b32_e32 v2, v2, v5, vcc
+; GFX9-NEXT:    v_ldexp_f64 v[2:3], v[2:3], 26
 ; GFX9-NEXT:    v_cmp_lt_i32_e32 vcc, 26, v4
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB31_3
 ; GFX9-NEXT:    s_branch .LBB31_7
@@ -35615,7 +35108,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX9-NEXT:    v_mov_b32_e32 v0, s4
 ; GFX9-NEXT:    v_mov_b32_e32 v1, s5
 ; GFX9-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, 1.0
-; GFX9-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB31_8
 ; GFX9-NEXT:  .LBB31_5: ; %frem.else
 ; GFX9-NEXT:    v_cmp_eq_f64_e64 s[4:5], |s[18:19]|, 1.0
@@ -35627,11 +35119,11 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX9-NEXT:    v_mov_b32_e32 v3, s5
 ; GFX9-NEXT:    s_branch .LBB31_13
 ; GFX9-NEXT:  .LBB31_6:
-; GFX9-NEXT:    v_mov_b32_e32 v3, v1
-; GFX9-NEXT:    v_mov_b32_e32 v2, v0
+; GFX9-NEXT:    v_mov_b32_e32 v0, v2
+; GFX9-NEXT:    v_mov_b32_e32 v1, v3
 ; GFX9-NEXT:  .LBB31_7: ; %frem.loop_exit24
-; GFX9-NEXT:    v_subrev_u32_e32 v0, 25, v4
-; GFX9-NEXT:    v_ldexp_f64 v[0:1], v[2:3], v0
+; GFX9-NEXT:    v_subrev_u32_e32 v2, 25, v4
+; GFX9-NEXT:    v_ldexp_f64 v[0:1], v[0:1], v2
 ; GFX9-NEXT:    s_brev_b32 s4, -2
 ; GFX9-NEXT:    v_rndne_f64_e32 v[2:3], v[0:1]
 ; GFX9-NEXT:    v_add_f64 v[0:1], v[0:1], -v[2:3]
@@ -35642,40 +35134,37 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX9-NEXT:    v_mov_b32_e32 v2, s17
 ; GFX9-NEXT:    v_bfi_b32 v1, s4, v1, v2
 ; GFX9-NEXT:    v_cmp_gt_f64_e64 vcc, |s[18:19]|, 1.0
-; GFX9-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX9-NEXT:    s_cbranch_vccz .LBB31_5
 ; GFX9-NEXT:  .LBB31_8: ; %frem.compute
-; GFX9-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[18:19]|
-; GFX9-NEXT:    v_frexp_exp_i32_f64_e32 v4, s[18:19]
-; GFX9-NEXT:    ; implicit-def: $vgpr7_vgpr8
-; GFX9-NEXT:    ; implicit-def: $vgpr5
-; GFX9-NEXT:    v_ldexp_f64 v[2:3], v[2:3], 26
-; GFX9-NEXT:    v_add_u32_e32 v6, -1, v4
+; GFX9-NEXT:    v_frexp_mant_f64_e64 v[3:4], |s[18:19]|
+; GFX9-NEXT:    v_frexp_exp_i32_f64_e32 v2, s[18:19]
+; GFX9-NEXT:    v_ldexp_f64 v[4:5], v[3:4], 26
+; GFX9-NEXT:    v_add_u32_e32 v6, -1, v2
 ; GFX9-NEXT:    v_cmp_gt_i32_e32 vcc, 27, v6
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB31_11
 ; GFX9-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
-; GFX9-NEXT:    v_add_u32_e32 v6, 25, v4
+; GFX9-NEXT:    v_add_u32_e32 v6, 25, v2
 ; GFX9-NEXT:  .LBB31_10: ; %frem.loop_body
 ; GFX9-NEXT:    ; =>This Inner Loop Header: Depth=1
-; GFX9-NEXT:    v_mov_b32_e32 v5, v3
-; GFX9-NEXT:    v_mov_b32_e32 v4, v2
-; GFX9-NEXT:    v_rndne_f64_e32 v[2:3], v[4:5]
+; GFX9-NEXT:    v_mov_b32_e32 v2, v4
+; GFX9-NEXT:    v_mov_b32_e32 v3, v5
+; GFX9-NEXT:    v_rndne_f64_e32 v[4:5], v[2:3]
 ; GFX9-NEXT:    v_subrev_u32_e32 v6, 26, v6
-; GFX9-NEXT:    v_add_f64 v[2:3], v[4:5], -v[2:3]
-; GFX9-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[2:3]
-; GFX9-NEXT:    v_add_f64 v[7:8], v[2:3], 1.0
-; GFX9-NEXT:    v_cndmask_b32_e32 v3, v3, v8, vcc
-; GFX9-NEXT:    v_cndmask_b32_e32 v2, v2, v7, vcc
-; GFX9-NEXT:    v_ldexp_f64 v[2:3], v[2:3], 26
+; GFX9-NEXT:    v_add_f64 v[4:5], v[2:3], -v[4:5]
+; GFX9-NEXT:    v_cmp_gt_f64_e32 vcc, 0, v[4:5]
+; GFX9-NEXT:    v_add_f64 v[7:8], v[4:5], 1.0
+; GFX9-NEXT:    v_cndmask_b32_e32 v5, v5, v8, vcc
+; GFX9-NEXT:    v_cndmask_b32_e32 v4, v4, v7, vcc
+; GFX9-NEXT:    v_ldexp_f64 v[4:5], v[4:5], 26
 ; GFX9-NEXT:    v_cmp_lt_i32_e32 vcc, 26, v6
 ; GFX9-NEXT:    s_cbranch_vccnz .LBB31_10
 ; GFX9-NEXT:    s_branch .LBB31_12
 ; GFX9-NEXT:  .LBB31_11:
-; GFX9-NEXT:    v_mov_b32_e32 v5, v3
-; GFX9-NEXT:    v_mov_b32_e32 v4, v2
+; GFX9-NEXT:    v_mov_b32_e32 v2, v4
+; GFX9-NEXT:    v_mov_b32_e32 v3, v5
 ; GFX9-NEXT:  .LBB31_12: ; %frem.loop_exit
-; GFX9-NEXT:    v_subrev_u32_e32 v2, 25, v6
-; GFX9-NEXT:    v_ldexp_f64 v[2:3], v[4:5], v2
+; GFX9-NEXT:    v_subrev_u32_e32 v4, 25, v6
+; GFX9-NEXT:    v_ldexp_f64 v[2:3], v[2:3], v4
 ; GFX9-NEXT:    s_brev_b32 s4, -2
 ; GFX9-NEXT:    v_rndne_f64_e32 v[4:5], v[2:3]
 ; GFX9-NEXT:    v_add_f64 v[2:3], v[2:3], -v[4:5]
@@ -35701,7 +35190,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX10:       ; %bb.0:
 ; GFX10-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX10-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[16:17]|, 1.0
-; GFX10-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX10-NEXT:    s_cbranch_vccz .LBB31_5
 ; GFX10-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX10-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[16:17]|
@@ -35709,8 +35197,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX10-NEXT:    v_readfirstlane_b32 s4, v2
 ; GFX10-NEXT:    v_add_nc_u32_e32 v4, -1, v2
 ; GFX10-NEXT:    v_ldexp_f64 v[2:3], v[0:1], 26
-; GFX10-NEXT:    ; implicit-def: $vgpr0_vgpr1
-; GFX10-NEXT:    ; implicit-def: $vgpr0
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v4
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB31_7
 ; GFX10-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -35741,7 +35227,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX10-NEXT:    v_mov_b32_e32 v1, s5
 ; GFX10-NEXT:    v_mov_b32_e32 v0, s4
 ; GFX10-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[18:19]|, 1.0
-; GFX10-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB31_9
 ; GFX10-NEXT:  .LBB31_6: ; %frem.else
 ; GFX10-NEXT:    v_cmp_eq_f64_e64 s5, |s[18:19]|, 1.0
@@ -35766,7 +35251,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX10-NEXT:    v_cndmask_b32_e32 v0, v0, v2, vcc_lo
 ; GFX10-NEXT:    v_bfi_b32 v1, 0x7fffffff, v1, s17
 ; GFX10-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[18:19]|, 1.0
-; GFX10-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX10-NEXT:    s_cbranch_vccz .LBB31_6
 ; GFX10-NEXT:  .LBB31_9: ; %frem.compute
 ; GFX10-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[18:19]|
@@ -35774,8 +35258,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX10-NEXT:    v_readfirstlane_b32 s4, v4
 ; GFX10-NEXT:    v_add_nc_u32_e32 v6, -1, v4
 ; GFX10-NEXT:    v_ldexp_f64 v[4:5], v[2:3], 26
-; GFX10-NEXT:    ; implicit-def: $vgpr2_vgpr3
-; GFX10-NEXT:    ; implicit-def: $vgpr2
 ; GFX10-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v6
 ; GFX10-NEXT:    s_cbranch_vccnz .LBB31_13
 ; GFX10-NEXT:  ; %bb.10: ; %frem.loop_body.preheader
@@ -35823,7 +35305,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX11:       ; %bb.0:
 ; GFX11-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX11-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[0:1]|, 1.0
-; GFX11-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX11-NEXT:    s_cbranch_vccz .LBB31_5
 ; GFX11-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX11-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[0:1]|
@@ -35832,8 +35313,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX11-NEXT:    v_readfirstlane_b32 s4, v2
 ; GFX11-NEXT:    v_add_nc_u32_e32 v4, -1, v2
 ; GFX11-NEXT:    v_ldexp_f64 v[2:3], v[0:1], 26
-; GFX11-NEXT:    ; implicit-def: $vgpr0_vgpr1
-; GFX11-NEXT:    ; implicit-def: $vgpr0
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v4
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB31_7
@@ -35867,7 +35346,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX11-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX11-NEXT:    v_dual_mov_b32 v1, s5 :: v_dual_mov_b32 v0, s4
 ; GFX11-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, 1.0
-; GFX11-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB31_9
 ; GFX11-NEXT:  .LBB31_6: ; %frem.else
 ; GFX11-NEXT:    v_cmp_eq_f64_e64 s5, |s[2:3]|, 1.0
@@ -35895,7 +35373,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX11-NEXT:    v_bfi_b32 v1, 0x7fffffff, v1, s1
 ; GFX11-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, 1.0
-; GFX11-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX11-NEXT:    s_cbranch_vccz .LBB31_6
 ; GFX11-NEXT:  .LBB31_9: ; %frem.compute
 ; GFX11-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[2:3]|
@@ -35904,8 +35381,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX11-NEXT:    v_readfirstlane_b32 s4, v4
 ; GFX11-NEXT:    v_add_nc_u32_e32 v6, -1, v4
 ; GFX11-NEXT:    v_ldexp_f64 v[4:5], v[2:3], 26
-; GFX11-NEXT:    ; implicit-def: $vgpr2_vgpr3
-; GFX11-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX11-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v6
 ; GFX11-NEXT:    s_cbranch_vccnz .LBB31_13
@@ -35958,7 +35433,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX1150:       ; %bb.0:
 ; GFX1150-NEXT:    s_waitcnt vmcnt(0) expcnt(0) lgkmcnt(0)
 ; GFX1150-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[0:1]|, 1.0
-; GFX1150-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX1150-NEXT:    s_cbranch_vccz .LBB31_5
 ; GFX1150-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX1150-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[0:1]|
@@ -35967,8 +35441,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX1150-NEXT:    v_readfirstlane_b32 s4, v2
 ; GFX1150-NEXT:    v_add_nc_u32_e32 v4, -1, v2
 ; GFX1150-NEXT:    v_ldexp_f64 v[2:3], v[0:1], 26
-; GFX1150-NEXT:    ; implicit-def: $vgpr0_vgpr1
-; GFX1150-NEXT:    ; implicit-def: $vgpr0
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v4
 ; GFX1150-NEXT:    s_cbranch_vccnz .LBB31_7
@@ -36002,7 +35474,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX1150-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1150-NEXT:    v_dual_mov_b32 v1, s5 :: v_dual_mov_b32 v0, s4
 ; GFX1150-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, 1.0
-; GFX1150-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1150-NEXT:    s_cbranch_vccnz .LBB31_9
 ; GFX1150-NEXT:  .LBB31_6: ; %frem.else
 ; GFX1150-NEXT:    v_cmp_eq_f64_e64 s5, |s[2:3]|, 1.0
@@ -36030,7 +35501,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX1150-NEXT:    v_bfi_b32 v1, 0x7fffffff, v1, s1
 ; GFX1150-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, 1.0
-; GFX1150-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1150-NEXT:    s_cbranch_vccz .LBB31_6
 ; GFX1150-NEXT:  .LBB31_9: ; %frem.compute
 ; GFX1150-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[2:3]|
@@ -36039,8 +35509,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX1150-NEXT:    v_readfirstlane_b32 s4, v4
 ; GFX1150-NEXT:    v_add_nc_u32_e32 v6, -1, v4
 ; GFX1150-NEXT:    v_ldexp_f64 v[4:5], v[2:3], 26
-; GFX1150-NEXT:    ; implicit-def: $vgpr2_vgpr3
-; GFX1150-NEXT:    ; implicit-def: $vgpr2
 ; GFX1150-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX1150-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v6
 ; GFX1150-NEXT:    s_cbranch_vccnz .LBB31_13
@@ -36097,7 +35565,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX1200-NEXT:    s_wait_bvhcnt 0x0
 ; GFX1200-NEXT:    s_wait_kmcnt 0x0
 ; GFX1200-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[0:1]|, 1.0
-; GFX1200-NEXT:    ; implicit-def: $vgpr0_vgpr1
 ; GFX1200-NEXT:    s_cbranch_vccz .LBB31_5
 ; GFX1200-NEXT:  ; %bb.1: ; %frem.compute15
 ; GFX1200-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[0:1]|
@@ -36106,8 +35573,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX1200-NEXT:    v_readfirstlane_b32 s4, v2
 ; GFX1200-NEXT:    v_add_nc_u32_e32 v4, -1, v2
 ; GFX1200-NEXT:    v_ldexp_f64 v[2:3], v[0:1], 26
-; GFX1200-NEXT:    ; implicit-def: $vgpr0_vgpr1
-; GFX1200-NEXT:    ; implicit-def: $vgpr0
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX1200-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v4
 ; GFX1200-NEXT:    s_cbranch_vccnz .LBB31_7
@@ -36144,7 +35609,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX1200-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; GFX1200-NEXT:    v_dual_mov_b32 v1, s5 :: v_dual_mov_b32 v0, s4
 ; GFX1200-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, 1.0
-; GFX1200-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1200-NEXT:    s_cbranch_vccnz .LBB31_9
 ; GFX1200-NEXT:  .LBB31_6: ; %frem.else
 ; GFX1200-NEXT:    v_cmp_eq_f64_e64 s5, |s[2:3]|, 1.0
@@ -36174,7 +35638,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_1)
 ; GFX1200-NEXT:    v_bfi_b32 v1, 0x7fffffff, v1, s1
 ; GFX1200-NEXT:    v_cmp_gt_f64_e64 vcc_lo, |s[2:3]|, 1.0
-; GFX1200-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; GFX1200-NEXT:    s_cbranch_vccz .LBB31_6
 ; GFX1200-NEXT:  .LBB31_9: ; %frem.compute
 ; GFX1200-NEXT:    v_frexp_mant_f64_e64 v[2:3], |s[2:3]|
@@ -36183,8 +35646,6 @@ define <2 x double> @frem_v2f64_const_one_denum_uniform(<2 x double> inreg %in) 
 ; GFX1200-NEXT:    v_readfirstlane_b32 s4, v4
 ; GFX1200-NEXT:    v_add_nc_u32_e32 v6, -1, v4
 ; GFX1200-NEXT:    v_ldexp_f64 v[4:5], v[2:3], 26
-; GFX1200-NEXT:    ; implicit-def: $vgpr2_vgpr3
-; GFX1200-NEXT:    ; implicit-def: $vgpr2
 ; GFX1200-NEXT:    s_delay_alu instid0(VALU_DEP_2)
 ; GFX1200-NEXT:    v_cmp_gt_i32_e32 vcc_lo, 27, v6
 ; GFX1200-NEXT:    s_cbranch_vccnz .LBB31_13

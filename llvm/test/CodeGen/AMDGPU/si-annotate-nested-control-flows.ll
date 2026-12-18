@@ -42,7 +42,6 @@ define void @nested_inf_loop(i1 %0, i1 %1) {
 ; ISA-NEXT:  .LBB0_2: ; %BB4
 ; ISA-NEXT:    ; Parent Loop BB0_1 Depth=1
 ; ISA-NEXT:    ; => This Inner Loop Header: Depth=2
-; ISA-NEXT:    ; implicit-def: $vgpr4
 ; ISA-NEXT:  ; %bb.3: ; %TransitionBlock
 ; ISA-NEXT:    ; in Loop: Header=BB0_2 Depth=2
 ; ISA-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v0
@@ -137,7 +136,6 @@ define void @nested_inf_loop_callbr(i32 %0, i32 %1) {
 ; ISA-NEXT:    ; Parent Loop BB1_1 Depth=1
 ; ISA-NEXT:    ; => This Inner Loop Header: Depth=2
 ; ISA-NEXT:    ; Label of block must be emitted
-; ISA-NEXT:    ; implicit-def: $sgpr4_sgpr5
 ; ISA-NEXT:  ; %bb.5: ; %TransitionBlock
 ; ISA-NEXT:    ; in Loop: Header=BB1_4 Depth=2
 ; ISA-NEXT:    ;;#ASMSTART

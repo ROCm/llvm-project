@@ -109,6 +109,7 @@ define amdgpu_kernel void @test_loop_with_if( ptr %ptr, i1 %cond) #0 {
 ; GFX900-NEXT:    v_mov_b32_e32 v1, s8
 ; GFX900-NEXT:    v_mov_b32_e32 v2, s9
 ; GFX900-NEXT:    s_movk_i32 s10, 0xff
+; GFX900-NEXT:    ; implicit-def: $vgpr5
 ; GFX900-NEXT:    s_branch .LBB2_2
 ; GFX900-NEXT:  .LBB2_1: ; %latch
 ; GFX900-NEXT:    ; in Loop: Header=BB2_2 Depth=1
@@ -126,7 +127,6 @@ define amdgpu_kernel void @test_loop_with_if( ptr %ptr, i1 %cond) #0 {
 ; GFX900-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
 ; GFX900-NEXT:    flat_load_dwordx2 v[3:4], v[1:2]
 ; GFX900-NEXT:    s_and_b64 vcc, exec, s[2:3]
-; GFX900-NEXT:    ; implicit-def: $vgpr5
 ; GFX900-NEXT:    s_cbranch_vccz .LBB2_4
 ; GFX900-NEXT:  ; %bb.3: ; %if
 ; GFX900-NEXT:    ; in Loop: Header=BB2_2 Depth=1

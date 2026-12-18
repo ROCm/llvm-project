@@ -31,9 +31,6 @@ define amdgpu_kernel void @cannot_create_empty_or_backwards_segment(i1 %arg, i1 
 ; CHECK-NEXT:    ; Parent Loop BB0_1 Depth=1
 ; CHECK-NEXT:    ; => This Inner Loop Header: Depth=2
 ; CHECK-NEXT:    s_mov_b64 vcc, s[6:7]
-; CHECK-NEXT:    ; implicit-def: $sgpr14_sgpr15
-; CHECK-NEXT:    ; implicit-def: $sgpr14_sgpr15
-; CHECK-NEXT:    ; implicit-def: $sgpr14_sgpr15
 ; CHECK-NEXT:    s_cbranch_vccz .LBB0_9
 ; CHECK-NEXT:  ; %bb.3: ; %bb8
 ; CHECK-NEXT:    ; in Loop: Header=BB0_2 Depth=2
