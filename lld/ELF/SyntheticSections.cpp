@@ -1039,10 +1039,10 @@ GotPltSection::GotPltSection(Ctx &ctx)
     : SyntheticSection(ctx, ".got.plt", SHT_PROGBITS, SHF_ALLOC | SHF_WRITE,
                        ctx.target->gotEntrySize) {
   if (ctx.arg.emachine == EM_PPC) {
-    name = ".plt";
+    setName(".plt");
   } else if (ctx.arg.emachine == EM_PPC64) {
     type = SHT_NOBITS;
-    name = ".plt";
+    setName(".plt");
   }
 }
 
@@ -2451,7 +2451,7 @@ PltSection::PltSection(Ctx &ctx)
 
   // On PowerPC, this section contains lazy symbol resolvers.
   if (ctx.arg.emachine == EM_PPC64) {
-    name = ".glink";
+    setName(".glink");
     setAddralign(4);
   }
 
@@ -2459,7 +2459,7 @@ PltSection::PltSection(Ctx &ctx)
   // symbol resolvers).
   if ((ctx.arg.emachine == EM_386 || ctx.arg.emachine == EM_X86_64) &&
       (ctx.arg.andFeatures & GNU_PROPERTY_X86_FEATURE_1_IBT))
-    name = ".plt.sec";
+    setName(".plt.sec");
 
   // The PLT needs to be writable on SPARC as the dynamic linker will
   // modify the instructions in the PLT entries.
@@ -2515,7 +2515,7 @@ IpltSection::IpltSection(Ctx &ctx)
     this->flags |= SHF_AARCH64_PURECODE;
 
   if (ctx.arg.emachine == EM_PPC || ctx.arg.emachine == EM_PPC64) {
-    name = ".glink";
+    setName(".glink");
     setAddralign(4);
   }
 }
@@ -2548,7 +2548,7 @@ void IpltSection::addSymbols() {
 }
 
 PPC32GlinkSection::PPC32GlinkSection(Ctx &ctx) : PltSection(ctx) {
-  name = ".glink";
+  setName(".glink");
   setAddralign(4);
 }
 
@@ -3052,7 +3052,7 @@ void DebugNamesBaseSection::init(
   for (InputSection *s : ctx.inputSections) {
     if (!s->isDirectToOS())
       continue;
-    if (!(s->flags & SHF_ALLOC) && s->name == ".debug_names") {
+    if (!(s->flags & SHF_ALLOC) && s->name() == ".debug_names") {
       s->markDead();
       inputSections.push_back(s);
       files.insert(s->file);
@@ -3417,9 +3417,10 @@ GdbIndexSection::GdbIndexSection(Ctx &ctx)
     // .debug_gnu_pub{names,types} are useless in executables.
     // They are present in input object files solely for creating
     // a .gdb_index. So we can remove them from the output.
-    if (s->name == ".debug_gnu_pubnames" || s->name == ".debug_gnu_pubtypes")
+    if (s->name() == ".debug_gnu_pubnames" ||
+        s->name() == ".debug_gnu_pubtypes")
       s->markDead();
-    else if (s->name == ".debug_info")
+    else if (s->name() == ".debug_info")
       files.insert(s->file);
   }
   // Drop .rel[a].debug_gnu_pub{names,types} for --emit-relocs.
