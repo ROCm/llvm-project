@@ -546,6 +546,7 @@ extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void LLVMInitializeAMDGPUTarget() {
   initializeSIInsertHardClausesLegacyPass(*PR);
   initializeSIInsertAsyncBarrierArriveWorkaroundLegacyPass(*PR);
   initializeSIInsertWaitcntsLegacyPass(*PR);
+  initializeAMDGPUStaticSimulatorLegacyPass(*PR);
   initializeSIModeRegisterLegacyPass(*PR);
   initializeSIWholeQuadModeLegacyPass(*PR);
   initializeSILowerControlFlowLegacyPass(*PR);
@@ -1902,6 +1903,9 @@ void GCNPassConfig::addPreEmitPass() {
     addPass(&AMDGPUAlignWideVALURunsID);
 
   addPass(&BranchRelaxationPassID);
+
+  if (CLOpts.enable_static_simulator)
+    addPass(createAMDGPUStaticSimulatorPass());
 }
 
 void GCNPassConfig::addPostBBSections() {
