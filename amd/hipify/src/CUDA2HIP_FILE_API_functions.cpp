@@ -22,6 +22,7 @@ THE SOFTWARE.
 
 #include "CUDA2HIP.h"
 
+// clang-format off
 const std::map<llvm::StringRef, hipCounter> CUDA_FILE_FUNCTION_MAP = [] {
   std::map<llvm::StringRef, hipCounter> m;
 
@@ -79,7 +80,9 @@ const std::map<llvm::StringRef, hipCounter> CUDA_FILE_FUNCTION_MAP = [] {
 
   return m;
 }();
+// clang-format on
 
+// clang-format off
 const std::map<llvm::StringRef, cudaAPIversions> CUDA_FILE_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIversions> m;
 
@@ -137,7 +140,9 @@ const std::map<llvm::StringRef, cudaAPIversions> CUDA_FILE_FUNCTION_VER_MAP = []
 
   return m;
 }();
+// clang-format on
 
+// clang-format off
 const std::map<llvm::StringRef, hipAPIversions> HIP_FILE_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, hipAPIversions> m;
 
@@ -177,7 +182,9 @@ const std::map<llvm::StringRef, hipAPIversions> HIP_FILE_FUNCTION_VER_MAP = [] {
 
   return m;
 }();
+// clang-format on
 
+// clang-format off
 const std::map<unsigned int, llvm::StringRef> CUDA_FILE_API_SECTION_MAP = [] {
   std::map<unsigned int, llvm::StringRef> m;
 
@@ -186,3 +193,4 @@ const std::map<unsigned int, llvm::StringRef> CUDA_FILE_API_SECTION_MAP = [] {
 
   return m;
 }();
+// clang-format on
