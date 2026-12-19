@@ -1,6 +1,6 @@
 // In non-RDC mode, each translation unit is a complete device program, so
 // ThinLTO does not use object linking.
-// RUN: %clang -foffload-lto=thin -nogpulib -nogpuinc %s -### 2>&1 \
+// RUN: %clang --offload-arch=gfx906 -foffload-lto=thin -nogpulib -nogpuinc %s -### 2>&1 \
 // RUN:   | FileCheck %s --check-prefix=NORDC
 
 // NORDC: "-cc1" "-triple" "amdgpu9.06-amd-amdhsa"
@@ -16,7 +16,7 @@
 // In RDC mode, ThinLTO backends emit relocatable objects that are linked
 // together, so both the device compilation and the LTO backend use object
 // linking.
-// RUN: %clang -foffload-lto=thin -fgpu-rdc -nogpulib -nogpuinc %s -### 2>&1 \
+// RUN: %clang --offload-arch=gfx906 -foffload-lto=thin -fgpu-rdc -nogpulib -nogpuinc %s -### 2>&1 \
 // RUN:   | FileCheck %s --check-prefix=RDC
 
 // RDC: "-cc1" "-triple" "amdgpu9.06-amd-amdhsa"
