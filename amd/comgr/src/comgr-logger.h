@@ -61,6 +61,7 @@ public:
 
   Logger(const Logger &) = delete;
   Logger &operator=(const Logger &) = delete;
+  ~Logger();
 
   /// Whether @p Severity would be emitted at the current level (None is never
   /// emitted). Use to guard building expensive messages.

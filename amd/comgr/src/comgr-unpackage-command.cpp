@@ -61,7 +61,11 @@ amd_comgr_status_t UnpackageCommand::execute(raw_ostream &LogS) {
 
     // write the packaged image into the output
     OutputFile << Image;
-    OutputFile.flush();
+    OutputFile.close();
+    if (OutputFile.has_error()) {
+      OutputFile.clear_error();
+      return AMD_COMGR_STATUS_ERROR;
+    }
 
     // erase the entry from Worklist (so that we can track if all expected
     // files have been unpackaged)
