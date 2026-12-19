@@ -1,5 +1,5 @@
-; RUN: llc -mtriple=amdgpu10.10-amd-amdhsa -o - %s | FileCheck %s
-; RUN: llc -mtriple=amdgpu10.10-amd-amdhsa -stop-after=finalize-isel -o - %s | FileCheck --check-prefix=MIR %s
+; RUN: llc -alias-scope-legacy-domains=false -mtriple=amdgpu10.10-amd-amdhsa -o - %s | FileCheck %s
+; RUN: llc -alias-scope-legacy-domains=false -mtriple=amdgpu10.10-amd-amdhsa -stop-after=finalize-isel -o - %s | FileCheck --check-prefix=MIR %s
 
 ; Ensure that the scoped AA is attached on loads/stores lowered from mem ops.
 
