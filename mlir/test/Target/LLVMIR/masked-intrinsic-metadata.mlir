@@ -1,4 +1,4 @@
-// RUN: mlir-translate -mlir-to-llvmir %s | FileCheck %s
+// RUN: mlir-translate -alias-scope-legacy-domains=false -mlir-to-llvmir %s | FileCheck %s
 
 #alias_scope_domain = #llvm.alias_scope_domain<id = distinct[0]<>, description = "The domain">
 #alias_scope1 = #llvm.alias_scope<id = distinct[1]<>, domain = #alias_scope_domain, description = "The first scope">

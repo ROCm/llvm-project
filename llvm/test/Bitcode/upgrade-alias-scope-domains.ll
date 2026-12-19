@@ -1,5 +1,5 @@
-; RUN: llvm-dis < %s.bc | FileCheck %s
-; RUN: llvm-as < %s | llvm-dis | FileCheck %s
+; RUN: llvm-dis -alias-scope-legacy-domains=false < %s.bc | FileCheck %s
+; RUN: llvm-as -alias-scope-legacy-domains=false < %s | llvm-dis -alias-scope-legacy-domains=false | FileCheck %s
 
 ; Test upgrade in BitcodeReader by reading a historic bitcode translation of
 ; this file (first RUN line); test upgrade in LLParser by reading the ll file
