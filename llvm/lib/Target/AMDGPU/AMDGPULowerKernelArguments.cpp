@@ -88,6 +88,11 @@ static void addAliasScopeMetadata(Function &F, const DataLayout &DL,
   DenseMap<const Argument *, MDNode *> NewScopes;
   MDNode *NewDomain =
       MDB.createAnonymousAliasScopeDomain(F.getName(), /*DisjointScopes=*/true);
+  // TEMPORARY WORKAROUND: with -alias-scope-legacy-domains the domain is not
+  // disjoint, so membership in a scope does not imply noalias with the other
+  // scopes, and the explicit !noalias lists are still required.
+  const bool IsDisjointDomain =
+      AliasScopeDomainNode(NewDomain).hasDisjointScopes();
 
   for (unsigned I = 0u; I < NoAliasArgs.size(); ++I) {
     const Argument *Arg = NoAliasArgs[I];
@@ -177,8 +182,9 @@ static void addAliasScopeMetadata(Function &F, const DataLayout &DL,
 
     // Collect noalias scopes for the instruction not implied by its scopes.
     // Scopes is only non-empty when no underlying object is an escape source
-    // and the instruction isn't an unrestricted call.
-    if (Scopes.empty())
+    // and the instruction isn't an unrestricted call. Without a disjoint
+    // domain, scopes imply nothing and the noalias scopes are always needed.
+    if (Scopes.empty() || !IsDisjointDomain)
       for (const Argument *Arg : NoAliasArgs) {
         if (ObjSet.contains(Arg))
           continue;

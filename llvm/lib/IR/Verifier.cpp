@@ -6051,6 +6051,17 @@ void Verifier::visitAliasScopeMetadata(const MDNode *MD) {
   auto *Domain = dyn_cast<MDNode>(MD->getOperand(1));
   Check(Domain != nullptr, "second scope operand must be MDNode", MD);
 
+  // TEMPORARY WORKAROUND: accept the legacy domain encoding without the
+  // `i1 disjoint` operand, which is treated as non-disjoint. See
+  // AliasScopeDomainNode::isLegacyEncoding() for details. Remove once
+  // out-of-tree producers have been updated.
+  if (AliasScopeDomainNode(Domain).isLegacyEncoding()) {
+    Check(Domain->getOperand(0).get() == Domain ||
+              isa_and_nonnull<MDString>(Domain->getOperand(0)),
+          "first domain operand must be self-referential or string", Domain);
+    return;
+  }
+
   unsigned NumDomainOps = Domain->getNumOperands();
   Check(NumDomainOps >= 2 && NumDomainOps <= 3,
         "domain must have two or three operands", Domain);

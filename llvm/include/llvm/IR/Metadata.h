@@ -1627,6 +1627,17 @@ void TempMDNodeDeleter::operator()(MDNode *Node) const {
   MDNode::deleteTemporary(Node);
 }
 
+/// TEMPORARY WORKAROUND: return true if alias scope domains should be created
+/// and kept in the legacy encoding without the `i1 disjoint` operand, that is,
+/// `!{name}` or `!{name, !"description"}`, and treated as non-disjoint.
+///
+/// IR produced by this compiler (e.g. device bitcode libraries such as
+/// rocshmem) is consumed by out-of-tree LLVMs that predate disjoint domains
+/// (such as the LLVM bundled with Triton 3.9.x), whose verifier rejects the
+/// new encoding with "domain must have one or two operands". Controlled by
+/// -alias-scope-legacy-domains. Remove once those consumers have been updated.
+LLVM_ABI bool useLegacyAliasScopeDomains();
+
 /// Wrapper around alias scope domain metedata to allow accessing their fields,
 /// including surfacing the optional `i1 disjoint` parameter, hiding the details
 /// of the metadata encoding.
@@ -1640,17 +1651,37 @@ public:
   /// Get the MDNode for this AliasScopeDomainNode.
   const MDNode *getNode() const { return Node; }
 
+  /// TEMPORARY WORKAROUND: return true if this domain uses the legacy encoding
+  /// without the `i1 disjoint` operand, that is, `!{name}` or
+  /// `!{name, !"description"}`. Such domains are treated as non-disjoint.
+  ///
+  /// Textual IR and bitcode are auto-upgraded, but some out-of-tree producers
+  /// (such as older versions of Triton) still construct legacy domains in
+  /// memory. Remove this, along with the corresponding exemption in the
+  /// verifier, once those producers have been updated.
+  bool isLegacyEncoding() const {
+    unsigned NumOps = Node->getNumOperands();
+    return NumOps == 1 ||
+           (NumOps == 2 && isa_and_nonnull<MDString>(Node->getOperand(1)));
+  }
+
   /// Get the optional human-readable description of this domain or the empty
   /// string otherwise.
   StringRef getDescription() const {
-    if (Node->getNumOperands() > 2)
-      if (MDString *N = dyn_cast_or_null<MDString>(Node->getOperand(2)))
+    // TEMPORARY WORKAROUND: see isLegacyEncoding().
+    unsigned DescriptionIdx = isLegacyEncoding() ? 1 : 2;
+    if (Node->getNumOperands() > DescriptionIdx)
+      if (MDString *N =
+              dyn_cast_or_null<MDString>(Node->getOperand(DescriptionIdx)))
         return N->getString();
     return StringRef();
   }
 
   /// Return true if this domain has disjoint scopes.
   bool hasDisjointScopes() const {
+    // TEMPORARY WORKAROUND: see isLegacyEncoding().
+    if (isLegacyEncoding())
+      return false;
     const Constant *Disjoint =
         mdconst::dyn_extract_or_null<Constant>(Node->getOperand(1));
     return Disjoint && Disjoint->isOneValue();
