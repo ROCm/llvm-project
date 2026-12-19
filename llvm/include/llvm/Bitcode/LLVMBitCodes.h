@@ -348,16 +348,22 @@ enum GlobalValueSummarySymtabCodes {
   //  nummib x alloc type,
   //  numver x version]
   FS_COMBINED_ALLOC_INFO_NO_CONTEXT = 33,
+  FS_SECTION_INFO = 34,
+
+  // AMD downstream-only codes. They use values that upstream is unlikely to
+  // reach, so that new upstream codes do not collide with them (see the
+  // same approach for ATTR_KIND_SANITIZED_PADDED_GLOBAL).
+
   // Optional AMDGPU per-function data, emitted after the corresponding
   // function summary record.
   // [calling_conv, flags, flat_wg_min, flat_wg_max, waves_min, waves_max,
   //  max_wg_x, max_wg_y, max_wg_z]
-  FS_AMDGPU_ENTRY = 34,
+  FS_AMDGPU_ENTRY = 9000,
   // Call type identifiers of a function, emitted before the corresponding
   // function summary record: the identifier of the function (0 if none), then
   // the distinct identifiers of its indirect calls.
   // [call_type_id, n x indirect_call_type_id]
-  FS_CALL_TYPE_IDS = 35,
+  FS_CALL_TYPE_IDS = 9001,
 };
 
 /// Flags for the FS_AMDGPU_ENTRY record.

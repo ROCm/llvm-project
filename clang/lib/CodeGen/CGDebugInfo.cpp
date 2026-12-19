@@ -475,9 +475,13 @@ llvm::DIScope *CGDebugInfo::getContextDescriptor(const Decl *Context,
   return Default;
 }
 
-void CGDebugInfo::recordDeclarationLexicalScope(const Decl &D) {
-  if (LexicalBlockStack.empty())
+void CGDebugInfo::recordDeclarationLexicalScope(const CodeGenFunction &CGF,
+                                                const Decl &D) {
+  // Only record the scope when emitting an entity in its own declaration
+  // context.
+  if (CGF.CurCodeDecl != cast<Decl>(D.getDeclContext()))
     return;
+  assert(!LexicalBlockStack.empty() && "Region stack mismatch, stack empty!");
   LexicalBlockMap[D.getCanonicalDecl()].reset(LexicalBlockStack.back());
 }
 
@@ -5539,7 +5543,7 @@ void CGDebugInfo::EmitLexicalBlockStart(CGBuilderTy &Builder,
       CGM.getLLVMContext(), getLineNumber(Loc), getColumnNumber(Loc),
       LexicalBlockStack.back(), CurInlinedAt));
 
-  if (DebugKind <= llvm::codegenoptions::DebugLineTablesOnly)
+  if (!CGM.getCodeGenOpts().hasReducedDebugInfo())
     return;
 
   // Create a new lexical block and push it on the stack.
@@ -5553,7 +5557,7 @@ void CGDebugInfo::EmitLexicalBlockEnd(CGBuilderTy &Builder,
   // Provide an entry in the line table for the end of the block.
   EmitLocation(Builder, Loc);
 
-  if (DebugKind <= llvm::codegenoptions::DebugLineTablesOnly)
+  if (!CGM.getCodeGenOpts().hasReducedDebugInfo())
     return;
 
   LexicalBlockStack.pop_back();

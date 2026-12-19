@@ -74,6 +74,7 @@
 // RUN: %clang -### -target amdgcn -mcpu=gfx1250 %s 2>&1 | FileCheck --check-prefix=GFX1250 %s
 // RUN: %clang -### -target amdgcn -mcpu=gfx1250-strict %s 2>&1 | FileCheck --check-prefix=GFX1250-STRICT %s
 // RUN: %clang -### -target amdgcn -mcpu=gfx1251 %s 2>&1 | FileCheck --check-prefix=GFX1251 %s
+// RUN: %clang -### -target amdgcn -mcpu=gfx1260 %s 2>&1 | FileCheck --check-prefix=GFX1260 %s
 // RUN: %clang -### -target amdgcn -mcpu=gfx1310 %s 2>&1 | FileCheck --check-prefix=GFX1310 %s
 
 // RUN: %clang -### -target amdgcn -mcpu=gfx9-generic %s 2>&1 | FileCheck --check-prefix=GFX9_GENERIC %s
@@ -145,6 +146,7 @@
 // GFX1250:   "-target-cpu" "gfx1250"
 // GFX1250-STRICT: "-target-cpu" "gfx1250-strict"
 // GFX1251:   "-target-cpu" "gfx1251"
+// GFX1260:   "-target-cpu" "gfx1260"
 // GFX1310:   "-target-cpu" "gfx1310"
 
 // GFX9_GENERIC:      "-target-cpu" "gfx9-generic"

@@ -1552,9 +1552,9 @@ def AMDGPUBufferKindPrefetch : AMDGPUBufferIntrinsicKind<"BufferKindPrefetch", 7
 //   - vindex(VGPR): only for struct intrinsics.
 //   - voffset(VGPR/imm): included in bounds checking and swizzling. Not present
 //     for scalar loads and prefetches, whose offset is uniform.
-//   - soffset(SGPR/imm): may be included in bounds checking and swizzling,
-//     depending on the architecture. This is the only offset (in bytes) of scalar
-//     loads and prefetches.
+//   - soffset(SGPR/imm): uniform byte offset. Its bounds-checking behavior
+//     depends on the architecture. This is the only offset of scalar loads
+//     and prefetches.
 //   - imm offset(imm): only for loads to LDS. It applies to both the resource
 //     address, where it's included in bounds checking and swizzling, and the
 //     LDS address.
@@ -1570,6 +1570,11 @@ def AMDGPUBufferKindPrefetch : AMDGPUBufferIntrinsicKind<"BufferKindPrefetch", 7
 //   - For prefetches, the length (SGPR/imm).
 // Arguments an intrinsic doesn't have are given the position 255, which is
 // (uint8_t)-1.
+//
+// For GFX9 raw vector buffers, the address is out of bounds if:
+//   zext(voffset) + immoffset >= usub_sat(num_records, soffset)
+// The addition is 33-bit and the comparison is unsigned; usub_sat is unsigned
+// subtraction clamped at zero.
 class AMDGPUBufferIntrinsic<AMDGPUBufferIntrinsicKind kind, bit isDeprecatedIntIntrinsic, int numVData = 0>
     : Intrinsic<[], [], [], "", [SDNPMemOperand]>,
       AMDGPURsrcIntrinsic<numVData> {
@@ -1915,6 +1920,7 @@ def int_amdgcn_s_buffer_prefetch_data : AMDGPUSBufferPrefetch,
 
 // Uses that do not set the done bit should set IntrWriteMem on the
 // call site.
+let TargetFeatures = "export-insts" in
 def int_amdgcn_exp : DefaultAttrsIntrinsic <[], [
   llvm_i32_ty,       // tgt,
   llvm_i32_ty,       // en
@@ -1930,6 +1936,7 @@ def int_amdgcn_exp : DefaultAttrsIntrinsic <[], [
 >;
 
 // exp with row_en bit set. Only supported on GFX11+.
+let TargetFeatures = "export-insts" in
 def int_amdgcn_exp_row : DefaultAttrsIntrinsic <[], [
   llvm_i32_ty,       // tgt,
   llvm_i32_ty,       // en
@@ -1944,7 +1951,7 @@ def int_amdgcn_exp_row : DefaultAttrsIntrinsic <[], [
 >;
 
 // exp with compr bit set. Not supported on GFX11+.
-let TargetFeatures = "-gfx11-insts" in
+let TargetFeatures = "export-insts,-gfx11-insts" in
 def int_amdgcn_exp_compr : DefaultAttrsIntrinsic <[], [
   llvm_i32_ty,       // tgt,
   llvm_i32_ty,       // en
@@ -1956,10 +1963,12 @@ def int_amdgcn_exp_compr : DefaultAttrsIntrinsic <[], [
    ImmArg<ArgIndex<5>>, IntrWriteMem, IntrInaccessibleMemOnly]
 >;
 
+let TargetFeatures = "buffer-wbinvl1-insts,-ci-insts" in
 def int_amdgcn_buffer_wbinvl1_sc :
   ClangBuiltin<"__builtin_amdgcn_buffer_wbinvl1_sc">,
   DefaultAttrsIntrinsic<[], [], [IntrNoMem, IntrHasSideEffects]>;
 
+let TargetFeatures = "buffer-wbinvl1-insts" in
 def int_amdgcn_buffer_wbinvl1 :
   ClangBuiltin<"__builtin_amdgcn_buffer_wbinvl1">,
   DefaultAttrsIntrinsic<[], [], [IntrNoMem, IntrHasSideEffects]>;
@@ -2534,6 +2543,7 @@ def int_amdgcn_s_dcache_inv_vol :
   ClangBuiltin<"__builtin_amdgcn_s_dcache_inv_vol">,
   DefaultAttrsIntrinsic<[], [], [IntrNoMem, IntrHasSideEffects]>;
 
+let TargetFeatures = "buffer-wbinvl1-insts,ci-insts" in
 def int_amdgcn_buffer_wbinvl1_vol :
   ClangBuiltin<"__builtin_amdgcn_buffer_wbinvl1_vol">,
   DefaultAttrsIntrinsic<[], [], [IntrNoMem, IntrHasSideEffects]>;
@@ -3983,8 +3993,11 @@ let TargetFeatures = "gfx1251-gemm-insts" in {
   def int_amdgcn_wmma_f64_16x16x4_f64       : AMDGPUWmmaIntrinsicModsAll<llvm_anyfloat_ty, llvm_anyfloat_ty>;
 } // End TargetFeatures = "gfx1251-gemm-insts"
 
-let TargetFeatures = "wmma-n16-insts" in {
+let TargetFeatures = "wmma-16x16x4-f32-insts" in {
   def int_amdgcn_wmma_f32_16x16x4_f32       : AMDGPUWmmaIntrinsicModsC<llvm_anyfloat_ty, llvm_anyfloat_ty>;
+} // End TargetFeatures = "wmma-16x16x4-f32-insts"
+
+let TargetFeatures = "wmma-n16-insts" in {
   def int_amdgcn_wmma_f32_16x16x32_bf16     : AMDGPUWmmaIntrinsicModsC<llvm_anyfloat_ty, llvm_anyfloat_ty>;
   def int_amdgcn_wmma_f32_16x16x32_f16      : AMDGPUWmmaIntrinsicModsC<llvm_anyfloat_ty, llvm_anyfloat_ty>;
   def int_amdgcn_wmma_f16_16x16x32_f16      : AMDGPUWmmaIntrinsicModsC<llvm_anyfloat_ty, llvm_anyfloat_ty>;
