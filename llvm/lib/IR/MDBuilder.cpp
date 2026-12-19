@@ -16,7 +16,17 @@
 #include "llvm/IR/Function.h"
 #include "llvm/IR/Metadata.h"
 #include "llvm/IR/ProfDataUtils.h"
+#include "llvm/Support/CommandLine.h"
 using namespace llvm;
+
+// TEMPORARY WORKAROUND: see llvm::useLegacyAliasScopeDomains().
+static cl::opt<bool> LegacyAliasScopeDomains(
+    "alias-scope-legacy-domains", cl::init(true), cl::Hidden,
+    cl::desc("Create alias scope domains in the legacy encoding without the "
+             "i1 disjoint operand, and downgrade domains read from IR to it, "
+             "so that the IR stays readable by older LLVMs (e.g. Triton's)"));
+
+bool llvm::useLegacyAliasScopeDomains() { return LegacyAliasScopeDomains; }
 
 MDString *MDBuilder::createString(StringRef Str) {
   return MDString::get(Context, Str);
@@ -208,8 +218,14 @@ MDNode *MDBuilder::createAnonymousAARoot(StringRef Name, MDNode *Extra) {
 
 MDNode *MDBuilder::createAnonymousAliasScopeDomain(StringRef Description,
                                                    bool DisjointScopes) {
-  SmallVector<Metadata *, 3> Args = {
-      nullptr, createConstant(ConstantInt::getBool(Context, DisjointScopes))};
+  SmallVector<Metadata *, 3> Args = {nullptr};
+  // TEMPORARY WORKAROUND: in the legacy encoding there is no disjoint flag and
+  // the domain is non-disjoint. Callers that request disjoint scopes must check
+  // AliasScopeDomainNode::hasDisjointScopes() on the result and fall back to
+  // explicit !noalias lists when it is false.
+  if (!useLegacyAliasScopeDomains())
+    Args.push_back(
+        createConstant(ConstantInt::getBool(Context, DisjointScopes)));
   if (!Description.empty())
     Args.push_back(createString(Description));
   MDNode *Domain = MDNode::getDistinct(Context, Args);
@@ -237,6 +253,9 @@ MDNode *MDBuilder::createTBAANode(StringRef Name, MDNode *Parent,
 }
 
 MDNode *MDBuilder::createAliasScopeDomain(StringRef Name, bool DisjointScopes) {
+  // TEMPORARY WORKAROUND: see createAnonymousAliasScopeDomain().
+  if (useLegacyAliasScopeDomains())
+    return MDNode::get(Context, {createString(Name)});
   return MDNode::get(
       Context, {createString(Name),
                 createConstant(ConstantInt::getBool(Context, DisjointScopes))});

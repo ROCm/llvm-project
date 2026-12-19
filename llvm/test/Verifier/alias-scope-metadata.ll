@@ -1,4 +1,4 @@
-; RUN: not llvm-as %s -disable-output 2>&1 | FileCheck %s
+; RUN: not llvm-as -alias-scope-legacy-domains=false %s -disable-output 2>&1 | FileCheck %s
 
 define void @test(ptr %p) {
   load i8, ptr %p, !noalias !0

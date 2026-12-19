@@ -146,7 +146,7 @@ define amdgpu_kernel void @no_callees(ptr %fp) {
 ; CHECK: [[META5]] = !{i32 2}
 ; CHECK: [[META6]] = !{[[META7:![0-9]+]]}
 ; CHECK: [[META7]] = distinct !{[[META7]], [[META8:![0-9]+]]}
-; CHECK: [[META8]] = distinct !{[[META8]], i1 false}
+; CHECK: [[META8]] = distinct !{[[META8]]}
 ; CHECK: [[META9]] = !{[[META10:![0-9]+]], [[META11:![0-9]+]]}
 ; CHECK: [[META10]] = distinct !{[[META10]], [[META8]]}
 ; CHECK: [[META11]] = distinct !{[[META11]], [[META8]]}
@@ -154,7 +154,7 @@ define amdgpu_kernel void @no_callees(ptr %fp) {
 ; CHECK: [[META13]] = !{i32 3}
 ; CHECK: [[META14]] = !{[[META15:![0-9]+]]}
 ; CHECK: [[META15]] = distinct !{[[META15]], [[META16:![0-9]+]]}
-; CHECK: [[META16]] = distinct !{[[META16]], i1 false}
+; CHECK: [[META16]] = distinct !{[[META16]]}
 ; CHECK: [[META17]] = !{[[META18:![0-9]+]], [[META19:![0-9]+]]}
 ; CHECK: [[META18]] = distinct !{[[META18]], [[META16]]}
 ; CHECK: [[META19]] = distinct !{[[META19]], [[META16]]}

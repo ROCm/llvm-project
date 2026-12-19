@@ -2375,8 +2375,13 @@ ModuleTranslation::getOrCreateAliasScope(AliasScopeAttr aliasScopeAttr) {
     llvm::SmallVector<llvm::Metadata *, 3> operands;
     // Placeholder for potential self-reference.
     operands.push_back(dummy.get());
-    operands.push_back(llvm::ConstantAsMetadata::get(llvm::ConstantInt::getBool(
-        ctx, aliasScopeAttr.getDomain().getDisjointScopes())));
+    // TEMPORARY WORKAROUND: see llvm::useLegacyAliasScopeDomains(). The legacy
+    // encoding has no disjoint flag, so a disjoint domain becomes non-disjoint,
+    // which only loses alias information.
+    if (!llvm::useLegacyAliasScopeDomains())
+      operands.push_back(
+          llvm::ConstantAsMetadata::get(llvm::ConstantInt::getBool(
+              ctx, aliasScopeAttr.getDomain().getDisjointScopes())));
     if (StringAttr description = aliasScopeAttr.getDomain().getDescription())
       operands.push_back(llvm::MDString::get(ctx, description));
     domainIt->second = llvm::MDNode::get(ctx, operands);
