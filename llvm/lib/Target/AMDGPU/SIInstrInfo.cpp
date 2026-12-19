@@ -8633,10 +8633,7 @@ void SIInstrInfo::legalizeOperandsVALUt16(MachineInstr &MI, unsigned OpIdx,
 
   unsigned Opcode = MI.getOpcode();
   MachineBasicBlock *MBB = MI.getParent();
-  // Legalize operands and check for size mismatch
-  if (OpIdx >= MI.getNumExplicitOperands() ||
-      OpIdx >= get(Opcode).getNumOperands() ||
-      get(Opcode).operands()[OpIdx].RegClass == -1)
+  if (OpIdx >= MI.getNumExplicitOperands())
     return;
 
   MachineOperand &Op = MI.getOperand(OpIdx);
@@ -8647,8 +8644,22 @@ void SIInstrInfo::legalizeOperandsVALUt16(MachineInstr &MI, unsigned OpIdx,
   if (!RI.isVGPRClass(CurrRC))
     return;
 
-  int16_t RCID = getOpRegClassID(get(Opcode).operands()[OpIdx]);
-  const TargetRegisterClass *ExpectedRC = RI.getRegClass(RCID);
+  const TargetRegisterClass *ExpectedRC = nullptr;
+  if (MI.isPHI()) {
+    // The expected register class of the PHI node operands is determined by
+    // its target operand.
+    ExpectedRC = getOpRegClass(MI, 0);
+  } else {
+    if (OpIdx >= get(Opcode).getNumOperands())
+      return;
+
+    const MCOperandInfo &OpInfo = get(Opcode).operands()[OpIdx];
+    if (OpInfo.RegClass == -1)
+      return;
+
+    ExpectedRC = RI.getRegClass(getOpRegClassID(OpInfo));
+  }
+
   if (RI.getMatchingSuperRegClass(CurrRC, ExpectedRC, AMDGPU::lo16)) {
     // Default to the lo16 only if the subregister is not specified.
     if (Op.getSubReg() == AMDGPU::NoSubRegister)
@@ -8659,7 +8670,12 @@ void SIInstrInfo::legalizeOperandsVALUt16(MachineInstr &MI, unsigned OpIdx,
   const TargetRegisterClass *CurrSRC =
       RI.getSubRegisterClass(CurrRC, Op.getSubReg());
   if (RI.getMatchingSuperRegClass(ExpectedRC, CurrSRC, AMDGPU::lo16)) {
-    Op.setReg(buildVGPR32FromLo16(*MBB, MI, MI.getDebugLoc(), Op.getReg(),
+    MachineBasicBlock::iterator I = MI;
+    if (MI.isPHI()) {
+      MBB = MI.getOperand(OpIdx + 1).getMBB();
+      I = MBB->getFirstTerminator();
+    }
+    Op.setReg(buildVGPR32FromLo16(*MBB, I, MI.getDebugLoc(), Op.getReg(),
                                   Op.getSubReg()));
     Op.setSubReg(AMDGPU::NoSubRegister);
   }
