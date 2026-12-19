@@ -6852,8 +6852,36 @@ static MDNode *rebuildScopeOrDomainNode(MDNode *Old,
   return New;
 }
 
+/// TEMPORARY WORKAROUND: rewrite a domain using the `i1 disjoint` operand into
+/// the legacy encoding, see llvm::useLegacyAliasScopeDomains(). Dropping the
+/// flag of a disjoint domain makes its scopes no longer implicitly noalias with
+/// each other, which only loses alias information and is therefore correct.
+static MDNode *
+downgradeAliasScopeDomain(MDNode *Domain,
+                          DenseMap<MDNode *, MDNode *> &Upgraded) {
+  unsigned NumOperands = Domain->getNumOperands();
+  // Already legacy, or invalid and left to the verifier.
+  if (NumOperands < 2 || NumOperands > 3 ||
+      !mdconst::hasa<ConstantInt>(Domain->getOperand(1)))
+    return Domain;
+
+  MDNode *&Downgrade = Upgraded[Domain];
+  if (Downgrade)
+    return Downgrade;
+
+  SmallVector<Metadata *, 2> Ops = {Domain->getOperand(0)};
+  if (NumOperands == 3)
+    Ops.push_back(Domain->getOperand(2));
+
+  Downgrade = rebuildScopeOrDomainNode(Domain, Ops);
+  return Downgrade;
+}
+
 static MDNode *upgradeAliasScopeDomain(MDNode *Domain,
                                        DenseMap<MDNode *, MDNode *> &Upgraded) {
+  if (useLegacyAliasScopeDomains())
+    return downgradeAliasScopeDomain(Domain, Upgraded);
+
   unsigned NumOperands = Domain->getNumOperands();
   bool HadDescription = NumOperands == 2;
   // Already upgraded, or invalid and left to the verifier.

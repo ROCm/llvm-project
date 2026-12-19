@@ -1,4 +1,4 @@
-// RUN: mlir-translate -mlir-to-llvmir -split-input-file %s | FileCheck %s
+// RUN: mlir-translate -alias-scope-legacy-domains=false -mlir-to-llvmir -split-input-file %s | FileCheck %s
 
 llvm.func @foo(%arg0: !llvm.ptr)
 

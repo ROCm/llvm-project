@@ -1,4 +1,4 @@
-; RUN: opt < %s -passes=instsimplify -S | FileCheck %s
+; RUN: opt -alias-scope-legacy-domains=false < %s -passes=instsimplify -S | FileCheck %s
 
 define i32 @dot_value_and_metadata_string(ptr %p, i32 %n) {
   %.sum = add i32 %n, 1

@@ -1,4 +1,4 @@
-; RUN: opt < %s -passes=loop-vectorize -force-vector-width="vscale x 4" -force-vector-interleave=2  -S | FileCheck %s
+; RUN: opt -alias-scope-legacy-domains=false < %s -passes=loop-vectorize -force-vector-width="vscale x 4" -force-vector-interleave=2  -S | FileCheck %s
 
 define void @test1(ptr noalias nocapture %a, ptr noalias nocapture readonly %b) {
 entry:

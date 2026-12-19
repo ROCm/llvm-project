@@ -1269,6 +1269,11 @@ static void AddAliasScopeMetadata(CallBase &CB, ValueToValueMapTy &VMap,
   // another one.
   MDNode *NewDomain = MDB.createAnonymousAliasScopeDomain(
       CalledFunc->getName(), /*DisjointScopes=*/true);
+  // TEMPORARY WORKAROUND: with -alias-scope-legacy-domains the domain is not
+  // disjoint, so membership in a scope does not imply noalias with the other
+  // scopes, and the explicit !noalias lists are still required.
+  const bool IsDisjointDomain =
+      AliasScopeDomainNode(NewDomain).hasDisjointScopes();
   for (unsigned i = 0, e = NoAliasArgs.size(); i != e; ++i) {
     const Argument *A = NoAliasArgs[i];
 
@@ -1444,8 +1449,10 @@ static void AddAliasScopeMetadata(CallBase &CB, ValueToValueMapTy &VMap,
             LLVMContext::MD_alias_scope,
             MDNode::concatenate(NI->getMetadata(LLVMContext::MD_alias_scope),
                                 MDNode::get(CalledFunc->getContext(), Scopes)));
-        // Being in these scopes already means being noalias with the rest.
-        continue;
+        // Being in these scopes already means being noalias with the rest,
+        // but only if the domain is disjoint.
+        if (IsDisjointDomain)
+          continue;
       }
 
       // Next, we want to figure out all of the sets with which we definitely
