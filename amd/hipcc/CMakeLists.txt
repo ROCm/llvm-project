@@ -24,8 +24,18 @@ option(BUILD_SHARED_LIBS "Build using shared libraries" ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 
-set(ADDITIONAL_SHARED_LIBRARIES_TO_LINK
-  libstdc++fs.so)
+# std::filesystem needs libstdc++fs with libstdc++ before GCC 9. Newer libstdc++
+# and libc++ have it built in, and there may be no libstdc++fs at all.
+include(CheckCXXSourceCompiles)
+check_cxx_source_compiles("
+#include \"${PROJECT_SOURCE_DIR}/src/filesystem.h\"
+int main() { return fs::exists(fs::path(\".\")) ? 0 : 1; }
+" HIPCC_FILESYSTEM_IN_STDLIB)
+if(HIPCC_FILESYSTEM_IN_STDLIB)
+  set(ADDITIONAL_SHARED_LIBRARIES_TO_LINK)
+else()
+  set(ADDITIONAL_SHARED_LIBRARIES_TO_LINK stdc++fs)
+endif()
 
 set(HIPCC_BIN
   hipcc)
@@ -43,13 +53,11 @@ set(HIPCONFIG_SOURCES
 
 add_executable(${HIPCC_BIN} ${HIPCC_SOURCES})
 if(NOT WIN32)
-  # C++17 does not require std lib linking.
   target_link_libraries(${HIPCC_BIN} ${ADDITIONAL_SHARED_LIBRARIES_TO_LINK})
 endif()
 
 add_executable(${HIPCONFIG_BIN} ${HIPCONFIG_SOURCES})
 if(NOT WIN32)
-  # C++17 does not require std lib linking.
   target_link_libraries(${HIPCONFIG_BIN} ${ADDITIONAL_SHARED_LIBRARIES_TO_LINK})
 endif()
 
