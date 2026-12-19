@@ -93,6 +93,9 @@ jobs:
         # llc, llvm-*, clang, opt, etc.) and stay current with upstream.
         run: ninja -C "$LLVM_BUILD" llvm-test-depends clang-test-depends amd-llvm-spirv builtins
 
+      - name: Test - LLVM SPIRV backend (check-llvm-codegen-spirv)
+        run: python "$LLVM_BUILD/bin/llvm-lit" -sv --no-progress-bar llvm-project/llvm/test/CodeGen/SPIRV
+
       # ---- Build device-libs (standalone, against built LLVM) --------------
       - name: Configure device-libs
         run: |
@@ -422,7 +425,7 @@ jobs:
         with:
           name: linux-build-tree
           path: linux-build-tree.tar
-          retention-days: 1
+          retention-days: 3
           compression-level: 6
           if-no-files-found: error
 
@@ -450,7 +453,7 @@ jobs:
         with:
           name: linux-gpu-runtime
           path: linux-gpu-runtime.tar
-          retention-days: 1
+          retention-days: 3
           compression-level: 6
           if-no-files-found: error
 
@@ -526,54 +529,6 @@ jobs:
         run: >-
           python build/spirv_ci_lit.py --build-dir build --rebuild
           --results build/spirv-baseline.json --pr-results build/spirv-pr.json
-
-  # =====================================================================
-  # Test - LLVM SPIRV codegen lit suite
-  # =====================================================================
-  test_codegen:
-    name: Test LLVM SPIRV codegen
-    needs: build
-    runs-on: az-linux-scale-rocm-asan-prod-2
-    timeout-minutes: 15
-    container:
-      image: ghcr.io/rocm/therock_build_manylinux_x86_64@sha256:f1f9dd9b20404c239f01a02ffec61d6c2e80abcafe7fdac854f06169828e53ce # 2026-10-30
-
-    steps:
-      - name: Checkout llvm-project (PR head)
-        # On pull_request events: PR head from the (possibly fork) head repo.
-        # On workflow_dispatch: the branch the dispatch was on.
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          path: llvm-project
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Checkout SPIRV-LLVM-Translator (amd-staging)
-        # Pinned to amd-staging because llvm-project PRs don't change
-        # the translator. Without an explicit repository/ref, checkout
-        # defaults to the workflow's own repo (llvm-project) and clobbers
-        # the translator path with llvm-project content.
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          repository: ROCm/SPIRV-LLVM-Translator
-          ref: ${{ needs.build.outputs.translator_sha }}
-          path: ${{ env.TRANSLATOR_SRC }}
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Download build tree artifact
-        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
-        with:
-          name: linux-build-tree
-
-      - name: Untar build trees
-        run: |
-          tar -xmf linux-build-tree.tar
-
-      - name: Test - LLVM SPIRV backend (check-llvm-codegen-spirv)
-        run: python build/bin/llvm-lit -sv --no-progress-bar llvm-project/llvm/test/CodeGen/SPIRV
 
   # =====================================================================
   # Test - Comgr (lit + gtest + ctest)
