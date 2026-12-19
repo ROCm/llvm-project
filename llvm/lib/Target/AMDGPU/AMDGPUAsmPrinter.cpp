@@ -551,8 +551,10 @@ void AMDGPUAsmPrinter::validateMCResourceInfo(Function &F) {
                     STM.getMaxNumVGPRs(F), "VGPRs under object-linking ABI"))
       return;
 
-    if (GetResolvedValue(RIK::RIK_NumSGPR, NumSgpr) &&
-        CheckBudget(NumSgpr, STM.getMaxNumSGPRs(F),
+    auto SGPRBudget = MaxNumSGPRs.find(&F);
+    if (SGPRBudget != MaxNumSGPRs.end() &&
+        GetResolvedValue(RIK::RIK_NumSGPR, NumSgpr) &&
+        CheckBudget(NumSgpr, SGPRBudget->second,
                     "SGPRs under object-linking ABI"))
       return;
   }
@@ -792,6 +794,7 @@ bool AMDGPUAsmPrinter::doFinalization(Module &M) {
   for (Function &F : M.functions())
     validateMCResourceInfo(F);
 
+  MaxNumSGPRs.clear();
   RI.reset();
 
   return AsmPrinter::doFinalization(M);
@@ -959,6 +962,7 @@ bool AMDGPUAsmPrinter::runOnMachineFunction(MachineFunction &MF) {
         *ResourceUsage;
     uint32_t Occupancy = static_cast<uint32_t>(
         MF.getInfo<SIMachineFunctionInfo>()->getMinWavesPerEU());
+    MaxNumSGPRs[&MF.getFunction()] = STM.getMaxNumSGPRs(MF);
     FunctionInfos.push_back(
         {/*NumSGPR=*/static_cast<uint32_t>(RU.NumExplicitSGPR),
          /*NumArchVGPR=*/static_cast<uint32_t>(RU.NumVGPR),

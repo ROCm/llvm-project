@@ -28,7 +28,7 @@ MATH_MANGLE(cexp)(float2 z)
     float2 c = sc.lo;
     float2 sn = sc.hi;
     float xc = x < -110.0f ? -110.0f : x;
-    xc = xc > 90.0f ? 90.0f : xc;
+    xc = xc > 193.0f ? 193.0f : xc;
     float n = BUILTIN_RINT_F32(xc * 0x1.715476p+0f);
     // n*ln2_hi is exact, and so is xc - n*ln2_hi
     float2 e = MATH_PRIVATE(epexpep)(add(BUILTIN_FMA_F32(-n, 0x1.62e400p-1f, xc), -n * 0x1.7f7d1cp-20f));
@@ -44,7 +44,7 @@ MATH_MANGLE(cexp)(float2 z)
     // e^x = 2^n 2^f with 2^n applied last, so nothing overflows early; the
     // clamp keeps the reduction finite and lets NaN through
     float xc = x < -110.0f ? -110.0f : x;
-    xc = xc > 90.0f ? 90.0f : xc;
+    xc = xc > 193.0f ? 193.0f : xc;
     float ph = xc * 0x1.715476p+0f;
     float pl = BUILTIN_FMA_F32(xc, 0x1.4ae0c0p-26f, BUILTIN_FMA_F32(xc, 0x1.715476p+0f, -ph));
     float n = BUILTIN_RINT_F32(ph);

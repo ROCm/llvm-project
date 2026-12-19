@@ -162,6 +162,9 @@ jobs:
           RUN_EXTENDED_TESTS: ${{ inputs.run_extended_tests }}
           WINDOWS_HIP_ROCR_TESTS: ${{ inputs.windows_hip_rocr_tests }}
           PROJECTS_TO_TEST: ${{ steps.test_deps.outputs.projects_to_test }}
+          # multi_arch_build_portable_linux.yml does not build the emulation stage
+          # (rocjitsu), so exclude tests that depend on it (e.g. hipblaslt-rocjitsu-race).
+          SKIP_STAGES: emulation
           CI_CONFIG_PATH: ci-config
           TEST_RUNS_ON: ${{ inputs.test_runs_on }}
         run: |

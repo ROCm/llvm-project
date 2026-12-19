@@ -330,6 +330,12 @@ public:
   /// declarations.
   DeclMapTy localDeclMap;
 
+  /// The CIR labels of this function, see getLabelAttr().
+  mutable llvm::DenseMap<const clang::LabelDecl *, cir::LabelAttr> labelAttrs;
+  /// How many labels of this function getLabelAttr() named after each source
+  /// name.
+  mutable llvm::DenseMap<mlir::StringAttr, unsigned> labelNameCounts;
+
   /// The type of the condition for the emitting switch statement.
   llvm::SmallVector<mlir::Type, 2> condTypeStack;
 
@@ -434,6 +440,12 @@ public:
 
   const TargetInfo &getTarget() const { return cgm.getTarget(); }
   mlir::MLIRContext &getMLIRContext() { return cgm.getMLIRContext(); }
+
+  /// The CIR label attribute that names `label`. GNU local labels
+  /// (`__label__`) let distinct labels of one function share a source name, so
+  /// a label keeps its source name only if no other label of the function took
+  /// it first; otherwise it gets a ".N" suffix, which no identifier can spell.
+  cir::LabelAttr getLabelAttr(const clang::LabelDecl *label) const;
 
   const TargetCIRGenInfo &getTargetHooks() const {
     return cgm.getTargetCIRGenInfo();
@@ -1309,6 +1321,8 @@ public:
   }
 
   bool isCatchOrCleanupRequired();
+
+  bool currentFunctionUsesSEHTry() const { return !!curSEHParent; }
 
   /// Takes the old cleanup stack size and emits the cleanup blocks
   /// that have been added.
@@ -2381,6 +2395,10 @@ public:
 
   void emitDeleteCall(const FunctionDecl *deleteFD, mlir::Value ptr,
                       QualType deleteTy);
+
+  /// Push a normal-and-EH cleanup that calls \p operatorDelete on \p ptr.
+  void pushCallObjectDeleteCleanup(const FunctionDecl *operatorDelete,
+                                   mlir::Value ptr, QualType elementType);
 
   mlir::LogicalResult emitDoStmt(const clang::DoStmt &s,
                                  llvm::ArrayRef<const Attr *> attrs = {});

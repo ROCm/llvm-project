@@ -1535,7 +1535,7 @@ void Preprocessor::HandleDirective(Token &Result) {
     // Enter this token stream so that we re-lex the tokens.  Make sure to
     // enable macro expansion, in case the token after the # is an identifier
     // that is expanded.
-    EnterTokenStream(std::move(Toks), 2, false, /*IsReinject*/false);
+    EnterTokenStream(std::move(Toks), 2, TokenStreamMode::AllowMacroExpansion);
     return;
   }
 
@@ -2007,7 +2007,7 @@ void Preprocessor::EnterAnnotationToken(SourceRange Range,
   // allocating a new token for it.
   auto Tok = std::make_unique<Token[]>(1);
   Tok[0] = Token::createAnnotation(Kind, Range, AnnotationVal);
-  EnterTokenStream(std::move(Tok), 1, true, /*IsReinject*/ false);
+  EnterTokenStream(std::move(Tok), 1, TokenStreamMode::DisableMacroExpansion);
 }
 
 /// Produce a diagnostic informing the user that a #include or similar
@@ -3056,6 +3056,25 @@ static bool isConfigurationPattern(Token &MacroName, MacroInfo *MI,
          Replacement.empty();
 }
 
+static void diagnoseInvalidStringification(Preprocessor &PP, const Token &Hash,
+                                           const Token &Tok) {
+  PP.Diag(Tok, diag::err_pp_stringize_not_parameter) << Hash.is(tok::hashat);
+
+  if (Hash.isNot(tok::hash))
+    return;
+
+  // A leading escaped newline can be part of the '#' token itself.
+  SourceLocation HashLoc = PP.AdvanceToTokenCharacter(Hash.getLocation(), 0);
+  const SourceManager &SM = PP.getSourceManager();
+  auto [FID, Offset] = SM.getDecomposedSpellingLoc(HashLoc);
+  StringRef Prefix = SM.getBufferData(FID).take_front(Offset).rtrim();
+  if (!Prefix.ends_with('\\') || !Lexer::getEscapedNewLineSize(Prefix.end()))
+    return;
+
+  PP.Diag(SM.getLocForStartOfFile(FID).getLocWithOffset(Prefix.size() - 1),
+          diag::note_pp_macro_continuation);
+}
+
 // ReadOptionalMacroParameterListAndBody - This consumes all (i.e. the
 // entire line) of the macro's tokens and adds them to MacroInfo, and while
 // doing so performs certain validity checks including (but not limited to):
@@ -3261,8 +3280,7 @@ MacroInfo *Preprocessor::ReadOptionalMacroParameterListAndBody(
           Tokens.push_back(LastTok);
           continue;
         } else {
-          Diag(Tok, diag::err_pp_stringize_not_parameter)
-            << LastTok.is(tok::hashat);
+          diagnoseInvalidStringification(*this, LastTok, Tok);
           return nullptr;
         }
       }
@@ -4034,7 +4052,7 @@ void Preprocessor::HandleEmbedDirectiveImpl(
       size_t TokCount = Toks.size();
       auto NewToks = std::make_unique<Token[]>(TokCount);
       llvm::copy(Toks, NewToks.get());
-      EnterTokenStream(std::move(NewToks), TokCount, true, true);
+      EnterTokenStream(std::move(NewToks), TokCount, TokenStreamMode::Reinject);
     }
     return;
   }
@@ -4064,7 +4082,7 @@ void Preprocessor::HandleEmbedDirectiveImpl(
   }
 
   assert(CurIdx == TotalNumToks && "Calculated the incorrect number of tokens");
-  EnterTokenStream(std::move(Toks), TotalNumToks, true, true);
+  EnterTokenStream(std::move(Toks), TotalNumToks, TokenStreamMode::Reinject);
 }
 
 void Preprocessor::HandleEmbedDirective(SourceLocation HashLoc,
@@ -4376,7 +4394,7 @@ void Preprocessor::HandleCXXModuleDirective(Token ModuleTok) {
       std::unique_ptr<Token[]> TokCopy = std::make_unique<Token[]>(1);
       TokCopy[0] = Tok;
       EnterTokenStream(std::move(TokCopy), /*NumToks=*/1,
-                       /*DisableMacroExpansion=*/false, /*IsReinject=*/false);
+                       TokenStreamMode::AllowMacroExpansion);
       Lex(Tok);
       DirToks.back() = Tok;
     }

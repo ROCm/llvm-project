@@ -1137,7 +1137,7 @@ void Preprocessor::LexTokensUntilEOF(std::vector<Token> *Tokens) {
   while (1) {
     Token Tok;
     Lex(Tok);
-    if (Tok.isOneOf(tok::unknown, tok::eof, tok::eod))
+    if (Tok.is(tok::eof))
       break;
     if (Tokens != nullptr)
       Tokens->push_back(Tok);
@@ -1494,7 +1494,7 @@ void Preprocessor::EnterModuleSuffixTokenStream(ArrayRef<Token> Toks) {
   auto ToksCopy = std::make_unique<Token[]>(Toks.size());
   std::copy(Toks.begin(), Toks.end(), ToksCopy.get());
   EnterTokenStream(std::move(ToksCopy), Toks.size(),
-                   /*DisableMacroExpansion*/ false, /*IsReinject*/ false);
+                   TokenStreamMode::AllowMacroExpansion);
   assert(CurTokenLexer && "Must have a TokenLexer");
   CurTokenLexer->setLexingCXXModuleDirective();
 }

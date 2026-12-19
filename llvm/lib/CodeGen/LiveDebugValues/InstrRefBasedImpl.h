@@ -693,7 +693,6 @@ public:
   MachineFunction &MF;
   const TargetInstrInfo &TII;
   const TargetRegisterInfo &TRI;
-  const TargetLowering &TLI;
 
   /// IndexedMap type, mapping from LocIdx to ValueIDNum.
   using LocToValueType = IndexedMap<ValueIDNum, LocIdxToIndexFunctor>;
