@@ -1,6 +1,7 @@
 add_flang_library(FlangOpenMPTransforms
   AutomapToTargetData.cpp
   DoConcurrentConversion.cpp
+  FlattenMultiDimensionalArrays.cpp
   GenericLoopConversion.cpp
   GlobalFiltering.cpp
   MapsForPrivatizedSymbols.cpp
