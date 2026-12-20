@@ -9,7 +9,7 @@ set(OFFLOAD_MIN_CUDA_VERSION 11.8.0)
 set(OFFLOAD_MIN_CUDA_VERSION_CODE 11080)
 
 option(BUILD_LIBOMPTARGET "Build the OpenMP offloading runtime library libomptarget." ON)
-option(BUILD_LIBACCTARGET "Build the OpenACC offloading runtime library libacctarget." ON)
+option(BUILD_LIBACCTARGET "Build the OpenACC offloading runtime library libacctarget." OFF)
 # libomptarget and libacctarget are not supported on Windows.
 if(MSVC)
   set(BUILD_LIBOMPTARGET OFF CACHE BOOL "" FORCE)
