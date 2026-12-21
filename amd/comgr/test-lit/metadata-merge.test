@@ -1,0 +1,24 @@
+// REQUIRES: comgr-has-amdgpu-target
+// DEFINE: %{compile} = %clang -target amdgcn-amd-amdhsa -mcpu=gfx900 -nogpulib -nogpuinc -c
+// DEFINE: %{src} = %S/../test/source/linking
+
+// Link separate objects so each kernel contributes its own metadata note.
+// RUN: %{compile} -mcode-object-version=4 %{src}/kernel0.cl -o %t.v4.0.o
+// RUN: %{compile} -mcode-object-version=4 %{src}/kernel1.cl -o %t.v4.1.o
+// RUN: %ld.lld -shared %t.v4.0.o %t.v4.1.o -o %t.v4.so
+// RUN: dump-metadata %t.v4.so amdhsa.kernels amdhsa.version \
+// RUN:   | %FileCheck %s --match-full-lines --check-prefixes=CHECK,V4
+
+// RUN: %{compile} -mcode-object-version=5 %{src}/kernel0.cl -o %t.v5.0.o
+// RUN: %{compile} -mcode-object-version=5 %{src}/kernel1.cl -o %t.v5.1.o
+// RUN: %ld.lld -shared %t.v5.0.o %t.v5.1.o -o %t.v5.so
+// RUN: dump-metadata %t.v5.so amdhsa.kernels amdhsa.version \
+// RUN:   | %FileCheck %s --match-full-lines --check-prefixes=CHECK,V5
+
+// CHECK: amdhsa.kernels: list[2]
+// CHECK: .name: kernel0
+// CHECK: .name: kernel1
+// CHECK: amdhsa.version: list[2]
+// CHECK-NEXT: - 1
+// V4-NEXT: - 1
+// V5-NEXT: - 2
