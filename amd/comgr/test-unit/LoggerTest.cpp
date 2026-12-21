@@ -369,17 +369,17 @@ TEST(Logger, RedirectOpenFailureIsRecorded) {
             StringRef::npos);
 }
 
-TEST(Logger, RedirectToPerThreadFiles) {
+TEST(Logger, TraceRedirectsToPerThreadFiles) {
   // The environment is cached, so only this test uses getLogger().
   llvm::SmallString<128> Dir;
   ASSERT_FALSE(llvm::sys::fs::createUniqueDirectory("comgr-logs", Dir));
   std::string Base = (Dir + "/log").str();
 #ifdef _WIN32
   ASSERT_EQ(_putenv_s("AMD_COMGR_REDIRECT_LOGS", Base.c_str()), 0);
-  ASSERT_EQ(_putenv_s("AMD_COMGR_REDIRECT_LOGS_PER_THREAD", "1"), 0);
+  ASSERT_EQ(_putenv_s("AMD_COMGR_LOG_LEVEL", "5"), 0);
 #else
   ASSERT_EQ(setenv("AMD_COMGR_REDIRECT_LOGS", Base.c_str(), 1), 0);
-  ASSERT_EQ(setenv("AMD_COMGR_REDIRECT_LOGS_PER_THREAD", "1", 1), 0);
+  ASSERT_EQ(setenv("AMD_COMGR_LOG_LEVEL", "5", 1), 0);
 #endif
 
   std::string Paths[2];

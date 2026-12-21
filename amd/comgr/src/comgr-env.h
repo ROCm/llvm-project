@@ -47,9 +47,6 @@ std::optional<bool> shouldUseVFS();
 /// of where to redirect. Otherwise return @p None.
 std::optional<llvm::StringRef> getRedirectLogs();
 
-/// Whether to suffix redirected log filenames with the process and thread IDs.
-bool shouldRedirectLogsPerThread();
-
 /// Return whether the environment requests verbose logging.
 bool shouldEmitVerboseLogs();
 

@@ -226,12 +226,10 @@ include:
   respectively. If this is set to any other value, it is interpreted as a
   filename which logs are appended to. In all cases logs are still returned to
   the caller; this variable copies them, it does not move them.
-* `AMD_COMGR_REDIRECT_LOGS_PER_THREAD`: When set to a value other than "0",
-  Comgr appends the process and thread IDs to the filename specified by
-  `AMD_COMGR_REDIRECT_LOGS`. For example, a thread with ID 456 in process 123
-  writes to `comgr.log.123.456` when the filename is `comgr.log`. This has no
-  effect on standard streams or when redirection is disabled. Process-wide
-  timing statistics, if enabled, use the original filename.
+  At log level 5, Comgr appends `.PID.TID` to the filename. For example, with
+  `AMD_COMGR_REDIRECT_LOGS=comgr.log`, thread 456 in process 123 writes to
+  `comgr.log.123.456`. Standard streams remain shared. Process-wide timing
+  statistics, if enabled, use the original filename.
 * `AMD_COMGR_EMIT_VERBOSE_LOGS`: If this is set, and is not "0", logs will
   include additional Comgr-specific informational messages. Equivalent to
   `AMD_COMGR_LOG_LEVEL=4`, unless `AMD_COMGR_LOG_LEVEL` is set, which takes
@@ -247,6 +245,7 @@ include:
   * `4` (Debug): all of the above plus verbose debug diagnostics.
   * `5` (Trace): debug output with the calling process and thread IDs on
     Comgr messages, for example `comgr: [pid=123 tid=456] amd_comgr_do_action:`.
+    File redirection writes a separate log for each thread in each process.
 
   This threshold governs only Comgr's own log messages. Diagnostics produced by
   the underlying compiler and tools are always returned to the caller (and

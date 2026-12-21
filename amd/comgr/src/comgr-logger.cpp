@@ -116,9 +116,9 @@ void Logger::emit(LogLevel Severity, const Twine &Message) {
 }
 
 Logger &getLogger() {
-  std::optional<StringRef> Target = env::getRedirectLogs();
-  if (Target && env::shouldRedirectLogsPerThread() &&
-      !getRedirectStream(*Target)) {
+  static const LogLevel Level = env::resolveLogLevel();
+  static const std::optional<StringRef> Target = env::getRedirectLogs();
+  if (Level == LogLevel::Trace && Target && !getRedirectStream(*Target)) {
     // A fork inherits the calling thread's logger, including its open file.
     thread_local std::optional<Logger> ThreadLogger;
     thread_local sys::Process::Pid Owner;
@@ -127,7 +127,7 @@ Logger &getLogger() {
       Owner = Pid;
       std::string Filename =
           (*Target + "." + Twine(Pid) + "." + Twine(get_threadid())).str();
-      ThreadLogger.emplace(env::resolveLogLevel(), Filename);
+      ThreadLogger.emplace(Level, Filename);
     }
     return *ThreadLogger;
   }

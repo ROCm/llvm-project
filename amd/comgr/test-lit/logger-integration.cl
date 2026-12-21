@@ -15,19 +15,22 @@
 // DEBUG: comgr: amd_comgr_do_action:
 // DEBUG: comgr: ReturnStatus: AMD_COMGR_STATUS_SUCCESS
 
-// COM: Verbose logging alone keeps the level 4 format, even with splitting on.
-// RUN: env AMD_COMGR_EMIT_VERBOSE_LOGS=1 AMD_COMGR_REDIRECT_LOGS=stdout \
-// RUN:   AMD_COMGR_REDIRECT_LOGS_PER_THREAD=1 \
-// RUN:   logger-redirect %s 1.2 %t.stdout.returned.log | FileCheck %s --check-prefix=DEBUG
+// COM: Verbose logging alone keeps the level 4 format and filename.
+// RUN: rm -f %t.verbose.log
+// RUN: env AMD_COMGR_EMIT_VERBOSE_LOGS=1 AMD_COMGR_REDIRECT_LOGS=%t.verbose.log \
+// RUN:   logger-redirect %s 1.2 %t.verbose.returned.log
+// RUN: FileCheck %s --check-prefix=DEBUG < %t.verbose.log
 
-// COM: Level 5 adds matching IDs to the action header and return status.
+// COM: Level 5 splits file output by process and thread and adds matching IDs
+// COM: to the action header and return status. Stdout remains a stream.
 // COM: Process-wide timing statistics stay in the original file.
 // RUN: rm -rf %t.split && mkdir %t.split
 // RUN: env AMD_COMGR_LOG_LEVEL=5 AMD_COMGR_REDIRECT_LOGS=%t.split/log \
-// RUN:   AMD_COMGR_REDIRECT_LOGS_PER_THREAD=1 AMD_COMGR_TIME_STATISTICS=1 \
-// RUN:   logger-redirect %s 1.2 %t.split.returned.log
+// RUN:   AMD_COMGR_TIME_STATISTICS=1 logger-redirect %s 1.2 %t.split.returned.log
 // RUN: cat %t.split/log.* | FileCheck %s --check-prefix=TRACE
 // RUN: FileCheck %s --check-prefix=TRACE < %t.split.returned.log
+// RUN: env AMD_COMGR_LOG_LEVEL=5 AMD_COMGR_REDIRECT_LOGS=stdout \
+// RUN:   logger-redirect %s 1.2 %t.stdout.returned.log | FileCheck %s --check-prefix=TRACE
 // TRACE: comgr: [pid=[[PID:[0-9]+]] tid=[[TID:[0-9]+]]] amd_comgr_do_action:
 // TRACE: comgr-logger-integration-marker
 // TRACE: comgr: [pid=[[PID]] tid=[[TID]]] ReturnStatus: AMD_COMGR_STATUS_SUCCESS

@@ -13,7 +13,7 @@
 ///
 /// Output goes to two independent destinations:
 ///   - A redirect sink selected by AMD_COMGR_REDIRECT_LOGS (stdout, stderr,
-///     or an appended file). File sinks can be split by process and thread.
+///     or an appended file). Trace splits files by process and thread.
 ///   - An optional per-thread "capture" stream: installed via LogCaptureScope
 ///     so messages are also collected into the AMD_COMGR_DATA_KIND_LOG
 ///     ("comgr.log") data object returned to the caller.
@@ -118,7 +118,7 @@ private:
 };
 
 /// Return the shared logger, or the calling thread's logger when redirecting
-/// to separate files with AMD_COMGR_REDIRECT_LOGS_PER_THREAD.
+/// trace logs to a file.
 Logger &getLogger();
 
 /// Install a capture stream for the current thread for this scope's duration.

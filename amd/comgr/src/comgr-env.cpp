@@ -87,11 +87,6 @@ std::optional<StringRef> getRedirectLogs() {
   return StringRef(RedirectLogs);
 }
 
-bool shouldRedirectLogsPerThread() {
-  static const char *PerThread = getEnv("AMD_COMGR_REDIRECT_LOGS_PER_THREAD");
-  return PerThread && StringRef(PerThread) != "0";
-}
-
 bool needTimeStatistics() {
   static const char *TimeStatistics = getEnv("AMD_COMGR_TIME_STATISTICS");
   return TimeStatistics && StringRef(TimeStatistics) != "0";
