@@ -171,6 +171,21 @@ from the build directory via:
     make test # unit
     make test-lit # lit
 
+### Checking the shared library ABI
+
+On Linux, use `abidw` and `abidiff` from [libabigail](https://sourceware.org/libabigail/)
+to compare the public ABI against a reference Comgr build. Build both shared
+libraries for the same architecture with debug information, for example with
+`CMAKE_BUILD_TYPE=RelWithDebInfo`. Keep the reference library in a separate
+directory. From a configured Comgr build directory, run
+
+    cmake -DCOMGR_ABI_BASELINE=/path/to/reference/libamd_comgr.so .
+    cmake --build . --target check-comgr-abi
+
+The optional target fails on ABI differences, including added APIs, or missing
+debug information for exported Comgr functions. Review intentional additions
+against the symbol versions in `src/exportmap.in`.
+
 Environment Variables
 ---------------------
 
