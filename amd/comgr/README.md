@@ -218,8 +218,10 @@ include:
   the current working directory, but are instead left in a platform-specific
   temporary directory (typically `/tmp` on Linux and `C:\Temp` or the path
   found in the `TEMP` environment variable on Windows).
-* `AMD_COMGR_SAVE_LLVM_TEMPS`: If this is set, Comgr forwards `--save-temps=obj`
-  to Clang Driver invocations.
+* `AMD_COMGR_SAVE_LLVM_TEMPS`: If set to a value other than "0", Comgr passes
+  `-save-temps=obj` to Clang for HIP and OpenCL. Preprocessed source (`.hipi`
+  or `.cli`) and assembly (`.s`) are saved in each action's temporary
+  `output` directory when those stages run.
 * `AMD_COMGR_REDIRECT_LOGS`: If this is not set, or is set to "0", logs are
   returned to the caller as normal. If this is set to "stdout"/"-" or "stderr",
   logs are additionally copied to the standard output or error stream,
