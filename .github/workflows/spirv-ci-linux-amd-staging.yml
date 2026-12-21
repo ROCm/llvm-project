@@ -34,6 +34,8 @@ jobs:
     name: Build
     outputs:
       translator_sha: ${{ steps.resolve_translator.outputs.sha }}
+      rocm_examples_ref: ${{ steps.pins.outputs.ROCM_EXAMPLES_REF }}
+      hecbench_ref: ${{ steps.pins.outputs.HECBENCH_REF }}
     runs-on: az-linux-scale-rocm-asan-prod-2
     timeout-minutes: 120
     container:
@@ -46,7 +48,7 @@ jobs:
       - name: Checkout llvm-project (PR head)
         # On pull_request events: PR head from the (possibly fork) head repo.
         # On workflow_dispatch: the branch the dispatch was on.
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -59,7 +61,7 @@ jobs:
         # the translator. Without an explicit repository/ref, checkout
         # defaults to the workflow's own repo (llvm-project) and clobbers
         # the translator path with llvm-project content.
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ROCm/SPIRV-LLVM-Translator
           ref: amd-staging
@@ -71,6 +73,20 @@ jobs:
       - name: Resolve translator SHA
         id: resolve_translator
         run: echo "sha=$(git -C llvm-project/llvm/projects/SPIRV-LLVM-Translator rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Read dependency pins from the checked-out translator
+        id: pins
+        shell: bash
+        run: |
+          workflow="$TRANSLATOR_SRC/.github/workflows/spirv-ci-linux.yml"
+          for key in ROCM_LIBRARIES_REF ROCM_EXAMPLES_REF HECBENCH_REF; do
+            ref=$(awk -v key="$key:" '$1 == key {print (NF == 2 ? $2 : "invalid")}' "$workflow")
+            if [[ ! "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::Expected one full commit SHA for $key in $workflow"
+              exit 1
+            fi
+            echo "$key=$ref" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Validate translator test driver
         run: python llvm-project/.github/scripts/test_spirv_ci_lit.py
@@ -134,7 +150,7 @@ jobs:
           cmake --install "$DEVLIBS_BUILD" --prefix $PWD/$STAGING
 
       - name: Checkout rocm-systems
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ROCm/rocm-systems
           ref: develop
@@ -142,7 +158,7 @@ jobs:
           persist-credentials: false
 
       - name: Checkout rocm-cmake
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ROCm/rocm-cmake
           ref: develop
@@ -178,7 +194,7 @@ jobs:
       # so take the list from TheRock main and install it here. Also use
       # TheRock's ROCm version when generating the rocm-core headers.
       - name: Checkout TheRock build inputs
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ROCm/TheRock
           ref: main
@@ -262,7 +278,7 @@ jobs:
       # hipCUB's installed CMake package requires libhipcxx. Stage its headers
       # and package config so both runtime artifacts carry the dependency.
       - name: Checkout libhipcxx
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ROCm/libhipcxx
           ref: amd-develop
@@ -281,19 +297,27 @@ jobs:
             -Dlibhipcxx_ENABLE_CMAKE_TESTS=OFF
           cmake --install build-libhipcxx --prefix $PWD/$STAGING
 
-      # Build rocPRIM.
-      - name: Checkout rocPRIM
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: Checkout rocm-libraries
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ROCm/rocPRIM
-          ref: develop
-          path: rocPRIM
+          repository: ROCm/rocm-libraries
+          ref: ${{ steps.pins.outputs.ROCM_LIBRARIES_REF }}
+          path: rocm-libraries
+          sparse-checkout: |
+            cmake
+            shared
+            projects/rocprim
+            projects/hipcub
+            projects/rocthrust
+            projects/rocrand
+            projects/hiprand
           persist-credentials: false
 
+      # Build rocPRIM.
       - name: Configure and install rocPRIM
         run: |
           export PATH=$PWD/$STAGING/bin:$PATH
-          cmake -G Ninja -S rocPRIM -B "$ROCPRIM_BUILD" \
+          cmake -G Ninja -S rocm-libraries/projects/rocprim -B "$ROCPRIM_BUILD" \
             -DCMAKE_CXX_COMPILER=$PWD/$LLVM_BUILD/bin/clang++ \
             -DCMAKE_HIP_COMPILER=$PWD/$LLVM_BUILD/bin/clang++ \
             -DCMAKE_PREFIX_PATH="$PWD/$STAGING;$PWD/$LLVM_BUILD" \
@@ -304,17 +328,9 @@ jobs:
           cmake --install "$ROCPRIM_BUILD" --prefix $PWD/$STAGING
 
       # Build hipCUB.
-      - name: Checkout hipCUB
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          repository: ROCm/hipCUB
-          ref: develop
-          path: hipCUB
-          persist-credentials: false
-
       - name: Configure and install hipCUB
         run: |
-          cmake -G Ninja -S hipCUB -B "$HIPCUB_BUILD" \
+          cmake -G Ninja -S rocm-libraries/projects/hipcub -B "$HIPCUB_BUILD" \
             -DCMAKE_CXX_COMPILER=$PWD/$LLVM_BUILD/bin/clang++ \
             -DCMAKE_HIP_COMPILER=$PWD/$LLVM_BUILD/bin/clang++ \
             -DCMAKE_PREFIX_PATH="$PWD/$STAGING;$PWD/$LLVM_BUILD" \
@@ -325,17 +341,9 @@ jobs:
           cmake --install "$HIPCUB_BUILD" --prefix $PWD/$STAGING
 
       # Build rocThrust (header-only; supplies thrust:: iterators to examples).
-      - name: Checkout rocThrust
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          repository: ROCm/rocThrust
-          ref: develop
-          path: rocThrust
-          persist-credentials: false
-
       - name: Configure and install rocThrust
         run: |
-          cmake -G Ninja -S rocThrust -B "$ROCTHRUST_BUILD" \
+          cmake -G Ninja -S rocm-libraries/projects/rocthrust -B "$ROCTHRUST_BUILD" \
             -DCMAKE_CXX_COMPILER=$PWD/$LLVM_BUILD/bin/clang++ \
             -DCMAKE_HIP_COMPILER=$PWD/$LLVM_BUILD/bin/clang++ \
             -DCMAKE_PREFIX_PATH="$PWD/$STAGING;$PWD/$LLVM_BUILD" \
@@ -346,19 +354,11 @@ jobs:
           cmake --install "$ROCTHRUST_BUILD" --prefix $PWD/$STAGING
 
       # Build rocRAND.
-      - name: Checkout rocRAND
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          repository: ROCm/rocRAND
-          ref: develop
-          path: rocRAND
-          persist-credentials: false
-
       - name: Configure and build rocRAND
         env:
           ROCM_PATH: ${{ github.workspace }}/${{ env.STAGING }}
         run: |
-          cmake -G Ninja -S rocRAND -B "$ROCRAND_BUILD" \
+          cmake -G Ninja -S rocm-libraries/projects/rocrand -B "$ROCRAND_BUILD" \
             -DCMAKE_CXX_COMPILER=$PWD/$LLVM_BUILD/bin/clang++ \
             -DCMAKE_HIP_COMPILER=$PWD/$LLVM_BUILD/bin/clang++ \
             -DCMAKE_PREFIX_PATH="$PWD/$STAGING;$PWD/$LLVM_BUILD" \
@@ -371,19 +371,11 @@ jobs:
           cmake --install "$ROCRAND_BUILD" --prefix $PWD/$STAGING
 
       # Build hipRAND.
-      - name: Checkout hipRAND
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          repository: ROCm/hipRAND
-          ref: develop
-          path: hipRAND
-          persist-credentials: false
-
       - name: Configure and build hipRAND
         env:
           ROCM_PATH: ${{ github.workspace }}/${{ env.STAGING }}
         run: |
-          cmake -G Ninja -S hipRAND -B "$HIPRAND_BUILD" \
+          cmake -G Ninja -S rocm-libraries/projects/hiprand -B "$HIPRAND_BUILD" \
             -DCMAKE_CXX_COMPILER=$PWD/$LLVM_BUILD/bin/clang++ \
             -DCMAKE_PREFIX_PATH="$PWD/$STAGING;$PWD/$LLVM_BUILD" \
             -DCMAKE_INSTALL_PREFIX=$PWD/$STAGING \
@@ -409,7 +401,7 @@ jobs:
             -type f \( -executable -o -name '*.so*' -o -name '*.a' \) \
             -exec strip --strip-unneeded {} + 2>/dev/null || true
 
-      # Tar before upload: actions/upload-artifact@v4 strips +x bits and
+      # Tar before upload: actions/upload-artifact strips +x bits and
       # excludes hidden files (loses FetchContent .git dirs).
       - name: Stage translator test driver
         run: cp llvm-project/.github/scripts/spirv_ci_lit.py build/spirv_ci_lit.py
@@ -421,7 +413,7 @@ jobs:
             "$ROCPRIM_BUILD" "$HIPCUB_BUILD" "$ROCTHRUST_BUILD" "$ROCRAND_BUILD" "$HIPRAND_BUILD" "$STAGING"
 
       - name: Upload build tree artifact
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: linux-build-tree
           path: linux-build-tree.tar
@@ -449,7 +441,7 @@ jobs:
             "$LLVM_BUILD/bin/amd-llvm-spirv"
 
       - name: Upload GPU compiler and runtime
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: linux-gpu-runtime
           path: linux-gpu-runtime.tar
@@ -480,7 +472,7 @@ jobs:
       - name: Checkout llvm-project (PR head)
         # On pull_request events: PR head from the (possibly fork) head repo.
         # On workflow_dispatch: the branch the dispatch was on.
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -493,7 +485,7 @@ jobs:
         # the translator. Without an explicit repository/ref, checkout
         # defaults to the workflow's own repo (llvm-project) and clobbers
         # the translator path with llvm-project content.
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ROCm/SPIRV-LLVM-Translator
           ref: ${{ needs.build.outputs.translator_sha }}
@@ -502,7 +494,7 @@ jobs:
           persist-credentials: false
 
       - name: Download build tree artifact
-        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: linux-build-tree
 
@@ -545,7 +537,7 @@ jobs:
       - name: Checkout llvm-project (PR head)
         # On pull_request events: PR head from the (possibly fork) head repo.
         # On workflow_dispatch: the branch the dispatch was on.
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -558,7 +550,7 @@ jobs:
         # the translator. Without an explicit repository/ref, checkout
         # defaults to the workflow's own repo (llvm-project) and clobbers
         # the translator path with llvm-project content.
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ROCm/SPIRV-LLVM-Translator
           ref: ${{ needs.build.outputs.translator_sha }}
@@ -567,7 +559,7 @@ jobs:
           persist-credentials: false
 
       - name: Download build tree artifact
-        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: linux-build-tree
 
@@ -612,7 +604,7 @@ jobs:
       test_runs_on: ${{ steps.pick.outputs.label }}
     steps:
       - name: Checkout TheRock build_tools
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ROCm/TheRock
           ref: main
@@ -620,7 +612,7 @@ jobs:
           persist-credentials: false
 
       - name: Checkout CI config
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ROCm/therock-ci-config
           ref: main
@@ -668,15 +660,15 @@ jobs:
 
     steps:
       - name: Checkout rocm-examples
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: ROCm/rocm-examples
-          ref: amd-staging
+          ref: ${{ needs.build.outputs.rocm_examples_ref }}
           path: rocm-examples
 
       - name: Download GPU compiler and runtime
-        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: linux-gpu-runtime
 
@@ -783,6 +775,7 @@ jobs:
         --device=/dev/kfd --device=/dev/dri  --group-add video
 
     env:
+      HECBENCH_REF: ${{ needs.build.outputs.hecbench_ref }}
       SCRIPTS: ${{ github.workspace }}/SPIRV-LLVM-Translator/.github/hecbench
       HECBENCH_LOG_DIR: ${{ github.workspace }}/SPIRV-LLVM-Translator/.github/hecbench/bench_logs_${{ github.run_id }}-${{ github.run_attempt }}_amdgcnspirv-be
 
@@ -790,7 +783,7 @@ jobs:
       # Translator .github only, at the Build job's SHA; subdir avoids the
       # untarred build/ + staging/.
       - name: Checkout SPIRV-LLVM-Translator .github (Build job SHA)
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ROCm/SPIRV-LLVM-Translator
           ref: ${{ needs.build.outputs.translator_sha }}
@@ -799,16 +792,8 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Read HeCBench pin from translator
-        run: |
-          ref=$(grep -oP 'HECBENCH_REF:\s*\K\S+' \
-            SPIRV-LLVM-Translator/.github/workflows/spirv-ci-linux.yml || true)
-          # Full SHA only: immutable pin, no git option injection.
-          [[ "$ref" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad HECBENCH_REF: '$ref'"; exit 1; }
-          echo "HECBENCH_REF=$ref" >> "$GITHUB_ENV"
-
       - name: Download GPU compiler and runtime
-        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: linux-gpu-runtime
 
@@ -922,7 +907,7 @@ jobs:
 
       - name: Upload HeCBench logs and binary sizes
         if: always()
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: hecbench-logs
           path: ${{ env.HECBENCH_LOG_DIR }}/
