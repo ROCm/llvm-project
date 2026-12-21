@@ -1033,6 +1033,8 @@ bool isAsyncStore(unsigned Opc);
 LLVM_READONLY
 bool isTensorStore(unsigned Opc);
 LLVM_READONLY
+bool isVmemPrefetch(unsigned Opc);
+LLVM_READONLY
 unsigned getTemporalHintType(const MCInstrDesc TID);
 
 LLVM_READONLY
