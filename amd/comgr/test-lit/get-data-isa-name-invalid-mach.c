@@ -5,3 +5,9 @@
 // RUN: %yaml2obj --docnum=1 %S/get-data-isa-name-invalid-mach.yaml -o %t.r600.o
 // RUN: %yaml2obj --docnum=2 %S/get-data-isa-name-invalid-mach.yaml -o %t.none.o
 // RUN: test-get-data-isa-name --expect-fail %t.r600.o %t.none.o
+
+// COM: The rejection reason is reported through the Comgr logger.
+// RUN: env AMD_COMGR_REDIRECT_LOGS=stderr \
+// RUN:   test-get-data-isa-name --expect-fail %t.r600.o 2>&1 \
+// RUN:   | %FileCheck --check-prefix=LOG %s
+// LOG: comgr: failed to determine code object ISA name: failed to derive ISA name from ELF header

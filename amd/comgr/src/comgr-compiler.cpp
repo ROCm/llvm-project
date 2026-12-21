@@ -2014,9 +2014,8 @@ amd_comgr_status_t AMDGPUCompiler::unpackage() {
                                         Input->Name);
     if (llvm::Error E =
             llvm::object::extractOffloadBinaries(DataBufferRef, Files)) {
-      llvm::logAllUnhandledErrors(std::move(E), llvm::errs(),
-                                  "Failed to extract offload binaries: ");
-      return AMD_COMGR_STATUS_ERROR;
+      return reportError(std::move(E), "failed to extract offload binaries",
+                         AMD_COMGR_STATUS_ERROR);
     }
 
     // Generate prefix for output files
