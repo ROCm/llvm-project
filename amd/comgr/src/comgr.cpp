@@ -490,6 +490,7 @@ amd_comgr_status_t AMD_COMGR_API amd_comgr_get_isa_name(size_t Index,
 
 amd_comgr_status_t AMD_COMGR_API amd_comgr_get_isa_metadata(
     const char *IsaName, amd_comgr_metadata_node_t *MetadataNode) {
+  ProfilePoint Profile(__func__);
   if (!IsaName || !MetadataNode) {
     return AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT;
   }
@@ -1226,7 +1227,6 @@ amd_comgr_status_t AMD_COMGR_API amd_comgr_do_action(
     // The normal log stream, used to return via a AMD_COMGR_DATA_KIND_LOG
     // object.
     std::string LogStr;
-    std::string PerfLog = "PerfStatsLog.txt";
     raw_string_ostream LogS(LogStr);
 
     // Pointer to the currently selected log stream.
@@ -1244,19 +1244,12 @@ amd_comgr_status_t AMD_COMGR_API amd_comgr_do_action(
       if (Log.hasSink()) {
         RedirectTee.emplace(LogS, Log);
         LogP = &RedirectTee.value();
-        // Empty when the sink is a stream (stdout/stderr/"-"), so time
-        // statistics stay off in that case.
-        StringRef RedirectFile = Log.getRedirectFilename();
-        if (!RedirectFile.empty())
-          PerfLog = RedirectFile.str();
       } else if (StringRef SinkError = Log.getSinkError(); !SinkError.empty()) {
         // Redirect open failed: surface the diagnostic into comgr.log
         // unconditionally (emit() would gate it behind AMD_COMGR_LOG_LEVEL).
         LogS << "comgr: " << SinkError << '\n';
       }
     }
-
-    initTimeStatistics(PerfLog);
 
     if (Log.isEnabled(LogLevel::Debug)) {
       SmallString<256> HeaderStr;
@@ -1348,6 +1341,7 @@ amd_comgr_status_t AMD_COMGR_API amd_comgr_do_action(
 
 amd_comgr_status_t AMD_COMGR_API amd_comgr_get_data_metadata(
     amd_comgr_data_t Data, amd_comgr_metadata_node_t *MetadataNode) {
+  ProfilePoint Profile(__func__);
   DataObject *DataP = DataObject::convert(Data);
 
   if (!DataP || !DataP->hasValidDataKind() ||
@@ -1393,6 +1387,7 @@ amd_comgr_status_t AMD_COMGR_API amd_comgr_get_data_metadata(
 
 amd_comgr_status_t AMD_COMGR_API
 amd_comgr_destroy_metadata(amd_comgr_metadata_node_t MetadataNode) {
+  ProfilePoint Profile(__func__);
   DataMeta *MetaP = DataMeta::convert(MetadataNode);
   delete MetaP;
   return AMD_COMGR_STATUS_SUCCESS;
@@ -1401,6 +1396,7 @@ amd_comgr_destroy_metadata(amd_comgr_metadata_node_t MetadataNode) {
 amd_comgr_status_t AMD_COMGR_API
 amd_comgr_get_metadata_kind(amd_comgr_metadata_node_t MetadataNode,
                             amd_comgr_metadata_kind_t *MetadataKind) {
+  ProfilePoint Profile(__func__);
   DataMeta *MetaP = DataMeta::convert(MetadataNode);
 
   if (!MetadataKind) {
@@ -1414,6 +1410,7 @@ amd_comgr_get_metadata_kind(amd_comgr_metadata_node_t MetadataNode,
 
 amd_comgr_status_t AMD_COMGR_API amd_comgr_get_metadata_string(
     amd_comgr_metadata_node_t MetadataNode, size_t *Size, char *String) {
+  ProfilePoint Profile(__func__);
   DataMeta *MetaP = DataMeta::convert(MetadataNode);
 
   if (MetaP->getMetadataKind() != AMD_COMGR_METADATA_KIND_STRING || !Size) {
@@ -1433,6 +1430,7 @@ amd_comgr_status_t AMD_COMGR_API amd_comgr_get_metadata_string(
 
 amd_comgr_status_t AMD_COMGR_API amd_comgr_get_metadata_map_size(
     amd_comgr_metadata_node_t MetadataNode, size_t *Size) {
+  ProfilePoint Profile(__func__);
   DataMeta *MetaP = DataMeta::convert(MetadataNode);
 
   if (MetaP->getMetadataKind() != AMD_COMGR_METADATA_KIND_MAP || !Size) {
@@ -1449,6 +1447,7 @@ amd_comgr_status_t AMD_COMGR_API amd_comgr_iterate_map_metadata(
     amd_comgr_status_t (*Callback)(amd_comgr_metadata_node_t,
                                    amd_comgr_metadata_node_t, void *),
     void *UserData) {
+  ProfilePoint Profile(__func__);
   DataMeta *MetaP = DataMeta::convert(MetadataNode);
 
   if (MetaP->getMetadataKind() != AMD_COMGR_METADATA_KIND_MAP || !Callback) {
@@ -1480,6 +1479,7 @@ amd_comgr_status_t AMD_COMGR_API amd_comgr_iterate_map_metadata(
 amd_comgr_status_t AMD_COMGR_API
 amd_comgr_metadata_lookup(amd_comgr_metadata_node_t MetadataNode,
                           const char *Key, amd_comgr_metadata_node_t *Value) {
+  ProfilePoint Profile(__func__);
   DataMeta *MetaP = DataMeta::convert(MetadataNode);
 
   if (MetaP->getMetadataKind() != AMD_COMGR_METADATA_KIND_MAP || !Key ||
@@ -1510,6 +1510,7 @@ amd_comgr_metadata_lookup(amd_comgr_metadata_node_t MetadataNode,
 
 amd_comgr_status_t AMD_COMGR_API amd_comgr_get_metadata_list_size(
     amd_comgr_metadata_node_t MetadataNode, size_t *Size) {
+  ProfilePoint Profile(__func__);
   DataMeta *MetaP = DataMeta::convert(MetadataNode);
 
   if (MetaP->getMetadataKind() != AMD_COMGR_METADATA_KIND_LIST || !Size) {
@@ -1524,6 +1525,7 @@ amd_comgr_status_t AMD_COMGR_API amd_comgr_get_metadata_list_size(
 amd_comgr_status_t AMD_COMGR_API
 amd_comgr_index_list_metadata(amd_comgr_metadata_node_t MetadataNode,
                               size_t Index, amd_comgr_metadata_node_t *Value) {
+  ProfilePoint Profile(__func__);
   DataMeta *MetaP = DataMeta::convert(MetadataNode);
 
   if (MetaP->getMetadataKind() != AMD_COMGR_METADATA_KIND_LIST || !Value) {

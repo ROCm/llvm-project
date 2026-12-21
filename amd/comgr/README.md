@@ -249,8 +249,11 @@ include:
   invalid and not supported. Takes precedence over `AMD_COMGR_EMIT_VERBOSE_LOGS`;
   if unset (or invalid), defaults to 4 when `AMD_COMGR_EMIT_VERBOSE_LOGS` is
   enabled, else 1.
-* `AMD_COMGR_TIME_STATISTICS`: If this is set, and is not "0", logs will
-  include additional Comgr-specific timing information for compilation actions.
+* `AMD_COMGR_TIME_STATISTICS`: If this is set and is not "0", Comgr reports
+  call counts and elapsed time for compilation actions and metadata APIs at
+  process exit. By default, each run replaces `PerfStatsLog.txt` in the working
+  directory. With `AMD_COMGR_REDIRECT_LOGS`, the summary goes to the selected
+  stream or is appended to the selected file after the diagnostics.
 * `AMD_COMGR_TIME_STATISTICS_GRANULARITY`: If this is set to "us" or "ns",
   Comgr-specific timing information in logs will be in units of "us" or "ns"
   respectively. Defaults to "ms" otherwise.
