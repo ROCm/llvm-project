@@ -194,6 +194,12 @@ endif()
 
   target_link_libraries("${name}"
     amd_comgr)
+  if(WIN32 AND COMGR_BUILD_SHARED_LIBS)
+    add_custom_command(TARGET "${name}" POST_BUILD
+      COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "$<TARGET_FILE:amd_comgr>" "$<TARGET_FILE_DIR:${name}>"
+      VERBATIM)
+  endif()
   add_dependencies("${name}"
     ${TEST_INPUT_BINARIES};${TEST_INPUT_BITCODES};${TEST_INPUT_BUNDLES};
     ${TEST_INPUT_ARCHIVES};${TEST_INPUT_LINKED_OBJS})

@@ -636,6 +636,22 @@ if(BUILD_TESTING)
   add_subdirectory(test)
   add_subdirectory(test-lit)
   add_subdirectory(test-unit)
+  if(WIN32 AND COMGR_BUILD_SHARED_LIBS)
+    set(_comgr_copy_test_dlls "")
+    foreach(_test_target data_test source-to-bc-with-dev-libs DemangleSymbolNameTest)
+      if(TARGET "${_test_target}")
+        string(APPEND _comgr_copy_test_dlls
+          "file(COPY \"$<TARGET_FILE:amd_comgr>\" DESTINATION \"$<TARGET_FILE_DIR:${_test_target}>\")\n")
+      endif()
+    endforeach()
+    set(_comgr_copy_test_dlls_script
+      "${CMAKE_CURRENT_BINARY_DIR}/copy-test-dlls-$<CONFIG>.cmake")
+    file(GENERATE OUTPUT "${_comgr_copy_test_dlls_script}"
+      CONTENT "${_comgr_copy_test_dlls}")
+    add_custom_command(TARGET amd_comgr POST_BUILD
+      COMMAND "${CMAKE_COMMAND}" -P "${_comgr_copy_test_dlls_script}"
+      VERBATIM)
+  endif()
 endif()
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
