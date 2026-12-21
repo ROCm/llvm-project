@@ -8,13 +8,11 @@
 define amdgpu_vs float @main(i32 %v) {
 ; GFX6-LABEL: main:
 ; GFX6:       ; %bb.0: ; %main_body
-; GFX6-NEXT:    ; implicit-def: $vgpr1
 ; GFX6-NEXT:    s_cbranch_scc1 .LBB0_2
 ; GFX6-NEXT:  ; %bb.1: ; %IF57
 ; GFX6-NEXT:    v_lshlrev_b32_e32 v0, 1, v0
 ; GFX6-NEXT:  .LBB0_2: ; %ENDIF56
 ; GFX6-NEXT:    s_buffer_load_dword s0, s[0:3], 0xf0
-; GFX6-NEXT:    ; implicit-def: $vgpr1
 ; GFX6-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX6-NEXT:    s_cmp_eq_u32 s0, 0
 ; GFX6-NEXT:    s_cbranch_scc1 .LBB0_4
@@ -32,13 +30,11 @@ define amdgpu_vs float @main(i32 %v) {
 ;
 ; GFX8-LABEL: main:
 ; GFX8:       ; %bb.0: ; %main_body
-; GFX8-NEXT:    ; implicit-def: $vgpr1
 ; GFX8-NEXT:    s_cbranch_scc1 .LBB0_2
 ; GFX8-NEXT:  ; %bb.1: ; %IF57
 ; GFX8-NEXT:    v_lshlrev_b32_e32 v0, 1, v0
 ; GFX8-NEXT:  .LBB0_2: ; %ENDIF56
 ; GFX8-NEXT:    s_buffer_load_dword s0, s[0:3], 0x3c0
-; GFX8-NEXT:    ; implicit-def: $vgpr1
 ; GFX8-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX8-NEXT:    s_cmp_eq_u32 s0, 0
 ; GFX8-NEXT:    s_cbranch_scc1 .LBB0_4

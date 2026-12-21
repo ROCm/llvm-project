@@ -92,7 +92,6 @@ define amdgpu_cs void @issue130119(i1 %arg) {
 ; CHECK-NEXT:    ; Parent Loop BB1_1 Depth=1
 ; CHECK-NEXT:    ; => This Inner Loop Header: Depth=2
 ; CHECK-NEXT:    s_and_b64 vcc, exec, s[4:5]
-; CHECK-NEXT:    ; implicit-def: $vgpr3
 ; CHECK-NEXT:    s_cbranch_vccnz .LBB1_2
 ; CHECK-NEXT:  ; %bb.4: ; %bb7
 ; CHECK-NEXT:    ; in Loop: Header=BB1_3 Depth=2

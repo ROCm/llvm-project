@@ -20,7 +20,6 @@ define amdgpu_kernel void @cond_f16_load_phi(ptr addrspace(1) %p, half %h, i1 %c
 ; GFX1250-NEXT:    s_wait_kmcnt 0x0
 ; GFX1250-NEXT:    s_bitcmp1_b32 s2, 16
 ; GFX1250-NEXT:    global_store_b32 v1, v1, s[0:1]
-; GFX1250-NEXT:    ; implicit-def: $vgpr1
 ; GFX1250-NEXT:    s_cbranch_scc0 .LBB0_2
 ; GFX1250-NEXT:  ; %bb.1:
 ; GFX1250-NEXT:    v_mov_b32_e32 v1, s2
@@ -41,7 +40,6 @@ define amdgpu_kernel void @cond_f16_load_phi(ptr addrspace(1) %p, half %h, i1 %c
 ; GFX11-NEXT:    s_load_b32 s2, s[4:5], 0x8
 ; GFX11-NEXT:    s_load_b64 s[0:1], s[4:5], 0x10
 ; GFX11-NEXT:    v_mov_b32_e32 v1, 0
-; GFX11-NEXT:    ; implicit-def: $vgpr2
 ; GFX11-NEXT:    s_waitcnt lgkmcnt(0)
 ; GFX11-NEXT:    s_bitcmp1_b32 s2, 16
 ; GFX11-NEXT:    global_store_b32 v1, v1, s[0:1]

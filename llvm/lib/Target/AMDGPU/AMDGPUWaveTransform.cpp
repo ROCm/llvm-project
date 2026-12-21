@@ -1763,8 +1763,10 @@ private:
   // dominates all entries. Copy of SILowerSGPRSpills::getCycleDomBB.
   // TODO-WAVETRANSFORM: Factor this into a common file before upstreaming.
   MachineBasicBlock *getCycleDomBB(CycleRef C) const;
-  // Nearest common dominator of Blocks, hoisted out of its outermost cycle.
-  MachineBasicBlock *getInitBlock(ArrayRef<MachineBasicBlock *> Blocks) const;
+  // Nearest common dominator of Blocks, hoisted out of its outermost cycle so
+  // the result is loop-invariant with respect to every block in Blocks.
+  MachineBasicBlock *
+  getLoopInvariantDomMBB(ArrayRef<MachineBasicBlock *> Blocks) const;
   void insertLaneMaskInstrs();
   Register freshTemp();
   MachineInstrBuilder emit(MachineBasicBlock &Block,
@@ -1804,6 +1806,7 @@ public:
 
   void prepareWaveCfg();
   void rewrite();
+  void fixMissingDominatingDefs();
 };
 
 } // anonymous namespace
@@ -2048,8 +2051,8 @@ MachineBasicBlock *ControlFlowRewriter::getCycleDomBB(CycleRef C) const {
   return EntryBB;
 }
 
-MachineBasicBlock *
-ControlFlowRewriter::getInitBlock(ArrayRef<MachineBasicBlock *> Blocks) const {
+MachineBasicBlock *ControlFlowRewriter::getLoopInvariantDomMBB(
+    ArrayRef<MachineBasicBlock *> Blocks) const {
   assert(!Blocks.empty());
   MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
   MachineCycleInfo &CycleInfo = ReconvergeCfg.getCycleInfo();
@@ -2113,7 +2116,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
            LaneTargetInfo.OriginBranch)
         InitBlocks.push_back(OB.getPointer()->Block);
 
-      PrimAccInitBB = getInitBlock(InitBlocks);
+      PrimAccInitBB = getLoopInvariantDomMBB(InitBlocks);
       assert(PrimAccInitBB);
 
       Upd.addDomBB(PrimAccInitBB);
@@ -2221,7 +2224,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
       for (WaveNode *Pred : DivPreds)
         InitBlocks.push_back(Pred->Block);
 
-      RejoinAccInitBB = getInitBlock(InitBlocks);
+      RejoinAccInitBB = getLoopInvariantDomMBB(InitBlocks);
       assert(RejoinAccInitBB);
 
       Upd.addDomBB(RejoinAccInitBB);
@@ -2749,55 +2752,99 @@ void ControlFlowRewriter::rewrite() {
   insertLaneMaskInstrs();
 }
 
-/// This function fixes virtual register uses that have no dominating definition
-/// in the restructured CFG by inserting IMPLICIT_DEF at the nearest
-/// common ancestor (NCA) of all its defining blocks.
-static void fixMissingDominatingDefs(MachineFunction &MF,
-                                     MachineDominatorTree &DomTree,
-                                     const TargetInstrInfo &TII) {
-  MachineRegisterInfo &MRI = MF.getRegInfo();
-  unsigned NumVirtRegs = MRI.getNumVirtRegs();
+/// Restore joint dominance of virtual register uses by their defs. Outside of
+/// SSA a register may have several defs, and a use is valid as long as every
+/// path from the entry to it crosses at least one of them. Flow blocks can add
+/// paths that bypass all defs; for such registers insert an IMPLICIT_DEF in
+/// the loop-invariant dominator of the defs and the uses.
+void ControlFlowRewriter::fixMissingDominatingDefs() {
+  MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
 
-  for (unsigned VRI = 0; VRI < NumVirtRegs; ++VRI) {
-    Register Reg = Register::index2VirtReg(VRI);
+  // Blocks reading the value of a register that flows in from their
+  // predecessors, i.e. before any def of the register in the block.
+  DenseMap<Register, SmallVector<MachineBasicBlock *, 4>> LiveInReads;
+  SmallDenseSet<Register, 32> DefinedInBlock;
+  for (MachineBasicBlock &MBB : Function) {
+    if (!DomTree.isReachableFromEntry(&MBB))
+      continue;
+    DefinedInBlock.clear();
+    for (MachineInstr &MI : MBB.instrs()) {
+      if (MI.isDebugInstr())
+        continue;
+      for (const MachineOperand &MO : MI.operands()) {
+        if (!MO.isReg() || !MO.getReg().isVirtual() || !MO.readsReg() ||
+            DefinedInBlock.contains(MO.getReg()))
+          continue;
+        SmallVectorImpl<MachineBasicBlock *> &Blocks = LiveInReads[MO.getReg()];
+        if (Blocks.empty() || Blocks.back() != &MBB)
+          Blocks.push_back(&MBB);
+      }
+      for (const MachineOperand &MO : MI.all_defs())
+        if (MO.getReg().isVirtual())
+          DefinedInBlock.insert(MO.getReg());
+    }
+  }
 
-    SmallPtrSet<MachineBasicBlock *, 4> DefBlocks;
-    for (MachineOperand &DefMO : MRI.def_operands(Reg))
-      DefBlocks.insert(DefMO.getParent()->getParent());
+  SmallPtrSet<MachineBasicBlock *, 8> DefBlocks;
+  SmallVector<MachineBasicBlock *, 16> Worklist;
+  SmallPtrSet<MachineBasicBlock *, 16> Visited;
+  for (unsigned I = 0, E = MRI.getNumVirtRegs(); I != E; ++I) {
+    Register Reg = Register::index2VirtReg(I);
+    auto It = LiveInReads.find(Reg);
+    if (It == LiveInReads.end())
+      continue;
+    ArrayRef<MachineBasicBlock *> ReadBlocks = It->second;
 
+    DefBlocks.clear();
+    for (MachineInstr &DefMI : MRI.def_instructions(Reg))
+      if (DomTree.isReachableFromEntry(DefMI.getParent()))
+        DefBlocks.insert(DefMI.getParent());
     if (DefBlocks.empty())
       continue;
 
-    MachineBasicBlock *NCA = nullptr;
-    bool NeedImplicitDef = false;
-
-    for (MachineOperand &UseMO : MRI.use_nodbg_operands(Reg)) {
-      if (UseMO.isUndef())
-        continue;
-
-      MachineInstr *UseMI = UseMO.getParent();
-      MachineBasicBlock *UseBlock = UseMI->getParent();
-
-      bool AnyDefDominates =
-          llvm::any_of(MRI.def_operands(Reg), [&](MachineOperand &DefMO) {
-            return DomTree.dominates(DefMO.getParent(), UseMI);
+    // Fast path: every read is dominated by a single def block.
+    if (all_of(ReadBlocks, [&](MachineBasicBlock *ReadBB) {
+          return any_of(DefBlocks, [&](MachineBasicBlock *DefBB) {
+            return DomTree.properlyDominates(DefBB, ReadBB);
           });
-
-      if (!AnyDefDominates) {
-        NeedImplicitDef = true;
-        NCA =
-            NCA ? DomTree.findNearestCommonDominator(NCA, UseBlock) : UseBlock;
-      }
-    }
-
-    if (!NeedImplicitDef)
+        }))
       continue;
 
-    for (MachineBasicBlock *DefBlock : DefBlocks)
-      NCA = DomTree.findNearestCommonDominator(NCA, DefBlock);
+    SmallVector<MachineBasicBlock *, 16> Blocks(DefBlocks.begin(),
+                                                DefBlocks.end());
+    Blocks.append(ReadBlocks.begin(), ReadBlocks.end());
+    MachineBasicBlock *DomMBB = getLoopInvariantDomMBB(Blocks);
 
-    auto InsertPt = NCA->getFirstTerminator();
-    BuildMI(*NCA, InsertPt, NCA->findDebugLoc(InsertPt),
+    // DomMBB dominates all defs and lies outside every cycle, so walking
+    // predecessors from it cannot reach a def. A path from entry to a use
+    // therefore misses every def iff a predecessor-walk from a block that
+    // reads the incoming value of Reg (a use before any local def of Reg)
+    // reaches DomMBB without crossing a def block.
+    bool DomMBBReads = is_contained(ReadBlocks, DomMBB);
+    bool NeedsDef = DomMBBReads;
+    Worklist.assign(ReadBlocks.begin(), ReadBlocks.end());
+    Visited.clear();
+    Visited.insert_range(ReadBlocks);
+    while (!NeedsDef && !Worklist.empty()) {
+      for (MachineBasicBlock *Pred : Worklist.pop_back_val()->predecessors()) {
+        if (DefBlocks.contains(Pred) || !Visited.insert(Pred).second)
+          continue;
+        if ((NeedsDef = Pred == DomMBB))
+          break;
+        Worklist.push_back(Pred);
+      }
+    }
+    if (!NeedsDef)
+      continue;
+
+    // If DomMBB itself reads the incoming value, the IMPLICIT_DEF must
+    // dominate that read, so insert after PHIs, labels, and the BB prologue.
+    // Otherwise DomMBB neither reads nor defines Reg; insert before the
+    // terminator.
+    MachineBasicBlock::iterator InsertPt =
+        DomMBBReads ? DomMBB->SkipPHIsAndLabels(DomMBB->begin())
+                    : DomMBB->getFirstTerminator();
+    BuildMI(*DomMBB, InsertPt, DomMBB->findDebugLoc(InsertPt),
             TII.get(TargetOpcode::IMPLICIT_DEF), Reg);
   }
 }
@@ -3037,8 +3084,8 @@ bool AMDGPUWaveTransform::run(MachineFunction &MF) {
   // Step 4: Fix missing dominating defs (non-SSA).
   // The wave transform inserts flow blocks and reroutes edges, which can
   // create CFG paths to a use that bypass all defs of a register, violating
-  // the CFG dominance relations.
-  fixMissingDominatingDefs(MF, *DomTree, *TII);
+  // joint dominance of the uses by the defs.
+  CFRewriter.fixMissingDominatingDefs();
 
   // FIXME: restore the following 1 line:
   // UI.clear();

@@ -446,7 +446,6 @@ body:             |
   ; POSTWT-NEXT:   [[COPY2:%[0-9]+]]:vgpr_32 = COPY $vgpr2
   ; POSTWT-NEXT:   [[S_MOV_B32_:%[0-9]+]]:sreg_32 = S_MOV_B32 0
   ; POSTWT-NEXT:   S_CMP_EQ_U32 [[COPY]], [[S_MOV_B32_]], implicit-def $scc
-  ; POSTWT-NEXT:   [[DEF:%[0-9]+]]:sreg_32 = IMPLICIT_DEF
   ; POSTWT-NEXT:   S_CBRANCH_SCC1 %bb.2, implicit $scc
   ; POSTWT-NEXT:   S_BRANCH %bb.1
   ; POSTWT-NEXT: {{  $}}
@@ -478,7 +477,7 @@ body:             |
   ; POSTWT-NEXT:   successors: %bb.3(0x40000000), %bb.7(0x40000000)
   ; POSTWT-NEXT: {{  $}}
   ; POSTWT-NEXT:   $exec_lo = S_OR_B32 $exec_lo, [[COPY4]], implicit-def $scc
-  ; POSTWT-NEXT:   [[DEF:%[0-9]+]]:sreg_32 = S_XOR_B32 $exec_lo, [[COPY3]], implicit-def $scc
+  ; POSTWT-NEXT:   [[S_XOR_B32_2:%[0-9]+]]:sreg_32 = S_XOR_B32 $exec_lo, [[COPY3]], implicit-def $scc
   ; POSTWT-NEXT:   $exec_lo = S_MOV_B32_term [[COPY3]]
   ; POSTWT-NEXT:   SI_WAVE_CF_EDGE implicit-def $scc
   ; POSTWT-NEXT:   S_CBRANCH_EXECZ %bb.7, implicit $exec
@@ -498,7 +497,7 @@ body:             |
   ; POSTWT-NEXT:   successors: %bb.5(0x40000000), %bb.7(0x40000000)
   ; POSTWT-NEXT: {{  $}}
   ; POSTWT-NEXT:   $exec_lo = S_OR_B32 $exec_lo, [[COPY6]], implicit-def $scc
-  ; POSTWT-NEXT:   [[DEF:%[0-9]+]]:sreg_32 = S_XOR_B32 $exec_lo, [[S_XOR_B32_1]], implicit-def $scc
+  ; POSTWT-NEXT:   [[S_XOR_B32_2:%[0-9]+]]:sreg_32 = S_XOR_B32 $exec_lo, [[S_XOR_B32_1]], implicit-def $scc
   ; POSTWT-NEXT:   $exec_lo = S_MOV_B32_term [[S_XOR_B32_1]]
   ; POSTWT-NEXT:   SI_WAVE_CF_EDGE implicit-def $scc
   ; POSTWT-NEXT:   S_CBRANCH_EXECZ %bb.7, implicit $exec
@@ -515,7 +514,7 @@ body:             |
   ; POSTWT-NEXT:   S_BRANCH %bb.9
   ; POSTWT-NEXT: {{  $}}
   ; POSTWT-NEXT: bb.7:
-  ; POSTWT-NEXT:   $exec_lo = S_OR_B32 $exec_lo, [[DEF]], implicit-def $scc
+  ; POSTWT-NEXT:   $exec_lo = S_OR_B32 $exec_lo, [[S_XOR_B32_2]], implicit-def $scc
   ; POSTWT-NEXT:   S_ENDPGM 0
   bb.0:
     successors: %bb.1, %bb.2
