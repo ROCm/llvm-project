@@ -98,7 +98,8 @@ amd_comgr_status_t Symbolizer::symbolize(uint64_t Address, bool IsCode,
     if (ResOrErr)
       Info = std::move(*ResOrErr);
     else
-      logError(ResOrErr.takeError(), "failed to symbolize code address");
+      logError(ResOrErr.takeError(), "failed to symbolize code address",
+               env::LogLevel::Warning);
     Printer->print(Request, Info);
   } else { // data
     llvm::Expected<llvm::DIGlobal> ResOrErr = SymbolizerImpl->symbolizeData(
@@ -107,7 +108,8 @@ amd_comgr_status_t Symbolizer::symbolize(uint64_t Address, bool IsCode,
     if (ResOrErr)
       Info = std::move(*ResOrErr);
     else
-      logError(ResOrErr.takeError(), "failed to symbolize data address");
+      logError(ResOrErr.takeError(), "failed to symbolize data address",
+               env::LogLevel::Warning);
     Printer->print(Request, Info);
   }
 

@@ -278,9 +278,9 @@ amd_comgr_status_t getMetadataRoot(DataObject *DataP, DataMeta *MetaP) {
   if (!ObjOrErr)
     return reportError(ObjOrErr.takeError(), "failed to parse code object",
                        AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT);
-  // The internal walker preserves the underlying LLVM error; the DataObject
-  // boundary keeps the historical status-only contract, so map any failure
-  // (malformed input or an absent note) to a single invalid-argument status.
+  // Log the walker's error, but keep the historical status-only contract at the
+  // DataObject boundary: any failure (malformed input or an absent note) maps
+  // to a single invalid-argument status.
   if (Error E = getMetadataRoot(ObjOrErr->get(), MetaP))
     return reportError(std::move(E), "failed to read code object metadata",
                        AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT);
