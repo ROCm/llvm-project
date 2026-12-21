@@ -454,6 +454,8 @@ void createOpenMPFIRPassPipeline(mlir::PassManager &pm,
   pm.addPass(flangomp::createGenericLoopConversionPass());
   if (opts.isTargetDevice && opts.enableOffloadGlobalFiltering)
     pm.addPass(flangomp::createGlobalFilteringPass());
+  if (opts.isTargetDevice)
+    pm.addPass(flangomp::createIndirectCallLookupPass());
 }
 
 void createDebugPasses(mlir::PassManager &pm,
