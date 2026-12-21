@@ -503,8 +503,8 @@
 |`cusolverDnXsygvdx_bufferSize`|13.2| | | | | | | | | | | | | | | | |
 |`cusolverDnXsytrs`|11.3| | | | | | | | | | | | | | | | |
 |`cusolverDnXsytrs_bufferSize`|11.3| | | | | | | | | | | | | | | | |
-|`cusolverDnXtrtri`|11.4| | | | | | | | | | | | | | | | |
-|`cusolverDnXtrtri_bufferSize`|11.4| | | | | | | | | | | | | | | | |
+|`cusolverDnXtrtri`|11.4| | | |`hipsolverDnXtrtri`|10.2.0| | | | |10.2.0| | | | | | |
+|`cusolverDnXtrtri_bufferSize`|11.4| | | |`hipsolverDnXtrtri_bufferSize`|10.2.0| | | | |10.2.0| | | | | | |
 |`cusolverDnZCgels`|11.0| | | | | | | | | | | | | | | | |
 |`cusolverDnZCgels_bufferSize`|11.0| | | | | | | | | | | | | | | | |
 |`cusolverDnZCgesv`|10.2| | | | | | | | | | | | | | | | |
