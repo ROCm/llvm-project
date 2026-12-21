@@ -885,6 +885,8 @@ static amd_comgr_status_t linkWithLLD(llvm::ArrayRef<const char *> Args,
   ArgStringList LLDArgs(llvm::iterator_range<ArrayRef<const char *>::iterator>(
       Args.begin(), Args.end()));
   LLDArgs.insert(LLDArgs.begin(), "ld.lld");
+  // LLVM's parallel executor keeps its workers alive across in-process links,
+  // even after the caller releases all Comgr objects.
   LLDArgs.push_back("--threads=1");
 
   ArrayRef<const char *> ArgRefs = llvm::ArrayRef(LLDArgs);
@@ -1272,7 +1274,7 @@ bool AMDGPUCompiler::driverAddsCxxStdlibInclude(ArrayRef<const char *> Argv,
   DiagnosticsEngine Diags(DiagID, *DiagOpts, new IgnoringDiagConsumer);
   ProcessWarningOptions(Diags, *DiagOpts, *OverlayFS, /*ReportDiags=*/false);
 
-  Driver TheDriver((Twine(env::getLLVMPath()) + "/bin/clang").str(),
+  Driver TheDriver(env::getClangBinaryPath(),
                    llvm::sys::getDefaultTargetTriple(), Diags,
                    "AMDGPU Code Object Manager", OverlayFS);
   TheDriver.setCheckInputsExist(false);
@@ -2188,49 +2190,42 @@ amd_comgr_status_t AMDGPUCompiler::linkBitcodeToBitcode() {
   return amd_comgr_data_set_add(OutSetT, OutputT);
 }
 
-amd_comgr_status_t AMDGPUCompiler::codeGenBitcodeToRelocatable() {
-  if (auto Status = createTmpDirs()) {
-    return Status;
-  }
-
+amd_comgr_status_t AMDGPUCompiler::addCodeGenFlags(bool EmitAssembly) {
   if (ActionInfo->IsaName) {
-    if (auto Status = addTargetIdentifierFlags(ActionInfo->IsaName)) {
+    if (amd_comgr_status_t Status =
+            addTargetIdentifierFlags(ActionInfo->IsaName))
       return Status;
-    }
   }
 
   if (ActionInfo->ShouldLinkDeviceLibs) {
-    if (auto Status = addDeviceLibraries()) {
+    if (amd_comgr_status_t Status = addDeviceLibraries())
       return Status;
-    }
   }
 
-  Args.push_back("-c");
+  if (EmitAssembly) {
+    Args.push_back("-S");
+  } else {
+    Args.push_back("-c");
+    Args.push_back("-mllvm");
+    Args.push_back("-amdgpu-internalize-symbols");
+  }
+  return AMD_COMGR_STATUS_SUCCESS;
+}
 
-  Args.push_back("-mllvm");
-  Args.push_back("-amdgpu-internalize-symbols");
+amd_comgr_status_t AMDGPUCompiler::codeGenBitcodeToRelocatable() {
+  if (amd_comgr_status_t Status = createTmpDirs())
+    return Status;
+  if (amd_comgr_status_t Status = addCodeGenFlags(/*EmitAssembly=*/false))
+    return Status;
 
   return processFiles(AMD_COMGR_DATA_KIND_RELOCATABLE, ".o");
 }
 
 amd_comgr_status_t AMDGPUCompiler::codeGenBitcodeToAssembly() {
-  if (auto Status = createTmpDirs()) {
+  if (amd_comgr_status_t Status = createTmpDirs())
     return Status;
-  }
-
-  if (ActionInfo->IsaName) {
-    if (auto Status = addTargetIdentifierFlags(ActionInfo->IsaName)) {
-      return Status;
-    }
-  }
-
-  if (ActionInfo->ShouldLinkDeviceLibs) {
-    if (auto Status = addDeviceLibraries()) {
-      return Status;
-    }
-  }
-
-  Args.push_back("-S");
+  if (amd_comgr_status_t Status = addCodeGenFlags(/*EmitAssembly=*/true))
+    return Status;
 
   return processFiles(AMD_COMGR_DATA_KIND_SOURCE, ".s");
 }
@@ -2766,23 +2761,8 @@ amd_comgr_status_t AMDGPUCompiler::compileSpirvToRelocatable() {
   if (auto Status = extractSpirvFlags(TranslatedSpirv))
     return Status;
 
-  // Compile bitcode to relocatable
-  if (ActionInfo->IsaName) {
-    if (auto Status = addTargetIdentifierFlags(ActionInfo->IsaName)) {
-      return Status;
-    }
-  }
-
-  if (ActionInfo->ShouldLinkDeviceLibs) {
-    if (auto Status = addDeviceLibraries()) {
-      return Status;
-    }
-  }
-
-  Args.push_back("-c");
-
-  Args.push_back("-mllvm");
-  Args.push_back("-amdgpu-internalize-symbols");
+  if (amd_comgr_status_t Status = addCodeGenFlags(/*EmitAssembly=*/false))
+    return Status;
 
   return processFiles(AMD_COMGR_DATA_KIND_RELOCATABLE, ".o", TranslatedSpirv);
 }
