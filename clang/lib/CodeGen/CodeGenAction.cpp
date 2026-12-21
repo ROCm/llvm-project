@@ -32,6 +32,7 @@
 #include "clang/Serialization/ASTWriter.h"
 #include "llvm/ADT/ScopeExit.h"
 #include "llvm/Bitcode/BitcodeReader.h"
+#include "llvm/IR/AutoUpgrade.h"
 #include "llvm/IR/DebugInfo.h"
 #include "llvm/IR/DiagnosticInfo.h"
 #include "llvm/IR/GlobalValue.h"
@@ -553,8 +554,24 @@ CodeGenAction::loadModule(MemoryBufferRef MBRef) {
     return nullptr;
 
   // Handle textual IR and bitcode file with one single module.
+  //
+  // The bitcode reader auto-upgrades the DataLayout string of modules written
+  // by an older LLVM, but the textual IR parser does not. Since the backend no
+  // longer overwrites the module's DataLayout, textual IR produced by an older
+  // LLVM (e.g. by a JIT compiler such as Triton that pins its own LLVM) would
+  // otherwise keep a stale layout that the target rejects in the backend.
+  // Apply the same upgrade here so .ll and .bc inputs are treated alike. The
+  // upgrade only adds missing target-mandated components; it is a no-op for
+  // an up-to-date layout and does not rewrite a deliberately different one.
   llvm::SMDiagnostic Err;
-  if (std::unique_ptr<llvm::Module> M = parseIR(MBRef, Err, *VMContext)) {
+  llvm::ParserCallbacks Callbacks(
+      [](StringRef TT, StringRef DL) -> std::optional<std::string> {
+        if (DL.empty())
+          return std::nullopt;
+        return llvm::UpgradeDataLayoutString(DL, TT);
+      });
+  if (std::unique_ptr<llvm::Module> M =
+          parseIR(MBRef, Err, *VMContext, Callbacks)) {
     // For LLVM IR files, always verify the input and report the error in a way
     // that does not ask people to report an issue for it.
     std::string VerifierErr;
