@@ -128,6 +128,10 @@ add_test_input_binary(linking-empty   source/linking/empty.cl   source/linking/e
 add_test_input_linked(multiple-note-records source/linking/kernel0.o source/linking/kernel1.o source/multiple-note-records.out -w)
 add_test_input_linked(multiple-note-records-one-kernel source/linking/kernel0.o source/linking/empty.o source/multiple-note-records-one-kernel.out -w)
 
+add_test_input_binary(linking-kernel0-v5 source/linking/kernel0.cl source/linking/kernel0-v5.o -c -mcode-object-version=5)
+add_test_input_binary(linking-kernel1-v5 source/linking/kernel1.cl source/linking/kernel1-v5.o -c -mcode-object-version=5)
+add_test_input_linked(multiple-note-records-v5 source/linking/kernel0-v5.o source/linking/kernel1-v5.o source/multiple-note-records-v5.out -w)
+
 add_test_input_bitcode_bundle(square source/square.hip source/square.bc)
 add_test_input_object_file_bundle(double source/double.hip source/double.o)
 
