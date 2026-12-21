@@ -2,7 +2,8 @@
 # REQUIRES: asserts
 # RUN: not --crash llc -mtriple=amdgpu10.10 -run-pass=amdgpu-wave-transform -verify-machineinstrs -o - %s 2>&1 | FileCheck -check-prefixes=POSTWT %s
 # RUN: not --crash llc -mtriple=amdgpu10.10 -passes=amdgpu-wave-transform -verify-machineinstrs -o - %s 2>&1 | FileCheck -check-prefixes=POSTWT %s
-# POSTWT: Assertion{{.*}}WaveNodes not created for all MBB
+# POSTWT: warning: AMDGPUWaveTransform: irreducible CFG detected in function 'irreducible_two_entries'
+# POSTWT: Assertion{{.*}}SuccNodeIt != NodeForBlock.end()
 
 # Irreducible cycle {bb.1, bb.2} with two entries (bb.0 -> bb.1, bb.0 -> bb.2).
 #
@@ -16,8 +17,8 @@
 # Known failure: CycleInfo's header is bb.2 (successors are visited in reverse),
 # but the heart-adjusted postorder enters the cycle at bb.1. The entry fixup
 # swaps bb.1 for bb.2 and pushes bb.1's successors instead of bb.2's, so bb.1
-# and bb.3 never get a WaveNode. The WaveNode-count assert in
-# ReconvergeCFGHelper::run() fires.
+# and bb.3 never get a WaveNode. AMDGPUWaveTransform emits an irreducible CFG
+# warning, and then ReconvergeCFGHelper::run() hits the SuccNodeIt assert.
 
 ---
 
