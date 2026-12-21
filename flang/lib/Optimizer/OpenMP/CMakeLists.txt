@@ -3,6 +3,7 @@ add_flang_library(FlangOpenMPTransforms
   DoConcurrentConversion.cpp
   GenericLoopConversion.cpp
   GlobalFiltering.cpp
+  IndirectCallLookup.cpp
   MapsForPrivatizedSymbols.cpp
   MapInfoFinalization.cpp
   LowerWorkdistribute.cpp
