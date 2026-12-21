@@ -87,6 +87,11 @@ std::optional<StringRef> getRedirectLogs() {
   return StringRef(RedirectLogs);
 }
 
+bool shouldRedirectLogsPerThread() {
+  static const char *PerThread = getEnv("AMD_COMGR_REDIRECT_LOGS_PER_THREAD");
+  return PerThread && StringRef(PerThread) != "0";
+}
+
 bool needTimeStatistics() {
   static const char *TimeStatistics = getEnv("AMD_COMGR_TIME_STATISTICS");
   return TimeStatistics && StringRef(TimeStatistics) != "0";
@@ -124,7 +129,7 @@ LogLevel parseLogLevel(StringRef Requested, bool VerboseFallback) {
   if (Requested.getAsInteger(10, Numeric))
     return VerboseFallback ? LogLevel::Debug : LogLevel::Error;
 
-  unsigned Max = static_cast<unsigned>(LogLevel::Debug);
+  unsigned Max = static_cast<unsigned>(LogLevel::Trace);
   return static_cast<LogLevel>(std::min(Numeric, Max));
 }
 

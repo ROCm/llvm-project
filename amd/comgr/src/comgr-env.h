@@ -26,6 +26,7 @@ enum class LogLevel {
   Warning,
   Info,
   Debug,
+  Trace,
 };
 
 /// Parse @p Requested (AMD_COMGR_LOG_LEVEL, may be empty) into a threshold.
@@ -45,6 +46,9 @@ std::optional<bool> shouldUseVFS();
 /// If the environment requests logs be redirected, return the string identifier
 /// of where to redirect. Otherwise return @p None.
 std::optional<llvm::StringRef> getRedirectLogs();
+
+/// Whether to suffix redirected log filenames with the process and thread IDs.
+bool shouldRedirectLogsPerThread();
 
 /// Return whether the environment requests verbose logging.
 bool shouldEmitVerboseLogs();

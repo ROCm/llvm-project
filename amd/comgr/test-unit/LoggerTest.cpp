@@ -11,6 +11,8 @@
 
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/MemoryBuffer.h"
+#include "llvm/Support/Process.h"
+#include "llvm/Support/Threading.h"
 #include "llvm/Support/raw_ostream.h"
 
 #include <atomic>
@@ -27,7 +29,7 @@ namespace {
 
 // -- isEnabled / level filtering ---------------------------------------------
 //
-// LogLevel ranges None..Debug (higher is more verbose). A message is emitted
+// LogLevel ranges None..Trace (higher is more verbose). A message is emitted
 // when its severity is not None and does not exceed the configured level.
 
 TEST(Logger, ZeroLevelDisablesEverything) {
@@ -46,10 +48,11 @@ TEST(Logger, LevelEnablesSeveritiesUpToItself) {
 }
 
 TEST(Logger, MaxLevelEnablesEverything) {
-  Logger Log(LogLevel::Debug, nullptr);
+  Logger Log(LogLevel::Trace, nullptr);
   EXPECT_TRUE(Log.isEnabled(LogLevel::Error));
   EXPECT_TRUE(Log.isEnabled(LogLevel::Warning));
   EXPECT_TRUE(Log.isEnabled(LogLevel::Debug));
+  EXPECT_TRUE(Log.isEnabled(LogLevel::Trace));
 }
 
 TEST(Logger, NeverEmitsZeroSeverity) {
@@ -64,15 +67,16 @@ TEST(Logger, ParseLogLevelNumericValues) {
   EXPECT_EQ(env::parseLogLevel("0", false), LogLevel::None);
   EXPECT_EQ(env::parseLogLevel("2", false), LogLevel::Warning);
   EXPECT_EQ(env::parseLogLevel("4", false), LogLevel::Debug);
+  EXPECT_EQ(env::parseLogLevel("5", false), LogLevel::Trace);
 }
 
 TEST(Logger, ParseLogLevelClampsAboveMax) {
-  EXPECT_EQ(env::parseLogLevel("5", false), LogLevel::Debug);
-  EXPECT_EQ(env::parseLogLevel("1000", false), LogLevel::Debug);
+  EXPECT_EQ(env::parseLogLevel("6", false), LogLevel::Trace);
+  EXPECT_EQ(env::parseLogLevel("1000", false), LogLevel::Trace);
 }
 
 TEST(Logger, ParseLogLevelEmptyUsesVerboseFallback) {
-  // Unset: low level normally, max level when verbose logs requested.
+  // Verbose logging alone selects Debug, without process and thread IDs.
   EXPECT_EQ(env::parseLogLevel("", false), LogLevel::Error);
   EXPECT_EQ(env::parseLogLevel("", true), LogLevel::Debug);
 }
@@ -98,6 +102,7 @@ TEST(Logger, ParseLogLevelExplicitWinsOverVerbose) {
   EXPECT_EQ(env::parseLogLevel("0", true), LogLevel::None);
   EXPECT_EQ(env::parseLogLevel("2", true), LogLevel::Warning);
   EXPECT_EQ(env::parseLogLevel("4", true), LogLevel::Debug);
+  EXPECT_EQ(env::parseLogLevel("5", true), LogLevel::Trace);
 }
 
 // -- Sink output and prefixes ------------------------------------------------
@@ -117,6 +122,24 @@ TEST(Logger, EmitsPrefixedAndNewlineTerminated) {
                  "comgr: careful\n"
                  "comgr: fyi\n"
                  "comgr: trace\n");
+}
+
+TEST(Logger, TraceIncludesCallingProcessAndThread) {
+  std::string Out;
+  raw_string_ostream OS(Out);
+  Logger Log(LogLevel::Trace, &OS);
+
+  uint64_t ThreadId;
+  std::thread Worker([&]() {
+    ThreadId = llvm::get_threadid();
+    Log.emit(LogLevel::Debug, "trace");
+  });
+  Worker.join();
+  OS.flush();
+
+  EXPECT_EQ(
+      Out, "comgr: [pid=" + std::to_string(llvm::sys::Process::getProcessId()) +
+               " tid=" + std::to_string(ThreadId) + "] trace\n");
 }
 
 TEST(Logger, SuppressedSeverityWritesNothing) {
@@ -310,19 +333,9 @@ TEST(Logger, CaptureStreamIsThreadLocal) {
   EXPECT_EQ(MainOut, "comgr: main-thread\n");
 }
 
-// -- Environment-configured constructor --------------------------------------
-//
-// comgr-env.cpp caches getenv() in function-local statics, so the environment
-// is read only once per process. This must be the ONLY test constructing an
-// environment-configured Logger; a second one would not observe new values.
-// setenv/unsetenv are POSIX-only.
+// -- File redirection --------------------------------------------------------
 
 TEST(Logger, RedirectToFileWritesEmittedMessages) {
-  // Use the explicit-target constructor, which runs the same sink resolution
-  // as the environment path without touching the AMD_COMGR_REDIRECT_LOGS cache
-  // (keeping this deterministic alongside RedirectOpenFailureIsRecorded). The
-  // Logger must install a file sink, expose the path, record no error, and
-  // route emitted messages into the file.
   llvm::SmallString<128> Path;
   ASSERT_FALSE(llvm::sys::fs::createTemporaryFile("comgr-logger", "log", Path));
 
@@ -346,21 +359,50 @@ TEST(Logger, RedirectToFileWritesEmittedMessages) {
   llvm::sys::fs::remove(Path);
 }
 
-#ifndef _WIN32
 TEST(Logger, RedirectOpenFailureIsRecorded) {
-  // Redirect to a path in a nonexistent directory so the sink cannot open. The
-  // Logger must record the failure (for the action layer to surface into
-  // comgr.log) rather than installing a sink.
-  setenv("AMD_COMGR_REDIRECT_LOGS",
-         "comgr_logger_nonexistent_dir_a1b2c3/redirect.log", /*overwrite=*/1);
-  Logger Log;
-  unsetenv("AMD_COMGR_REDIRECT_LOGS");
+  Logger Log(LogLevel::None,
+             "comgr_logger_nonexistent_dir_a1b2c3/redirect.log");
 
   EXPECT_FALSE(Log.hasSink());
   EXPECT_FALSE(Log.getSinkError().empty());
   EXPECT_NE(Log.getSinkError().find("unable to redirect log to file"),
             StringRef::npos);
 }
-#endif // _WIN32
+
+TEST(Logger, RedirectToPerThreadFiles) {
+  // The environment is cached, so only this test uses getLogger().
+  llvm::SmallString<128> Dir;
+  ASSERT_FALSE(llvm::sys::fs::createUniqueDirectory("comgr-logs", Dir));
+  std::string Base = (Dir + "/log").str();
+#ifdef _WIN32
+  ASSERT_EQ(_putenv_s("AMD_COMGR_REDIRECT_LOGS", Base.c_str()), 0);
+  ASSERT_EQ(_putenv_s("AMD_COMGR_REDIRECT_LOGS_PER_THREAD", "1"), 0);
+#else
+  ASSERT_EQ(setenv("AMD_COMGR_REDIRECT_LOGS", Base.c_str(), 1), 0);
+  ASSERT_EQ(setenv("AMD_COMGR_REDIRECT_LOGS_PER_THREAD", "1", 1), 0);
+#endif
+
+  std::string Paths[2];
+  auto Write = [&](unsigned Index) {
+    Paths[Index] = Base + "." +
+                   std::to_string(llvm::sys::Process::getProcessId()) + "." +
+                   std::to_string(llvm::get_threadid());
+    getLogger().writeToSink(std::to_string(Index));
+    getLogger().sinkFlush();
+  };
+  std::thread First(Write, 0);
+  std::thread Second(Write, 1);
+  First.join();
+  Second.join();
+
+  EXPECT_FALSE(llvm::sys::fs::exists(Base));
+  for (unsigned I = 0; I < 2; ++I) {
+    llvm::ErrorOr<std::unique_ptr<llvm::MemoryBuffer>> Buf =
+        llvm::MemoryBuffer::getFile(Paths[I]);
+    ASSERT_TRUE(static_cast<bool>(Buf)) << Paths[I];
+    EXPECT_EQ((*Buf)->getBuffer(), std::to_string(I));
+  }
+  EXPECT_FALSE(llvm::sys::fs::remove_directories(Dir));
+}
 
 } // namespace
