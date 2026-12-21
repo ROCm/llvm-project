@@ -18852,8 +18852,9 @@ void PPCTargetLowering::computeKnownBitsForTargetNode(const SDValue Op,
 }
 
 Align PPCTargetLowering::getPrefLoopAlignment(
-    MachineLoop *ML, const MachineBasicBlock *BlockToAlign) const {
-  const Align PrefAlign = TargetLowering::getPrefLoopAlignment(ML);
+    const MachineFunction &MF, MachineLoop *ML,
+    const MachineBasicBlock *BlockToAlign) const {
+  const Align PrefAlign = TargetLowering::getPrefLoopAlignment(MF, ML);
   switch (Subtarget.getCPUDirective()) {
   default: break;
   case PPC::DIR_970:
