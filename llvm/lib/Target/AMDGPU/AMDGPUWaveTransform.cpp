@@ -2571,7 +2571,7 @@ void ControlFlowRewriter::rewrite() {
 /// SSA a register may have several defs, and a use is valid as long as every
 /// path from the entry to it crosses at least one of them. Flow blocks can add
 /// paths that bypass all defs; for such registers insert an IMPLICIT_DEF in
-/// the init block of the defs and the uses.
+/// the loop-invariant dominator of the defs and the uses.
 void ControlFlowRewriter::fixMissingDominatingDefs() {
   MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
 
@@ -2628,13 +2628,15 @@ void ControlFlowRewriter::fixMissingDominatingDefs() {
     SmallVector<MachineBasicBlock *, 16> Blocks(DefBlocks.begin(),
                                                 DefBlocks.end());
     Blocks.append(ReadBlocks.begin(), ReadBlocks.end());
-    MachineBasicBlock *InitBB = getInitBlock(Blocks);
+    MachineBasicBlock *DomMBB = getLoopInvariantDomMBB(Blocks);
 
-    // InitBB dominates all defs and lies outside every cycle, so no def is
-    // reachable backwards from it. Hence some path to a use misses all defs
-    // iff a live-in read reaches InitBB backwards without crossing a def block.
-    bool InitBBReads = is_contained(ReadBlocks, InitBB);
-    bool NeedsDef = InitBBReads;
+    // DomMBB dominates all defs and lies outside every cycle, so walking
+    // predecessors from it cannot reach a def. A path from entry to a use
+    // therefore misses every def iff a predecessor-walk from a block that
+    // reads the incoming value of Reg (a use before any local def of Reg)
+    // reaches DomMBB without crossing a def block.
+    bool DomMBBReads = is_contained(ReadBlocks, DomMBB);
+    bool NeedsDef = DomMBBReads;
     Worklist.assign(ReadBlocks.begin(), ReadBlocks.end());
     Visited.clear();
     Visited.insert_range(ReadBlocks);
@@ -2642,7 +2644,7 @@ void ControlFlowRewriter::fixMissingDominatingDefs() {
       for (MachineBasicBlock *Pred : Worklist.pop_back_val()->predecessors()) {
         if (DefBlocks.contains(Pred) || !Visited.insert(Pred).second)
           continue;
-        if ((NeedsDef = Pred == InitBB))
+        if ((NeedsDef = Pred == DomMBB))
           break;
         Worklist.push_back(Pred);
       }
@@ -2650,11 +2652,14 @@ void ControlFlowRewriter::fixMissingDominatingDefs() {
     if (!NeedsDef)
       continue;
 
-    // A live-in read in InitBB must see the IMPLICIT_DEF, so place it at the
-    // top. Otherwise InitBB neither reads nor defines Reg.
+    // If DomMBB itself reads the incoming value, the IMPLICIT_DEF must
+    // dominate that read, so insert after PHIs, labels, and the BB prologue.
+    // Otherwise DomMBB neither reads nor defines Reg; insert before the
+    // terminator.
     MachineBasicBlock::iterator InsertPt =
-        InitBBReads ? InitBB->getFirstNonPHI() : InitBB->getFirstTerminator();
-    BuildMI(*InitBB, InsertPt, InitBB->findDebugLoc(InsertPt),
+        DomMBBReads ? DomMBB->SkipPHIsAndLabels(DomMBB->begin())
+                    : DomMBB->getFirstTerminator();
+    BuildMI(*DomMBB, InsertPt, DomMBB->findDebugLoc(InsertPt),
             TII.get(TargetOpcode::IMPLICIT_DEF), Reg);
   }
 }
