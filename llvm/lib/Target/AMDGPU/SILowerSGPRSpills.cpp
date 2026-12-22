@@ -17,6 +17,7 @@
 
 #include "SILowerSGPRSpills.h"
 #include "AMDGPU.h"
+#include "AMDGPUMachineCycleUtils.h"
 #include "GCNSubtarget.h"
 #include "SIMachineFunctionInfo.h"
 #include "SIPreAllocateWWMRegs.h"
@@ -27,8 +28,8 @@
 #include "llvm/CodeGen/MachineDominators.h"
 #include "llvm/CodeGen/MachineFrameInfo.h"
 #include "llvm/CodeGen/RegisterScavenging.h"
-#include "llvm/InitializePasses.h"
 #include "llvm/IR/DebugInfoMetadata.h"
+#include "llvm/InitializePasses.h"
 
 using namespace llvm;
 
@@ -64,8 +65,6 @@ private:
   // single save block, unless Windows EH funclets are involved.
   MBBVector SaveBlocks;
   MBBVector RestoreBlocks;
-
-  MachineBasicBlock *getCycleDomBB(CycleRef C);
 
 public:
   SILowerSGPRSpills(LiveIntervals *LIS, SlotIndexes *Indexes,
@@ -300,24 +299,6 @@ bool SILowerSGPRSpills::spillCalleeSavedRegs(
   }
 
   return false;
-}
-
-MachineBasicBlock *SILowerSGPRSpills::getCycleDomBB(CycleRef C) {
-  // If the insertion point lands on a cycle entry, move it to a block that
-  // dominates all entries.
-  if (MCI->isReducible(C)) {
-    if (auto *IDom = MDT->getNode(MCI->getHeader(C))->getIDom())
-      return IDom->getBlock();
-    llvm_unreachable("Expected cycle to have an IDom.");
-    return nullptr;
-  }
-
-  ArrayRef<MachineBasicBlock *> Entries = MCI->getEntries(C);
-  assert(!Entries.empty() && "Expected cycle to have at least one entry.");
-  MachineBasicBlock *EntryBB = Entries[0];
-  for (unsigned I = 1; I < Entries.size(); ++I)
-    EntryBB = MDT->findNearestCommonDominator(EntryBB, Entries[I]);
-  return EntryBB;
 }
 
 void SILowerSGPRSpills::updateLaneVGPRDomInstr(
@@ -582,7 +563,7 @@ bool SILowerSGPRSpills::run(MachineFunction &MF) {
     for (auto Reg : FuncInfo->getSGPRSpillVGPRs()) {
       LaneVGPRInsertPt IP = LaneVGPRDomInstr[Reg];
       if (CycleRef C = MCI->getTopLevelParentCycle(IP.MBB)) {
-        MachineBasicBlock *AdjMBB = getCycleDomBB(C);
+        MachineBasicBlock *AdjMBB = AMDGPU::getCycleDomBB(*MCI, *MDT, C);
         IP = insertPt(AdjMBB, AdjMBB->getFirstTerminator());
       }
       // Insert the IMPLICIT_DEF at the identified points.

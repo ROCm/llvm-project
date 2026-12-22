@@ -135,6 +135,7 @@ add_llvm_target(AMDGPUCodeGen
   GCNILPSched.cpp
   GCNIterativeScheduler.cpp
   AMDGPULaneMaskUtils.cpp
+  AMDGPUMachineCycleUtils.cpp
   GCNMinRegStrategy.cpp
   GCNNSAReassign.cpp
   GCNPreRAAntiHints.cpp
