@@ -83,6 +83,7 @@
 #include "llvm/CodeGen/MachineFunctionPass.h"
 #include "llvm/CodeGen/MachineInstrBuilder.h"
 #include "llvm/CodeGen/MachinePassManager.h"
+#include "llvm/IR/DiagnosticInfo.h"
 #include "llvm/InitializePasses.h"
 #include "llvm/Support/Debug.h"
 
@@ -2817,6 +2818,17 @@ FunctionPass *llvm::createAMDGPUWaveTransformPass() {
   return new AMDGPUWaveTransformLegacy();
 }
 
+static bool hasIrreducibleCycle(const MachineCycleInfo &CI) {
+  SmallVector<CycleRef> Worklist(CI.toplevel_cycles());
+  while (!Worklist.empty()) {
+    CycleRef C = Worklist.pop_back_val();
+    if (!CI.isReducible(C))
+      return true;
+    llvm::append_range(Worklist, CI.children(C));
+  }
+  return false;
+}
+
 /// Run the wave transform.
 bool AMDGPUWaveTransform::run(MachineFunction &MF) {
   SIMachineFunctionInfo *MFI = MF.getInfo<SIMachineFunctionInfo>();
@@ -2826,6 +2838,12 @@ bool AMDGPUWaveTransform::run(MachineFunction &MF) {
     return false;
   }
 
+  if (hasIrreducibleCycle(CycleInfo)) {
+    MF.getFunction().getContext().diagnose(DiagnosticInfoGeneric(
+        "AMDGPUWaveTransform: irreducible CFG detected in function '" +
+            MF.getName() + "'",
+        DS_Warning));
+  }
   // Step 1: Compute reconverging Wave CFG.
   ReconvergeCFGHelper ReconvergeHelper(CycleInfo, DomTree);
   ReconvergeHelper.run();
