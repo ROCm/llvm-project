@@ -2838,7 +2838,7 @@ bool AMDGPUWaveTransform::run(MachineFunction &MF) {
     return false;
   }
 
-  if (hasIrreducibleCycle(*CycleInfo)) {
+  if (hasIrreducibleCycle(CycleInfo)) {
     MF.getFunction().getContext().diagnose(DiagnosticInfoGeneric(
         "AMDGPUWaveTransform: irreducible CFG detected in function '" +
             MF.getName() + "'",
