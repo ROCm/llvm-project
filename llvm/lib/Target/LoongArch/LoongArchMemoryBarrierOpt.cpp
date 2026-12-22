@@ -158,6 +158,8 @@ struct InstBarrier {
   MachineInstr *MI;
   BarrierHint Pre;
   BarrierHint Post;
+  StringRef OpName;
+  StringRef Operands;
   unsigned OpcAMDB;
   bool IsMB;
   bool IsAM;

@@ -43,7 +43,6 @@ class ExecutionDomainFixImpl {
   OutRegsInfoMap MBBOutRegsInfos;
 
   ReachingDefInfo *RDI = nullptr;
-  function_ref<ReachingDefInfo *()> GetRDI;
 
 public:
   bool runOnMachineFunction(MachineFunction &MF,
@@ -435,19 +434,13 @@ void ExecutionDomainFixImpl::visitSoftInstr(MachineInstr *mi, unsigned mask) {
       kill(rx);
       continue;
     }
-    Regs.push_back(rx);
-  }
-
-  // Sort by reaching def only when multiple distinct DomainValues compete,
-  // enabling priority for the latest domains during merging.
-  if (Regs.size() > 1 &&
-      any_of(Regs, [&](int rx) { return LiveRegs[rx] != LiveRegs[Regs[0]]; })) {
-    if (!RDI)
-      RDI = GetRDI();
-    llvm::stable_sort(Regs, [&](int A, int B) {
-      return RDI->getReachingDef(mi, RC->getRegister(A)) <
-             RDI->getReachingDef(mi, RC->getRegister(B));
+    // Sorted insertion.
+    // Enables giving priority to the latest domains during merging.
+    const int Def = RDI->getReachingDef(mi, RC->getRegister(rx));
+    auto I = partition_point(Regs, [&](int I) {
+      return RDI->getReachingDef(mi, RC->getRegister(I)) <= Def;
     });
+    Regs.insert(I, rx);
   }
 
   // doms are now sorted in order of appearance. Try to merge them all, giving
@@ -517,7 +510,7 @@ void ExecutionDomainFixImpl::processBasicBlock(
 }
 
 bool ExecutionDomainFixImpl::runOnMachineFunction(
-    MachineFunction &mf, function_ref<ReachingDefInfo *()> GetRDIFn) {
+    MachineFunction &mf, function_ref<ReachingDefInfo *()> GetRDI) {
   MF = &mf;
   TII = MF->getSubtarget().getInstrInfo();
   TRI = MF->getSubtarget().getRegisterInfo();
@@ -543,8 +536,7 @@ bool ExecutionDomainFixImpl::runOnMachineFunction(
   if (!anyregs)
     return false;
 
-  RDI = nullptr;
-  GetRDI = GetRDIFn;
+  RDI = GetRDI();
 
   // Initialize the AliasMap on the first use.
   if (AliasMap.empty()) {

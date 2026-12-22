@@ -7137,31 +7137,25 @@ static void DbgGatherSalvagableDVI(
         if (DbgVal.isKillLocation())
           continue;
 
-        // Non-instructions cannot be erased by LSR, and allocas are always
-        // SCEVUnknown so they cannot be salvaged if erased.
-        if (llvm::none_of(DbgVal.location_ops(), [](Value *LocOp) {
-              return isa_and_nonnull<Instruction>(LocOp) &&
-                     !isa<AllocaInst>(LocOp);
-            }))
-          continue;
-
         // Check that the location op SCEVs are suitable for translation to
         // DIExpression.
-        SmallVector<const SCEV *, 2> LocSCEVs;
-        bool Translatable = true;
-        for (const auto LocOp : DbgVal.location_ops()) {
-          if (!LocOp || !SE.isSCEVable(LocOp->getType())) {
-            Translatable = false;
-            break;
+        const auto &HasTranslatableLocationOps =
+            [&](const DbgVariableRecord &DbgValToTranslate) -> bool {
+          for (const auto LocOp : DbgValToTranslate.location_ops()) {
+            if (!LocOp)
+              return false;
+
+            if (!SE.isSCEVable(LocOp->getType()))
+              return false;
+
+            const SCEV *S = SE.getSCEV(LocOp);
+            if (SE.containsUndefs(S))
+              return false;
           }
-          const SCEV *S = SE.getSCEV(LocOp);
-          if (SE.containsUndefs(S)) {
-            Translatable = false;
-            break;
-          }
-          LocSCEVs.push_back(S);
-        }
-        if (!Translatable)
+          return true;
+        };
+
+        if (!HasTranslatableLocationOps(DbgVal))
           continue;
 
         std::unique_ptr<DVIRecoveryRec> NewRec =
@@ -7169,11 +7163,12 @@ static void DbgGatherSalvagableDVI(
         // Each location Op may need a SCEVDbgValueBuilder in order to recover
         // it. Pre-allocating a vector will enable quick lookups of the builder
         // later during the salvage.
-        NewRec->RecoveryExprs.resize(LocSCEVs.size());
-        NewRec->SCEVs = std::move(LocSCEVs);
-        NewRec->HadLocationArgList = DbgVal.hasArgList();
-        for (const auto LocOp : DbgVal.location_ops())
+        NewRec->RecoveryExprs.resize(DbgVal.getNumVariableLocationOps());
+        for (const auto LocOp : DbgVal.location_ops()) {
+          NewRec->SCEVs.push_back(SE.getSCEV(LocOp));
           NewRec->LocationOps.push_back(LocOp);
+          NewRec->HadLocationArgList = DbgVal.hasArgList();
+        }
         SalvageableDVISCEVs.push_back(std::move(NewRec));
       }
     }
@@ -7282,10 +7277,7 @@ static bool ReduceLoopStrength(Loop *L, IVUsers &IU, ScalarEvolution &SE,
     }
   }
 
-  if (!Changed || SalvageableDVIRecords.empty() ||
-      llvm::none_of(SalvageableDVIRecords, [](const auto &Rec) {
-        return Rec->DbgRef->isKillLocation();
-      }))
+  if (SalvageableDVIRecords.empty())
     return Changed;
 
   // Obtain relevant IVs and attempt to rewrite the salvageable DVIs with

@@ -96,8 +96,7 @@ private:
   std::optional<sys::fs::file_status> getFileStatus(StringRef FilePath);
 
   /// Return a memory buffer for the given source file.
-  ErrorOr<const MemoryBuffer &> getSourceFile(StringRef SourceFile,
-                                              bool WarnOnMissing = false);
+  ErrorOr<const MemoryBuffer &> getSourceFile(StringRef SourceFile);
 
   /// Create source views for the expansions of the view.
   void attachExpansionSubViews(SourceCoverageView &View,
@@ -311,7 +310,7 @@ bool CodeCoverageTool::isEquivalentFile(StringRef FilePath1,
 }
 
 ErrorOr<const MemoryBuffer &>
-CodeCoverageTool::getSourceFile(StringRef SourceFile, bool WarnOnMissing) {
+CodeCoverageTool::getSourceFile(StringRef SourceFile) {
   // If we've remapped filenames, look up the real location for this file.
   std::unique_lock<std::mutex> Guard{LoadedSourceFilesLock};
   if (!RemappedFilenames.empty()) {
@@ -324,11 +323,7 @@ CodeCoverageTool::getSourceFile(StringRef SourceFile, bool WarnOnMissing) {
       return *Files.second;
   auto Buffer = MemoryBuffer::getFile(SourceFile);
   if (auto EC = Buffer.getError()) {
-    if (WarnOnMissing && EC == std::errc::no_such_file_or_directory)
-      warning("ignoring coverage exclusion markers: " + EC.message(),
-              SourceFile);
-    else
-      error(EC.message(), SourceFile);
+    error(EC.message(), SourceFile);
     return EC;
   }
   LoadedSourceFiles.emplace_back(std::string(SourceFile),
@@ -380,12 +375,9 @@ bool CodeCoverageTool::loadSourceExclusions(
   }
 
   for (StringRef Filename : Files) {
-    auto SourceBuffer = getSourceFile(Filename, /*WarnOnMissing=*/true);
-    if (!SourceBuffer) {
-      if (SourceBuffer.getError() == std::errc::no_such_file_or_directory)
-        continue;
+    auto SourceBuffer = getSourceFile(Filename);
+    if (!SourceBuffer)
       return false;
-    }
     if (Error E = ViewOpts.SourceExclusions.parse(Filename,
                                                   SourceBuffer->getBuffer())) {
       error(toString(std::move(E)), Filename);

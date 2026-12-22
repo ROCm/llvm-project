@@ -572,8 +572,6 @@ void CIRGenFunction::startFunction(GlobalDecl gd, QualType returnType,
   didCallStackSave = false;
   curCodeDecl = d;
   const auto *fd = dyn_cast_or_null<FunctionDecl>(d);
-  if (fd && fd->usesSEHTry())
-    curSEHParent = gd;
   curFuncDecl = (d ? d->getNonClosureContext() : nullptr);
 
   // Recursion is disallowed for C++ main, OpenCL, HLSL, SYCL device code and

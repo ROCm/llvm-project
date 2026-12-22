@@ -64,7 +64,6 @@
 #include "llvm/Transforms/Utils/FunctionImportUtils.h"
 #include "llvm/Transforms/Utils/SplitModule.h"
 
-#include <limits>
 #include <optional>
 #include <set>
 
@@ -294,19 +293,12 @@ std::string llvm::computeLTOCacheKey(
 
   // Typeids used in this module.
   std::set<GlobalValue::GUID> UsedTypeIds;
-  std::set<GlobalValue::GUID> UsedSectionInfos;
 
   auto AddUsedCfiGlobal = [&](GlobalValue::GUID ValueGUID) {
     if (CfiFunctionDefs.contains(ValueGUID))
       UsedCfiDefs.insert(ValueGUID);
     if (CfiFunctionDecls.contains(ValueGUID))
       UsedCfiDecls.insert(ValueGUID);
-  };
-
-  auto AddUsedSectionInfo = [&](GlobalValue::GUID ValueGUID) {
-    if (!Index.sectionInfos().empty() &&
-        Index.sectionInfos().contains(ValueGUID))
-      UsedSectionInfos.insert(ValueGUID);
   };
 
   auto AddUsedThings = [&](GlobalValueSummary *GS) {
@@ -317,7 +309,6 @@ std::string llvm::computeLTOCacheKey(
     for (const ValueInfo &VI : GS->refs()) {
       AddUnsigned(VI.isDSOLocal(Index.withDSOLocalPropagation()));
       AddUsedCfiGlobal(VI.getGUID());
-      AddUsedSectionInfo(VI.getGUID());
     }
     if (auto *GVS = dyn_cast<GlobalVarSummary>(GS)) {
       AddUnsigned(GVS->maybeReadOnly());
@@ -337,7 +328,6 @@ std::string llvm::computeLTOCacheKey(
       for (auto &ET : FS->calls()) {
         AddUnsigned(ET.first.isDSOLocal(Index.withDSOLocalPropagation()));
         AddUsedCfiGlobal(ET.first.getGUID());
-        AddUsedSectionInfo(ET.first.getGUID());
       }
     }
   };
@@ -354,39 +344,19 @@ std::string llvm::computeLTOCacheKey(
     Hasher.update(
         ArrayRef<uint8_t>((const uint8_t *)&Linkage, sizeof(Linkage)));
     AddUsedCfiGlobal(GS.first);
-    AddUsedSectionInfo(GS.first);
     AddUsedThings(GS.second);
   }
 
   // Imported functions may introduce new uses of type identifier resolutions,
   // so we need to collect their used resolutions as well.
   for (const auto &[FromModule, GUID, Type] : SortedImportList) {
-    AddUsedSectionInfo(GUID);
     GlobalValueSummary *S = Index.findSummaryInModule(GUID, FromModule);
     AddUsedThings(S);
     // If this is an alias, we also care about any types/etc. that the aliasee
     // may reference.
-    if (auto *AS = dyn_cast_or_null<AliasSummary>(S)) {
-      AddUsedSectionInfo(AS->getAliaseeGUID());
+    if (auto *AS = dyn_cast_or_null<AliasSummary>(S))
       AddUsedThings(AS->getBaseObject());
-    }
   }
-
-  // Output sections can affect inlining and section suffixes in codegen.
-  // Hash mappings for definitions, imports, and globals referenced by them.
-  bool HasOutputSectionInfo = false;
-  for (GlobalValue::GUID GUID : UsedSectionInfos) {
-    auto I = Index.sectionInfos().find(GUID);
-    if (I == Index.sectionInfos().end())
-      continue;
-    HasOutputSectionInfo = true;
-    AddUint64(GUID);
-    AddString(I->second.OutputSectionName);
-  }
-  // Section suffixes contain the module identifier, so identical bitcode
-  // modules at different paths can produce different object files.
-  if (HasOutputSectionInfo)
-    AddString(ModuleID);
 
   auto AddTypeIdSummary = [&](StringRef TId, const TypeIdSummary &S) {
     AddString(TId);
@@ -674,15 +644,13 @@ void llvm::thinLTOInternalizeAndPromoteInIndex(
 // Requires a destructor for std::vector<InputModule>.
 InputFile::~InputFile() = default;
 
-Expected<std::unique_ptr<InputFile>>
-InputFile::create(MemoryBufferRef Object, bool IncludeLocalSymbols) {
+Expected<std::unique_ptr<InputFile>> InputFile::create(MemoryBufferRef Object) {
   std::unique_ptr<InputFile> File(new InputFile);
 
   Expected<IRSymtabFile> FOrErr = readIRSymtab(Object);
   if (!FOrErr)
     return FOrErr.takeError();
 
-  File->IncludeLocalSymbols = IncludeLocalSymbols;
   File->TargetTriple = FOrErr->TheReader.getTargetTriple();
   File->SourceFileName = FOrErr->TheReader.getSourceFileName();
   File->COFFLinkerOpts = FOrErr->TheReader.getCOFFLinkerOpts();
@@ -694,17 +662,11 @@ InputFile::create(MemoryBufferRef Object, bool IncludeLocalSymbols) {
   for (unsigned I = 0; I != FOrErr->Mods.size(); ++I) {
     size_t Begin = File->Symbols.size();
     for (const irsymtab::Reader::SymbolRef &Sym :
-         FOrErr->TheReader.module_symbols(I)) {
+         FOrErr->TheReader.module_symbols(I))
       // Skip symbols that are irrelevant to LTO. Note that this condition needs
       // to match the one in Skip() in LTO::addRegularLTO().
-      if (IncludeLocalSymbols) {
-        if (!Sym.isFormatSpecific() || Sym.isPrivate())
-          File->Symbols.push_back(Sym);
-      } else {
-        if (Sym.isGlobal() && !Sym.isFormatSpecific())
-          File->Symbols.push_back(Sym);
-      }
-    }
+      if (Sym.isGlobal() && !Sym.isFormatSpecific())
+        File->Symbols.push_back(Sym);
     File->ModuleSymIndices.push_back({Begin, File->Symbols.size()});
   }
 
@@ -785,8 +747,6 @@ void LTO::addModuleToGlobalRes(ArrayRef<InputFile::Symbol> Syms,
     assert(ResI != ResE);
     SymbolResolution Res = *ResI++;
 
-    if (!Sym.isGlobal())
-      continue;
     StringRef SymbolName = Sym.getName();
     // Keep copies of symbols if the client of LTO says so.
     if (GlobalResolutionSymbolSaver && !GlobalResolutions->contains(SymbolName))
@@ -1017,34 +977,6 @@ handleNonPrevailingComdat(GlobalValue &GV,
     GO->setComdat(nullptr);
 }
 
-LLVM_ABI void llvm::setOutputSectionAttribute(Module &M, GlobalValue *GV,
-                                              StringRef OutputSectionName) {
-  auto SetSection = [&](GlobalObject &GO) {
-    if (!GO.hasSection() || GO.isDeclarationForLinker())
-      return;
-    std::string Suffix = "^^" + M.getModuleIdentifier();
-    assert(!GO.getSection().ends_with(Suffix) &&
-           "output section suffix must only be applied once");
-    GO.setSection((GO.getSection() + Suffix).str());
-  };
-  if (auto *GVar = dyn_cast<GlobalVariable>(GV)) {
-    // First, remove the old attribute if present
-    if (GVar->hasAttribute("linker_output_section")) {
-      AttrBuilder Attrs(GVar->getParent()->getContext(), GVar->getAttributes());
-      Attrs.removeAttribute("linker_output_section");
-      GVar->setAttributes(AttributeSet::get(GVar->getContext(), Attrs));
-    }
-    GVar->addAttribute("linker_output_section", OutputSectionName);
-    SetSection(*GVar);
-  } else if (auto *F = dyn_cast<Function>(GV)) {
-    // First, remove the old attribute if present
-    if (F->hasFnAttribute("linker_output_section"))
-      F->removeFnAttr("linker_output_section");
-    F->addFnAttr("linker_output_section", OutputSectionName);
-    SetSection(*F);
-  }
-}
-
 // Add a regular LTO object to the link.
 // The resulting module needs to be linked into the combined LTO module with
 // linkRegularLTO.
@@ -1120,15 +1052,9 @@ LTO::addRegularLTO(InputFile &Input, ArrayRef<SymbolResolution> InputRes,
   auto Skip = [&]() {
     while (MsymI != MsymE) {
       auto Flags = SymTab.getSymbolFlags(*MsymI);
-      if (Input.IncludeLocalSymbols) {
-        if (!(Flags & object::BasicSymbolRef::SF_FormatSpecific) ||
-            (Flags & object::BasicSymbolRef::SF_Private))
-          return;
-      } else {
-        if ((Flags & object::BasicSymbolRef::SF_Global) &&
-            !(Flags & object::BasicSymbolRef::SF_FormatSpecific))
-          return;
-      }
+      if ((Flags & object::BasicSymbolRef::SF_Global) &&
+          !(Flags & object::BasicSymbolRef::SF_FormatSpecific))
+        return;
       ++MsymI;
     }
   };
@@ -1145,7 +1071,7 @@ LTO::addRegularLTO(InputFile &Input, ArrayRef<SymbolResolution> InputRes,
     Skip();
 
     if (GlobalValue *GV = dyn_cast_if_present<GlobalValue *>(Msym)) {
-      if (R.Prevailing && Sym.isGlobal()) {
+      if (R.Prevailing) {
         if (Sym.isUndefined())
           continue;
         Mod.Keep.push_back(GV);
@@ -1185,11 +1111,6 @@ LTO::addRegularLTO(InputFile &Input, ArrayRef<SymbolResolution> InputRes,
           GV->setDLLStorageClass(GlobalValue::DLLStorageClassTypes::
                                  DefaultStorageClass);
       }
-
-      // Set the output section based on the linker script.
-      if (!R.OutputSectionName.empty() && !Sym.isUndefined() &&
-          (R.Prevailing || !Sym.isGlobal()))
-        setOutputSectionAttribute(M, GV, R.OutputSectionName);
     } else if (auto *AS =
                    dyn_cast_if_present<ModuleSymbolTable::AsmSymbol *>(Msym)) {
       // Collect non-prevailing symbols.
@@ -1291,7 +1212,7 @@ LTO::addThinLTO(BitcodeModule BM, ArrayRef<InputFile::Symbol> Syms,
   for (const InputFile::Symbol &Sym : Syms) {
     assert(!ResTmp.empty());
     const SymbolResolution &R = ResTmp.consume_front();
-    if (Sym.isGlobal() && !Sym.getIRName().empty() && R.Prevailing)
+    if (!Sym.getIRName().empty() && R.Prevailing)
       Prevailing.insert(Sym.getIRName());
   }
 
@@ -1317,13 +1238,11 @@ LTO::addThinLTO(BitcodeModule BM, ArrayRef<InputFile::Symbol> Syms,
     // case.
     auto GUID =
         GUIDIter == IRSpecifiedGUIDs.end()
-            ? (Sym.isGlobal()
-                   ? GlobalValue::getGUIDAssumingExternalLinkage(
-                         GlobalValue::getGlobalIdentifier(
-                             Sym.getIRName(), GlobalValue::ExternalLinkage, ""))
-                   : GlobalValue::GUID(0))
+            ? GlobalValue::getGUIDAssumingExternalLinkage(
+                  GlobalValue::getGlobalIdentifier(
+                      Sym.getIRName(), GlobalValue::ExternalLinkage, ""))
             : GUIDIter->second;
-    if (Sym.isGlobal() && !Sym.getIRName().empty() &&
+    if (!Sym.getIRName().empty() &&
         (R.Prevailing || R.FinalDefinitionInLinkageUnit)) {
       if (R.Prevailing) {
         (*GlobalResolutions)[Sym.getName()].setGUID(GUID);
@@ -1344,15 +1263,6 @@ LTO::addThinLTO(BitcodeModule BM, ArrayRef<InputFile::Symbol> Syms,
           S->setDSOLocal(true);
         }
       }
-    }
-
-    const bool HasOutputSection = !R.OutputSectionName.empty() &&
-                                  !Sym.getIRName().empty() &&
-                                  !Sym.isUndefined() && GUID != 0;
-    if (HasOutputSection && (R.Prevailing || !Sym.isGlobal())) {
-      auto &Entry = ThinLTO.CombinedIndex.sectionInfos()[GUID];
-      Entry.OutputSectionName =
-          ThinLTO.CombinedIndex.saveString(R.OutputSectionName);
     }
   }
 
@@ -1670,6 +1580,8 @@ Error LTO::runRegularLTO(AddStreamFn AddStream, FileCache LTOPartitionsCache) {
 SmallVector<const char *> LTO::getRuntimeLibcallSymbols(const Triple &TT) {
   RTLIB::RuntimeLibcallsInfo Libcalls(TT);
   SmallVector<const char *> LibcallSymbols;
+  LibcallSymbols.reserve(Libcalls.getNumAvailableLibcallImpls());
+
   for (RTLIB::LibcallImpl Impl : RTLIB::libcall_impls()) {
     if (Libcalls.isAvailable(Impl))
       LibcallSymbols.push_back(Libcalls.getLibcallImplName(Impl).data());
@@ -2021,11 +1933,7 @@ public:
 
       return thinBackend(Conf, Task, AddStream, *LoadedModule, CombinedIndex,
                          ImportList, DefinedGlobals, &ModuleMap,
-                         /*CodeGenOnly=*/true, BitcodeLibFuncs,
-                         /*IRAddStream=*/nullptr,
-                         /*CmdArgs=*/std::vector<uint8_t>(),
-                         /*FS=*/nullptr,
-                         /*SectionsAlreadySet=*/true);
+                         /*CodeGenOnly=*/true, BitcodeLibFuncs);
     };
     if (!Cache.isValid() || !CombinedIndex.modulePaths().count(ModuleID) ||
         all_of(CombinedIndex.getModuleHash(ModuleID),
@@ -2216,210 +2124,6 @@ ThinBackend lto::createWriteIndexesThinBackend(
       };
   return ThinBackend(Func, Parallelism);
 }
-
-namespace {
-
-/// Values used by the current AMDGPU ThinLTO propagation policy.
-/// A missing waves-per-EU maximum remains target-dependent.
-struct AMDGPUPropagatedFunctionAttrs {
-  CallingConv::ID CC = CallingConv::C;
-  uint32_t FlatWGSizeMin = 1;
-  uint32_t FlatWGSizeMax = 1024;
-  uint32_t WavesPerEUMin = 1;
-  std::optional<uint32_t> WavesPerEUMax;
-  uint32_t MaxNumWGX = std::numeric_limits<uint32_t>::max();
-  uint32_t MaxNumWGY = std::numeric_limits<uint32_t>::max();
-  uint32_t MaxNumWGZ = std::numeric_limits<uint32_t>::max();
-
-  void mergeFrom(const AMDGPUPropagatedFunctionAttrs &Caller) {
-    FlatWGSizeMin = std::min(FlatWGSizeMin, Caller.FlatWGSizeMin);
-    FlatWGSizeMax = std::max(FlatWGSizeMax, Caller.FlatWGSizeMax);
-    WavesPerEUMin = std::max(WavesPerEUMin, Caller.WavesPerEUMin);
-    if (WavesPerEUMax && Caller.WavesPerEUMax)
-      WavesPerEUMax = std::max(*WavesPerEUMax, *Caller.WavesPerEUMax);
-    else
-      WavesPerEUMax = std::nullopt;
-    MaxNumWGX = std::max(MaxNumWGX, Caller.MaxNumWGX);
-    MaxNumWGY = std::max(MaxNumWGY, Caller.MaxNumWGY);
-    MaxNumWGZ = std::max(MaxNumWGZ, Caller.MaxNumWGZ);
-  }
-
-  bool hasValidWavesPerEU() const {
-    return !WavesPerEUMax || WavesPerEUMin <= *WavesPerEUMax;
-  }
-};
-
-using AMDGPUPropagatedAttrsMap =
-    DenseMap<GlobalValue::GUID, AMDGPUPropagatedFunctionAttrs>;
-
-static AMDGPUPropagatedFunctionAttrs
-getAMDGPUPropagatedAttrs(const AMDGPUFunctionSummary &Summary) {
-  AMDGPUPropagatedFunctionAttrs Attrs;
-  Attrs.CC = Summary.CC;
-
-  if (Summary.FlatWorkGroupSize) {
-    Attrs.FlatWGSizeMin = Summary.FlatWorkGroupSize->first;
-    Attrs.FlatWGSizeMax = Summary.FlatWorkGroupSize->second;
-  }
-
-  if (Summary.WavesPerEU) {
-    Attrs.WavesPerEUMin = Summary.WavesPerEU->Min;
-    if (Summary.WavesPerEU->Max)
-      Attrs.WavesPerEUMax = *Summary.WavesPerEU->Max;
-  }
-
-  if (Summary.MaxNumWorkgroups) {
-    Attrs.MaxNumWGX = (*Summary.MaxNumWorkgroups)[0];
-    Attrs.MaxNumWGY = (*Summary.MaxNumWorkgroups)[1];
-    Attrs.MaxNumWGZ = (*Summary.MaxNumWorkgroups)[2];
-  }
-
-  return Attrs;
-}
-
-/// Propagate AMDGPU kernel occupancy attributes (flat-work-group-size,
-/// waves-per-eu, max-num-workgroups) top-down from kernels to device functions
-/// through the combined index call graph. Sets a backend callback on \p Conf
-/// to apply the propagated attributes when each module is compiled.
-static void thinLTOPropagateAMDGPUAttributes(
-    ModuleSummaryIndex &CombinedIndex,
-    const DenseSet<GlobalValue::GUID> &GUIDPreservedSymbols,
-    lto::Config &Conf) {
-  const AMDGPUSummaryMap &AMDGPUSummaries = CombinedIndex.getAMDGPUSummaries();
-  if (AMDGPUSummaries.empty())
-    return;
-
-  LLVM_DEBUG(dbgs() << "AMDGPU ThinLTO: read " << AMDGPUSummaries.size()
-                    << " function summaries\n");
-
-  AMDGPUPropagatedAttrsMap Propagated;
-  SmallVector<GlobalValue::GUID> KernelGUIDs;
-  for (const auto &[GUID, Summary] : AMDGPUSummaries) {
-    if (Summary.CC == CallingConv::AMDGPU_KERNEL) {
-      KernelGUIDs.push_back(GUID);
-      Propagated[GUID] = getAMDGPUPropagatedAttrs(Summary);
-    }
-  }
-
-  CombinedIndex.resolveIndirectCalls(GUIDPreservedSymbols);
-
-  // Per-kernel BFS: propagate each kernel's constraints to all reachable
-  // callees. When a callee is reached by multiple kernels, merge
-  // conservatively. Callees are initialized from the first reaching
-  // kernel (not from their own defaults) to avoid loose defaults
-  // diluting the propagated constraints.
-  for (GlobalValue::GUID KernelGUID : KernelGUIDs) {
-    auto KIt = AMDGPUSummaries.find(KernelGUID);
-    if (KIt == AMDGPUSummaries.end())
-      continue;
-    const AMDGPUPropagatedFunctionAttrs KernelAttrs =
-        getAMDGPUPropagatedAttrs(KIt->second);
-
-    SmallVector<GlobalValue::GUID> Worklist;
-    DenseSet<GlobalValue::GUID> Visited;
-    Worklist.push_back(KernelGUID);
-    Visited.insert(KernelGUID);
-
-    auto VisitCallee = [&](GlobalValue::GUID CalleeGUID) {
-      if (!Visited.insert(CalleeGUID).second)
-        return false;
-      Worklist.push_back(CalleeGUID);
-
-      auto [It, Inserted] = Propagated.try_emplace(CalleeGUID);
-      if (Inserted) {
-        auto CalleeIt = AMDGPUSummaries.find(CalleeGUID);
-        if (CalleeIt != AMDGPUSummaries.end())
-          It->second = getAMDGPUPropagatedAttrs(CalleeIt->second);
-        else
-          It->second = KernelAttrs;
-      }
-      It->second.mergeFrom(KernelAttrs);
-      return true;
-    };
-
-    for (unsigned Idx = 0; Idx < Worklist.size(); ++Idx) {
-      GlobalValue::GUID CurGUID = Worklist[Idx];
-      ValueInfo VI = CombinedIndex.getValueInfo(CurGUID);
-      if (!VI)
-        continue;
-
-      for (const auto &Summary : VI.getSummaryList()) {
-        auto *FS = dyn_cast<FunctionSummary>(Summary->getBaseObject());
-        if (!FS)
-          continue;
-        for (const auto &Edge : FS->calls())
-          VisitCallee(Edge.first.getGUID());
-        for (const auto &Edge : FS->indirect_calls()) {
-          if (VisitCallee(Edge.first.getGUID()))
-            LLVM_DEBUG(dbgs()
-                       << "AMDGPU ThinLTO: indirect call edge GUID=" << CurGUID
-                       << " -> GUID=" << Edge.first.getGUID() << "\n");
-        }
-      }
-    }
-  }
-
-  LLVM_DEBUG({
-    dbgs() << "AMDGPU ThinLTO: propagated to " << Propagated.size()
-           << " functions\n";
-    for (auto &[GUID, Attrs] : Propagated) {
-      dbgs() << "  GUID=" << GUID << " flat_wg=[" << Attrs.FlatWGSizeMin << ","
-             << Attrs.FlatWGSizeMax << "]"
-             << " waves=[" << Attrs.WavesPerEUMin << ",";
-      if (Attrs.WavesPerEUMax)
-        dbgs() << *Attrs.WavesPerEUMax;
-      else
-        dbgs() << "target";
-      dbgs() << "]"
-             << " max_wg=[" << Attrs.MaxNumWGX << "," << Attrs.MaxNumWGY << ","
-             << Attrs.MaxNumWGZ << "]"
-             << (Attrs.CC == CallingConv::AMDGPU_KERNEL ? " [kernel]" : "")
-             << "\n";
-    }
-  });
-
-  auto PropagatedPtr =
-      std::make_shared<AMDGPUPropagatedAttrsMap>(std::move(Propagated));
-  Conf.ApplyThinLTOAttributes = [PropagatedPtr](unsigned /*Task*/, Module &M) {
-    for (Function &F : M) {
-      if (F.isDeclaration())
-        continue;
-      auto It = PropagatedPtr->find(F.getGUID());
-      if (It == PropagatedPtr->end())
-        continue;
-      const AMDGPUPropagatedFunctionAttrs &Attrs = It->second;
-
-      if (F.getCallingConv() == CallingConv::AMDGPU_KERNEL)
-        continue;
-
-      if (!Attrs.hasValidWavesPerEU()) {
-        F.getContext().emitError(
-            "amdgpu ThinLTO: contradictory waves-per-eu constraints "
-            "propagated to function '" +
-            F.getName() + "': min=" + Twine(Attrs.WavesPerEUMin) +
-            " > max=" + Twine(*Attrs.WavesPerEUMax));
-        continue;
-      }
-
-      std::string Val;
-      Val = std::to_string(Attrs.FlatWGSizeMin) + "," +
-            std::to_string(Attrs.FlatWGSizeMax);
-      F.addFnAttr("amdgpu-flat-work-group-size", Val);
-
-      Val = std::to_string(Attrs.WavesPerEUMin);
-      if (Attrs.WavesPerEUMax)
-        Val += "," + std::to_string(*Attrs.WavesPerEUMax);
-      F.addFnAttr("amdgpu-waves-per-eu", Val);
-
-      Val = std::to_string(Attrs.MaxNumWGX) + "," +
-            std::to_string(Attrs.MaxNumWGY) + "," +
-            std::to_string(Attrs.MaxNumWGZ);
-      F.addFnAttr("amdgpu-max-num-workgroups", Val);
-    }
-  };
-}
-
-} // end anonymous namespace
 
 Error LTO::runThinLTO(AddStreamFn AddStream, FileCache Cache,
                       const DenseSet<GlobalValue::GUID> &GUIDPreservedSymbols) {
@@ -2616,9 +2320,6 @@ Error LTO::runThinLTO(AddStreamFn AddStream, FileCache Cache,
 
   thinLTOPropagateFunctionAttrs(LibraryOptions, ThinLTO.CombinedIndex,
                                 isPrevailing);
-
-  thinLTOPropagateAMDGPUAttributes(ThinLTO.CombinedIndex, GUIDPreservedSymbols,
-                                   Conf);
 
   generateParamAccessSummary(Conf.LibraryOptions, ThinLTO.CombinedIndex);
 

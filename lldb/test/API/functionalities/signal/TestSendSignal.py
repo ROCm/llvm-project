@@ -1,5 +1,6 @@
 """Test that lldb command 'process signal SIGUSR1' to send a signal to the inferior works."""
 
+
 import lldb
 from lldbsuite.test.decorators import *
 from lldbsuite.test.lldbtest import *

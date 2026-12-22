@@ -18,7 +18,6 @@ module attributes {
   test.cast = #cir.cast<int_to_float>,
   test.cleanup = #cir.cleanup<eh>,
   test.cmp = #cir.cmp<ge>,
-  test.code_model = #cir.code_model<large>,
   test.complex_range = #cir.complex_range<promoted>,
   test.coroutine_kind = #cir.coroutine_kind<flattened_coroutine>,
   test.dynamic_cast = #cir.dynamic_cast<ref>,
@@ -37,7 +36,6 @@ module attributes {
   test.tail_call = #cir.tail_call_kind<musttail>,
   test.tls_model = #cir.tls_model<tls_init_exec>,
   test.uwtable = #cir.uwtable<async>,
-  test.vcall_visibility = #cir.vcall_visibility<translation_unit>,
   test.vtable_kind = #cir.vtable_kind<relative>
 } {}
 
@@ -50,7 +48,6 @@ module attributes {
 // CHECK-DAG: test.cast = #cir.cast<int_to_float>
 // CHECK-DAG: test.cleanup = #cir.cleanup<eh>
 // CHECK-DAG: test.cmp = #cir.cmp<ge>
-// CHECK-DAG: test.code_model = #cir.code_model<large>
 // CHECK-DAG: test.complex_range = #cir.complex_range<promoted>
 // CHECK-DAG: test.coroutine_kind = #cir.coroutine_kind<flattened_coroutine>
 // CHECK-DAG: test.dynamic_cast = #cir.dynamic_cast<ref>
@@ -69,5 +66,4 @@ module attributes {
 // CHECK-DAG: test.tail_call = #cir.tail_call_kind<musttail>
 // CHECK-DAG: test.tls_model = #cir.tls_model<tls_init_exec>
 // CHECK-DAG: test.uwtable = #cir.uwtable<async>
-// CHECK-DAG: test.vcall_visibility = #cir.vcall_visibility<translation_unit>
 // CHECK-DAG: test.vtable_kind = #cir.vtable_kind<relative>

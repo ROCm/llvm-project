@@ -8,16 +8,16 @@
 
 #ifdef __CLC_SCALAR
 
-#ifdef __SPIR32__
+#if defined(__SPIR32__) || defined(__NVPTX__)
 #if (defined(__CLC_FPSIZE) && __CLC_FPSIZE <= 32) ||                           \
     (defined(__CLC_GENSIZE) && (__CLC_GENSIZE == 32))
 #define __CLC_HAS_ATOMIC
 #endif
-#else // __SPIR32__
+#else // defined(__SPIR32__) || defined(__NVPTX__)
 #if defined(__CLC_FPSIZE) || (__CLC_GENSIZE >= 32)
 #define __CLC_HAS_ATOMIC
 #endif
-#endif // __SPIR32__
+#endif // defined(__SPIR32__) || defined(__NVPTX__)
 
 #ifdef __CLC_HAS_ATOMIC
 

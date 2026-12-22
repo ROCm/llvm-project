@@ -29,25 +29,14 @@ namespace mlir {
 class PDLValue {
 public:
   /// The underlying kind of a PDL value.
-  enum class Kind {
-    Attribute,
-    Block,
-    Operation,
-    Region,
-    Type,
-    TypeRange,
-    Value,
-    ValueRange
-  };
+  enum class Kind { Attribute, Operation, Type, TypeRange, Value, ValueRange };
 
   /// Construct a new PDL value.
   PDLValue(const PDLValue &other) = default;
   PDLValue(std::nullptr_t = nullptr) {}
   PDLValue(Attribute value)
       : value(value.getAsOpaquePointer()), kind(Kind::Attribute) {}
-  PDLValue(Block *value) : value(value), kind(Kind::Block) {}
   PDLValue(Operation *value) : value(value), kind(Kind::Operation) {}
-  PDLValue(Region *value) : value(value), kind(Kind::Region) {}
   PDLValue(Type value) : value(value.getAsOpaquePointer()), kind(Kind::Type) {}
   PDLValue(TypeRange *value) : value(value), kind(Kind::TypeRange) {}
   PDLValue(Value value)
@@ -106,9 +95,8 @@ private:
   /// Return the kind used for the given T.
   template <typename T>
   static Kind getKindOf() {
-    return static_cast<Kind>(
-        index_of_t<T, Attribute, Block *, Operation *, Region *, Type,
-                   TypeRange, Value, ValueRange>::value);
+    return static_cast<Kind>(index_of_t<T, Attribute, Operation *, Type,
+                                        TypeRange, Value, ValueRange>::value);
   }
 
   /// The internal implementation of `cast`, that returns the underlying value
@@ -155,14 +143,8 @@ public:
   /// Push a new Attribute value onto the result list.
   void push_back(Attribute value) { results.push_back(value); }
 
-  /// Push a new Block onto the result list.
-  void push_back(Block *value) { results.push_back(value); }
-
   /// Push a new Operation onto the result list.
   void push_back(Operation *value) { results.push_back(value); }
-
-  /// Push a new Region onto the result list.
-  void push_back(Region *value) { results.push_back(value); }
 
   /// Push a new Type onto the result list.
   void push_back(Type value) { results.push_back(value); }
@@ -442,7 +424,7 @@ struct ProcessPDLValueBasedOn {
 
 /// This struct provides a simplified model for processing types that have
 /// "builtin" PDLValue support:
-///   * Attribute, Block *, Operation *, Region *, Type, TypeRange, ValueRange
+///   * Attribute, Operation *, Type, TypeRange, ValueRange
 template <typename T>
 struct ProcessBuiltinPDLValue {
   static LogicalResult
@@ -529,12 +511,6 @@ struct ProcessPDLValue<std::string>
 };
 
 //===----------------------------------------------------------------------===//
-// Block
-
-template <>
-struct ProcessPDLValue<Block *> : public ProcessBuiltinPDLValue<Block *> {};
-
-//===----------------------------------------------------------------------===//
 // Operation
 
 template <>
@@ -546,12 +522,6 @@ struct ProcessPDLValue<T, std::enable_if_t<std::is_base_of<OpState, T>::value>>
   static T processAsArg(Operation *value) { return cast<T>(value); }
   using ProcessDerivedPDLValue<T, Operation *>::processAsArg;
 };
-
-//===----------------------------------------------------------------------===//
-// Region
-
-template <>
-struct ProcessPDLValue<Region *> : public ProcessBuiltinPDLValue<Region *> {};
 
 //===----------------------------------------------------------------------===//
 // Type

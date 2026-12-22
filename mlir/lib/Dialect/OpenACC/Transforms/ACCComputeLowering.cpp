@@ -253,21 +253,6 @@ static ChunkSizeAttr getChunkSizeFromStatic(LoopOp loopOp,
   return ChunkSizeAttr::get(loopOp->getContext(), chunkSize.value_or(-1));
 }
 
-/// Record the `static` and `unroll` schedules of \p loopOp on \p op, the loop
-/// it was converted to.
-static void setScheduleAttrs(Operation *op, LoopOp loopOp,
-                             DeviceType deviceType) {
-  if (ChunkSizeAttr chunkSize = getChunkSizeFromStatic(loopOp, deviceType))
-    setChunkSizeAttr(op, chunkSize);
-  DeviceType loopDeviceType = getGangWorkerVectorDeviceType(loopOp, deviceType);
-  if (std::optional<int64_t> chunkSize =
-          loopOp.getVectorStaticValue(loopDeviceType))
-    setVectorChunkSizeAttr(op, *chunkSize);
-  if (std::optional<int64_t> factor =
-          loopOp.getVectorUnrollValue(loopDeviceType))
-    setVectorUnrollAttr(op, *factor);
-}
-
 /// Build `acc.compute_region` launch operands: one sequential `acc.par_width`
 /// for `acc.serial`, for `acc.parallel` / `acc.kernels` when every num_gangs
 /// operand and num_workers / vector_length are the constant 1, and otherwise
@@ -404,7 +389,9 @@ public:
         auto parDimsAttr =
             GPUParallelDimsAttr::get(loopOp->getContext(), parDims);
         setParDimsAttr(forOp, parDimsAttr);
-        setScheduleAttrs(forOp, loopOp, deviceType);
+        if (ChunkSizeAttr chunkSize =
+                getChunkSizeFromStatic(loopOp, deviceType))
+          setChunkSizeAttr(forOp, chunkSize);
       }
       rewriter.replaceOp(loopOp, forOp);
     } else if (!isOpInComputeRegion(loopOp) &&
@@ -430,7 +417,9 @@ public:
         auto parDimsAttr =
             GPUParallelDimsAttr::get(loopOp->getContext(), parDims);
         setParDimsAttr(parallelOp, parDimsAttr);
-        setScheduleAttrs(parallelOp, loopOp, deviceType);
+        if (ChunkSizeAttr chunkSize =
+                getChunkSizeFromStatic(loopOp, deviceType))
+          setChunkSizeAttr(parallelOp, chunkSize);
       }
       rewriter.replaceOp(loopOp, parallelOp);
     }

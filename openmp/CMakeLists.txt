@@ -9,8 +9,6 @@ if(DEFINED LIBOMP_INSTALL_RPATH)
   set(CMAKE_INSTALL_RPATH "${LIBOMP_INSTALL_RPATH}")
 endif()
 
-# Add cmake directory to search for custom cmake functions.
-#set(CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake ${CMAKE_MODULE_PATH})
 set(LLVM_COMMON_CMAKE_UTILS ${CMAKE_CURRENT_SOURCE_DIR}/../cmake)
 include(${LLVM_COMMON_CMAKE_UTILS}/Modules/CMakePolicy.cmake
   NO_POLICY_SCOPE)
@@ -33,6 +31,11 @@ endif()
 # Must go below project(..)
 include(GNUInstallDirs)
 
+# Usually <llvm-project>/runtimes/CMakeLists.txt sets LLVM_TREE_AVAILABLE and
+# we assume it is not available otherwise. The exception is that we are in an
+# LLVM_ENABLE_PROJECTS=openmp build, the LLVM tree is actually available.
+# Note that this build mode has been deprecated.
+# See https://github.com/llvm/llvm-project/issues/124014
 if (NOT LLVM_RUNTIMES_BUILD AND "openmp" IN_LIST LLVM_ENABLE_PROJECTS)
   set(LLVM_TREE_AVAILABLE True)
 endif ()
@@ -191,7 +194,6 @@ else()
   # are needed to enable time profiling support in the OpenMP runtime.
   if(NOT LIBOMP_FORTRAN_MODULES_ONLY)
     add_subdirectory(runtime)
-    add_subdirectory(device/unittests)
   endif()	
 
   set(ENABLE_OMPT_TOOLS ON)

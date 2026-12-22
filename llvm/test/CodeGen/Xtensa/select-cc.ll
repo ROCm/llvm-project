@@ -4,8 +4,7 @@
 
 define i32 @f_eq(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_eq:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a3, 0
+; CHECK:         l32i a8, a3, 0
 ; CHECK-NEXT:    beq a2, a8, .LBB0_2
 ; CHECK-NEXT:  # %bb.1:
 ; CHECK-NEXT:    or a2, a8, a8
@@ -19,8 +18,7 @@ define i32 @f_eq(i32 %a, ptr %b) nounwind {
 
 define i32 @f_ne(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_ne:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a3, 0
+; CHECK:         l32i a8, a3, 0
 ; CHECK-NEXT:    bne a2, a8, .LBB1_2
 ; CHECK-NEXT:  # %bb.1:
 ; CHECK-NEXT:    or a2, a8, a8
@@ -34,13 +32,12 @@ define i32 @f_ne(i32 %a, ptr %b) nounwind {
 
 define i32 @f_ugt(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_ugt:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a3, 0
-; CHECK-NEXT:    bgeu a8, a2, .LBB2_2
+; CHECK:         or a8, a2, a2
+; CHECK-NEXT:    l32i a2, a3, 0
+; CHECK-NEXT:    bgeu a2, a8, .LBB2_2
 ; CHECK-NEXT:  # %bb.1:
-; CHECK-NEXT:    or a8, a2, a2
-; CHECK-NEXT:  .LBB2_2:
 ; CHECK-NEXT:    or a2, a8, a8
+; CHECK-NEXT:  .LBB2_2:
 ; CHECK-NEXT:    ret
   %val1 = load i32, ptr %b
   %tst1 = icmp ugt i32 %a, %val1
@@ -50,8 +47,7 @@ define i32 @f_ugt(i32 %a, ptr %b) nounwind {
 
 define i32 @f_uge(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_uge:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a3, 0
+; CHECK:         l32i a8, a3, 0
 ; CHECK-NEXT:    bgeu a2, a8, .LBB3_2
 ; CHECK-NEXT:  # %bb.1:
 ; CHECK-NEXT:    or a2, a8, a8
@@ -65,8 +61,7 @@ define i32 @f_uge(i32 %a, ptr %b) nounwind {
 
 define i32 @f_ult(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_ult:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a3, 0
+; CHECK:         l32i a8, a3, 0
 ; CHECK-NEXT:    bltu a2, a8, .LBB4_2
 ; CHECK-NEXT:  # %bb.1:
 ; CHECK-NEXT:    or a2, a8, a8
@@ -80,13 +75,12 @@ define i32 @f_ult(i32 %a, ptr %b) nounwind {
 
 define i32 @f_ule(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_ule:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a3, 0
-; CHECK-NEXT:    bltu a8, a2, .LBB5_2
+; CHECK:         or a8, a2, a2
+; CHECK-NEXT:    l32i a2, a3, 0
+; CHECK-NEXT:    bltu a2, a8, .LBB5_2
 ; CHECK-NEXT:  # %bb.1:
-; CHECK-NEXT:    or a8, a2, a2
-; CHECK-NEXT:  .LBB5_2:
 ; CHECK-NEXT:    or a2, a8, a8
+; CHECK-NEXT:  .LBB5_2:
 ; CHECK-NEXT:    ret
   %val1 = load i32, ptr %b
   %tst1 = icmp ule i32 %a, %val1
@@ -96,13 +90,12 @@ define i32 @f_ule(i32 %a, ptr %b) nounwind {
 
 define i32 @f_sgt(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_sgt:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a3, 0
-; CHECK-NEXT:    bge a8, a2, .LBB6_2
+; CHECK:         or a8, a2, a2
+; CHECK-NEXT:    l32i a2, a3, 0
+; CHECK-NEXT:    bge a2, a8, .LBB6_2
 ; CHECK-NEXT:  # %bb.1:
-; CHECK-NEXT:    or a8, a2, a2
-; CHECK-NEXT:  .LBB6_2:
 ; CHECK-NEXT:    or a2, a8, a8
+; CHECK-NEXT:  .LBB6_2:
 ; CHECK-NEXT:    ret
   %val1 = load i32, ptr %b
   %tst1 = icmp sgt i32 %a, %val1
@@ -112,8 +105,7 @@ define i32 @f_sgt(i32 %a, ptr %b) nounwind {
 
 define i32 @f_sge(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_sge:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a3, 0
+; CHECK:         l32i a8, a3, 0
 ; CHECK-NEXT:    bge a2, a8, .LBB7_2
 ; CHECK-NEXT:  # %bb.1:
 ; CHECK-NEXT:    or a2, a8, a8
@@ -127,8 +119,7 @@ define i32 @f_sge(i32 %a, ptr %b) nounwind {
 
 define i32 @f_slt(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_slt:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a3, 0
+; CHECK:         l32i a8, a3, 0
 ; CHECK-NEXT:    blt a2, a8, .LBB8_2
 ; CHECK-NEXT:  # %bb.1:
 ; CHECK-NEXT:    or a2, a8, a8
@@ -142,13 +133,12 @@ define i32 @f_slt(i32 %a, ptr %b) nounwind {
 
 define i32 @f_sle(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_sle:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a3, 0
-; CHECK-NEXT:    blt a8, a2, .LBB9_2
+; CHECK:         or a8, a2, a2
+; CHECK-NEXT:    l32i a2, a3, 0
+; CHECK-NEXT:    blt a2, a8, .LBB9_2
 ; CHECK-NEXT:  # %bb.1:
-; CHECK-NEXT:    or a8, a2, a2
-; CHECK-NEXT:  .LBB9_2:
 ; CHECK-NEXT:    or a2, a8, a8
+; CHECK-NEXT:  .LBB9_2:
 ; CHECK-NEXT:    ret
   %val1 = load i32, ptr %b
   %tst1 = icmp sle i32 %a, %val1
@@ -158,8 +148,7 @@ define i32 @f_sle(i32 %a, ptr %b) nounwind {
 
 define i32 @f_slt_imm(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_slt_imm:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    movi a8, 1
+; CHECK:         movi a8, 1
 ; CHECK-NEXT:    blt a2, a8, .LBB10_2
 ; CHECK-NEXT:  # %bb.1:
 ; CHECK-NEXT:    l32i a2, a3, 0
@@ -173,8 +162,7 @@ define i32 @f_slt_imm(i32 %a, ptr %b) nounwind {
 
 define i32 @f_sgt_imm(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_sgt_imm:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    movi a8, -1
+; CHECK:         movi a8, -1
 ; CHECK-NEXT:    blt a8, a2, .LBB11_2
 ; CHECK-NEXT:  # %bb.1:
 ; CHECK-NEXT:    l32i a2, a3, 0
@@ -188,8 +176,7 @@ define i32 @f_sgt_imm(i32 %a, ptr %b) nounwind {
 
 define i32 @f_ult_imm(i32 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_ult_imm:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    movi a8, 1024
+; CHECK:         movi a8, 1024
 ; CHECK-NEXT:    bltu a2, a8, .LBB12_2
 ; CHECK-NEXT:  # %bb.1:
 ; CHECK-NEXT:    l32i a2, a3, 0
@@ -205,18 +192,17 @@ define i32 @f_ult_imm(i32 %a, ptr %b) nounwind {
 
 define i64 @f_eq_i64(i64 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_eq_i64:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a4, 4
-; CHECK-NEXT:    xor a10, a3, a8
-; CHECK-NEXT:    l32i a9, a4, 0
-; CHECK-NEXT:    xor a11, a2, a9
-; CHECK-NEXT:    or a10, a11, a10
-; CHECK-NEXT:    movi a11, 0
-; CHECK-NEXT:    beq a10, a11, .LBB13_2
+; CHECK:         l32i a8, a4, 4
+; CHECK-NEXT:    xor a9, a3, a8
+; CHECK-NEXT:    l32i a11, a4, 0
+; CHECK-NEXT:    xor a10, a2, a11
+; CHECK-NEXT:    or a9, a10, a9
+; CHECK-NEXT:    movi a10, 0
+; CHECK-NEXT:    beq a9, a10, .LBB13_2
 ; CHECK-NEXT:  # %bb.1:
-; CHECK-NEXT:    or a2, a9, a9
+; CHECK-NEXT:    or a2, a11, a11
 ; CHECK-NEXT:  .LBB13_2:
-; CHECK-NEXT:    beq a10, a11, .LBB13_4
+; CHECK-NEXT:    beq a9, a10, .LBB13_4
 ; CHECK-NEXT:  # %bb.3:
 ; CHECK-NEXT:    or a3, a8, a8
 ; CHECK-NEXT:  .LBB13_4:
@@ -229,18 +215,17 @@ define i64 @f_eq_i64(i64 %a, ptr %b) nounwind {
 
 define i64 @f_ne_i64(i64 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_ne_i64:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a4, 4
-; CHECK-NEXT:    xor a10, a3, a8
-; CHECK-NEXT:    l32i a9, a4, 0
-; CHECK-NEXT:    xor a11, a2, a9
-; CHECK-NEXT:    or a10, a11, a10
-; CHECK-NEXT:    movi a11, 0
-; CHECK-NEXT:    bne a10, a11, .LBB14_2
+; CHECK:         l32i a8, a4, 4
+; CHECK-NEXT:    xor a9, a3, a8
+; CHECK-NEXT:    l32i a11, a4, 0
+; CHECK-NEXT:    xor a10, a2, a11
+; CHECK-NEXT:    or a9, a10, a9
+; CHECK-NEXT:    movi a10, 0
+; CHECK-NEXT:    bne a9, a10, .LBB14_2
 ; CHECK-NEXT:  # %bb.1:
-; CHECK-NEXT:    or a2, a9, a9
+; CHECK-NEXT:    or a2, a11, a11
 ; CHECK-NEXT:  .LBB14_2:
-; CHECK-NEXT:    bne a10, a11, .LBB14_4
+; CHECK-NEXT:    bne a9, a10, .LBB14_4
 ; CHECK-NEXT:  # %bb.3:
 ; CHECK-NEXT:    or a3, a8, a8
 ; CHECK-NEXT:  .LBB14_4:
@@ -253,8 +238,7 @@ define i64 @f_ne_i64(i64 %a, ptr %b) nounwind {
 
 define i64 @f_ugt_i64(i64 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_ugt_i64:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a4, 4
+; CHECK:         l32i a8, a4, 4
 ; CHECK-NEXT:    movi a9, 0
 ; CHECK-NEXT:    movi a10, 1
 ; CHECK-NEXT:    or a7, a10, a10
@@ -288,8 +272,7 @@ define i64 @f_ugt_i64(i64 %a, ptr %b) nounwind {
 
 define i64 @f_uge_i64(i64 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_uge_i64:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a4, 4
+; CHECK:         l32i a8, a4, 4
 ; CHECK-NEXT:    movi a9, 0
 ; CHECK-NEXT:    movi a10, 1
 ; CHECK-NEXT:    or a7, a10, a10
@@ -323,8 +306,7 @@ define i64 @f_uge_i64(i64 %a, ptr %b) nounwind {
 
 define i64 @f_ult_i64(i64 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_ult_i64:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a4, 4
+; CHECK:         l32i a8, a4, 4
 ; CHECK-NEXT:    movi a9, 0
 ; CHECK-NEXT:    movi a10, 1
 ; CHECK-NEXT:    or a7, a10, a10
@@ -358,8 +340,7 @@ define i64 @f_ult_i64(i64 %a, ptr %b) nounwind {
 
 define i64 @f_ule_i64(i64 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_ule_i64:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a4, 4
+; CHECK:         l32i a8, a4, 4
 ; CHECK-NEXT:    movi a9, 0
 ; CHECK-NEXT:    movi a10, 1
 ; CHECK-NEXT:    or a7, a10, a10
@@ -393,8 +374,7 @@ define i64 @f_ule_i64(i64 %a, ptr %b) nounwind {
 
 define i64 @f_sgt_i64(i64 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_sgt_i64:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a4, 4
+; CHECK:         l32i a8, a4, 4
 ; CHECK-NEXT:    movi a9, 0
 ; CHECK-NEXT:    movi a10, 1
 ; CHECK-NEXT:    or a7, a10, a10
@@ -428,8 +408,7 @@ define i64 @f_sgt_i64(i64 %a, ptr %b) nounwind {
 
 define i64 @f_sge_i64(i64 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_sge_i64:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a4, 4
+; CHECK:         l32i a8, a4, 4
 ; CHECK-NEXT:    movi a9, 0
 ; CHECK-NEXT:    movi a10, 1
 ; CHECK-NEXT:    or a7, a10, a10
@@ -463,8 +442,7 @@ define i64 @f_sge_i64(i64 %a, ptr %b) nounwind {
 
 define i64 @f_slt_i64(i64 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_slt_i64:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a4, 4
+; CHECK:         l32i a8, a4, 4
 ; CHECK-NEXT:    movi a9, 0
 ; CHECK-NEXT:    movi a10, 1
 ; CHECK-NEXT:    or a7, a10, a10
@@ -498,8 +476,7 @@ define i64 @f_slt_i64(i64 %a, ptr %b) nounwind {
 
 define i64 @f_sle_i64(i64 %a, ptr %b) nounwind {
 ; CHECK-LABEL: f_sle_i64:
-; CHECK:       # %bb.0:
-; CHECK-NEXT:    l32i a8, a4, 4
+; CHECK:         l32i a8, a4, 4
 ; CHECK-NEXT:    movi a9, 0
 ; CHECK-NEXT:    movi a10, 1
 ; CHECK-NEXT:    or a7, a10, a10

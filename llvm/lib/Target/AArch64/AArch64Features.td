@@ -407,6 +407,9 @@ def FeatureRME : Extension<"rme", "RME", "FEAT_RME",
 
 def FeatureSME : ExtensionWithMArch<"sme", "SME", "FEAT_SME",
   "Enable Scalable Matrix Extension (SME)", [FeatureBF16, FeatureFullFP16]>;
+def FeatureMCAStreamingSched : SubtargetFeature<
+  "mca-streaming-sched", "MCAStreamingSched", "true",
+  "Enable streaming-SVE schedule predicates for MC analysis tools">;
 
 def FeatureSMEF64F64 : ExtensionWithMArch<"sme-f64f64", "SMEF64F64", "FEAT_SME_F64F64",
   "Enable Scalable Matrix Extension (SME) F64F64 instructions", [FeatureSME]>;
@@ -787,11 +790,6 @@ def FeaturePostRAScheduler : SubtargetFeature<"use-postra-scheduler",
     "UsePostRAScheduler", "true", "Schedule again after register allocation",
     [], InlineIgnore>;
 
-def FeatureMCAStreamingSched : SubtargetFeature<
-    "mca-streaming-sched", "MCAStreamingSched", "true",
-    "Enable streaming-SVE schedule predicates for MC analysis tools",
-    [], InlineIgnore>;
-
 def FeatureSlowMisaligned128Store : SubtargetFeature<"slow-misaligned-128store",
     "IsMisaligned128StoreSlow", "true", "Misaligned 128 bit stores are slow",
     [], InlineIgnore>;
@@ -1051,8 +1049,7 @@ def FeatureMaxInterleaveFactor4 : SubtargetFeature<
 
 def FeatureFixedLoadLatency4 : SubtargetFeature<
     "fixed-load-latency-4", "FixedLoadLatency", "4",
-    "Use a fixed latency of 4 for loads instead of querying the scheduling model",
-    [], InlineIgnore>;
+    "Use a fixed latency of 4 for loads instead of querying the scheduling model">;
 
 def FeatureLimited64bitVectorMulBandwidth : SubtargetFeature<
     "has-limited-64bit-vector-mul-bandwidth", "HasLimited64bitVectorMulBandwidth", "true",

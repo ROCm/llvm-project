@@ -68,7 +68,6 @@
 #include "clang/Driver/Tool.h"
 #include "clang/Driver/ToolChain.h"
 #include "clang/Driver/Types.h"
-#include "clang/Driver/Util.h"
 #include "clang/Frontend/CompilerInvocation.h"
 #include "clang/Options/OptionUtils.h"
 #include "clang/Options/Options.h"
@@ -104,7 +103,6 @@
 #include "llvm/Support/Path.h"
 #include "llvm/Support/PrettyStackTrace.h"
 #include "llvm/Support/Process.h"
-#include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/Program.h"
 #include "llvm/Support/Regex.h"
 #include "llvm/Support/StringSaver.h"
@@ -931,7 +929,6 @@ Driver::OpenMPRuntimeKind Driver::getOpenMPRuntime(const ArgList &Args) const {
                 .Case("libomp", OMPRT_OMP)
                 .Case("libgomp", OMPRT_GOMP)
                 .Case("libiomp5", OMPRT_IOMP5)
-                .Case("libbolt", OMPRT_BOLT)
                 .Default(OMPRT_Unknown);
 
   if (RT == OMPRT_Unknown) {
@@ -1073,10 +1070,9 @@ static TripleSet inferOffloadToolchains(Compilation &C,
 
     llvm::Triple Triple =
         OffloadArchToTriple(C.getDefaultToolChain().getTriple(), ID);
-    // For SYCL, use SPIR-V: spirv64-unknown-unknown on a 64-bit host,
-    // spirv32-unknown-unknown otherwise. Invalid values, e.g. "generic" or an
-    // Intel CPU name, get SPIR-V too, so that getCanonicalArchString reports
-    // them with the SYCL error.
+    // For SYCL, compile an Intel GPU or CPU, an IGCA target or "generic" for
+    // SPIR-V: spirv64-unknown-unknown on a 64-bit host, spirv32-unknown-unknown
+    // otherwise.
     if (Kind == Action::OFK_SYCL && (ID.isIntel() || ID.isGeneric()))
       Triple = getSYCLDefaultTriple(C.getDefaultToolChain().getTriple());
     if (UsesLLVMOffloading)
@@ -2568,34 +2564,6 @@ void Driver::PrintHelp(bool ShowHidden) const {
                       VisibilityMask);
 }
 
-/// Read and display additional version info from a local file if present.
-static void PrintLocalVersionInfo(StringRef ExecutablePath, raw_ostream &OS) {
-  SmallString<128> VersionInfoPath;
-
-  // Check if environment variable specifies a custom path
-  if (const char *EnvPath = ::getenv("LLVM_VERSION_INFO_FILE")) {
-    VersionInfoPath = EnvPath;
-  } else {
-    // Try same directory as executable
-    VersionInfoPath = llvm::sys::path::parent_path(ExecutablePath);
-    llvm::sys::path::append(VersionInfoPath, ".llvm-version-info");
-  }
-
-  // Read the version info file
-  llvm::ErrorOr<std::unique_ptr<llvm::MemoryBuffer>> FileOrErr =
-      llvm::MemoryBuffer::getFile(VersionInfoPath);
-
-  if (!FileOrErr)
-    return;
-
-  StringRef Contents = FileOrErr.get()->getBuffer();
-  if (Contents.empty())
-    return;
-
-  // Print the additional version info
-  OS << "Distribution: " << Contents.trim() << "\n";
-}
-
 void Driver::PrintVersion(const Compilation &C, raw_ostream &OS) const {
   if (IsFlangMode()) {
     OS << getClangToolFullVersion("flang") << '\n';
@@ -2628,8 +2596,6 @@ void Driver::PrintVersion(const Compilation &C, raw_ostream &OS) const {
   // If configuration files were used, print their paths.
   for (auto ConfigFile : ConfigFiles)
     OS << "Configuration file: " << ConfigFile << '\n';
-
-  PrintLocalVersionInfo(DriverExecutable, OS);
 }
 
 /// PrintDiagnosticCategories - Implement the --print-diagnostic-categories
@@ -4049,12 +4015,10 @@ static StringRef getCanonicalArchString(Compilation &C,
         << "IGCA" << ArchStr;
     return StringRef();
   } else if (Kind == Action::OFK_SYCL && isPlainSPIRV(Triple) &&
-             !ArchStr.empty() && !Arch.isIntelGPUPhysicalDevice() &&
-             !Arch.isIntelGPUVirtualArch()) {
-    // A SYCL device on a plain SPIR-V target is an Intel GPU or an IGCA
-    // target. Reject anything else, as for CUDA and HIP. This includes
-    // "generic" and an Intel CPU: --offload-arch supports only GPUs for SYCL,
-    // and -fsycl without --offload-arch already builds generic SPIR-V.
+             !ArchStr.empty() && !Arch.isIntel() && !Arch.isGeneric()) {
+    // A SYCL device on a plain SPIR-V target is an Intel GPU or CPU, an IGCA
+    // target or "generic". Reject anything else, as for CUDA and HIP, rather
+    // than build for a device that does not exist.
     C.getDriver().Diag(clang::diag::err_drv_offload_bad_gpu_arch)
         << "SYCL" << ArchStr;
     noteValidIntelGPUNames(C.getDriver());
@@ -4307,7 +4271,7 @@ Driver::BuildOffloadingActions(Compilation &C, llvm::opt::DerivedArgList &Args,
         getFinalPhase(Args) == phases::Preprocess))
     return HostAction;
 
-  bool UsesLLVMOffloading = Args.hasFlag(
+  bool UsesLLVMOffloading = Args.hasArg(
       options::OPT_foffload_via_llvm, options::OPT_fno_offload_via_llvm, false);
 
   ActionList OffloadActions;
@@ -4677,12 +4641,11 @@ Action *Driver::ConstructPhaseAction(
       }
       return C.MakeAction<BackendJobAction>(Input, Output);
     }
-    // SYCL device code is bitcode, even with -S. Only a device-only compilation
-    // with -S gives text: SPIR-V assembly, or LLVM IR with -emit-llvm.
-    if (TargetDeviceOffloadKind == Action::OFK_SYCL &&
-        (!offloadDeviceOnly() || !Args.hasArg(options::OPT_S)))
-      return C.MakeAction<BackendJobAction>(Input, types::TY_LLVM_BC);
-    if (Args.hasArg(options::OPT_emit_llvm)) {
+    // SYCL device compilations produce IR unless the user explicitly requested
+    // device-only assembly output, in which case emit textual SPIR-V.
+    if (Args.hasArg(options::OPT_emit_llvm) ||
+        (TargetDeviceOffloadKind == Action::OFK_SYCL &&
+         !(offloadDeviceOnly() && Args.hasArg(options::OPT_S)))) {
       types::ID Output =
           Args.hasArg(options::OPT_S) ? types::TY_LLVM_IR : types::TY_LLVM_BC;
       return C.MakeAction<BackendJobAction>(Input, Output);
@@ -6934,4 +6897,3 @@ void driver::applyOverrideOptions(SmallVectorImpl<const char *> &Args,
       ++S;
   }
 }
-

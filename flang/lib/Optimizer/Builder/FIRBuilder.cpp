@@ -1464,19 +1464,12 @@ static bool recordTypeCanBeMemCopied(fir::RecordType recordType) {
 }
 
 static bool mayHaveFinalizer(fir::RecordType recordType,
-                             mlir::ModuleOp module) {
-  if (auto typeInfo =
-          module.lookupSymbol<fir::TypeInfoOp>(recordType.getName()))
+                             fir::FirOpBuilder &builder) {
+  if (auto typeInfo = builder.getModule().lookupSymbol<fir::TypeInfoOp>(
+          recordType.getName()))
     return !typeInfo.getNoFinal();
   // No info, be pessimistic.
   return true;
-}
-
-bool fir::factory::canAssignRecordWithCopy(fir::RecordType recordType,
-                                           mlir::ModuleOp module,
-                                           bool needFinalization) {
-  return !(needFinalization && mayHaveFinalizer(recordType, module)) &&
-         recordTypeCanBeMemCopied(recordType);
 }
 
 void fir::factory::genRecordAssignment(fir::FirOpBuilder &builder,
@@ -1515,8 +1508,8 @@ void fir::factory::genRecordAssignment(fir::FirOpBuilder &builder,
   bool noOverlap =
       isTemporaryLHS || (aa.alias(fir::getBase(lhs), fir::getBase(rhs)) ==
                          mlir::AliasResult::NoAlias);
-  if (!canAssignRecordWithCopy(recTy, builder.getModule(), needFinalization) ||
-      hasBoxOperands || !disjoint) {
+  if ((needFinalization && mayHaveFinalizer(recTy, builder)) ||
+      hasBoxOperands || !recordTypeCanBeMemCopied(recTy) || !disjoint) {
     auto to = fir::getBase(builder.createBox(loc, lhs));
     auto from = fir::getBase(builder.createBox(loc, rhs));
     // The runtime entry point may modify the LHS descriptor if it is
@@ -1808,7 +1801,7 @@ llvm::SmallVector<mlir::Value> fir::factory::updateRuntimeExtentsForEmptyArrays(
   mlir::Type i1Type = builder.getI1Type();
   mlir::Value isEmpty = createZeroValue(builder, loc, i1Type);
 
-  llvm::SmallVector<mlir::Value> zeroes;
+  llvm::SmallVector<mlir::Value, Fortran::common::maxRank> zeroes;
   for (mlir::Value extent : extents) {
     mlir::Type type = extent.getType();
     mlir::Value zero = createZeroValue(builder, loc, type);

@@ -1005,14 +1005,6 @@ public:
   prependOffsetExpression(const DIExpression *Expr, unsigned PrependFlags,
                           const StackOffset &Offset) const;
 
-  /// If the register corresponding to DwarfReg is a vector register that holds
-  /// a per-thread value in each lane, return the size in bytes of the lane.
-  /// Otherwise return nullopt.
-  virtual std::optional<unsigned> getDwarfRegLaneSize(int64_t DwarfReg,
-                                                      bool isEH) const {
-    return std::nullopt;
-  }
-
   virtual int64_t getDwarfRegNumForVirtReg(Register RegNum, bool isEH) const {
     llvm_unreachable("getDwarfRegNumForVirtReg does not exist on this target");
   }
@@ -1099,6 +1091,12 @@ public:
   /// more important than whether the range is local to a basic block or global.
   virtual bool
   regClassPriorityTrumpsGlobalness(const MachineFunction &MF) const {
+    return false;
+  }
+
+  /// Whether the greedy allocator should drop the SlotIndexes entries of
+  /// erased instructions before allocating. Lets targets opt in one at a time.
+  virtual bool shouldCompactSlotIndexes(const MachineFunction &MF) const {
     return false;
   }
 

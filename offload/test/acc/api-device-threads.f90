@@ -118,10 +118,9 @@ contains
   ! second thread the second one.
   subroutine test_device_type()
     use omp_lib
-    integer(acc_device_kind) :: avail(4), def
+    integer(acc_device_kind) :: avail(4)
     integer :: i, nt, tid
 
-    def = acc_get_device_type()
     nt = 0
     do i = 1, size(all_types)
       if (acc_get_num_devices(all_types(i)) > 0) then
@@ -146,10 +145,11 @@ contains
     call expect('current follows this thread', &
                 acc_get_num_devices(acc_device_current) == &
                 acc_get_num_devices(avail(tid + 1)))
-    ! Selecting a type for this thread does not change the default.
-    call expect('selection keeps the default', &
+    ! avail(1) is the first type with devices, which is the implementation
+    ! default (nvidia, then radeon, then intelgpu, then the host).
+    call expect('default is the implementation type', &
                 acc_get_num_devices(acc_device_default) == &
-                acc_get_num_devices(def))
+                acc_get_num_devices(avail(1)))
     !$omp end critical
     call acc_set_device_type(acc_device_default)
     !$omp end parallel

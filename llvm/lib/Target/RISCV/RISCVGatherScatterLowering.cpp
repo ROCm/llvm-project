@@ -527,7 +527,9 @@ bool RISCVGatherScatterLoweringImpl::tryCreateStridedLoadStore(
   case Intrinsic::vp_gather:
     DataType = cast<VectorType>(II->getType());
     Ptr = II->getArgOperand(0);
-    Alignment = II->getParamAlign(0).valueOrOne();
+    // FIXME: Falling back to ABI alignment is incorrect.
+    Alignment = II->getParamAlign(0).value_or(
+        DL->getABITypeAlign(DataType->getElementType()));
     Mask = II->getArgOperand(1);
     EVL = II->getArgOperand(2);
     break;
@@ -542,7 +544,9 @@ bool RISCVGatherScatterLoweringImpl::tryCreateStridedLoadStore(
     DataType = cast<VectorType>(II->getArgOperand(0)->getType());
     StoreVal = II->getArgOperand(0);
     Ptr = II->getArgOperand(1);
-    Alignment = II->getParamAlign(1).valueOrOne();
+    // FIXME: Falling back to ABI alignment is incorrect.
+    Alignment = II->getParamAlign(1).value_or(
+        DL->getABITypeAlign(DataType->getElementType()));
     Mask = II->getArgOperand(2);
     EVL = II->getArgOperand(3);
     break;
@@ -581,26 +585,19 @@ bool RISCVGatherScatterLoweringImpl::tryCreateStridedLoadStore(
   Value *Call;
 
   if (!StoreVal) {
-    CallInst *Load = Builder.CreateIntrinsicWithoutFolding(
+    Call = Builder.CreateIntrinsic(
         Intrinsic::experimental_vp_strided_load,
         {DataType, BasePtr->getType(), Stride->getType()},
         {BasePtr, Stride, Mask, EVL});
-    Load->addParamAttr(
-        0, Attribute::getWithAlignment(Load->getContext(), Alignment));
-    Call = Load;
 
     // Merge llvm.masked.gather's passthru
     if (II->getIntrinsicID() == Intrinsic::masked_gather)
       Call = Builder.CreateSelect(Mask, Call, II->getArgOperand(2));
-  } else {
-    CallInst *Store = Builder.CreateIntrinsicWithoutFolding(
+  } else
+    Call = Builder.CreateIntrinsic(
         Intrinsic::experimental_vp_strided_store,
         {DataType, BasePtr->getType(), Stride->getType()},
         {StoreVal, BasePtr, Stride, Mask, EVL});
-    Store->addParamAttr(
-        1, Attribute::getWithAlignment(Store->getContext(), Alignment));
-    Call = Store;
-  }
 
   Call->takeName(II);
   II->replaceAllUsesWith(Call);

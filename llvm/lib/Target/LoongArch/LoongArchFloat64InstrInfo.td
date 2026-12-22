@@ -172,7 +172,6 @@ def FRINT_D : FP_CONV<0x011e4800, FPR64, FPR64>,
 
 
 // Move Instructions
-let isMoveReg = 1 in
 def FMOV_D        : FP_MOV<0x01149800, FPR64, FPR64>, 
                     Sched<[WriteFMovD, ReadFMovD]>;
 def MOVFRH2GR_S   : FP_MOV<0x0114bc00, GPR, FPR64>,
@@ -214,12 +213,10 @@ def FSTLE_D : FP_STORE_3R<0x38778000, FPR64>,
 
 // Instructions only available on LA64
 let Predicates = [HasBasicD, IsLA64] in {
-let isMoveReg = 1 in {
 def MOVGR2FR_D  : FP_MOV<0x0114a800, FPR64, GPR>,
                   Sched<[WriteFMovGRtoFRD, ReadFMovGRtoFRD]>;
 def MOVFR2GR_D  : FP_MOV<0x0114b800, GPR, FPR64>,
                   Sched<[WriteFMovFRtoGRD, ReadFMovFRtoGRD]>;
-}
 } // Predicates = [HasBasicD, IsLA64]
 
 // Instructions only available on LA32
@@ -452,10 +449,9 @@ let Predicates = [HasBasicD, IsLA64] in {
 def : Pat<(bitconvert FPR64:$src), (MOVFR2GR_D FPR64:$src)>;
 } // Predicates = [HasBasicD, IsLA64]
 
-// FP Rounding and Scaling
+// FP Rounding
 let Predicates = [HasBasicD, IsLA64] in {
 def : PatFpr<frint, FRINT_D, FPR64>;
-def : PatFprFpr<loongarch_fscaleb, FSCALEB_D, FPR64>;
 } // Predicates = [HasBasicD, IsLA64]
 
 /// Pseudo-instructions needed for the soft-float ABI with LA32D

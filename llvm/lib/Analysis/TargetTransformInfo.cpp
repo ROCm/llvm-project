@@ -778,8 +778,8 @@ bool TargetTransformInfo::enableSelectOptimize() const {
 }
 
 bool TargetTransformInfo::shouldTreatInstructionLikeSelect(
-    const Instruction *I, bool IsLeader) const {
-  return TTIImpl->shouldTreatInstructionLikeSelect(I, IsLeader);
+    const Instruction *I) const {
+  return TTIImpl->shouldTreatInstructionLikeSelect(I);
 }
 
 bool TargetTransformInfo::enableInterleavedAccessVectorization() const {
@@ -1543,11 +1543,6 @@ bool TargetTransformInfo::areTypesABICompatible(const Function *Caller,
                                                 const Function *Callee,
                                                 ArrayRef<Type *> Types) const {
   return TTIImpl->areTypesABICompatible(Caller, Callee, Types);
-}
-
-uint64_t TargetTransformInfo::getCallTypeId(FunctionType *FTy,
-                                            CallingConv::ID CC) const {
-  return TTIImpl->getCallTypeId(FTy, CC);
 }
 
 bool TargetTransformInfo::isIndexedLoadLegal(MemIndexedMode Mode,

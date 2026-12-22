@@ -1090,9 +1090,9 @@ Error ASTNodeImporter::ImportConstraintSatisfaction(
         if (!ToCROrErr)
           return ToCROrErr.takeError();
         ToSat.Details.emplace_back(ToCROrErr.get());
-      } else if (const auto *Pair =
-                     dyn_cast<const ConstraintSubstitutionDiagnostic *>(
-                         *Record)) {
+      } else {
+        auto Pair = dyn_cast<const ConstraintSubstitutionDiagnostic *>(*Record);
+
         ExpectedSLoc ToPairFirst = import(Pair->first);
         if (!ToPairFirst)
           return ToPairFirst.takeError();
@@ -1100,18 +1100,6 @@ Error ASTNodeImporter::ImportConstraintSatisfaction(
         ToSat.Details.emplace_back(new (Importer.getToContext())
                                        ConstraintSubstitutionDiagnostic{
                                            ToPairFirst.get(), ToPairSecond});
-      } else {
-        const auto *PD = cast<const PartialDiagnosticAt *>(*Record);
-        ExpectedSLoc ToLoc = import(PD->first);
-        if (!ToLoc)
-          return ToLoc.takeError();
-        SmallString<128> DiagBuf;
-        PD->second.EmitToString(Importer.getFromContext().getDiagnostics(),
-                                DiagBuf);
-        StringRef ToMsg = ImportASTStringRef(DiagBuf);
-        ToSat.Details.emplace_back(
-            new (Importer.getToContext())
-                ConstraintSubstitutionDiagnostic{ToLoc.get(), ToMsg});
       }
     }
   }
@@ -1123,16 +1111,13 @@ Expected<concepts::Requirement::SubstitutionDiagnostic *>
 ASTNodeImporter::import(
     concepts::Requirement::SubstitutionDiagnostic *FromDiag) {
   StringRef ToEntity = ImportASTStringRef(FromDiag->SubstitutedEntity);
-  ExpectedSLoc ToLoc = import(FromDiag->getDiagLoc());
+  ExpectedSLoc ToLoc = import(FromDiag->DiagLoc);
   if (!ToLoc)
     return ToLoc.takeError();
-  SmallString<128> DiagBuf;
-  StringRef ToDiagMessage = ImportASTStringRef(FromDiag->formatDiagMessage(
-      Importer.getFromContext().getDiagnostics(), DiagBuf));
-  ASTContext &ToCtx = Importer.getToContext();
-  return new (ToCtx) concepts::Requirement::SubstitutionDiagnostic{
-      ToEntity,
-      new (ToCtx) ConstraintSubstitutionDiagnostic{ToLoc.get(), ToDiagMessage}};
+  StringRef ToDiagMessage = ImportASTStringRef(FromDiag->DiagMessage);
+  return new (Importer.getToContext())
+      concepts::Requirement::SubstitutionDiagnostic{ToEntity, ToLoc.get(),
+                                                    ToDiagMessage};
 }
 
 Expected<concepts::Requirement *>
@@ -1220,12 +1205,11 @@ ASTNodeImporter::ImportNestedRequirement(concepts::NestedRequirement *From) {
       From->getConstraintSatisfaction();
   if (From->hasInvalidConstraint()) {
     StringRef ToEntity = ImportASTStringRef(From->getInvalidConstraintEntity());
-    ConstraintSatisfaction Satisfaction;
-    if (Error Err =
-            ImportConstraintSatisfaction(FromSatisfaction, Satisfaction))
-      return std::move(Err);
+    ASTConstraintSatisfaction *ToSatisfaction =
+        ASTConstraintSatisfaction::Rebuild(Importer.getToContext(),
+                                           FromSatisfaction);
     return new (Importer.getToContext())
-        NestedRequirement(Importer.getToContext(), ToEntity, Satisfaction);
+        NestedRequirement(ToEntity, ToSatisfaction);
   } else {
     ExpectedExpr ToExpr = import(From->getConstraintExpr());
     if (!ToExpr)

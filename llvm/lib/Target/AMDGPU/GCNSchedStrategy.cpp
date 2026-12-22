@@ -238,14 +238,9 @@ GCNSchedStrategy::getGCNTrackerPressure(bool AtTop, SUnit *SU,
   MachineInstr *MI = SU->getInstr();
   if (AtTop)
     return DownwardTracker.bumpDownwardPressure(MI, SRI);
-  GCNRegPressure NewPressure = UpwardTracker.bumpUpwardPressure(*MI);
-#ifdef EXPENSIVE_CHECKS
   GCNUpwardRPTracker TempUpwardTracker(UpwardTracker);
   TempUpwardTracker.recede(*MI);
-  assert(NewPressure == TempUpwardTracker.getPressure() &&
-         "bumpUpwardPressure disagrees with recede");
-#endif
-  return NewPressure;
+  return TempUpwardTracker.getPressure();
 }
 
 void GCNSchedStrategy::initCandidate(SchedCandidate &Cand, SUnit *SU,
@@ -1022,8 +1017,6 @@ GCNScheduleDAGMILive::GCNScheduleDAGMILive(
     MachineSchedContext *C, std::unique_ptr<MachineSchedStrategy> S)
     : ScheduleDAGMILive(C, std::move(S)), ST(MF.getSubtarget<GCNSubtarget>()),
       MFI(*MF.getInfo<SIMachineFunctionInfo>()),
-      MaxOccupancy(std::min(MFI.getMaxWavesPerEU(),
-                            ST.getOccupancyWithWorkGroupSizes(MF).second)),
       StartingOccupancy(MFI.getOccupancy()), MinOccupancy(StartingOccupancy),
       RegionLiveOuts(this, /*IsLiveOut=*/true) {
 
@@ -1353,7 +1346,7 @@ bool UnclusteredHighRPStage::initGCNSchedStage() {
   InitialOccupancy = DAG.MinOccupancy;
   // Aggressively try to reduce register pressure in the unclustered high RP
   // stage. Temporarily increase occupancy target in the region.
-  TempTargetOccupancy = DAG.getMaxOccupancy() > DAG.MinOccupancy
+  TempTargetOccupancy = MFI.getMaxWavesPerEU() > DAG.MinOccupancy
                             ? InitialOccupancy + 1
                             : InitialOccupancy;
   IsAnyRegionScheduled = false;
@@ -1398,8 +1391,9 @@ bool PreRARematStage::initGCNSchedStage() {
     return false;
 
   // Set up "spilling targets" for all regions.
-  unsigned MaxSGPRs = ST.getMaxNumSGPRs(MF);
-  unsigned MaxVGPRs = ST.getMaxNumVGPRs(MF);
+  const Function &F = MF.getFunction();
+  unsigned MaxSGPRs = ST.getMaxNumSGPRs(F);
+  unsigned MaxVGPRs = ST.getMaxNumVGPRs(F);
 
   const unsigned VGPRBlockSize = MFI.getDynamicVGPRBlockSize();
   bool HasVectorRegisterExcess = false;
@@ -1409,7 +1403,7 @@ bool PreRARematStage::initGCNSchedStage() {
       break;
     }
   }
-  if (HasVectorRegisterExcess || DAG.MinOccupancy >= DAG.getMaxOccupancy()) {
+  if (HasVectorRegisterExcess || DAG.MinOccupancy >= MFI.getMaxWavesPerEU()) {
     // In addition to register usage being above addressable limits, occupancy
     // below the minimum is considered like "spilling" as well.
     TargetOcc = std::nullopt;
@@ -1466,7 +1460,9 @@ bool PreRARematStage::initGCNSchedStage() {
                       << DAG.Pressure[RegionIdx].getOccupancy(ST, VGPRBlockSize)
                       << '\n');
   }
-  AchievedOcc = computeAchievedOccupancy();
+  AchievedOcc = MFI.getMaxWavesPerEU();
+  for (const GCNRegPressure &RP : DAG.Pressure)
+    AchievedOcc = std::min(AchievedOcc, RP.getOccupancy(ST, VGPRBlockSize));
 
   LLVM_DEBUG({
     dbgs() << "Retrying function scheduling with new min. occupancy of "
@@ -1593,7 +1589,7 @@ bool UnclusteredHighRPStage::initGCNRegion() {
   // occupancy changes in the DAG and MFI.
   if (!IsAnyRegionScheduled && IsSchedulingThisRegion) {
     IsAnyRegionScheduled = true;
-    if (DAG.getMaxOccupancy() > DAG.MinOccupancy)
+    if (MFI.getMaxWavesPerEU() > DAG.MinOccupancy)
       DAG.setTargetOccupancy(TempTargetOccupancy);
   }
   return IsSchedulingThisRegion;
@@ -1714,8 +1710,8 @@ void GCNSchedStage::checkScheduling() {
     return;
   }
 
-  unsigned TargetOccupancy =
-      std::min(S.getTargetOccupancy(), DAG.getMaxOccupancy());
+  unsigned TargetOccupancy = std::min(
+      S.getTargetOccupancy(), ST.getOccupancyWithWorkGroupSizes(MF).second);
   unsigned WavesAfter = std::min(
       TargetOccupancy, PressureAfter.getOccupancy(ST, DynamicVGPRBlockSize));
   unsigned WavesBefore = std::min(
@@ -2171,23 +2167,11 @@ unsigned PreRARematStage::getStageTargetOccupancy() const {
   return TargetOcc ? *TargetOcc : MFI.getMinWavesPerEU();
 }
 
-unsigned PreRARematStage::computeAchievedOccupancy() const {
-  unsigned Occ = DAG.getMaxOccupancy();
-  for (const GCNRegPressure &RP : DAG.Pressure)
-    Occ = std::min(Occ, RP.getOccupancy(ST, MFI.getDynamicVGPRBlockSize()));
-  return Occ;
-}
-
 void PreRARematStage::finalizeGCNSchedStage() {
   // We consider that reducing spilling is always beneficial so we never
   // rollback rematerializations or revert scheduling in such cases.
-  if (!TargetOcc) {
-    // Re-scheduling targeted the minimum waves per EU, which is only a floor.
-    // Record the occupancy the final schedule has instead.
-    DAG.setTargetOccupancy(
-        std::max(DAG.MinOccupancy, computeAchievedOccupancy()));
+  if (!TargetOcc)
     return;
-  }
 
   // When increasing occupancy, it is possible that re-scheduling is not able to
   // achieve the target occupancy in all regions, in which case re-scheduling in
@@ -2229,10 +2213,8 @@ void PreRARematStage::finalizeGCNSchedStage() {
 }
 
 void GCNScheduleDAGMILive::setTargetOccupancy(unsigned TargetOccupancy) {
-  // A requested minimum above the cap shouldn't leave the scheduler chasing
-  // (or recording) an occupancy the function can't reach.
-  MinOccupancy = std::min(TargetOccupancy, getMaxOccupancy());
-  if (MFI.getOccupancy() < MinOccupancy)
+  MinOccupancy = TargetOccupancy;
+  if (MFI.getOccupancy() < TargetOccupancy)
     MFI.increaseOccupancy(MF, MinOccupancy);
   else
     MFI.limitOccupancy(MinOccupancy);
@@ -2261,10 +2243,9 @@ void GCNPostScheduleDAGMILive::schedule() {
   ScheduleDAGMI::schedule();
 }
 
-void GCNPostScheduleDAGMILive::exitRegion() {
-  if (HasIGLPInstrs) {
+void GCNPostScheduleDAGMILive::finalizeSchedule() {
+  if (HasIGLPInstrs)
     SavedMutations.swap(Mutations);
-    HasIGLPInstrs = false;
-  }
-  ScheduleDAGMI::exitRegion();
+
+  ScheduleDAGMI::finalizeSchedule();
 }

@@ -18,7 +18,6 @@
 #define LLVM_PROFILEDATA_DATAACCESSPROF_H_
 
 #include "llvm/ADT/ArrayRef.h"
-#include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/DenseMapInfoVariant.h"
 #include "llvm/ADT/MapVector.h"
 #include "llvm/ADT/SetVector.h"
@@ -149,6 +148,10 @@ struct YamlDataAccessProfData {
 /// deserialization.
 class DataAccessProfData {
 public:
+  // Use MapVector to keep input order of strings for serialization and
+  // deserialization.
+  using StringToIndexMap = llvm::MapVector<StringRef, uint64_t>;
+
   DataAccessProfData() : Saver(Allocator) {}
 
   /// Serialize profile data to the output stream.
@@ -202,7 +205,9 @@ public:
 
   /// The following methods return array reference for various internal data
   /// structures.
-  ArrayRef<StringRef> getStrings() const { return Strings; }
+  ArrayRef<StringToIndexMap::value_type> getStrToIndexMapRef() const {
+    return StrToIndexMap.getArrayRef();
+  }
   ArrayRef<
       MapVector<SymbolHandleRef, internal::DataAccessProfRecordRef>::value_type>
   getRecords() const {
@@ -236,11 +241,6 @@ private:
   /// A helper function to compute a storage index for \p SymbolID.
   uint64_t getEncodedIndex(const SymbolHandleRef SymbolID) const;
 
-  /// If `StrToIndexMap` has an entry keyed by \p Str, returns the entry.
-  /// Otherwise, creates an owned copy of \p Str, appends it to `Strings`, adds
-  /// a map entry for it, and returns the entry.
-  std::pair<StringRef, uint64_t> saveStringToMap(StringRef Str);
-
   // Keeps owned copies of the input strings.
   // NOTE: Keep `Saver` initialized before other class members that reference
   // its string copies and destructed after they are destructed.
@@ -250,14 +250,7 @@ private:
   // `Records` stores the records.
   MapVector<SymbolHandleRef, internal::DataAccessProfRecordRef> Records;
 
-  // Maps each owned string to its insertion-order index in `Strings` so
-  // records can store integer indices instead of raw names. For encoding and
-  // decoding correctness, `Strings` preserves insertion order and
-  // `StrToIndexMap[Strings[i]] == i`.
-  llvm::DenseMap<StringRef, uint64_t> StrToIndexMap;
-  llvm::SmallVector<StringRef> Strings;
-  // Use SetVector to preserve insertion order during iteration so serialized
-  // profiles stay deterministic.
+  StringToIndexMap StrToIndexMap;
   llvm::SetVector<uint64_t> KnownColdHashes;
   llvm::SetVector<StringRef> KnownColdSymbols;
 };

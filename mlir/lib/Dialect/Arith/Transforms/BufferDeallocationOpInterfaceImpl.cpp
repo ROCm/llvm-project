@@ -34,7 +34,7 @@ namespace {
 /// result of `arith.select` with that clone:
 /// ```mlir
 /// %res = arith.select %cond, %m0, %m1
-/// %clone = <clone of %res>
+/// %clone = bufferization.clone %res
 /// // let ownership(%res) := 'Unknown'
 /// // let ownership(%clone) := %true
 /// // replace all uses of %res with %clone
@@ -53,7 +53,7 @@ struct SelectOpInterface
     return op; // nothing to do
   }
 
-  FailureOr<std::pair<Value, Value>>
+  std::pair<Value, Value>
   materializeUniqueOwnershipForMemref(Operation *op, DeallocationState &state,
                                       const DeallocationOptions &options,
                                       OpBuilder &builder, Value value) const {
@@ -71,7 +71,7 @@ struct SelectOpInterface
         builder, op->getLoc(), selectOp.getCondition(),
         state.getOwnership(selectOp.getTrueValue(), block).getIndicator(),
         state.getOwnership(selectOp.getFalseValue(), block).getIndicator());
-    return std::make_pair(selectOp.getResult(), ownership);
+    return {selectOp.getResult(), ownership};
   }
 };
 

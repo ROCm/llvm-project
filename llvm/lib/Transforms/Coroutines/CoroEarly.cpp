@@ -33,8 +33,7 @@ public:
 
   Lowerer(Module &M)
       : LowererBase(M), Builder(M),
-        AnyResumeFnPtrTy(PointerType::get(
-            Context, M.getDataLayout().getProgramAddressSpace())) {}
+        AnyResumeFnPtrTy(PointerType::getUnqual(Context)) {}
   bool lowerEarlyIntrinsics(Function &F, FunctionAnalysisManager &FAM);
 };
 } // namespace
@@ -85,11 +84,11 @@ void Lowerer::lowerCoroDone(IntrinsicInst *II) {
   Value *Operand = II->getArgOperand(0);
 
   // ResumeFnAddr is the first pointer sized element of the coroutine frame.
-  auto *FrameTy = AnyResumeFnPtrTy;
+  auto *FrameTy = Int8Ptr;
 
   Builder.SetInsertPoint(II);
   auto *Load = Builder.CreateLoad(FrameTy, Operand);
-  auto *Cond = Builder.CreateICmpEQ(Load, ConstantPointerNull::get(FrameTy));
+  auto *Cond = Builder.CreateICmpEQ(Load, NullPtr);
 
   II->replaceAllUsesWith(Cond);
   II->eraseFromParent();

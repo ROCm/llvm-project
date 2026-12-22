@@ -12,6 +12,8 @@
 
 // system_error(int ev, const error_category& ecat);
 
+// Test is slightly non-portable
+
 #include <system_error>
 #include <string>
 #include <cassert>
@@ -23,7 +25,7 @@ int main(int, char**) {
                          std::generic_category());
     assert(se.code() == std::make_error_code(std::errc::not_a_directory));
     std::string what_message(se.what());
-    LIBCPP_ASSERT(what_message.find("Not a directory") != std::string::npos);
+    assert(what_message.find("Not a directory") != std::string::npos);
 
     return 0;
 }

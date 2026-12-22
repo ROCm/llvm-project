@@ -131,7 +131,6 @@ define amdgpu_ps float @v_andn2_i32_sv(i32 inreg %src0, i32 %src1) {
 ; GFX11-LABEL: v_andn2_i32_sv:
 ; GFX11:       ; %bb.0:
 ; GFX11-NEXT:    v_bfi_b32 v0, v0, 0, s0
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-NEXT:    ; return to shader part epilog
   %not.src1 = xor i32 %src1, -1
   %and = and i32 %src0, %not.src1
@@ -153,7 +152,6 @@ define amdgpu_ps float @v_andn2_i32_vs(i32 %src0, i32 inreg %src1) {
 ; GFX11-LABEL: v_andn2_i32_vs:
 ; GFX11:       ; %bb.0:
 ; GFX11-NEXT:    v_bfi_b32 v0, s0, 0, v0
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-NEXT:    ; return to shader part epilog
   %not.src1 = xor i32 %src1, -1
   %and = and i32 %src0, %not.src1
@@ -300,7 +298,6 @@ define amdgpu_ps <2 x float> @v_andn2_i64_sv(i64 inreg %src0, i64 %src1) {
 ; GFX11-NEXT:    v_xor_b32_e32 v1, -1, v1
 ; GFX11-NEXT:    v_and_b32_e32 v0, s0, v0
 ; GFX11-NEXT:    v_and_b32_e32 v1, s1, v1
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-NEXT:    ; return to shader part epilog
   %not.src1 = xor i64 %src1, -1
   %and = and i64 %src0, %not.src1
@@ -333,7 +330,6 @@ define amdgpu_ps <2 x float> @v_andn2_i64_vs(i64 %src0, i64 inreg %src1) {
 ; GFX11-NEXT:    v_dual_mov_b32 v3, s1 :: v_dual_mov_b32 v2, s0
 ; GFX11-NEXT:    v_and_b32_e32 v1, v1, v3
 ; GFX11-NEXT:    v_and_b32_e32 v0, v0, v2
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-NEXT:    ; return to shader part epilog
   %not.src1 = xor i64 %src1, -1
   %and = and i64 %src0, %not.src1
@@ -525,7 +521,6 @@ define amdgpu_ps float @v_andn2_i16_sv(i16 inreg %src0, i16 %src1) {
 ; GFX11-TRUE16-NEXT:    v_xor_b16 v0.l, v0.l, -1
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.l, s0, v0.l
 ; GFX11-TRUE16-NEXT:    v_cvt_u32_u16_e32 v0, v0.l
-; GFX11-TRUE16-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-TRUE16-NEXT:    ; return to shader part epilog
 ;
 ; GFX11-FAKE16-LABEL: v_andn2_i16_sv:
@@ -533,7 +528,6 @@ define amdgpu_ps float @v_andn2_i16_sv(i16 inreg %src0, i16 %src1) {
 ; GFX11-FAKE16-NEXT:    v_xor_b32_e32 v0, -1, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v0, s0, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v0, 0xffff, v0
-; GFX11-FAKE16-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-FAKE16-NEXT:    ; return to shader part epilog
   %not.src1 = xor i16 %src1, -1
   %and = and i16 %src0, %not.src1
@@ -562,7 +556,6 @@ define amdgpu_ps float @v_andn2_i16_vs(i16 %src0, i16 inreg %src1) {
 ; GFX11-TRUE16-NEXT:    s_xor_b32 s0, s0, -1
 ; GFX11-TRUE16-NEXT:    v_and_b16 v0.l, v0.l, s0
 ; GFX11-TRUE16-NEXT:    v_cvt_u32_u16_e32 v0, v0.l
-; GFX11-TRUE16-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-TRUE16-NEXT:    ; return to shader part epilog
 ;
 ; GFX11-FAKE16-LABEL: v_andn2_i16_vs:
@@ -570,7 +563,6 @@ define amdgpu_ps float @v_andn2_i16_vs(i16 %src0, i16 inreg %src1) {
 ; GFX11-FAKE16-NEXT:    s_xor_b32 s0, s0, -1
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v0, s0, v0
 ; GFX11-FAKE16-NEXT:    v_and_b32_e32 v0, 0xffff, v0
-; GFX11-FAKE16-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-FAKE16-NEXT:    ; return to shader part epilog
   %not.src1 = xor i16 %src1, -1
   %and = and i16 %src0, %not.src1

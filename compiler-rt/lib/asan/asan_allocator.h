@@ -217,8 +217,9 @@ typedef VeryDenseSizeClassMap SizeClassMap;
 const uptr kAllocatorSize = 0x20000000000ULL;  // 2T.
 typedef DefaultSizeClassMap SizeClassMap;
 #    elif SANITIZER_ALPHA
-// Alpha has a 42-bit user VAS (TASK_SIZE = 0x40000000000).  Use 512G so the
-// allocator fits comfortably within the 2.5T HighMem region.
+// Alpha has a 42-bit user VAS (TASK_SIZE = 0x40000000000).  With fixed shadow
+// offset 0x70000000000, all app memory is in LowMem [0, 7T).  Use 512G so the
+// allocator fits comfortably within LowMem alongside other mappings.
 const uptr kAllocatorSize = 0x8000000000ULL;  // 512G.
 typedef DefaultSizeClassMap SizeClassMap;
 #    elif SANITIZER_WINDOWS
@@ -268,14 +269,7 @@ static const uptr kNumberOfSizeClasses = SizeClassMap::kNumClasses;
 
 template <typename AddressSpaceView>
 using AsanAllocatorASVT =
-#if SANITIZER_AMDHSA
-    DeviceCombinedAllocator<
-        CombinedAllocator<PrimaryAllocatorASVT<AddressSpaceView>>,
-        __sanitizer::AmdHsaDeviceAllocatorT<
-            PrimaryAllocatorASVT<AddressSpaceView>>>;
-#else
     CombinedAllocator<PrimaryAllocatorASVT<AddressSpaceView>>;
-#endif
 using AsanAllocator = AsanAllocatorASVT<LocalAddressSpaceView>;
 using AllocatorCache = AsanAllocator::AllocatorCache;
 
@@ -336,23 +330,5 @@ void asan_mz_force_unlock();
 void PrintInternalAllocatorStats();
 void AsanSoftRssLimitExceededCallback(bool exceeded);
 
-#if SANITIZER_AMDHSA
-// Hooks for asan_hsa_amd* wrappers.
-void* AsanHsaAllocate(uptr size, uptr alignment, BufferedStackTrace* stack,
-                      DeviceAllocationInfo* da_info);
-void AsanHsaDeallocate(void* ptr, BufferedStackTrace* stack);
-// Call without holding any ROCr, libhsakmt or ASan allocator locks.
-void AsanHsaReleaseDeferredFrees();
-void* AsanHsaGetBlockBegin(const void* ptr);
-uptr AsanHsaGetActuallyAllocatedSize(void* ptr);
-bool AsanHsaTranslateIpcCreate(void* ptr, size_t len, void** out_ptr,
-                               size_t* out_len);
-bool AsanHsaIsVmemFreeValid(void* ptr, uptr size);
-bool AsanHsaGetLiveMappingInfo(const void* ptr, void** map_base,
-                               uptr* used_size, uptr* offset);
-bool AsanHsaIsFreedChunk(const void* ptr);
-#endif  // SANITIZER_AMDHSA
-
 }  // namespace __asan
-
 #endif  // ASAN_ALLOCATOR_H

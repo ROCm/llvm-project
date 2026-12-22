@@ -172,8 +172,6 @@ public:
 
   void getAnalysisUsage(AnalysisUsage &AU) const override {
     AU.setPreservesCFG();
-    // downstream only: needed for some mlir and clang lit tests
-    AU.addRequired<DominatorTreeWrapperPass>();
     AU.addRequired<AssumptionCacheTracker>();
     AU.addRequired<TargetTransformInfoWrapperPass>();
   }
@@ -310,7 +308,6 @@ INITIALIZE_PASS_BEGIN(InferAddressSpaces, DEBUG_TYPE, "Infer address spaces",
                       false, false)
 INITIALIZE_PASS_DEPENDENCY(AssumptionCacheTracker)
 INITIALIZE_PASS_DEPENDENCY(TargetTransformInfoWrapperPass)
-INITIALIZE_PASS_DEPENDENCY(DominatorTreeWrapperPass)
 INITIALIZE_PASS_END(InferAddressSpaces, DEBUG_TYPE, "Infer address spaces",
                     false, false)
 
@@ -375,10 +372,6 @@ bool InferAddressSpacesImpl::isAddressExpression(
     assert(Op->getType()->isPtrOrPtrVectorTy());
     return true;
   case Instruction::BitCast:
-    // A bitcast from or to a non-pointer, e.g. b64 to ptr, is not an address
-    // expression.
-    return Op->getType()->isPtrOrPtrVectorTy() &&
-           Op->getOperand(0)->getType()->isPtrOrPtrVectorTy();
   case Instruction::AddrSpaceCast:
   case Instruction::GetElementPtr:
     return true;
@@ -1157,15 +1150,6 @@ Value *InferAddressSpacesImpl::cloneValueWithNewAddressSpace(
         NewI->setDebugLoc(I->getDebugLoc());
       }
     }
-    // Move debug markers to the inferred aspace, unless they already refer
-    // directly to an alloca. The alloca should reflect the "true" location
-    // anyway, and if it is optimized out later and infer-address-spaces runs
-    // again we should be no worse off.
-    if (NewV && !isa<AllocaInst>(I)) {
-      Instruction *DomPoint =
-          isa<Instruction>(NewV) ? cast<Instruction>(NewV) : I;
-      replaceAllDbgUsesWith(*I, *NewV, *DomPoint, *DT);
-    }
     return NewV;
   }
 
@@ -1591,9 +1575,6 @@ void InferAddressSpacesImpl::performPointerReplacement(
 
     if (Value *OtherNewV = ValueWithNewAddrSpace.lookup(OtherSrc)) {
       if (OtherNewV->getType()->getPointerAddressSpace() == NewAS) {
-        // FIXME: As with a constant operand below, an ordered comparison is
-        // not preserved across a non-noop cast, e.g. if one of the inferred
-        // pointers is a null value that differs between the address spaces.
         Cmp->setOperand(OtherIdx, OtherNewV);
         Cmp->setOperand(SrcIdx, NewV);
         return;
@@ -1602,14 +1583,7 @@ void InferAddressSpacesImpl::performPointerReplacement(
 
     // Even if the type mismatches, we can cast the constant.
     if (auto *KOtherSrc = dyn_cast<Constant>(OtherSrc)) {
-      // An ordered comparison is only preserved if the cast does not change
-      // pointer values. A non-noop cast, e.g. from 64-bit flat to 32-bit
-      // local, may map the constant to an unrelated value (this includes
-      // null, whose value may differ between the address spaces), so keep
-      // the comparison in the original address space.
-      unsigned SrcAS = KOtherSrc->getType()->getPointerAddressSpace();
-      if (isSafeToCastConstAddrSpace(KOtherSrc, NewAS) &&
-          (Cmp->isEquality() || TTI->isNoopAddrSpaceCast(SrcAS, NewAS))) {
+      if (isSafeToCastConstAddrSpace(KOtherSrc, NewAS)) {
         Cmp->setOperand(SrcIdx, NewV);
         Cmp->setOperand(OtherIdx, ConstantExpr::getAddrSpaceCast(
                                       KOtherSrc, NewV->getType()));
@@ -1782,9 +1756,10 @@ bool InferAddressSpaces::runOnFunction(Function &F) {
   if (skipFunction(F))
     return false;
 
+  auto *DTWP = getAnalysisIfAvailable<DominatorTreeWrapperPass>();
+  DominatorTree *DT = DTWP ? &DTWP->getDomTree() : nullptr;
   return InferAddressSpacesImpl(
-             getAnalysis<AssumptionCacheTracker>().getAssumptionCache(F),
-             &getAnalysis<DominatorTreeWrapperPass>().getDomTree(),
+             getAnalysis<AssumptionCacheTracker>().getAssumptionCache(F), DT,
              &getAnalysis<TargetTransformInfoWrapperPass>().getTTI(F),
              FlatAddrSpace, /*AssumeDefaultIsFlatAddressSpace=*/false)
       .run(F);
@@ -1807,7 +1782,7 @@ PreservedAnalyses InferAddressSpacesPass::run(Function &F,
                                               FunctionAnalysisManager &AM) {
   bool Changed =
       InferAddressSpacesImpl(AM.getResult<AssumptionAnalysis>(F),
-                             &AM.getResult<DominatorTreeAnalysis>(F),
+                             AM.getCachedResult<DominatorTreeAnalysis>(F),
                              &AM.getResult<TargetIRAnalysis>(F), FlatAddrSpace,
                              AssumeDefaultIsFlatAddressSpace)
           .run(F);

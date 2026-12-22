@@ -389,7 +389,6 @@ def OMPC_Nocontext : Clause<[Spelling<"nocontext">]> {
 }
 def OMPC_NoGroup : Clause<[Spelling<"nogroup">]> {
   let clangClass = "OMPNogroupClause";
-  let isValueOptional = true;
 }
 def OMPC_NonTemporal : Clause<[Spelling<"nontemporal">]> {
   let clangClass = "OMPNontemporalClause";

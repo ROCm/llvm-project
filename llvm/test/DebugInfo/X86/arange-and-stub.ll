@@ -1,17 +1,17 @@
 ; RUN: llc -generate-arange-section -relocation-model=pic < %s | FileCheck %s
 
-; CHECK:   .section .data.rel.ro,"aw",@progbits
+; CHECK:   .data
 ; CHECK-NOT: .section
 ; CHECK: .L_ZTId.DW.stub:
 
-; CHECK:  .section .data.rel.ro,"aw",@progbits
+; CHECK:  .data
 ; CHECK-NEXT: .Lsec_end1:
 
 source_filename = "test/DebugInfo/X86/arange-and-stub.ll"
 target triple = "x86_64-linux-gnu"
 
 @_ZTId = external constant ptr
-@zed = constant [1 x ptr] [ptr @bar], !dbg !0
+@zed = global [1 x ptr] [ptr @bar], !dbg !0
 
 define void @foo() !dbg !17 {
   ret void

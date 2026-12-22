@@ -93,10 +93,7 @@ public:
   }
 
   void add(Type type) {
-    // FunctionType only arrives as a pointer pointee. spirv.func signatures are
-    // visited per argument and result type.
     if (auto functionType = dyn_cast<FunctionType>(type)) {
-      pushExts<Extension::SPV_INTEL_function_pointers>();
       for (Type t : llvm::concat<const Type>(functionType.getInputs(),
                                              functionType.getResults()))
         add(t);
@@ -166,10 +163,7 @@ public:
   }
 
   void add(Type type) {
-    // FunctionType only arrives as a pointer pointee. spirv.func signatures are
-    // visited per argument and result type.
     if (auto functionType = dyn_cast<FunctionType>(type)) {
-      pushCaps<Capability::FunctionPointersINTEL>();
       for (Type t : llvm::concat<const Type>(functionType.getInputs(),
                                              functionType.getResults()))
         add(t);

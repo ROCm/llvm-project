@@ -105,7 +105,6 @@ add_clang_library(clangTidyBugproneModule STATIC
   ThrowKeywordMissingCheck.cpp
   ThrowingStaticInitializationCheck.cpp
   TooSmallLoopVariableCheck.cpp
-  UncheckedExpectedAccessCheck.cpp
   UncheckedOptionalAccessCheck.cpp
   UncheckedStringToNumberConversionCheck.cpp
   UndefinedMemoryManipulationCheck.cpp

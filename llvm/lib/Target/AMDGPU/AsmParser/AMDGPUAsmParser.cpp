@@ -128,6 +128,7 @@ public:
     ImmTyInstOffset,
     ImmTyOffset0,
     ImmTyOffset1,
+    ImmTySMEMOffsetMod,
     ImmTyCPol,
     ImmTyTFE,
     ImmTyIsAsync,
@@ -372,6 +373,7 @@ public:
   bool isR128A16() const { return isImmTy(ImmTyR128A16); }
   bool isOff() const { return isToken() && getToken() == "off"; }
   bool isExpTgt() const { return isImmTy(ImmTyExpTgt); }
+  bool isSMEMOffsetMod() const { return isImmTy(ImmTySMEMOffsetMod); }
   bool isFlatOffset() const {
     return isImmTy(ImmTyOffset) || isImmTy(ImmTyInstOffset);
   }
@@ -877,6 +879,7 @@ public:
     case ImmTyInstOffset: OS << "InstOffset"; break;
     case ImmTyOffset0: OS << "Offset0"; break;
     case ImmTyOffset1: OS << "Offset1"; break;
+    case ImmTySMEMOffsetMod: OS << "SMEMOffsetMod"; break;
     case ImmTyCPol: OS << "CPol"; break;
     case ImmTyIndexKey8bit: OS << "index_key"; break;
     case ImmTyIndexKey16bit: OS << "index_key"; break;
@@ -1597,6 +1600,8 @@ private:
 
   static SMLoc getLaterLoc(SMLoc a, SMLoc b);
 
+  SMLoc getFlatOffsetLoc(const OperandVector &Operands) const;
+  SMLoc getSMEMOffsetLoc(const OperandVector &Operands) const;
   SMLoc getBLGPLoc(const OperandVector &Operands) const;
 
   SMLoc getOperandLoc(const OperandVector &Operands, int MCOpIdx) const;
@@ -4269,18 +4274,18 @@ bool AMDGPUAsmParser::validateMFMA(const MCInst &Inst,
       unsigned CBSZ = Inst.getOperand(CbszIdx).getImm();
       unsigned BLGP = Inst.getOperand(BlgpIdx).getImm();
 
-      // Validate that the register tuples are large enough for the floating
-      // point format operands.
+      // Validate the correct register size was used for the floating point
+      // format operands
 
       bool Success = true;
-      if (Info->NumRegsSrcA < mfmaScaleF8F6F4FormatToNumRegs(CBSZ)) {
+      if (Info->NumRegsSrcA != mfmaScaleF8F6F4FormatToNumRegs(CBSZ)) {
         int Src0Idx = AMDGPU::getNamedOperandIdx(Opc, AMDGPU::OpName::src0);
         Error(getOperandLoc(Operands, Src0Idx),
               "wrong register tuple size for cbsz value " + Twine(CBSZ));
         Success = false;
       }
 
-      if (Info->NumRegsSrcB < mfmaScaleF8F6F4FormatToNumRegs(BLGP)) {
+      if (Info->NumRegsSrcB != mfmaScaleF8F6F4FormatToNumRegs(BLGP)) {
         int Src1Idx = AMDGPU::getNamedOperandIdx(Opc, AMDGPU::OpName::src1);
         Error(getOperandLoc(Operands, Src1Idx),
               "wrong register tuple size for blgp value " + Twine(BLGP));
@@ -4542,6 +4547,15 @@ bool AMDGPUAsmParser::validateLdsDirect(const MCInst &Inst,
   return true;
 }
 
+SMLoc AMDGPUAsmParser::getFlatOffsetLoc(const OperandVector &Operands) const {
+  for (unsigned i = 1, e = Operands.size(); i != e; ++i) {
+    AMDGPUOperand &Op = ((AMDGPUOperand &)*Operands[i]);
+    if (Op.isFlatOffset())
+      return Op.getStartLoc();
+  }
+  return getLoc();
+}
+
 bool AMDGPUAsmParser::validateOffset(const MCInst &Inst,
                                      const OperandVector &Operands) {
   auto Opcode = Inst.getOpcode();
@@ -4560,7 +4574,7 @@ bool AMDGPUAsmParser::validateOffset(const MCInst &Inst,
   if (isGFX12Plus() && SIInstrFlags::isBuffer(MII, Inst)) {
     const unsigned OffsetSize = 24;
     if (!isUIntN(OffsetSize - 1, Op.getImm())) {
-      Error(getOperandLoc(Operands, OpNum),
+      Error(getFlatOffsetLoc(Operands),
             Twine("expected a ") + Twine(OffsetSize - 1) +
                 "-bit unsigned offset for buffer ops");
       return false;
@@ -4568,7 +4582,7 @@ bool AMDGPUAsmParser::validateOffset(const MCInst &Inst,
   } else {
     const unsigned OffsetSize = 16;
     if (!isUIntN(OffsetSize, Op.getImm())) {
-      Error(getOperandLoc(Operands, OpNum),
+      Error(getFlatOffsetLoc(Operands),
             Twine("expected a ") + Twine(OffsetSize) + "-bit unsigned offset");
       return false;
     }
@@ -4587,7 +4601,7 @@ bool AMDGPUAsmParser::validateFlatOffset(const MCInst &Inst,
 
   const auto &Op = Inst.getOperand(OpNum);
   if (!hasFlatOffsets() && Op.getImm() != 0) {
-    Error(getOperandLoc(Operands, OpNum),
+    Error(getFlatOffsetLoc(Operands),
           "flat offset modifier is not supported on this GPU");
     return false;
   }
@@ -4598,7 +4612,7 @@ bool AMDGPUAsmParser::validateFlatOffset(const MCInst &Inst,
   bool AllowNegative =
       SIInstrFlags::isSegmentSpecificFLAT(MII, Inst) || isGFX12Plus();
   if (!isIntN(OffsetSize, Op.getImm()) || (!AllowNegative && Op.getImm() < 0)) {
-    Error(getOperandLoc(Operands, OpNum),
+    Error(getFlatOffsetLoc(Operands),
           Twine("expected a ") +
               (AllowNegative ? Twine(OffsetSize) + "-bit signed offset"
                              : Twine(OffsetSize - 1) + "-bit unsigned offset"));
@@ -4606,6 +4620,16 @@ bool AMDGPUAsmParser::validateFlatOffset(const MCInst &Inst,
   }
 
   return true;
+}
+
+SMLoc AMDGPUAsmParser::getSMEMOffsetLoc(const OperandVector &Operands) const {
+  // Start with second operand because SMEM Offset cannot be dst or src0.
+  for (unsigned i = 2, e = Operands.size(); i != e; ++i) {
+    AMDGPUOperand &Op = ((AMDGPUOperand &)*Operands[i]);
+    if (Op.isSMEMOffset() || Op.isSMEMOffsetMod())
+      return Op.getStartLoc();
+  }
+  return getLoc();
 }
 
 bool AMDGPUAsmParser::validateSMEMOffset(const MCInst &Inst,
@@ -4631,7 +4655,7 @@ bool AMDGPUAsmParser::validateSMEMOffset(const MCInst &Inst,
       AMDGPU::isLegalSMRDEncodedSignedOffset(getSTI(), Offset, IsBuffer))
     return true;
 
-  Error(getOperandLoc(Operands, OpNum),
+  Error(getSMEMOffsetLoc(Operands),
         isGFX12Plus() && IsBuffer
             ? "expected a 23-bit unsigned offset for buffer ops"
         : isGFX12Plus()        ? "expected a 24-bit signed offset"
@@ -5405,12 +5429,7 @@ bool AMDGPUAsmParser::validateTHAndScopeBits(const MCInst &Inst,
       (!(TH & AMDGPU::CPol::TH_ATOMIC_RETURN)))
     return PrintError("instruction must use th:TH_ATOMIC_RETURN");
 
-  bool IsPrefetch = AMDGPU::isVmemPrefetch(Inst.getOpcode());
-  if ((CPol & AMDGPU::CPol::TH_TYPE_PREFETCH) && !IsPrefetch)
-    return PrintError("invalid th value for non-prefetch instructions");
-
-  if (TH == 0 ||
-      (CPol & AMDGPU::CPol::TH_TYPE_RAW) == AMDGPU::CPol::TH_TYPE_RAW)
+  if (TH == 0)
     return true;
 
   if (SIInstrFlags::isSMRD(MII, Inst) &&
@@ -5418,8 +5437,7 @@ bool AMDGPUAsmParser::validateTHAndScopeBits(const MCInst &Inst,
        (TH == AMDGPU::CPol::TH_NT_HT)))
     return PrintError("invalid th value for SMEM instruction");
 
-  // TH=3 on a prefetch is a non-speculative HT prefetch, not a bypass.
-  if (TH == AMDGPU::CPol::TH_BYPASS && !IsPrefetch) {
+  if (TH == AMDGPU::CPol::TH_BYPASS) {
     if ((Scope != AMDGPU::CPol::SCOPE_SYS &&
          CPol & AMDGPU::CPol::TH_REAL_BYPASS) ||
         (Scope == AMDGPU::CPol::SCOPE_SYS &&
@@ -5494,7 +5512,7 @@ bool AMDGPUAsmParser::validateWMMA(const MCInst &Inst,
         TRI->getRegClass(MII.getOpRegClassID(Desc.operands()[SrcIdx], HwMode))
             .getSizeInBits();
 
-    if (RegSize >= AMDGPU::wmmaScaleF8F6F4FormatToNumRegs(Fmt) * 32)
+    if (RegSize == AMDGPU::wmmaScaleF8F6F4FormatToNumRegs(Fmt) * 32)
       return true;
 
     Error(getOperandLoc(Operands, SrcIdx),
@@ -6942,9 +6960,6 @@ bool AMDGPUAsmParser::ParseDirectiveAMDGPUInfo() {
       FI.UsesFlatScratch =
           !!(Flags & AMDGPU::FuncInfoFlags::FUNC_USES_FLAT_SCRATCH);
       FI.HasDynStack = !!(Flags & AMDGPU::FuncInfoFlags::FUNC_HAS_DYN_STACK);
-      FI.UsesFullSIMDMode =
-          !!(Flags & AMDGPU::FuncInfoFlags::FUNC_FULL_SIMD_MODE);
-      FI.UsesWave32 = !!(Flags & AMDGPU::FuncInfoFlags::FUNC_WAVE32);
       HasScalarAttrs = true;
     } else if (Dir == "num_sgpr") {
       int64_t Val;
@@ -6969,12 +6984,6 @@ bool AMDGPUAsmParser::ParseDirectiveAMDGPUInfo() {
       if (getParser().parseAbsoluteExpression(Val))
         return true;
       FI.PrivateSegmentSize = static_cast<uint32_t>(Val);
-      HasScalarAttrs = true;
-    } else if (Dir == "occupancy") {
-      int64_t Val;
-      if (getParser().parseAbsoluteExpression(Val))
-        return true;
-      FI.Occupancy = static_cast<uint32_t>(Val);
       HasScalarAttrs = true;
     } else if (Dir == "use") {
       StringRef ResName;
@@ -7566,23 +7575,11 @@ ParseStatus AMDGPUAsmParser::parseScope(OperandVector &Operands,
 ParseStatus AMDGPUAsmParser::parseTH(OperandVector &Operands, int64_t &TH) {
   TH = AMDGPU::CPol::TH_RT; // default
 
-  if (!trySkipId("th", AsmToken::Colon))
-    return ParseStatus::NoMatch;
-
-  SMLoc StringLoc = getLoc();
-
-  // Reserved values are printed as the raw integer.
-  if (!isToken(AsmToken::Identifier)) {
-    if (!parseExpr(TH))
-      return ParseStatus::Failure;
-    if (!isUInt<3>(TH))
-      return Error(StringLoc, "invalid th value");
-    TH |= AMDGPU::CPol::TH_TYPE_RAW;
-    return ParseStatus::Success;
-  }
-
-  StringRef Value = getTokenStr();
-  lex();
+  StringRef Value;
+  SMLoc StringLoc;
+  ParseStatus Res = parseStringWithPrefix("th", Value, StringLoc);
+  if (!Res.isSuccess())
+    return Res;
 
   if (Value == "TH_DEFAULT")
     TH = AMDGPU::CPol::TH_RT;
@@ -7595,39 +7592,6 @@ ParseStatus AMDGPUAsmParser::parseTH(OperandVector &Operands, int64_t &TH) {
     TH = AMDGPU::CPol::TH_TYPE_LOAD;
   } else if (Value.consume_front("TH_STORE_")) {
     TH = AMDGPU::CPol::TH_TYPE_STORE;
-  } else if (Value.consume_front("TH_PREFETCH_")) {
-    int64_t PrefetchTH =
-        StringSwitch<int64_t>(Value)
-            .Case("RT_SPEC", AMDGPU::CPol::PREFETCH_RT_SPEC)
-            .Case("RT_NONSPEC", AMDGPU::CPol::PREFETCH_RT_NONSPEC)
-            .Case("HT_SPEC", AMDGPU::CPol::PREFETCH_HT_SPEC)
-            .Case("HT_NONSPEC", AMDGPU::CPol::PREFETCH_HT_NONSPEC)
-            .Case("NT_RT_SPEC", AMDGPU::CPol::PREFETCH_NT_RT_SPEC)
-            .Case("RT_NT_SPEC", AMDGPU::CPol::PREFETCH_RT_NT_SPEC)
-            .Case("NT_HT_SPEC", AMDGPU::CPol::PREFETCH_NT_HT_SPEC)
-            .Default(-1);
-    if (PrefetchTH < 0) {
-      PrefetchTH =
-          StringSwitch<int64_t>(Value)
-              .Case("RT_SPEC_256B", AMDGPU::CPol::PREFETCH_RT_SPEC_256B)
-              .Case("RT_NONSPEC_256B", AMDGPU::CPol::PREFETCH_RT_NONSPEC_256B)
-              .Case("HT_SPEC_256B", AMDGPU::CPol::PREFETCH_HT_SPEC_256B)
-              .Case("HT_NONSPEC_256B", AMDGPU::CPol::PREFETCH_HT_NONSPEC_256B)
-              .Case("RT_SPEC_512B", AMDGPU::CPol::PREFETCH_RT_SPEC_512B)
-              .Case("RT_NONSPEC_512B", AMDGPU::CPol::PREFETCH_RT_NONSPEC_512B)
-              .Case("HT_SPEC_512B", AMDGPU::CPol::PREFETCH_HT_SPEC_512B)
-              .Case("HT_NONSPEC_512B", AMDGPU::CPol::PREFETCH_HT_NONSPEC_512B)
-              .Default(-1);
-      if (PrefetchTH >= 0 &&
-          !getSTI().hasFeature(AMDGPU::FeatureVMEMPrefetch512B))
-        return Error(StringLoc, "th value is not supported on this GPU");
-    }
-
-    if (PrefetchTH < 0)
-      return Error(StringLoc, "invalid th value");
-    TH = AMDGPU::CPol::TH_TYPE_LOAD | AMDGPU::CPol::TH_TYPE_PREFETCH |
-         PrefetchTH;
-    return ParseStatus::Success;
   } else {
     return Error(StringLoc, "invalid th value");
   }

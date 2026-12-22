@@ -661,14 +661,8 @@ bool Merger::isSingleCondition(TensorId t, ExprId e) const {
   case TensorExp::Kind::kBinary:
     return false;
   case TensorExp::Kind::kDenseOp:
-    // Single-condition only when the operands are. All operands being dense
-    // is not sufficient: an expression built from loop indices alone has no
-    // operands and does not depend on `t`.
-    if (!isSingleCondition(t, expr.children.e0))
-      return false;
-    if (expr.children.e1 != detail::kInvalidId)
-      return isSingleCondition(t, expr.children.e1) ||
-             isInvariant(expr.children.e1);
+    // Since Merger guarantees all the operands of the kDenseOp to be dense, the
+    // operation must be single-condition.
     return true;
   }
   llvm_unreachable("unexpected kind");

@@ -682,10 +682,11 @@ void VFSelectionContext::collectInLoopReductions() {
   }
 }
 
-bool LoopVectorizationPlanner::isMoreProfitable(
-    const VectorizationFactor &A, const VPlan &PlanA,
-    const VectorizationFactor &B, const VPlan &PlanB,
-    const unsigned MaxTripCount, bool HasTail, bool IsEpilogue) const {
+bool LoopVectorizationPlanner::isMoreProfitable(const VectorizationFactor &A,
+                                                const VectorizationFactor &B,
+                                                const unsigned MaxTripCount,
+                                                bool HasTail,
+                                                bool IsEpilogue) const {
   InstructionCost CostA = A.Cost;
   InstructionCost CostB = B.Cost;
 
@@ -713,8 +714,8 @@ bool LoopVectorizationPlanner::isMoreProfitable(
   }
 
   // Improve estimate for the vector width if it is scalable.
-  unsigned EstimatedWidthA = PlanA.getEffectiveVF(A.Width).getKnownMinValue();
-  unsigned EstimatedWidthB = PlanB.getEffectiveVF(B.Width).getKnownMinValue();
+  unsigned EstimatedWidthA = A.Width.getKnownMinValue();
+  unsigned EstimatedWidthB = B.Width.getKnownMinValue();
   if (std::optional<unsigned> VScale = Config.getVScaleForTuning()) {
     if (A.Width.isScalable())
       EstimatedWidthA *= *VScale;
@@ -780,14 +781,12 @@ bool LoopVectorizationPlanner::isMoreProfitable(
 }
 
 bool LoopVectorizationPlanner::isMoreProfitable(const VectorizationFactor &A,
-                                                const VPlan &PlanA,
                                                 const VectorizationFactor &B,
-                                                const VPlan &PlanB,
                                                 bool HasTail,
                                                 bool IsEpilogue) const {
   const unsigned MaxTripCount = PSE.getSmallConstantMaxTripCount();
-  return LoopVectorizationPlanner::isMoreProfitable(
-      A, PlanA, B, PlanB, MaxTripCount, HasTail, IsEpilogue);
+  return LoopVectorizationPlanner::isMoreProfitable(A, B, MaxTripCount, HasTail,
+                                                    IsEpilogue);
 }
 
 // TODO: we could return a pair of values that specify the max VF and

@@ -6,7 +6,7 @@ include(GNUInstallDirs)
 option(CLANG_TIDY_ENABLE_STATIC_ANALYZER
   "Include static analyzer checks in clang-tidy" ON)
 option(CLANG_TIDY_ENABLE_QUERY_BASED_CUSTOM_CHECKS
-  "Enable query-based custom checks in clang-tidy" OFF)
+  "Enable query-based custom checks in clang-tidy" ON)
 option(CLANG_TOOLS_EXTRA_INCLUDE_TESTS
   "Generate build targets for Clang Extra Tools tests." ON)
 
@@ -18,10 +18,6 @@ if(CLANG_INCLUDE_TESTS AND CLANG_TOOLS_EXTRA_INCLUDE_TESTS)
     set_property(GLOBAL APPEND PROPERTY LLVM_CLANG_TOOLS_LIT_EXTRA_ARGS "--vg")
   endif()
 endif()
-
-# Add Clang tools to the "llvm-test-depends" target, so that it is built
-# before running the llvm tests
-set(LLVM_TEST_DEPENDS ${LLVM_TEST_DEPENDS} clang-resource-headers PARENT_SCOPE)
 
 add_subdirectory(clang-apply-replacements)
 add_subdirectory(clang-reorder-fields)
@@ -37,12 +33,6 @@ add_subdirectory(include-cleaner)
 add_subdirectory(pp-trace)
 add_subdirectory(tool-template)
 
-# Add the common testsuite after all the tools.
-if(CLANG_INCLUDE_TESTS AND CLANG_TOOLS_EXTRA_INCLUDE_TESTS)
-add_subdirectory(test)
-add_subdirectory(unittests)
-endif()
-
 option(CLANG_TOOLS_EXTRA_INCLUDE_DOCS "Generate build targets for the Clang Extra Tools docs."
   ${LLVM_INCLUDE_DOCS})
 if( CLANG_TOOLS_EXTRA_INCLUDE_DOCS )
@@ -56,3 +46,9 @@ if (CLANG_ENABLE_CLANGD)
   add_subdirectory(clangd)
 endif()
 
+# Add the common testsuite after all the tools.
+if(CLANG_INCLUDE_TESTS AND CLANG_TOOLS_EXTRA_INCLUDE_TESTS)
+  add_subdirectory(test)
+  add_subdirectory(unittests)
+  umbrella_lit_testsuite_end(check-clang-tools)
+endif()

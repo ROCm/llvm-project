@@ -921,9 +921,6 @@ Decl *Parser::ParseStaticAssertDeclaration(SourceLocation &DeclEnd) {
   if (Tok.is(tok::kw__Static_assert))
     diagnoseUseOfC11Keyword(Tok);
   else if (Tok.is(tok::kw_static_assert)) {
-    if (getLangOpts().HLSL &&
-        getLangOpts().getHLSLVersion() < LangOptions::HLSL_202x)
-      Diag(Tok, diag::ext_hlsl_static_assert);
     if (!getLangOpts().CPlusPlus) {
       if (getLangOpts().C23)
         Diag(Tok, diag::warn_c23_compat_keyword) << Tok.getName();
@@ -1027,10 +1024,7 @@ SourceLocation Parser::ParseDecltypeSpecifier(DeclSpec &DS) {
       return EndLoc;
     }
   } else {
-    if (getLangOpts().HLSL &&
-        getLangOpts().getHLSLVersion() < LangOptions::HLSL_202x)
-      Diag(Tok, diag::ext_hlsl_decltype);
-    else if (Tok.getIdentifierInfo()->isStr("decltype"))
+    if (Tok.getIdentifierInfo()->isStr("decltype"))
       Diag(Tok, diag::warn_cxx98_compat_decltype);
 
     ConsumeToken();

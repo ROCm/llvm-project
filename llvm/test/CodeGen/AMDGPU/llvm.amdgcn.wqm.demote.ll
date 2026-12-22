@@ -310,7 +310,6 @@ define amdgpu_ps <4 x float> @wqm_demote_1(<8 x i32> inreg %rsrc, <4 x i32> inre
 ; SI-NEXT:    exp null, off, off, off, off done vm
 ; SI-NEXT:    s_endpgm
 ; SI-NEXT:  .LBB3_5:
-; SI-NEXT:    ; return to shader part epilog
 ;
 ; GFX9-LABEL: wqm_demote_1:
 ; GFX9:       ; %bb.0: ; %.entry
@@ -340,7 +339,6 @@ define amdgpu_ps <4 x float> @wqm_demote_1(<8 x i32> inreg %rsrc, <4 x i32> inre
 ; GFX9-NEXT:    exp null, off, off, off, off done vm
 ; GFX9-NEXT:    s_endpgm
 ; GFX9-NEXT:  .LBB3_5:
-; GFX9-NEXT:    ; return to shader part epilog
 ;
 ; GFX10-32-LABEL: wqm_demote_1:
 ; GFX10-32:       ; %bb.0: ; %.entry
@@ -370,7 +368,6 @@ define amdgpu_ps <4 x float> @wqm_demote_1(<8 x i32> inreg %rsrc, <4 x i32> inre
 ; GFX10-32-NEXT:    exp null, off, off, off, off done vm
 ; GFX10-32-NEXT:    s_endpgm
 ; GFX10-32-NEXT:  .LBB3_5:
-; GFX10-32-NEXT:    ; return to shader part epilog
 ;
 ; GFX10-64-LABEL: wqm_demote_1:
 ; GFX10-64:       ; %bb.0: ; %.entry
@@ -400,7 +397,6 @@ define amdgpu_ps <4 x float> @wqm_demote_1(<8 x i32> inreg %rsrc, <4 x i32> inre
 ; GFX10-64-NEXT:    exp null, off, off, off, off done vm
 ; GFX10-64-NEXT:    s_endpgm
 ; GFX10-64-NEXT:  .LBB3_5:
-; GFX10-64-NEXT:    ; return to shader part epilog
 .entry:
   %z.cmp = fcmp olt float %z, 0.0
   br i1 %z.cmp, label %.continue, label %.demote
@@ -448,7 +444,6 @@ define amdgpu_ps <4 x float> @wqm_demote_2(<8 x i32> inreg %rsrc, <4 x i32> inre
 ; SI-NEXT:    exp null, off, off, off, off done vm
 ; SI-NEXT:    s_endpgm
 ; SI-NEXT:  .LBB4_5:
-; SI-NEXT:    ; return to shader part epilog
 ;
 ; GFX9-LABEL: wqm_demote_2:
 ; GFX9:       ; %bb.0: ; %.entry
@@ -478,7 +473,6 @@ define amdgpu_ps <4 x float> @wqm_demote_2(<8 x i32> inreg %rsrc, <4 x i32> inre
 ; GFX9-NEXT:    exp null, off, off, off, off done vm
 ; GFX9-NEXT:    s_endpgm
 ; GFX9-NEXT:  .LBB4_5:
-; GFX9-NEXT:    ; return to shader part epilog
 ;
 ; GFX10-32-LABEL: wqm_demote_2:
 ; GFX10-32:       ; %bb.0: ; %.entry
@@ -508,7 +502,6 @@ define amdgpu_ps <4 x float> @wqm_demote_2(<8 x i32> inreg %rsrc, <4 x i32> inre
 ; GFX10-32-NEXT:    exp null, off, off, off, off done vm
 ; GFX10-32-NEXT:    s_endpgm
 ; GFX10-32-NEXT:  .LBB4_5:
-; GFX10-32-NEXT:    ; return to shader part epilog
 ;
 ; GFX10-64-LABEL: wqm_demote_2:
 ; GFX10-64:       ; %bb.0: ; %.entry
@@ -538,7 +531,6 @@ define amdgpu_ps <4 x float> @wqm_demote_2(<8 x i32> inreg %rsrc, <4 x i32> inre
 ; GFX10-64-NEXT:    exp null, off, off, off, off done vm
 ; GFX10-64-NEXT:    s_endpgm
 ; GFX10-64-NEXT:  .LBB4_5:
-; GFX10-64-NEXT:    ; return to shader part epilog
 .entry:
   %tex = call <4 x float> @llvm.amdgcn.image.sample.1d.v4f32.f32(i32 15, float %coord, <8 x i32> %rsrc, <4 x i32> %sampler, i1 0, i32 0, i32 0) #0
   %tex0 = extractelement <4 x float> %tex, i32 0
@@ -581,7 +573,6 @@ define amdgpu_ps <4 x float> @wqm_demote_dynamic(<8 x i32> inreg %rsrc, <4 x i32
 ; SI-NEXT:    exp null, off, off, off, off done vm
 ; SI-NEXT:    s_endpgm
 ; SI-NEXT:  .LBB5_3:
-; SI-NEXT:    ; return to shader part epilog
 ;
 ; GFX9-LABEL: wqm_demote_dynamic:
 ; GFX9:       ; %bb.0: ; %.entry
@@ -606,7 +597,6 @@ define amdgpu_ps <4 x float> @wqm_demote_dynamic(<8 x i32> inreg %rsrc, <4 x i32
 ; GFX9-NEXT:    exp null, off, off, off, off done vm
 ; GFX9-NEXT:    s_endpgm
 ; GFX9-NEXT:  .LBB5_3:
-; GFX9-NEXT:    ; return to shader part epilog
 ;
 ; GFX10-32-LABEL: wqm_demote_dynamic:
 ; GFX10-32:       ; %bb.0: ; %.entry
@@ -631,7 +621,6 @@ define amdgpu_ps <4 x float> @wqm_demote_dynamic(<8 x i32> inreg %rsrc, <4 x i32
 ; GFX10-32-NEXT:    exp null, off, off, off, off done vm
 ; GFX10-32-NEXT:    s_endpgm
 ; GFX10-32-NEXT:  .LBB5_3:
-; GFX10-32-NEXT:    ; return to shader part epilog
 ;
 ; GFX10-64-LABEL: wqm_demote_dynamic:
 ; GFX10-64:       ; %bb.0: ; %.entry
@@ -656,7 +645,6 @@ define amdgpu_ps <4 x float> @wqm_demote_dynamic(<8 x i32> inreg %rsrc, <4 x i32
 ; GFX10-64-NEXT:    exp null, off, off, off, off done vm
 ; GFX10-64-NEXT:    s_endpgm
 ; GFX10-64-NEXT:  .LBB5_3:
-; GFX10-64-NEXT:    ; return to shader part epilog
 .entry:
   %tex = call <4 x float> @llvm.amdgcn.image.sample.1d.v4f32.f32(i32 15, float %coord, <8 x i32> %rsrc, <4 x i32> %sampler, i1 0, i32 0, i32 0) #0
   %tex0 = extractelement <4 x float> %tex, i32 0

@@ -75,16 +75,17 @@ private:
 } // namespace
 
 NativeTypeFunctionSig::NativeTypeFunctionSig(NativeSession &Session,
-                                             SymIndexId Id, codeview::TypeIndex,
+                                             SymIndexId Id,
+                                             codeview::TypeIndex Index,
                                              codeview::ProcedureRecord Proc)
     : NativeRawSymbol(Session, PDB_SymType::FunctionSig, Id),
-      Proc(std::move(Proc)), IsMemberFunction(false) {}
+      Proc(std::move(Proc)), Index(Index), IsMemberFunction(false) {}
 
 NativeTypeFunctionSig::NativeTypeFunctionSig(
-    NativeSession &Session, SymIndexId Id, codeview::TypeIndex,
+    NativeSession &Session, SymIndexId Id, codeview::TypeIndex Index,
     codeview::MemberFunctionRecord MemberFunc)
     : NativeRawSymbol(Session, PDB_SymType::FunctionSig, Id),
-      MemberFunc(std::move(MemberFunc)), IsMemberFunction(true) {}
+      MemberFunc(std::move(MemberFunc)), Index(Index), IsMemberFunction(true) {}
 
 void NativeTypeFunctionSig::initialize() {
   if (IsMemberFunction) {

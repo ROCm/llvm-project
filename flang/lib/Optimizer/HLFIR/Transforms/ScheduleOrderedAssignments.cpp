@@ -528,7 +528,8 @@ static ConflictKind anyRAWorWAW(
     llvm::ArrayRef<hlfir::DetailedEffectInstance> effectsA,
     llvm::ArrayRef<hlfir::DetailedEffectInstance> effectsB,
     fir::AliasAnalysis &aliasAnalysis,
-    fir::ArraySectionAnalyzer::ValueEquivalenceCallback areKnownEquivalent) {
+    fir::ArraySectionAnalyzer::ValueEquivalenceCallback areKnownEquivalent =
+        nullptr) {
   ConflictKind result = ConflictKind::none();
   for (const auto &effectB : effectsB)
     if (mlir::isa<mlir::MemoryEffects::Write>(effectB.getEffect())) {
@@ -587,7 +588,8 @@ static ConflictKind anyRAWorWAW(
 static ConflictKind conflict(
     llvm::ArrayRef<hlfir::DetailedEffectInstance> effectsA,
     llvm::ArrayRef<hlfir::DetailedEffectInstance> effectsB,
-    fir::ArraySectionAnalyzer::ValueEquivalenceCallback areKnownEquivalent) {
+    fir::ArraySectionAnalyzer::ValueEquivalenceCallback areKnownEquivalent =
+        nullptr) {
   fir::AliasAnalysis aliasAnalysis;
   // (RAW || WAW) || (WAR || WAW).
   ConflictKind result =
@@ -834,16 +836,9 @@ bool Scheduler::canFuseAssignmentWithPreviousRun() {
   if (savedAnyRegionForCurrentAssignment || schedule.empty())
     return false;
   auto &previousRunEffects = schedule.back().memoryEffects;
-  // Array sections whose subscripts are different SSA values that are known to
-  // be equal (e.g. distinct constants) are still identical sections.
-  auto sameValue = [&](mlir::Value v1, mlir::Value v2) {
-    return haveTheSameValue(v1, v2);
-  };
-  return !conflict(previousRunEffects, assignEffects, sameValue).isAny() &&
-         !conflict(previousRunEffects, parentEvaluationEffects, sameValue)
-              .isAny() &&
-         !conflict(previousRunEffects, independentEvaluationEffects, sameValue)
-              .isAny();
+  return !conflict(previousRunEffects, assignEffects).isAny() &&
+         !conflict(previousRunEffects, parentEvaluationEffects).isAny() &&
+         !conflict(previousRunEffects, independentEvaluationEffects).isAny();
 }
 
 /// Gather the parents of (not included) \p node in reverse execution order.

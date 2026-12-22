@@ -611,17 +611,28 @@ private:
                                         : PackSubstitutionIndex;
   }
 
+  StringRef allocateStringFromConceptDiagnostic(const PartialDiagnostic &Diag) {
+    SmallString<128> DiagString;
+    DiagString = ": ";
+    Diag.EmitToString(S.getDiagnostics(), DiagString);
+    return S.getASTContext().backupStr(DiagString);
+  }
+
   void consumeSFINAEFailure(TemplateDeductionInfo &Info,
                             ConstraintSatisfaction &Satisfaction) {
     PartialDiagnosticAt SubstDiag{SourceLocation(),
                                   PartialDiagnostic::NullDiagnostic()};
     Info.takeSFINAEDiagnostic(SubstDiag);
-    // Defer formatting so discarded constraint failures do not pay to format
-    // large substituted types.
-    // FIXME: Serialization and AST import still render the diagnostic to a
-    //  string because PartialDiagnostic arguments are not yet serialized.
+    // FIXME: This is an unfortunate consequence of there
+    //  being no serialization code for PartialDiagnostics and the fact
+    //  that serializing them would likely take a lot more storage than
+    //  just storing them as strings. We would still like, in the
+    //  future, to serialize the proper PartialDiagnostic as serializing
+    //  it as a string defeats the purpose of the diagnostic mechanism.
     Satisfaction.Details.emplace_back(
-        storePartialDiagnostic(S.Context, std::move(SubstDiag)));
+        new (S.Context) ConstraintSubstitutionDiagnostic{
+            SubstDiag.first,
+            allocateStringFromConceptDiagnostic(SubstDiag.second)});
   }
 
   ExprResult
@@ -870,9 +881,11 @@ ExprResult ConstraintSatisfactionChecker::EvaluateSlow(
     Satisfaction.IsSatisfied = false;
     Satisfaction.ContainsErrors = true;
 
-    Satisfaction.Details.emplace_back(storePartialDiagnostic(
-        S.Context, {SubstitutedAtomicExpr.get()->getBeginLoc(),
-                    S.PDiag(diag::note_constraint_references_error)}));
+    PartialDiagnostic Msg = S.PDiag(diag::note_constraint_references_error);
+    Satisfaction.Details.emplace_back(
+        new (S.Context) ConstraintSubstitutionDiagnostic{
+            SubstitutedAtomicExpr.get()->getBeginLoc(),
+            allocateStringFromConceptDiagnostic(Msg)});
     return SubstitutedAtomicExpr;
   }
 
@@ -1555,6 +1568,29 @@ bool Sema::FriendConstraintsDependOnEnclosingTemplate(const FunctionDecl *FD) {
   return false;
 }
 
+bool Sema::EnsureTemplateArgumentListConstraints(
+    TemplateDecl *TD, const MultiLevelTemplateArgumentList &TemplateArgsLists,
+    SourceRange TemplateIDRange) {
+  ConstraintSatisfaction Satisfaction;
+  llvm::SmallVector<AssociatedConstraint, 3> AssociatedConstraints;
+  TD->getAssociatedConstraints(AssociatedConstraints);
+  if (CheckConstraintSatisfaction(TD, AssociatedConstraints, TemplateArgsLists,
+                                  TemplateIDRange, Satisfaction) ||
+      !Satisfaction.IsSatisfied) {
+    Diag(TemplateIDRange.getBegin(),
+         diag::err_template_arg_list_constraints_not_satisfied)
+        << (int)getTemplateNameKindForDiagnostics(TemplateName(TD)) << TD
+        << getTemplateArgumentBindingsText(
+               TD->getTemplateParameters(),
+               TemplateArgsLists.getInnermost().data(),
+               TemplateArgsLists.getInnermost().size())
+        << TemplateIDRange;
+    DiagnoseUnsatisfiedConstraint(Satisfaction);
+    return true;
+  }
+  return false;
+}
+
 static bool CheckFunctionConstraintsWithoutInstantiation(
     Sema &SemaRef, SourceLocation PointOfInstantiation,
     FunctionTemplateDecl *Template, ArrayRef<TemplateArgument> TemplateArgs,
@@ -1658,14 +1694,13 @@ static void diagnoseUnsatisfiedRequirement(Sema &S,
     break;
   case concepts::ExprRequirement::SS_ExprSubstitutionFailure: {
     auto *SubstDiag = Req->getExprSubstitutionDiagnostic();
-    SmallString<128> DiagBuf;
-    StringRef Msg = SubstDiag->formatDiagMessage(S.getDiagnostics(), DiagBuf);
-    if (!Msg.empty())
-      S.Diag(SubstDiag->getDiagLoc(),
+    if (!SubstDiag->DiagMessage.empty())
+      S.Diag(SubstDiag->DiagLoc,
              diag::note_expr_requirement_expr_substitution_error)
-          << (int)First << SubstDiag->SubstitutedEntity << Msg;
+          << (int)First << SubstDiag->SubstitutedEntity
+          << SubstDiag->DiagMessage;
     else
-      S.Diag(SubstDiag->getDiagLoc(),
+      S.Diag(SubstDiag->DiagLoc,
              diag::note_expr_requirement_expr_unknown_substitution_error)
           << (int)First << SubstDiag->SubstitutedEntity;
     break;
@@ -1677,15 +1712,14 @@ static void diagnoseUnsatisfiedRequirement(Sema &S,
   case concepts::ExprRequirement::SS_TypeRequirementSubstitutionFailure: {
     auto *SubstDiag =
         Req->getReturnTypeRequirement().getSubstitutionDiagnostic();
-    SmallString<128> DiagBuf;
-    StringRef Msg = SubstDiag->formatDiagMessage(S.getDiagnostics(), DiagBuf);
-    if (!Msg.empty())
-      S.Diag(SubstDiag->getDiagLoc(),
+    if (!SubstDiag->DiagMessage.empty())
+      S.Diag(SubstDiag->DiagLoc,
              diag::note_expr_requirement_type_requirement_substitution_error)
-          << (int)First << SubstDiag->SubstitutedEntity << Msg;
+          << (int)First << SubstDiag->SubstitutedEntity
+          << SubstDiag->DiagMessage;
     else
       S.Diag(
-          SubstDiag->getDiagLoc(),
+          SubstDiag->DiagLoc,
           diag::
               note_expr_requirement_type_requirement_unknown_substitution_error)
           << (int)First << SubstDiag->SubstitutedEntity;
@@ -1713,14 +1747,12 @@ static void diagnoseUnsatisfiedRequirement(Sema &S,
     return;
   case concepts::TypeRequirement::SS_SubstitutionFailure: {
     auto *SubstDiag = Req->getSubstitutionDiagnostic();
-    SmallString<128> DiagBuf;
-    StringRef Msg = SubstDiag->formatDiagMessage(S.getDiagnostics(), DiagBuf);
-    if (!Msg.empty())
-      S.Diag(SubstDiag->getDiagLoc(),
-             diag::note_type_requirement_substitution_error)
-          << (int)First << SubstDiag->SubstitutedEntity << Msg;
+    if (!SubstDiag->DiagMessage.empty())
+      S.Diag(SubstDiag->DiagLoc, diag::note_type_requirement_substitution_error)
+          << (int)First << SubstDiag->SubstitutedEntity
+          << SubstDiag->DiagMessage;
     else
-      S.Diag(SubstDiag->getDiagLoc(),
+      S.Diag(SubstDiag->DiagLoc,
              diag::note_type_requirement_unknown_substitution_error)
           << (int)First << SubstDiag->SubstitutedEntity;
     return;
@@ -1752,23 +1784,9 @@ static void diagnoseUnsatisfiedConstraintExpr(
     Sema &S, const UnsatisfiedConstraintRecord &Record, SourceLocation Loc,
     bool First, concepts::NestedRequirement *Req = nullptr);
 
-/// Return true if SFINAE_Suppress notes emitted right now will be discarded by
-/// Sema::EmitDiagnostic / TemplateDeductionInfo::addSuppressedDiagnostic.
-static bool areSFINAENotesDiscarded(const Sema &S) {
-  if (!S.IsLastErrorImmediate)
-    return false;
-  Sema::SFINAETrap *Trap = S.getSFINAEContext();
-  if (!Trap)
-    return false;
-  sema::TemplateDeductionInfo *Info = Trap->getDeductionInfo();
-  return !Info || Info->hasSFINAEDiagnostic();
-}
-
 static void DiagnoseUnsatisfiedConstraint(
     Sema &S, ArrayRef<UnsatisfiedConstraintRecord> Records, SourceLocation Loc,
     bool First = true, concepts::NestedRequirement *Req = nullptr) {
-  if (areSFINAENotesDiscarded(S))
-    return;
   for (auto &Record : Records) {
     diagnoseUnsatisfiedConstraintExpr(S, Record, Loc, First, Req);
     Loc = {};
@@ -1876,22 +1894,13 @@ static void diagnoseWellFormedUnsatisfiedConstraintExpr(Sema &S,
 static void diagnoseUnsatisfiedConstraintExpr(
     Sema &S, const UnsatisfiedConstraintRecord &Record, SourceLocation Loc,
     bool First, concepts::NestedRequirement *Req) {
-  auto EmitSubstDiag = [&](SourceLocation DiagLoc, StringRef Msg) {
-    if (Req)
-      S.Diag(DiagLoc, diag::note_nested_requirement_substitution_error)
-          << (int)First << Req->getInvalidConstraintEntity() << Msg;
-    else
-      S.Diag(DiagLoc, diag::note_substituted_constraint_expr_is_ill_formed)
-          << Msg;
-  };
   if (auto *Diag = dyn_cast<const ConstraintSubstitutionDiagnostic *>(Record)) {
-    EmitSubstDiag(Diag->first, Diag->second);
-    return;
-  }
-  if (auto *PD = dyn_cast<const PartialDiagnosticAt *>(Record)) {
-    SmallString<128> DiagBuf;
-    PD->second.EmitToString(S.getDiagnostics(), DiagBuf);
-    EmitSubstDiag(PD->first, DiagBuf);
+    if (Req)
+      S.Diag(Diag->first, diag::note_nested_requirement_substitution_error)
+          << (int)First << Req->getInvalidConstraintEntity() << Diag->second;
+    else
+      S.Diag(Diag->first, diag::note_substituted_constraint_expr_is_ill_formed)
+          << Diag->second;
     return;
   }
   if (const auto *Concept = dyn_cast<const ConceptReference *>(Record)) {
@@ -1905,8 +1914,6 @@ static void diagnoseUnsatisfiedConstraintExpr(
 }
 
 void Sema::DiagnoseUnsatisfiedRequiresExpr(const RequiresExpr *RE, bool First) {
-  if (areSFINAENotesDiscarded(*this))
-    return;
   // FIXME: RequiresExpr should store dependent diagnostics.
   for (concepts::Requirement *Req : RE->getRequirements())
     if (!Req->isDependent() && !Req->isSatisfied()) {
@@ -2533,7 +2540,7 @@ bool Sema::IsAtLeastAsConstrained(const NamedDecl *D1,
 bool Sema::MaybeEmitAmbiguousAtomicConstraintsDiagnostic(
     const NamedDecl *D1, ArrayRef<AssociatedConstraint> AC1,
     const NamedDecl *D2, ArrayRef<AssociatedConstraint> AC2) {
-  if (areSFINAENotesDiscarded(*this))
+  if (isSFINAEContext())
     // No need to work here because our notes would be discarded.
     return false;
 

@@ -119,8 +119,6 @@ protected:
   llvm::SmallVector<SmallVector<Local, 2>, 1> Descriptors;
   std::optional<SourceInfo> LocOverride = std::nullopt;
 
-  bool hasLambdaCapture(const Decl *D) const { return false; }
-
 private:
   /// Current compilation context.
   Context &Ctx;

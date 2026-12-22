@@ -1255,11 +1255,8 @@ public:
   /// Should the Select Optimization pass treat the given instruction like a
   /// select, potentially converting it to a conditional branch. This can
   /// include select-like instructions like or(zext(c), x) that can be converted
-  /// to selects. \p IsLeader is false if \p I would join a group of selects
-  /// with the same condition, that is, a branch is created anyway if the
-  /// group is converted.
-  LLVM_ABI bool shouldTreatInstructionLikeSelect(const Instruction *I,
-                                                 bool IsLeader = true) const;
+  /// to selects.
+  LLVM_ABI bool shouldTreatInstructionLikeSelect(const Instruction *I) const;
 
   /// Enable matching of interleaved access groups.
   LLVM_ABI bool enableInterleavedAccessVectorization() const;
@@ -2014,13 +2011,6 @@ public:
   LLVM_ABI bool areTypesABICompatible(const Function *Caller,
                                       const Function *Callee,
                                       ArrayRef<Type *> Types) const;
-
-  /// \returns The call type ID (a 64-bit hash) for a function or an indirect
-  /// call with the function type \p FTy and the calling convention \p CC. An
-  /// indirect call can reach a function only if both have the same ID. The
-  /// default is getDefaultCallTypeId. A target overrides it if its ABI lets
-  /// calls with different IR signatures reach the same function.
-  LLVM_ABI uint64_t getCallTypeId(FunctionType *FTy, CallingConv::ID CC) const;
 
   /// The type of load/store indexing.
   enum MemIndexedMode {

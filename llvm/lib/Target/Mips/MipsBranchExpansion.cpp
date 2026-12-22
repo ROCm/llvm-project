@@ -116,6 +116,7 @@ using ReverseIter = MachineBasicBlock::reverse_iterator;
 
 struct MBBInfo {
   uint64_t Size = 0;
+  bool HasLongBranch = false;
   MachineInstr *Br = nullptr;
   uint64_t Offset = 0;
   MBBInfo() = default;

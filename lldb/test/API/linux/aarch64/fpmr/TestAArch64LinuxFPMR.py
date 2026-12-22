@@ -51,7 +51,8 @@ class AArch64LinuxFPMR(TestBase):
             ],
         )
 
-        self.expect("register read fpmr", substrs=self.EXPECTED_FPMR_FIELDS)
+        if self.hasXMLSupport():
+            self.expect("register read fpmr", substrs=self.EXPECTED_FPMR_FIELDS)
 
         # Write a value for the program to find. Same fields but with bit values
         # inverted.

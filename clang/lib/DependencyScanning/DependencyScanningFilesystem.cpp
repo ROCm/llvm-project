@@ -42,7 +42,9 @@ DependencyScanningWorkerFilesystem::readFile(StringRef Filename,
 }
 
 bool DependencyScanningWorkerFilesystem::ensureDirectiveTokensArePopulated(
-    const CachedFileSystemEntry &Entry) {
+    EntryRef Ref) {
+  auto &Entry = Ref.Entry;
+
   if (Entry.isError() || Entry.isDirectory())
     return false;
 
@@ -130,7 +132,7 @@ DependencyScanningFilesystemSharedCache::getOutOfDateEntries(
           // way to do it now), which may lead to missing file build errors.
           InvalidDiagInfo.emplace_back(Path.data());
         } else {
-          const llvm::vfs::Status &CachedStatus = Entry->getNamelessStatus();
+          llvm::vfs::Status CachedStatus = Entry->getStatus();
           if (Status->getType() == llvm::sys::fs::file_type::regular_file &&
               Status->getType() == CachedStatus.getType()) {
             // We only check regular files. Directory files sizes could change
@@ -252,16 +254,17 @@ const CachedFileSystemEntry *DependencyScanningWorkerFilesystem::createEntry(
     llvm::ErrorOr<TentativeEntry> &TEntry,
     llvm::SpecificBumpPtrAllocator<CachedFileContents> &ContentsStorage,
     llvm::SpecificBumpPtrAllocator<CachedFileSystemEntry> &EntryStorage) {
-  if (!TEntry)
+  if (TEntry) {
+    CachedFileContents *StoredContents = nullptr;
+    if (TEntry->Contents)
+      StoredContents = new (ContentsStorage.Allocate())
+          CachedFileContents(std::move(TEntry->Contents));
+    return new (EntryStorage.Allocate())
+        CachedFileSystemEntry(std::move(TEntry->Status), StoredContents);
+  } else {
     return new (EntryStorage.Allocate())
         CachedFileSystemEntry(TEntry.getError());
-  if (!TEntry->Contents)
-    return new (EntryStorage.Allocate())
-        CachedFileSystemEntry(std::move(TEntry->Status));
-  auto *StoredContents = new (ContentsStorage.Allocate())
-      CachedFileContents(std::move(TEntry->Contents));
-  return new (EntryStorage.Allocate())
-      CachedFileSystemEntry(std::move(TEntry->Status), StoredContents);
+  }
 }
 
 const CachedFileSystemEntry *
@@ -363,15 +366,7 @@ DependencyScanningWorkerFilesystem::resolveFilenameThroughSharedCache(
   return Result;
 }
 
-/// If \p Entry represents an error, promotes it into \c ErrorOr.
-static llvm::ErrorOr<const CachedFileSystemEntry &>
-unwrapError(const CachedFileSystemEntry &Entry) {
-  if (Entry.isError())
-    return Entry.getError();
-  return Entry;
-}
-
-llvm::ErrorOr<const CachedFileSystemEntry &>
+llvm::ErrorOr<EntryRef>
 DependencyScanningWorkerFilesystem::getOrCreateFileSystemEntry(
     StringRef OriginalFilename) {
   SmallString<256> PathBuf;
@@ -381,14 +376,14 @@ DependencyScanningWorkerFilesystem::getOrCreateFileSystemEntry(
 
   auto &Local = LocalCache[*FilenameForLookup];
   if (Local.File)
-    return unwrapError(*Local.File);
+    return EntryRef(OriginalFilename, *Local.File).unwrapError();
 
   auto MaybeEntry =
       resolveFilenameThroughSharedCache(OriginalFilename, *FilenameForLookup);
   if (!MaybeEntry)
     return MaybeEntry.getError();
   Local.File = *MaybeEntry;
-  return unwrapError(**MaybeEntry);
+  return EntryRef(OriginalFilename, **MaybeEntry).unwrapError();
 }
 
 llvm::ErrorOr<llvm::vfs::Status>
@@ -396,11 +391,10 @@ DependencyScanningWorkerFilesystem::status(const Twine &Path) {
   SmallString<256> OwnedFilename;
   StringRef Filename = Path.toStringRef(OwnedFilename);
 
-  llvm::ErrorOr<const CachedFileSystemEntry &> Result =
-      getOrCreateFileSystemEntry(Filename);
+  llvm::ErrorOr<EntryRef> Result = getOrCreateFileSystemEntry(Filename);
   if (!Result)
     return Result.getError();
-  return Result->getStatus(Filename);
+  return Result->getStatus();
 }
 
 bool DependencyScanningWorkerFilesystem::exists(const Twine &Path) {
@@ -424,8 +418,7 @@ public:
               llvm::vfs::Status Stat)
       : Buffer(std::move(Buffer)), Stat(std::move(Stat)) {}
 
-  static llvm::ErrorOr<std::unique_ptr<llvm::vfs::File>>
-  create(const CachedFileSystemEntry &Entry, StringRef Filename);
+  static llvm::ErrorOr<std::unique_ptr<llvm::vfs::File>> create(EntryRef Entry);
 
   llvm::ErrorOr<llvm::vfs::Status> status() override { return Stat; }
 
@@ -446,18 +439,17 @@ private:
 } // end anonymous namespace
 
 llvm::ErrorOr<std::unique_ptr<llvm::vfs::File>>
-DepScanFile::create(const CachedFileSystemEntry &Entry, StringRef Filename) {
+DepScanFile::create(EntryRef Entry) {
   assert(!Entry.isError() && "error");
 
   if (Entry.isDirectory())
     return std::make_error_code(std::errc::is_a_directory);
 
-  llvm::vfs::Status Stat = Entry.getStatus(Filename);
-  auto Buffer = llvm::MemoryBuffer::getMemBuffer(
-      Entry.getOriginalContents(), Stat.getName(),
-      /*RequiresNullTerminator=*/false);
-  auto Result =
-      std::make_unique<DepScanFile>(std::move(Buffer), std::move(Stat));
+  auto Result = std::make_unique<DepScanFile>(
+      llvm::MemoryBuffer::getMemBuffer(Entry.getContents(),
+                                       Entry.getStatus().getName(),
+                                       /*RequiresNullTerminator=*/false),
+      Entry.getStatus());
 
   return llvm::ErrorOr<std::unique_ptr<llvm::vfs::File>>(
       std::unique_ptr<llvm::vfs::File>(std::move(Result)));
@@ -468,11 +460,10 @@ DependencyScanningWorkerFilesystem::openFileForRead(const Twine &Path) {
   SmallString<256> OwnedFilename;
   StringRef Filename = Path.toStringRef(OwnedFilename);
 
-  llvm::ErrorOr<const CachedFileSystemEntry &> Result =
-      getOrCreateFileSystemEntry(Filename);
+  llvm::ErrorOr<EntryRef> Result = getOrCreateFileSystemEntry(Filename);
   if (!Result)
     return Result.getError();
-  return DepScanFile::create(Result.get(), Filename);
+  return DepScanFile::create(Result.get());
 }
 
 std::error_code

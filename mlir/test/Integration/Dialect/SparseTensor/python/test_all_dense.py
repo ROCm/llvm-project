@@ -87,7 +87,6 @@ def main():
 
         # Invoke the kernel and get numpy output.
         # Built-in bufferization uses in-out buffers.
-        sys.stdout.flush()
         engine.invoke("add", mem_a, mem_b)
 
 

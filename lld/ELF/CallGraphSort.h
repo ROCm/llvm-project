@@ -13,9 +13,10 @@
 
 namespace lld::elf {
 struct Ctx;
-class InputSection;
+class InputSectionBase;
 
-llvm::DenseMap<const InputSection *, int> computeCallGraphProfileOrder(Ctx &);
+llvm::DenseMap<const InputSectionBase *, int>
+computeCallGraphProfileOrder(Ctx &);
 } // namespace lld::elf
 
 #endif

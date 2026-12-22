@@ -32,9 +32,6 @@ class TargetInfo {
 public:
   TargetInfo(Ctx &ctx) : ctx(ctx) {}
   virtual uint32_t calcEFlags() const { return 0; }
-  // Finalize target-specific symbols after LTO and symbol redirection, but
-  // before common symbols are converted to regular definitions.
-  virtual void finalizeSymbols() {}
   // Create target-specific synthetic sections, defined in Arch/ files.
   virtual void initTargetSpecificSections() {}
   virtual RelExpr getRelExpr(RelType type, const Symbol &s,
@@ -92,11 +89,12 @@ public:
   virtual bool inBranchRange(RelType type, uint64_t src,
                              uint64_t dst) const;
 
-  // Scan the relocations of a section. `shard` selects the `relocsVec` shard
-  // that discovered dynamic relocations are appended to.
-  void scanSection(InputSection &, unsigned shard);
-  virtual void scanSectionImpl(InputSection &, ArrayRef<Elf_Rela>,
-                               unsigned shard) = 0;
+  // Function for scanning relocation. Typically overridden by targets that
+  // require special type or addend adjustment. `shard` selects the `relocsVec`
+  // shard that discovered dynamic relocations are appended to.
+  virtual void scanSection(InputSectionBase &, unsigned shard);
+  template <class RelTy>
+  void scanSectionImpl(InputSectionBase &, Relocs<RelTy>, unsigned shard);
 
   // Called after parallel relocation scanning is complete but before
   // postScanRelocations processes symbol flags. Targets may override this to
@@ -225,7 +223,7 @@ void setX86TargetInfo(Ctx &);
 void setX86_64TargetInfo(Ctx &);
 
 struct ErrorPlace {
-  InputSection *isec;
+  InputSectionBase *isec;
   std::string loc;
   std::string srcLoc;
 };
@@ -239,7 +237,7 @@ static inline std::string getErrorLoc(Ctx &ctx, const uint8_t *loc) {
 
 void processArmCmseSymbols(Ctx &);
 
-uint32_t calcMipsEFlags(Ctx &);
+template <class ELFT> uint32_t calcMipsEFlags(Ctx &);
 uint8_t getMipsFpAbiFlag(Ctx &, InputFile *file, uint8_t oldFlag,
                          uint8_t newFlag);
 uint64_t getMipsPageAddr(uint64_t addr);
@@ -284,7 +282,7 @@ void initSymbolAnchors(Ctx &);
 
 void setTarget(Ctx &);
 
-bool isMipsPIC(const Defined *sym);
+template <class ELFT> bool isMipsPIC(const Defined *sym);
 
 const ELFSyncStream &operator<<(const ELFSyncStream &, RelType);
 
@@ -353,12 +351,13 @@ inline void write64(Ctx &ctx, void *p, uint64_t v) {
 
 // Read the relocation addend, including implicit (in-place) addends for REL
 // relocations.
-inline int64_t getAddend(Ctx &ctx, const InputSection &sec,
-                         const Elf_Rela &rel) {
-  if (sec.implicitAddends)
-    return ctx.target->getImplicitAddend(sec.content().data() + rel.r_offset,
-                                         rel.getType(ctx.arg.isMips64EL));
-  return rel.r_addend;
+template <class RelTy>
+inline int64_t getAddend(Ctx &ctx, const InputSectionBase &sec,
+                         const RelTy &rel) {
+  if constexpr (RelTy::HasAddend)
+    return rel.r_addend;
+  return ctx.target->getImplicitAddend(sec.content().data() + rel.r_offset,
+                                       rel.getType(ctx.arg.isMips64EL));
 }
 } // namespace elf
 } // namespace lld

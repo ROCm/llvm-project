@@ -54,14 +54,11 @@ static void runDumpFunction(llvm::Function &F, StringRef Suffix) {
   NewF->setLinkage(GlobalValue::ExternalLinkage);
 
   {
-    PassInstrumentationCallbacks PIC;
-    FunctionAnalysisManager FAM;
     ModuleAnalysisManager MAM;
     ModulePassManager MPM;
 
-    FAM.registerPass([&] { return PassInstrumentationAnalysis(&PIC); });
+    PassInstrumentationCallbacks PIC;
     MAM.registerPass([&] { return PassInstrumentationAnalysis(&PIC); });
-    MAM.registerPass([&] { return FunctionAnalysisManagerModuleProxy(FAM); });
 
     MPM.addPass(GlobalDCEPass());
     MPM.addPass(StripDeadPrototypesPass());

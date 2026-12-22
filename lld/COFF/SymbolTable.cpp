@@ -246,7 +246,8 @@ void SymbolTable::reportUndefinedSymbol(const UndefinedDiag &undefDiag) {
 
 void SymbolTable::loadMinGWSymbols() {
   std::vector<Symbol *> undefs;
-  for (Symbol *sym : symVector) {
+  for (auto &i : symMap) {
+    Symbol *sym = i.second;
     auto *undef = dyn_cast<Undefined>(sym);
     if (!undef)
       continue;
@@ -426,7 +427,8 @@ void SymbolTable::reportProblemSymbols(
 
 void SymbolTable::reportUnresolvable() {
   SmallPtrSet<Symbol *, 8> undefs;
-  for (Symbol *sym : symVector) {
+  for (auto &i : symMap) {
+    Symbol *sym = i.second;
     auto *undef = dyn_cast<Undefined>(sym);
     if (!undef || sym->deferUndefined)
       continue;
@@ -455,7 +457,8 @@ void SymbolTable::resolveRemainingUndefines(std::vector<Undefined *> &aliases) {
   SmallPtrSet<Symbol *, 8> undefs;
   DenseMap<Symbol *, Symbol *> localImports;
 
-  for (Symbol *sym : symVector) {
+  for (auto &i : symMap) {
+    Symbol *sym = i.second;
     auto *undef = dyn_cast<Undefined>(sym);
     if (!undef)
       continue;
@@ -530,7 +533,6 @@ std::pair<Symbol *, bool> SymbolTable::insert(StringRef name) {
     sym->pendingArchiveLoad = false;
     sym->canInline = true;
     inserted = true;
-    symVector.push_back(sym);
 
     if (isEC() && name.starts_with("EXP+"))
       expSymbols.push_back(sym);
@@ -1000,12 +1002,12 @@ Symbol *SymbolTable::findUnderscore(StringRef name) const {
 // character of Prefix or the first character symbol.
 std::vector<Symbol *> SymbolTable::getSymsWithPrefix(StringRef prefix) {
   std::vector<Symbol *> syms;
-  for (Symbol *sym : symVector) {
-    StringRef name = sym->getName();
+  for (auto pair : symMap) {
+    StringRef name = pair.first.val();
     if (name.starts_with(prefix) || name.starts_with(prefix.drop_front()) ||
         name.drop_front().starts_with(prefix) ||
         name.drop_front().starts_with(prefix.drop_front())) {
-      syms.push_back(sym);
+      syms.push_back(pair.second);
     }
   }
   return syms;

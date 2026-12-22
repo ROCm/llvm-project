@@ -113,8 +113,7 @@ RecognizableInstrBase::RecognizableInstrBase(const CodeGenInstruction &insn) {
       byteFromRec(Rec, "explicitOpPrefixBits") == X86Local::ExplicitREX2;
 
   EncodeRC = HasEVEX_B &&
-             (Form == X86Local::MRMDestReg || Form == X86Local::MRMSrcReg ||
-              Form == X86Local::MRMSrcReg4VOp3);
+             (Form == X86Local::MRMDestReg || Form == X86Local::MRMSrcReg);
 }
 
 bool RecognizableInstrBase::shouldBeEmitted() const {

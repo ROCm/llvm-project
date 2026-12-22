@@ -252,17 +252,11 @@ OffloadBinary::extractHeader(MemoryBufferRef Buf) {
 
   uint64_t EntriesCount =
       (TheHeader->Version == 1) ? 1 : TheHeader->EntriesCount;
-  // v1/v2 headers are 32 bytes; sizeof(Header) grew in v3.
-  const uint64_t MaxEntriesSize =
-      TheHeader->Size - offsetof(Header, InflatedSize);
-  if (EntriesCount > MaxEntriesSize / sizeof(Entry))
-    return errorCodeToError(object_error::unexpected_eof);
   uint64_t EntriesSize = sizeof(Entry) * EntriesCount;
-  if (TheHeader->EntriesOffset > TheHeader->Size - EntriesSize)
+  if (TheHeader->EntriesOffset > TheHeader->Size - EntriesSize ||
+      // v1/v2 headers are 32 bytes; sizeof(Header) grew in v3.
+      EntriesSize > TheHeader->Size - offsetof(Header, InflatedSize))
     return errorCodeToError(object_error::unexpected_eof);
-  if (EntriesCount > 0 &&
-      !isAligned(Align(alignof(Entry)), TheHeader->EntriesOffset))
-    return errorCodeToError(object_error::parse_failed);
 
   return TheHeader;
 }
@@ -309,12 +303,6 @@ OffloadBinary::create(MemoryBufferRef Buf, std::optional<uint64_t> Index) {
         TheEntry->NumStrings >
             (BufSize - TheEntry->StringOffset) / StringEntrySize)
       return errorCodeToError(object_error::unexpected_eof);
-
-    const size_t StringEntryAlign =
-        TheHeader->Version == 1 ? alignof(StringEntryV1) : alignof(StringEntry);
-    if (TheEntry->NumStrings > 0 &&
-        !isAligned(Align(StringEntryAlign), TheEntry->StringOffset))
-      return errorCodeToError(object_error::parse_failed);
     return Error::success();
   };
 

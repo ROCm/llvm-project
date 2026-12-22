@@ -1,4 +1,4 @@
-// RUN: %clang_cc1 -triple dxil-pc-shadermodel6.3-compute -x hlsl -std=hlsl202x -finclude-default-header -fsyntax-only -verify %s
+// RUN: %clang_cc1 -triple dxil-pc-shadermodel6.3-compute -x hlsl -finclude-default-header -fsyntax-only -verify %s
 
 struct S {
     float a;
@@ -12,7 +12,7 @@ struct S {
     }
 };
 
-hlsl::ConstantBuffer<S> CB;
+ConstantBuffer<S> CB;
 
 [numthreads(4,1,1)]
 void main() {

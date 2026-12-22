@@ -576,15 +576,6 @@ static Address castValueFromUintptr(CodeGenFunction &CGF, SourceLocation Loc,
                                     LValue AddrLV) {
   ASTContext &Ctx = CGF.getContext();
 
-  Address Addr = AddrLV.getAddress();
-  if (Ctx.getTargetInfo().getTriple().isAMDGCN() &&
-      CGF.CGM.getLangOpts().OpenMPIsTargetDevice) {
-    auto *Ty = CGF.ConvertType(Ctx.getPointerType(DstType));
-    auto *PTy = dyn_cast<llvm::PointerType>(Ty);
-    // For device path, add addrspacecast if needed before emitscalar conversion
-    if (PTy && PTy->getAddressSpace() != Addr.getAddressSpace())
-      Addr = CGF.Builder.CreatePointerBitCastOrAddrSpaceCast(Addr, Ty, PTy);
-  }
   llvm::Value *CastedPtr = CGF.EmitScalarConversion(
       AddrLV.getAddress().emitRawPointer(CGF), Ctx.getUIntPtrType(),
       Ctx.getPointerType(DstType), Loc);
@@ -641,8 +632,7 @@ static llvm::Function *emitOutlinedFunctionPrologue(
         &LocalAddrs,
     llvm::DenseMap<const Decl *, std::pair<const Expr *, llvm::Value *>>
         &VLASizes,
-    llvm::Value *&CXXThisValue, const FunctionOptions &FO,
-    bool argsNeedAddrSpace) {
+    llvm::Value *&CXXThisValue, const FunctionOptions &FO) {
   const CapturedDecl *CD = FO.S->getCapturedDecl();
   const RecordDecl *RD = FO.S->getCapturedRecordDecl();
   assert(CD->hasBody() && "missing CapturedDecl body");
@@ -657,7 +647,6 @@ static llvm::Function *emitOutlinedFunctionPrologue(
   TargetArgs.append(
       CD->param_begin(),
       std::next(CD->param_begin(), CD->getContextParamPosition()));
-
   auto I = FO.S->captures().begin();
   FunctionDecl *DebugFunctionDecl = nullptr;
   if (!FO.UIntPtrCastRequired) {
@@ -696,7 +685,6 @@ static llvm::Function *emitOutlinedFunctionPrologue(
     }
     if (ArgType->isVariablyModifiedType())
       ArgType = getCanonicalParamType(Ctx, ArgType);
-
     VarDecl *Arg;
     if (CapVar && (CapVar->getTLSKind() != clang::VarDecl::TLS_None)) {
       Arg = ImplicitParamDecl::Create(Ctx, /*DC=*/nullptr, FD->getLocation(),
@@ -726,29 +714,8 @@ static llvm::Function *emitOutlinedFunctionPrologue(
       std::next(CD->param_begin(), CD->getContextParamPosition() + 1),
       CD->param_end());
 
-  SmallVector<CanQualType, 16> argCanQualTypes;
-  if (CGM.getLangOpts().OpenMPIsTargetDevice && argsNeedAddrSpace &&
-      (Ctx.getTargetInfo().getTriple().isAMDGCN())) {
-    // We need Canonical Param Types WITH addrspace qualifier
-    for (const auto &Arg : TargetArgs) {
-      clang::LangAS address_space = Arg->getType().getAddressSpace();
-      if (address_space != LangAS::Default)
-        argCanQualTypes.push_back(
-            CanQualType::CreateUnsafe(Ctx.getAddrSpaceQualType(
-                Ctx.getCanonicalParamType(Arg->getType()), address_space)));
-      else
-        argCanQualTypes.push_back(Ctx.getCanonicalParamType(Arg->getType()));
-    }
-  }
-
   // Create the function declaration.
   const CGFunctionInfo &FuncInfo =
-      (CGM.getLangOpts().OpenMPIsTargetDevice && argsNeedAddrSpace &&
-       (Ctx.getTargetInfo().getTriple().isAMDGCN()))
-          ? CGM.getTypes().arrangeLLVMFunctionInfo(
-                Ctx.VoidTy, FnInfoOpts::None, argCanQualTypes,
-                FunctionType::ExtInfo(), {}, RequiredArgs::All, nullptr)
-          :
       FO.IsDeviceKernel
           ? CGM.getTypes().arrangeDeviceKernelCallerDeclaration(Ctx.VoidTy,
                                                                 TargetArgs)
@@ -782,7 +749,6 @@ static llvm::Function *emitOutlinedFunctionPrologue(
                     FO.UIntPtrCastRequired ? FO.Loc : FO.S->getBeginLoc(),
                     FO.UIntPtrCastRequired ? FO.Loc
                                            : CD->getBody()->getBeginLoc());
-                                           
   unsigned Cnt = CD->getContextParamPosition();
   I = FO.S->captures().begin();
   for (const FieldDecl *FD : RD->fields()) {
@@ -791,15 +757,6 @@ static llvm::Function *emitOutlinedFunctionPrologue(
     if (!FO.UIntPtrCastRequired && Args[Cnt] != TargetArgs[Cnt]) {
       LocalAddr = CGM.getOpenMPRuntime().getParameterAddress(CGF, Args[Cnt],
                                                              TargetArgs[Cnt]);
-      // This function's signature carries the target's ABI type for the
-      // parameter, but it is also the function that holds the user's code, so
-      // the parameter has to appear in the debug info with the type the user
-      // wrote. Describe it at the address that holds it with its native type.
-      // The ABI parameter is nodebug (see translateParameter), so the name is
-      // not described twice.
-      if (CGDebugInfo *DI = CGF.getDebugInfo())
-        DI->EmitDeclareOfArgVariable(Args[Cnt], LocalAddr.emitRawPointer(CGF),
-                                     Cnt + 1, CGF.Builder);
     } else {
       LocalAddr = CGF.GetAddrOfLocalVar(Args[Cnt]);
     }
@@ -970,7 +927,8 @@ static llvm::Function *emitOutlinedFunctionPrologueAggregate(
 }
 
 llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunction(
-    const CapturedStmt &S, const OMPExecutableDirective &D, SourceLocation Loc) {
+    const CapturedStmt &S, const OMPExecutableDirective &D) {
+  SourceLocation Loc = D.getBeginLoc();
   assert(
       CapturedStmtInfo &&
       "CapturedStmtInfo should be set when generating the captured function");
@@ -986,14 +944,6 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunction(
   SmallString<256> Buffer;
   llvm::raw_svector_ostream Out(Buffer);
   Out << CapturedStmtInfo->getHelperName();
-
-  bool isKernel = (Out.str().find("__omp_offloading_") != std::string::npos);
-
-  const ForStmt *FStmt = nullptr;
-  const Stmt *OptKernelKey = CGM.getOptKernelKey(D);
-  if (OptKernelKey)
-    FStmt = CGM.getSingleForStmt(OptKernelKey);
-
   OpenMPDirectiveKind EKind = getEffectiveDirectiveKind(D);
   bool IsDeviceKernel = CGM.getOpenMPRuntime().isGPU() &&
                         isOpenMPTargetExecutionDirective(EKind) &&
@@ -1008,16 +958,15 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunction(
                               CapturedStmtInfo->getHelperName(), Loc,
                               IsDeviceKernel);
     WrapperCGF.CapturedStmtInfo = CapturedStmtInfo;
-    WrapperF = emitOutlinedFunctionPrologue(WrapperCGF, Args, LocalAddrs,
-                                            VLASizes, WrapperCGF.CXXThisValue,
-                                            WrapperFO, isKernel);
+    WrapperF =
+        emitOutlinedFunctionPrologue(WrapperCGF, Args, LocalAddrs, VLASizes,
+                                     WrapperCGF.CXXThisValue, WrapperFO);
     Out << "_debug__";
   }
   FunctionOptions FO(&S, !NeedWrapperFunction, /*RegisterCastedArgsOnly=*/false,
                      Out.str(), Loc, !NeedWrapperFunction && IsDeviceKernel);
-  llvm::Function *F =
-      emitOutlinedFunctionPrologue(*this, WrapperArgs, WrapperLocalAddrs,
-                                   WrapperVLASizes, CXXThisValue, FO, isKernel);
+  llvm::Function *F = emitOutlinedFunctionPrologue(
+      *this, WrapperArgs, WrapperLocalAddrs, WrapperVLASizes, CXXThisValue, FO);
   const CGFunctionInfo &FnInfo = *CurFnInfo;
   CodeGenFunction::OMPPrivateScope LocalScope(*this);
   for (const auto &LocalAddrPair : WrapperLocalAddrs) {
@@ -1030,24 +979,7 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunction(
   for (const auto &VLASizePair : WrapperVLASizes)
     VLASizeMap[VLASizePair.second.first] = VLASizePair.second.second;
   PGO->assignRegionCounters(GlobalDecl(CD), F);
-
-  // Generate specialized kernels for device only
-  if (CGM.getLangOpts().OpenMPIsTargetDevice && D.hasAssociatedStmt() &&
-      ((FStmt && CGM.isNoLoopKernel(FStmt)) ||
-       (FStmt && CGM.isBigJumpLoopKernel(FStmt)))) {
-    if (CGM.isNoLoopKernel(FStmt))
-      EmitOptKernel(
-          D, FStmt,
-          llvm::omp::OMPTgtExecModeFlags::OMP_TGT_EXEC_MODE_SPMD_NO_LOOP, Loc);
-    else
-      EmitOptKernel(
-          D, FStmt,
-          llvm::omp::OMPTgtExecModeFlags::OMP_TGT_EXEC_MODE_SPMD_BIG_JUMP_LOOP,
-          Loc);
-  } else {
-    CapturedStmtInfo->EmitBody(*this, CD->getBody());
-  }
-
+  CapturedStmtInfo->EmitBody(*this, CD->getBody());
   LocalScope.ForceCleanup();
   FinishFunction(CD->getBodyRBrace());
   if (!NeedWrapperFunction)
@@ -1093,7 +1025,6 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunctionAggregate(
       CapturedStmtInfo &&
       "CapturedStmtInfo should be set when generating the captured function");
   const CapturedDecl *CD = S.getCapturedDecl();
-  const RecordDecl *RD = S.getCapturedRecordDecl();
   StringRef FunctionName = CapturedStmtInfo->getHelperName();
   bool NeedWrapperFunction =
       getDebugInfo() && CGM.getCodeGenOpts().hasReducedDebugInfo();
@@ -1128,8 +1059,7 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunctionAggregate(
                        /*RegisterCastedArgsOnly=*/false, Out.str(), Loc,
                        /*IsDeviceKernel=*/false);
     F = emitOutlinedFunctionPrologue(*this, Args, LocalAddrs, VLASizes,
-                                     CXXThisValue, FO,
-                                     /*argsNeedAddrSpace=*/false);
+                                     CXXThisValue, FO);
     FnInfo = CurFnInfo;
   } else {
     llvm::Value *ContextV = nullptr;
@@ -1137,6 +1067,7 @@ llvm::Function *CodeGenFunction::GenerateOpenMPCapturedStmtFunctionAggregate(
                                               CXXThisValue, ContextV, S, Loc,
                                               FunctionName);
 
+    const RecordDecl *RD = S.getCapturedRecordDecl();
     unsigned FieldIdx = RD->getNumFields();
     for (unsigned I = 0; I < CD->getNumParams(); ++I) {
       const ImplicitParamDecl *Param = CD->getParam(I);
@@ -2514,319 +2445,8 @@ void CodeGenFunction::EmitOMPParallelDirective(const OMPParallelDirective &S) {
 }
 
 void CodeGenFunction::EmitOMPMetaDirective(const OMPMetaDirective &S) {
-  // Try variants from best to worst match; 'otherwise' runs if none applies.
-  TargetOMPContext OMPCtx(
-      getContext(), /*DiagUnknownTrait=*/[](StringRef) {},
-      /*CurrentFunctionDecl=*/nullptr, S.constructTraits(), /*DeviceNum=*/-1);
-  ArrayRef<Stmt *> Variants = S.variants();
-  ArrayRef<Expr *> Conditions = S.conditions();
-  SmallVector<llvm::omp::VariantMatchInfo, 4> VMIs;
-  SmallVector<unsigned, 4> VariantIdx;
-  SmallVector<std::pair<llvm::FoldingSetNodeID, unsigned>, 4> CondProfiles;
-  SmallVector<std::pair<const Expr *, bool>, 4> RuntimeConds(Variants.size(),
-                                                             {nullptr, false});
-  unsigned NextCondId = 1;
-  std::optional<unsigned> Fallback;
-  for (auto [I, TI] : llvm::enumerate(S.traitInfos())) {
-    if (TI->Sets.empty()) {
-      Fallback = I;
-      continue;
-    }
-    // A non-constant score makes the variant never apply.
-    if (TI->anyScoreOrCondition([&](Expr *&E, bool IsScore) {
-          return IsScore && E && !E->getIntegerConstantExpr(getContext());
-        }))
-      continue;
-    llvm::omp::VariantMatchInfo &VMI = VMIs.emplace_back();
-    TI->getAsVariantMatchInfo(getContext(), VMI);
-    bool IsMatchAny = VMI.RequiredTraits.test(
-        unsigned(llvm::omp::TraitProperty::implementation_extension_match_any));
-    bool IsMatchNone = VMI.RequiredTraits.test(unsigned(
-        llvm::omp::TraitProperty::implementation_extension_match_none));
-    // Non-constant conditions are checked at runtime; treat them as true here.
-    // match_none runs the variant when the condition is false. match_any needs
-    // no check if the other traits already match.
-    // Identical non-constant conditions without side effects share a key.
-    if (const Expr *Cond = Conditions[I]) {
-      std::optional<llvm::APSInt> ConstVal =
-          Cond->getIntegerConstantExpr(getContext());
-      auto SetConditionTrue = [&VMI] {
-        VMI.RequiredTraits.reset(
-            unsigned(llvm::omp::TraitProperty::user_condition_false));
-        VMI.RequiredTraits.set(
-            unsigned(llvm::omp::TraitProperty::user_condition_true));
-      };
-      if (ConstVal) {
-        if (!ConstVal->isZero())
-          SetConditionTrue();
-      } else if (IsMatchNone) {
-        RuntimeConds[I] = {Cond, /*Negated=*/true};
-      } else {
-        if (!IsMatchAny ||
-            !llvm::omp::isVariantApplicableInContext(VMI, OMPCtx))
-          RuntimeConds[I] = {Cond, /*Negated=*/false};
-        SetConditionTrue();
-      }
-      if (!ConstVal) {
-        unsigned Id;
-        if (Cond->HasSideEffects(getContext())) {
-          Id = NextCondId++;
-        } else {
-          llvm::FoldingSetNodeID Profile;
-          Cond->Profile(Profile, getContext(), /*Canonical=*/true);
-          auto *It = llvm::find_if(CondProfiles, [&](const auto &Entry) {
-            return Entry.first == Profile;
-          });
-          if (It == CondProfiles.end())
-            Id = CondProfiles.emplace_back(Profile, NextCondId++).second;
-          else
-            Id = It->second;
-        }
-        VMI.UserCondition = std::to_string(Id);
-      }
-    }
-    VariantIdx.push_back(I);
-  }
-
-  llvm::BasicBlock *EndBB = createBasicBlock("omp.metadirective.end");
-  SmallVector<llvm::BasicBlock *, 4> VariantBBs(Variants.size());
-  for (llvm::BasicBlock *&BB : VariantBBs)
-    BB = createBasicBlock("omp.metadirective.variant");
-  // A check in the decision tree for one group of tied variants.
-  struct CondNode {
-    // The variant whose condition is checked, or that applies if IsUncond.
-    unsigned Variant;
-    // Next node index, or std::nullopt (VariantBBs[Variant] for Apply;
-    // fallthrough for Other).
-    std::optional<unsigned> Apply;
-    std::optional<unsigned> Other;
-    bool IsUncond = false;
-  };
-  // Emits the checks for one group of tied variants. A strict subset of
-  // another tied variant loses to it, as in getBestVariantMatchForContext
-  // (OpenMP 6.0 [9.3] would give it a score of zero instead). If that other
-  // variant has a runtime condition, branch on it first and emit the rest of
-  // the group on both paths, so the code can double for each such variant.
-  // Conditions can then be evaluated out of clause order (OpenMP 6.0 [9.4.1]).
-  // If no variant applies, leave the insert point at the fallthrough block.
-  auto EmitTiedGroup = [&](SmallVector<unsigned> Group) {
-    // Once a condition's value is known on a path, drop the variants with that
-    // condition that cannot apply there; the others need no check anymore.
-    auto ApplyCondValue = [&](SmallVector<unsigned> &Tied, auto &GroupConds,
-                              StringRef CondKey, bool CondValue) {
-      assert(!CondKey.empty() && "Runtime condition must have a key");
-      llvm::erase_if(Tied, [&](unsigned GIdx) {
-        unsigned GI = VariantIdx[GIdx];
-        if (!GroupConds[GI].first || VMIs[GIdx].UserCondition != CondKey)
-          return false;
-        if (CondValue == GroupConds[GI].second)
-          return true;
-        GroupConds[GI] = {nullptr, false};
-        return false;
-      });
-    };
-    SmallVector<CondNode> Nodes;
-    SmallVector<unsigned> CondUses(Variants.size(), 0);
-    auto BuildTree = [&](auto &Self, SmallVector<unsigned> Tied,
-                         SmallVector<std::pair<const Expr *, bool>, 4> Conds)
-        -> std::optional<unsigned> {
-      if (Tied.empty())
-        return std::nullopt;
-      unsigned Pick = Tied.size();
-      std::optional<unsigned> Blocker;
-      for (unsigned Pos = 0; Pos < Tied.size(); ++Pos) {
-        unsigned Idx = Tied[Pos];
-        unsigned I = VariantIdx[Idx];
-        bool HasUncondSuperset = false;
-        std::optional<unsigned> CondSuperset;
-        for (unsigned OtherIdx : Tied) {
-          if (OtherIdx == Idx ||
-              !llvm::omp::isStrictSubset(VMIs[Idx], VMIs[OtherIdx]))
-            continue;
-          unsigned OtherI = VariantIdx[OtherIdx];
-          // If Other has no remaining condition, or Idx also has a runtime
-          // condition (which isStrictSubset guarantees is identical), Other
-          // always applies whenever Idx does.
-          if (!Conds[OtherI].first || Conds[I].first) {
-            HasUncondSuperset = true;
-            break;
-          }
-          if (!CondSuperset)
-            CondSuperset = OtherIdx;
-        }
-        if (HasUncondSuperset)
-          continue;
-        Pick = Pos;
-        Blocker = CondSuperset;
-        break;
-      }
-      assert(Pick < Tied.size() && "Strict subset relation must be acyclic");
-      unsigned Idx = Tied[Pick];
-      if (Blocker) {
-        unsigned BI = VariantIdx[*Blocker];
-        StringRef CondKey = VMIs[*Blocker].UserCondition;
-        bool Negated = Conds[BI].second;
-        SmallVector<unsigned> ActiveTied = Tied;
-        ActiveTied.erase(ActiveTied.begin() + Pick);
-        auto ActiveConds = Conds;
-        ApplyCondValue(ActiveTied, ActiveConds, CondKey, !Negated);
-        std::optional<unsigned> ActiveNode =
-            Self(Self, std::move(ActiveTied), std::move(ActiveConds));
-        ApplyCondValue(Tied, Conds, CondKey, Negated);
-        std::optional<unsigned> InactiveNode =
-            Self(Self, std::move(Tied), std::move(Conds));
-        ++CondUses[BI];
-        Nodes.push_back({BI, ActiveNode, InactiveNode, /*IsUncond=*/false});
-        return Nodes.size() - 1;
-      }
-      unsigned I = VariantIdx[Idx];
-      auto [Cond, Negated] = Conds[I];
-      // Without a condition the variant always applies; later ones never run.
-      if (!Cond) {
-        Nodes.push_back({I, std::nullopt, std::nullopt, /*IsUncond=*/true});
-        return Nodes.size() - 1;
-      }
-      ApplyCondValue(Tied, Conds, VMIs[Idx].UserCondition, Negated);
-      std::optional<unsigned> ElseNode =
-          Self(Self, std::move(Tied), std::move(Conds));
-      ++CondUses[I];
-      Nodes.push_back({I, std::nullopt, ElseNode, /*IsUncond=*/false});
-      return Nodes.size() - 1;
-    };
-    std::optional<unsigned> Root =
-        BuildTree(BuildTree, std::move(Group), RuntimeConds);
-    assert(Root && "Groups are never empty");
-    // Branches to ApplyBB if the variant's condition holds, else to OtherBB.
-    auto BranchOnCond = [&](const Expr *Cond, bool Negated,
-                            llvm::BasicBlock *ApplyBB,
-                            llvm::BasicBlock *OtherBB) {
-      EmitBranchOnBoolExpr(Cond, Negated ? OtherBB : ApplyBB,
-                           Negated ? ApplyBB : OtherBB, /*TrueCount=*/0);
-    };
-    struct CondEdge {
-      llvm::BasicBlock *FromBB;
-      llvm::BasicBlock *ApplyBB;
-      llvm::BasicBlock *OtherBB;
-    };
-    struct CondDispatch {
-      llvm::BasicBlock *BB = nullptr;
-      SmallVector<CondEdge> Edges;
-    };
-    SmallVector<CondDispatch> SharedConds(Variants.size());
-    SmallVector<unsigned> SharedOrder;
-    auto EmitNode = [&](auto &Self, unsigned NodeIdx) -> void {
-      const CondNode &N = Nodes[NodeIdx];
-      if (N.IsUncond) {
-        EmitBranch(VariantBBs[N.Variant]);
-        return;
-      }
-      llvm::BasicBlock *ApplyBB =
-          N.Apply ? createBasicBlock("omp.metadirective.cond")
-                  : VariantBBs[N.Variant];
-      llvm::BasicBlock *OtherBB = createBasicBlock("omp.metadirective.else");
-      if (CondUses[N.Variant] > 1) {
-        CondDispatch &Dispatch = SharedConds[N.Variant];
-        if (!Dispatch.BB) {
-          Dispatch.BB = createBasicBlock("omp.metadirective.cond");
-          SharedOrder.push_back(N.Variant);
-        }
-        Dispatch.Edges.push_back({Builder.GetInsertBlock(), ApplyBB, OtherBB});
-        EmitBranch(Dispatch.BB);
-      } else {
-        auto [Cond, Negated] = RuntimeConds[N.Variant];
-        BranchOnCond(Cond, Negated, ApplyBB, OtherBB);
-      }
-      if (N.Apply) {
-        EmitBlock(ApplyBB);
-        Self(Self, *N.Apply);
-      }
-      EmitBlock(OtherBB);
-      if (N.Other)
-        Self(Self, *N.Other);
-    };
-    EmitNode(EmitNode, *Root);
-    // Emit each condition reached on multiple paths once so local declarations
-    // and labels inside it are not emitted twice.
-    auto GetEdgeBB = [](const CondEdge &E, bool IsApply) {
-      return IsApply ? E.ApplyBB : E.OtherBB;
-    };
-    for (unsigned I : SharedOrder) {
-      assert(!HaveInsertPoint() &&
-             "Shared condition only occurs in a splitting group");
-      CondDispatch &Dispatch = SharedConds[I];
-      EmitBlock(Dispatch.BB);
-      llvm::PHINode *Site = Builder.CreatePHI(Int32Ty, Dispatch.Edges.size(),
-                                              "omp.metadirective.site");
-      for (auto [EdgeIdx, Edge] : llvm::enumerate(Dispatch.Edges))
-        Site->addIncoming(Builder.getInt32(EdgeIdx), Edge.FromBB);
-      // Targets of the first path, for "condition holds" (true) and not.
-      llvm::BasicBlock *FirstTarget[2] = {
-          GetEdgeBB(Dispatch.Edges.front(), /*IsApply=*/false),
-          GetEdgeBB(Dispatch.Edges.front(), /*IsApply=*/true)};
-      auto GetTarget = [&](bool IsApply) -> llvm::BasicBlock * {
-        llvm::BasicBlock *First = FirstTarget[IsApply];
-        if (llvm::all_of(Dispatch.Edges, [&](const CondEdge &E) {
-              return GetEdgeBB(E, IsApply) == First;
-            }))
-          return First;
-        return createBasicBlock("omp.metadirective.dispatch");
-      };
-      llvm::BasicBlock *ApplyTarget = GetTarget(/*IsApply=*/true);
-      llvm::BasicBlock *OtherTarget = GetTarget(/*IsApply=*/false);
-      auto [Cond, Negated] = RuntimeConds[I];
-      BranchOnCond(Cond, Negated, ApplyTarget, OtherTarget);
-      Builder.ClearInsertionPoint();
-      auto FinishDispatch = [&](llvm::BasicBlock *Target, bool IsApply) {
-        llvm::BasicBlock *First = FirstTarget[IsApply];
-        if (Target == First)
-          return;
-        if (Target->use_empty()) {
-          delete Target;
-          return;
-        }
-        EmitBlock(Target);
-        llvm::SwitchInst *SW =
-            Builder.CreateSwitch(Site, First, Dispatch.Edges.size() - 1);
-        for (unsigned EdgeIdx : llvm::seq<unsigned>(1, Dispatch.Edges.size()))
-          SW->addCase(Builder.getInt32(EdgeIdx),
-                      GetEdgeBB(Dispatch.Edges[EdgeIdx], IsApply));
-        Builder.ClearInsertionPoint();
-      };
-      FinishDispatch(ApplyTarget, /*IsApply=*/true);
-      FinishDispatch(OtherTarget, /*IsApply=*/false);
-    }
-  };
-  SmallVector<SmallVector<unsigned>> Groups =
-      llvm::omp::getOrderedVariantMatchGroupsForContext(VMIs, OMPCtx);
-  for (SmallVector<unsigned> &Group : Groups) {
-    EmitTiedGroup(std::move(Group));
-    // No later group can be reached once a variant always applies.
-    if (!HaveInsertPoint())
-      break;
-  }
-  if (HaveInsertPoint())
-    EmitBranch(Fallback ? VariantBBs[*Fallback] : EndBB);
-
-  const Stmt *Shared = S.getSharedStmt();
-  llvm::BasicBlock *SharedBB =
-      Shared ? createBasicBlock("omp.metadirective.stmt") : EndBB;
-  // Emit every variant in source order, as the device compilation does, so
-  // their target regions get the same names on both sides.
-  for (auto [V, BB] : llvm::zip_equal(Variants, VariantBBs)) {
-    EmitBlock(BB);
-    {
-      RunCleanupsScope VariantScope(*this);
-      EmitStmt(V);
-    }
-    const auto *D = dyn_cast<OMPExecutableDirective>(V);
-    EmitBranch(D && !D->isStandaloneDirective() ? EndBB : SharedBB);
-  }
-  if (Shared) {
-    EmitBlock(SharedBB);
-    RunCleanupsScope SharedScope(*this);
-    EmitStmt(Shared);
-  }
-  EmitBlock(EndBB, /*IsFinished=*/true);
+  // TODO: Select the variant at runtime.
+  EmitStmt(S.variants().front());
 }
 
 namespace {
@@ -2978,16 +2598,6 @@ void CodeGenFunction::EmitOMPLoopBody(const OMPLoopDirective &D,
   // The end (updates/cleanups).
   EmitBlock(Continue.getBlock());
   BreakContinueStack.pop_back();
-}
-
-void CodeGenFunction::EmitOMPNoLoopBody(const OMPLoopDirective &D) {
-  const Stmt *Body =
-      D.getInnermostCapturedStmt()->getCapturedStmt()->IgnoreContainers();
-  // Emit loop body.
-  emitBody(*this, Body,
-           OMPLoopBasedDirective::tryToFindNextInnerLoop(
-               Body, /*TryImperfectlyNestedLoops=*/true),
-           D.getLoopsNumber());
 }
 
 using EmittedClosureTy = std::pair<llvm::Function *, llvm::Value *>;
@@ -3178,6 +2788,7 @@ void CodeGenFunction::EmitOMPInnerLoop(
     ExitBlock = createBasicBlock("omp.inner.for.cond.cleanup");
 
   llvm::BasicBlock *LoopBody = createBasicBlock("omp.inner.for.body");
+
   // Emit condition.
   EmitBranchOnBoolExpr(LoopCond, LoopBody, ExitBlock, getProfileCount(&S));
   if (ExitBlock != LoopExit.getBlock()) {
@@ -4236,11 +3847,9 @@ void CodeGenFunction::EmitOMPForOuterLoop(
   OuterLoopArgs.DKind = LoopArgs.DKind;
   EmitOMPOuterLoop(DynamicOrOrdered, IsMonotonic, S, LoopScope, OuterLoopArgs,
                    emitOMPLoopBodyWithStopPoint, CodeGenOrdered);
-#ifndef _WIN32
   if (DynamicOrOrdered) {
     RT.emitForDispatchDeinit(*this, S.getBeginLoc());
   }
-#endif
 }
 
 static void emitEmptyOrdered(CodeGenFunction &, SourceLocation Loc,
@@ -4422,9 +4031,8 @@ emitInnerParallelForWhenCombined(CodeGenFunction &CGF,
     }
     CodeGenFunction::OMPCancelStackRAII CancelRegion(CGF, EKind, HasCancel);
 
-    CGOpenMPRuntime &RT = CGF.CGM.getOpenMPRuntime();
-    bool NoLoop = RT.canPromoteToNoLoop(S);
-    if (NoLoop || RT.canPromoteToGridStrideLoop(S)) {
+    CodeGenModule &CGM = CGF.CGM;
+    if (CGM.getOpenMPRuntime().canPromoteToNoLoop(S)) {
       // Prepare the loop variables and their privatization.
       emitLoopIterationspaceVars(CGF, S);
       OMPLoopScope PreInitScope(CGF, S);
@@ -4435,13 +4043,11 @@ emitInnerParallelForWhenCombined(CodeGenFunction &CGF,
       (void)PrivateScope.Privatize();
 
       CodeGenFunction::OMPPrivateScope LastprivateScope(CGF);
-      CGOpenMPRuntime::LastprivateConditionalRAII LPCRegion(
-          CGF, S, CGF.EmitLValue(S.getIterationVariable()));
       (void)CGF.EmitOMPLastprivateClauseInit(S, LastprivateScope);
       (void)LastprivateScope.Privatize();
 
       if (isOpenMPTargetExecutionDirective(EKind))
-        RT.adjustTargetSpecificDataForLambdas(CGF, S);
+        CGM.getOpenMPRuntime().adjustTargetSpecificDataForLambdas(CGF, S);
 
       // Rebuild what the OMPCanonicalLoop node supplies under the IRBuilder
       // flag: iteration count, loop, index-to-variable mapping, body.
@@ -4461,19 +4067,20 @@ emitInnerParallelForWhenCombined(CodeGenFunction &CGF,
 
       llvm::OpenMPIRBuilder::InsertPointTy AllocaIP(
           CGF.AllocaInsertPt->getIterator());
-      llvm::OpenMPIRBuilder &OMPBuilder = RT.getOMPBuilder();
+      llvm::OpenMPIRBuilder &OMPBuilder =
+          CGM.getOpenMPRuntime().getOMPBuilder();
       bool NeedsLastprivateFinalCopy = hasLoopLastprivateVariable(
           S, [&S](const Expr *E) { return !isLoopCounter(S, E); });
 
-      // The end of the parallel region already makes the team wait.
       cantFail(OMPBuilder.applyWorkshareLoop(
           CGF.Builder.getCurrentDebugLocation(), CLI, AllocaIP,
-          /*NeedsBarrier=*/false, llvm::omp::OMP_SCHEDULE_Default,
+          /*NeedsBarrier=*/!S.getSingleClause<OMPNowaitClause>(),
+          llvm::omp::OMP_SCHEDULE_Default,
           /*ChunkSize=*/nullptr, /*HasSimdModifier=*/false,
           /*HasMonotonicModifier=*/false, /*HasNonmonotonicModifier=*/false,
           /*HasOrderedClause=*/false,
           llvm::omp::WorksharingLoopType::DistributeForStaticLoop,
-          /*NoLoop=*/NoLoop, /*HasDistSchedule=*/false,
+          /*NoLoop=*/true, /*HasDistSchedule=*/false,
           /*DistScheduleChunkSize=*/nullptr,
           /*NeedsLastIter=*/NeedsLastprivateFinalCopy));
 
@@ -7007,7 +6614,6 @@ void CodeGenFunction::EmitOMPScanDirective(const OMPScanDirective &S) {
           cast<OpaqueValueExpr>(
               cast<ArraySubscriptExpr>(CopyArrayElem)->getIdx()),
           RValue::get(IdxVal));
-
       LValue DestLVal = EmitLValue(CopyArrayElem);
       LValue SrcLVal = EmitLValue(OrigExpr);
       EmitOMPCopy(
@@ -7051,7 +6657,6 @@ void CodeGenFunction::EmitOMPScanDirective(const OMPScanDirective &S) {
           RValue::get(IdxVal));
       LValue SrcLVal = EmitLValue(CopyArrayElem);
       LValue DestLVal = EmitLValue(OrigExpr);
-
       EmitOMPCopy(
           PrivateExpr->getType(), DestLVal.getAddress(), SrcLVal.getAddress(),
           cast<VarDecl>(cast<DeclRefExpr>(LHSs[I])->getDecl()),
@@ -7081,7 +6686,6 @@ void CodeGenFunction::EmitOMPDistributeLoop(const OMPLoopDirective &S,
     // Skip the entire loop if we don't meet the precondition.
     // If the condition constant folds and can be elided, avoid emitting the
     // whole loop.
-
     bool CondConstant;
     llvm::BasicBlock *ContBlock = nullptr;
     if (ConstantFoldsToSimpleInteger(S.getPreCond(), CondConstant)) {
@@ -7099,13 +6703,13 @@ void CodeGenFunction::EmitOMPDistributeLoop(const OMPLoopDirective &S,
     emitAlignedClause(*this, S);
     // Emit 'then' code.
     {
-      const bool IsPromotedLoopKernel =
-          RT.canPromoteToNoLoop(S) || RT.canPromoteToGridStrideLoop(S);
+      const bool NoLoopKernel = RT.canPromoteToNoLoop(S);
       // A promoted 'teams loop' has the effective kind 'teams distribute', but
       // its inner parallel region reads the combined bounds.
       const bool UseCombinedBounds =
-          isOpenMPLoopBoundSharingDirective(EKind) || IsPromotedLoopKernel;
+          isOpenMPLoopBoundSharingDirective(EKind) || NoLoopKernel;
       // Emit helper vars inits.
+
       LValue LB = EmitOMPHelperVar(
           *this, cast<DeclRefExpr>(UseCombinedBounds
                                        ? S.getCombinedLowerBoundVariable()
@@ -7134,13 +6738,8 @@ void CodeGenFunction::EmitOMPDistributeLoop(const OMPLoopDirective &S,
           !isOpenMPTeamsDirective(S.getDirectiveKind()))
         EmitOMPReductionClauseInit(S, LoopScope);
 
-      // Defer lastprivate handling to the parallel region for no-loop or
-      // grid-stride loop
-      std::optional<CGOpenMPRuntime::LastprivateConditionalRAII> LPCRegion;
-      if (!IsPromotedLoopKernel) {
-        LPCRegion.emplace(*this, S, EmitLValue(S.getIterationVariable()));
+      if (!NoLoopKernel)
         HasLastprivateClause = EmitOMPLastprivateClauseInit(S, LoopScope);
-      }
 
       EmitOMPPrivateLoopCounters(S, LoopScope);
       (void)LoopScope.Privatize();
@@ -7169,9 +6768,8 @@ void CodeGenFunction::EmitOMPDistributeLoop(const OMPLoopDirective &S,
 
       // omit the outer distribute loop and let the inner worksharing loop
       // schedule the flattened team/thread iteration space, necessary for
-      // GPU fused schedule and loop-grid optimization (no-loop & grid-stride
-      // loop).
-      if (canEmitGPUFusedDistSchedule(CGM, S, EKind) || IsPromotedLoopKernel) {
+      // GPU fused schedule and no-loop optimization
+      if (canEmitGPUFusedDistSchedule(CGM, S, EKind) || NoLoopKernel) {
         JumpDest LoopExit =
             getJumpDestInCurrentScope(createBasicBlock("omp.loop.exit"));
         CodeGenLoop(*this, S, LoopExit);
@@ -7212,55 +6810,55 @@ void CodeGenFunction::EmitOMPDistributeLoop(const OMPLoopDirective &S,
                                  ? S.getCombinedCond()
                                  : S.getCond();
 
-        if (StaticChunked)
-          Cond = S.getCombinedDistCond();
+          if (StaticChunked)
+            Cond = S.getCombinedDistCond();
 
-        // For static unchunked schedules generate:
-        //
-        //  1. For distribute alone, codegen
-        //    while (idx <= UB) {
-        //      BODY;
-        //      ++idx;
-        //    }
-        //
-        //  2. When combined with 'for' (e.g. as in 'distribute parallel for')
-        //    while (idx <= UB) {
-        //      <CodeGen rest of pragma>(LB, UB);
-        //      idx += ST;
-        //    }
-        //
-        // For static chunk one schedule generate:
-        //
-        // while (IV <= GlobalUB) {
-        //   <CodeGen rest of pragma>(LB, UB);
-        //   LB += ST;
-        //   UB += ST;
-        //   UB = min(UB, GlobalUB);
-        //   IV = LB;
-        // }
-        //
-        emitCommonSimdLoop(
-            *this, S,
-            [&S](CodeGenFunction &CGF, PrePostActionTy &) {
-              if (isOpenMPSimdDirective(S.getDirectiveKind()))
-                CGF.EmitOMPSimdInit(S);
-            },
-            [&S, &LoopScope, Cond, IncExpr, LoopExit, &CodeGenLoop,
-             StaticChunked](CodeGenFunction &CGF, PrePostActionTy &) {
-              CGF.EmitOMPInnerLoop(
-                  S, LoopScope.requiresCleanups(), Cond, IncExpr,
-                  [&S, LoopExit, &CodeGenLoop](CodeGenFunction &CGF) {
-                    CodeGenLoop(CGF, S, LoopExit);
-                  },
-                  [&S, StaticChunked](CodeGenFunction &CGF) {
-                    if (StaticChunked) {
-                      CGF.EmitIgnoredExpr(S.getCombinedNextLowerBound());
-                      CGF.EmitIgnoredExpr(S.getCombinedNextUpperBound());
-                      CGF.EmitIgnoredExpr(S.getCombinedEnsureUpperBound());
-                      CGF.EmitIgnoredExpr(S.getCombinedInit());
-                    }
-                  });
-            });
+          // For static unchunked schedules generate:
+          //
+          //  1. For distribute alone, codegen
+          //    while (idx <= UB) {
+          //      BODY;
+          //      ++idx;
+          //    }
+          //
+          //  2. When combined with 'for' (e.g. as in 'distribute parallel for')
+          //    while (idx <= UB) {
+          //      <CodeGen rest of pragma>(LB, UB);
+          //      idx += ST;
+          //    }
+          //
+          // For static chunk one schedule generate:
+          //
+          // while (IV <= GlobalUB) {
+          //   <CodeGen rest of pragma>(LB, UB);
+          //   LB += ST;
+          //   UB += ST;
+          //   UB = min(UB, GlobalUB);
+          //   IV = LB;
+          // }
+          //
+          emitCommonSimdLoop(
+              *this, S,
+              [&S](CodeGenFunction &CGF, PrePostActionTy &) {
+                if (isOpenMPSimdDirective(S.getDirectiveKind()))
+                  CGF.EmitOMPSimdInit(S);
+              },
+              [&S, &LoopScope, Cond, IncExpr, LoopExit, &CodeGenLoop,
+               StaticChunked](CodeGenFunction &CGF, PrePostActionTy &) {
+                CGF.EmitOMPInnerLoop(
+                    S, LoopScope.requiresCleanups(), Cond, IncExpr,
+                    [&S, LoopExit, &CodeGenLoop](CodeGenFunction &CGF) {
+                      CodeGenLoop(CGF, S, LoopExit);
+                    },
+                    [&S, StaticChunked](CodeGenFunction &CGF) {
+                      if (StaticChunked) {
+                        CGF.EmitIgnoredExpr(S.getCombinedNextLowerBound());
+                        CGF.EmitIgnoredExpr(S.getCombinedNextUpperBound());
+                        CGF.EmitIgnoredExpr(S.getCombinedEnsureUpperBound());
+                        CGF.EmitIgnoredExpr(S.getCombinedInit());
+                      }
+                    });
+              });
           EmitBlock(LoopExit.getBlock());
           // Tell the runtime we are done.
           RT.emitForStaticFinish(*this, S.getEndLoc(), OMPD_distribute);
@@ -7268,21 +6866,19 @@ void CodeGenFunction::EmitOMPDistributeLoop(const OMPLoopDirective &S,
           // Emit the outer loop, which requests its work chunk [LB..UB] from
           // runtime and runs the inner loop to process it.
           const OMPLoopArguments LoopArguments = {
-              LB.getAddress(), UB.getAddress(), ST.getAddress(), IL.getAddress(),
-              Chunk};
+              LB.getAddress(), UB.getAddress(), ST.getAddress(),
+              IL.getAddress(), Chunk};
           EmitOMPDistributeOuterLoop(ScheduleKind, S, LoopScope, LoopArguments,
                                      CodeGenLoop);
         }
       }
       if (isOpenMPSimdDirective(S.getDirectiveKind()) ||
-          (IsPromotedLoopKernel &&
-           hasLoopLastprivateVariable(
-               S, [&S](const Expr *E) { return isLoopCounter(S, E); }))) {
+          (NoLoopKernel && hasLoopLastprivateVariable(S, [&S](const Expr *E) {
+             return isLoopCounter(S, E);
+           }))) {
         EmitOMPSimdFinal(
-            S,
-            [IL, &S,
-             IsPromotedLoopKernel](CodeGenFunction &CGF) -> llvm::Value * {
-              if (IsPromotedLoopKernel)
+            S, [IL, &S, NoLoopKernel](CodeGenFunction &CGF) -> llvm::Value * {
+              if (NoLoopKernel)
                 return nullptr;
               return CGF.Builder.CreateIsNotNull(
                   CGF.EmitLoadOfScalar(IL, S.getBeginLoc()));
@@ -7338,8 +6934,7 @@ emitOutlinedOrderedFunction(CodeGenModule &CGM, const CapturedStmt *S,
   CodeGenFunction CGF(CGM, /*suppressNewContext=*/true);
   CodeGenFunction::CGCapturedStmtInfo CapStmtInfo;
   CGF.CapturedStmtInfo = &CapStmtInfo;
-  llvm::Function *Fn = 
-      CGF.GenerateOpenMPCapturedStmtFunction(*S, D, D.getBeginLoc());
+  llvm::Function *Fn = CGF.GenerateOpenMPCapturedStmtFunction(*S, D);
   Fn->setDoesNotRecurse();
   return Fn;
 }
@@ -7453,9 +7048,7 @@ void CodeGenFunction::EmitOMPOrderedBlockAssocDirective(
     if (C) {
       llvm::SmallVector<llvm::Value *, 16> CapturedVars;
       CGF.GenerateOpenMPCapturedVars(*CS, CapturedVars);
-      llvm::Function *OutlinedFn =
-          emitOutlinedOrderedFunction(CGM, CS, S);
-
+      llvm::Function *OutlinedFn = emitOutlinedOrderedFunction(CGM, CS, S);
       CGM.getOpenMPRuntime().emitOutlinedFunctionCall(CGF, S.getBeginLoc(),
                                                       OutlinedFn, CapturedVars);
     } else {
@@ -7903,7 +7496,6 @@ static void emitOMPAtomicCompareExpr(
   };
 
   llvm::Value *EVal = EmitRValueWithCastIfNeeded(X, E);
-
   llvm::Value *DVal = D ? EmitRValueWithCastIfNeeded(X, D) : nullptr;
   if (auto *CI = dyn_cast<llvm::ConstantInt>(EVal))
     EVal = CGF.Builder.CreateIntCast(
@@ -7918,23 +7510,21 @@ static void emitOMPAtomicCompareExpr(
   llvm::OpenMPIRBuilder::AtomicOpValue XOpVal{
       XAddr.emitRawPointer(CGF), XAddr.getElementType(),
       X->getType()->hasSignedIntegerRepresentation(),
-      X->getType().isVolatileQualified(), XAddr.getAlignment().getAsAlign()};
+      X->getType().isVolatileQualified()};
   llvm::OpenMPIRBuilder::AtomicOpValue VOpVal, ROpVal;
   if (V) {
     LValue LV = CGF.EmitLValue(V);
     Address Addr = LV.getAddress();
     VOpVal = {Addr.emitRawPointer(CGF), Addr.getElementType(),
               V->getType()->hasSignedIntegerRepresentation(),
-              V->getType().isVolatileQualified(),
-              Addr.getAlignment().getAsAlign()};
+              V->getType().isVolatileQualified()};
   }
   if (R) {
     LValue LV = CGF.EmitLValue(R);
     Address Addr = LV.getAddress();
     ROpVal = {Addr.emitRawPointer(CGF), Addr.getElementType(),
               R->getType()->hasSignedIntegerRepresentation(),
-              R->getType().isVolatileQualified(),
-              Addr.getAlignment().getAsAlign()};
+              R->getType().isVolatileQualified()};
   }
 
   AtomicOptions AtomicOpts = CGF.CGM.getAtomicOpts();
@@ -8210,8 +7800,6 @@ static void emitCommonOMPTargetDirective(CodeGenFunction &CGF,
     }
     return nullptr;
   };
-  // Fn passed in here is passed in to emit the case in which the offloading
-  // fails and the execution of the target region occurs on the host.
   CGM.getOpenMPRuntime().emitTargetCall(CGF, S, Fn, FnID, IfCond, Device,
                                         SizeEmitter);
 }
@@ -8649,7 +8237,6 @@ static void emitTargetTeamsDistributeParallelForRegion(
 
   emitCommonOMPTeamsDirective(CGF, S, OMPD_distribute_parallel_for,
                               CodeGenTeams);
-
   emitPostUpdateForReductionClause(CGF, S,
                                    [](CodeGenFunction &) { return nullptr; });
 }
@@ -8662,7 +8249,6 @@ void CodeGenFunction::EmitOMPTargetTeamsDistributeParallelForDeviceFunction(
   auto &&CodeGen = [&S](CodeGenFunction &CGF, PrePostActionTy &Action) {
     emitTargetTeamsDistributeParallelForRegion(CGF, S, Action);
   };
-
   llvm::Function *Fn;
   llvm::Constant *Addr;
   // Emit target region as a standalone region.
@@ -8715,7 +8301,6 @@ void CodeGenFunction::EmitOMPTargetTeamsDistributeParallelForSimdDeviceFunction(
   auto &&CodeGen = [&S](CodeGenFunction &CGF, PrePostActionTy &Action) {
     emitTargetTeamsDistributeParallelForSimdRegion(CGF, S, Action);
   };
-
   llvm::Function *Fn;
   llvm::Constant *Addr;
   // Emit target region as a standalone region.
@@ -9176,14 +8761,6 @@ static void mapParam(CodeGenFunction &CGF, const DeclRefExpr *Helper,
 
 void CodeGenFunction::EmitOMPTaskLoopBasedDirective(const OMPLoopDirective &S) {
   assert(isOpenMPTaskLoopDirective(S.getDirectiveKind()));
-  // The argument of 'nogroup' is not supported yet. Ignoring it would make
-  // 'nogroup(false)' act as 'nogroup'.
-  if (const auto *C = S.getSingleClause<OMPNogroupClause>();
-      C && C->getCondition()) {
-    CGM.ErrorUnsupported(C->getCondition(),
-                         "OpenMP 'nogroup' clause with an argument");
-    return;
-  }
   // Emit outlined function for task construct.
   const CapturedStmt *CS = S.getCapturedStmt(OMPD_taskloop);
   Address CapturedStruct = Address::invalid();
@@ -9615,8 +9192,7 @@ emitTeamsGenericLoopAsDistributeParallelFor(CodeGenFunction &CGF,
 
 void CodeGenFunction::EmitOMPTeamsGenericLoopDirective(
     const OMPTeamsGenericLoopDirective &S) {
-  if (CGM.getOpenMPRuntime().canPromoteToNoLoop(S) ||
-      CGM.getOpenMPRuntime().canPromoteToGridStrideLoop(S)) {
+  if (CGM.getOpenMPRuntime().canPromoteToNoLoop(S)) {
     emitTeamsGenericLoopAsDistributeParallelFor(*this, S);
     return;
   }

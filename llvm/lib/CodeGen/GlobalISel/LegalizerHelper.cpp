@@ -4080,45 +4080,6 @@ LegalizerHelper::bitcastInsertVectorElt(MachineInstr &MI, unsigned TypeIdx,
   unsigned OldNumElts = VecTy.getNumElements();
 
   Register CastVec = MIRBuilder.buildBitcast(CastTy, SrcVec).getReg(0);
-  if (NewNumElts > OldNumElts) {
-    // Decreasing the element size, so each old element spans a run of
-    // NewNumElts / OldNumElts new ones: bitcast the inserted value the same
-    // way and write it across that run, starting at idx * NewNumElts /
-    // OldNumElts. Mirrors the same case in bitcastExtractVectorElt.
-    if (NewNumElts % OldNumElts != 0)
-      return UnableToLegalize;
-
-    // Type holding one old element's worth of new elements.
-    const unsigned NewEltsPerOldElt = NewNumElts / OldNumElts;
-    LLT MidTy =
-        CastTy.changeElementCount(ElementCount::getFixed(NewEltsPerOldElt));
-
-    // Val is bitcast to MidTy below. Bail out rather than build a G_BITCAST
-    // the verifier would reject.
-    if (ValTy.getSizeInBits() != MidTy.getSizeInBits() ||
-        ValTy.isPointerOrPointerVector() || MidTy.isPointerOrPointerVector())
-      return UnableToLegalize;
-
-    auto NewEltsPerOldEltK = MIRBuilder.buildConstant(IdxTy, NewEltsPerOldElt);
-    auto NewBaseIdx = MIRBuilder.buildMul(IdxTy, Idx, NewEltsPerOldEltK);
-    auto CastVal = MIRBuilder.buildBitcast(MidTy, Val);
-    auto ValElts = MIRBuilder.buildUnmerge(NewEltTy, CastVal);
-
-    Register CurVec = CastVec;
-    for (unsigned I = 0; I < NewEltsPerOldElt; ++I) {
-      auto IdxOffset = MIRBuilder.buildConstant(IdxTy, I);
-      auto TmpIdx = MIRBuilder.buildAdd(IdxTy, NewBaseIdx, IdxOffset);
-      CurVec = MIRBuilder
-                   .buildInsertVectorElement(CastTy, CurVec, ValElts.getReg(I),
-                                             TmpIdx)
-                   .getReg(0);
-    }
-
-    MIRBuilder.buildBitcast(Dst, CurVec);
-    MI.eraseFromParent();
-    return Legalized;
-  }
-
   if (NewNumElts < OldNumElts) {
     if (NewEltSize % OldEltSize != 0)
       return UnableToLegalize;
@@ -4460,25 +4421,8 @@ LegalizerHelper::LegalizeResult LegalizerHelper::lowerLoad(GAnyLoad &LoadMI) {
     // Assume we're being asked to decompose an unaligned load.
     // TODO: If this requires multiple splits, handle them all at once.
     auto &Ctx = MF.getFunction().getContext();
-    if (TLI.allowsMemoryAccess(Ctx, MIRBuilder.getDataLayout(), MemTy, MMO)) {
-      // If the load is unsupported (too larger) split it into a separate load +
-      // extend and let the load legalize.
-      if (!DstTy.isVector() && MemSizeInBits < DstTy.getSizeInBits()) {
-        auto NewLoad = MIRBuilder.buildLoad(MemTy, PtrReg, MMO);
-        if (LoadMI.getOpcode() == TargetOpcode::G_LOAD)
-          MIRBuilder.buildAnyExt(DstReg, NewLoad);
-        else if (LoadMI.getOpcode() == TargetOpcode::G_ZEXTLOAD)
-          MIRBuilder.buildZExt(DstReg, NewLoad);
-        else if (LoadMI.getOpcode() == TargetOpcode::G_SEXTLOAD)
-          MIRBuilder.buildSExt(DstReg, NewLoad);
-        else
-          llvm_unreachable("Unexpected load op");
-        LoadMI.eraseFromParent();
-        return Legalized;
-      }
-
+    if (TLI.allowsMemoryAccess(Ctx, MIRBuilder.getDataLayout(), MemTy, MMO))
       return UnableToLegalize;
-    }
 
     SmallSplitSize = LargeSplitSize = MemSizeInBits / 2;
   }
@@ -4492,7 +4436,7 @@ LegalizerHelper::LegalizeResult LegalizerHelper::lowerLoad(GAnyLoad &LoadMI) {
     // Given an alignment larger than the size of the memory, we can increase
     // the size of the load without needing to scalarize it.
     if (Alignment.value() * 8 > MemSizeInBits &&
-        isPowerOf2_64(DstTy.getScalarSizeInBits()) && !MMO.isVolatile()) {
+        isPowerOf2_64(DstTy.getScalarSizeInBits())) {
       LLT MoreTy = DstTy.changeVectorElementCount(
           ElementCount::getFixed(NextPowerOf2(DstTy.getNumElements())));
       MachineMemOperand *NewMMO = MF.getMachineMemOperand(&MMO, 0, MoreTy);
@@ -5048,8 +4992,6 @@ LegalizerHelper::lower(MachineInstr &MI, unsigned TypeIdx, LLT LowerHintTy) {
     return lowerFPOWI(MI);
   case G_FMODF:
     return lowerFMODF(MI);
-  case G_FSINCOS:
-    return lowerFSINCOS(MI);
   case G_SMIN:
   case G_SMAX:
   case G_UMIN:
@@ -5949,7 +5891,6 @@ LegalizerHelper::fewerElementsVector(MachineInstr &MI, unsigned TypeIdx,
   case G_LLROUND:
   case G_INTRINSIC_TRUNC:
   case G_FMODF:
-  case G_FSINCOS:
   case G_FCOS:
   case G_FSIN:
   case G_FTAN:
@@ -7199,27 +7140,6 @@ LegalizerHelper::moreElementsVector(MachineInstr &MI, unsigned TypeIdx,
           DstTy.getElementCount() != MoreTy.getElementCount())
         return UnableToLegalize;
 
-      // When changing the condition from a scalar to vector type, make sure the
-      // difference in BooleanContents is accounted for.
-      if (CondTy.getSizeInBits() != 1) {
-        unsigned ScalarExt = MIRBuilder.getBoolExtOp(/*IsVec=*/false);
-        unsigned VectorExt = MIRBuilder.getBoolExtOp(/*IsVec=*/true);
-        if (ScalarExt != VectorExt) {
-          switch (VectorExt) {
-          case TargetOpcode::G_SEXT:
-            CondReg = MIRBuilder.buildSExtInReg(CondTy, CondReg, 1).getReg(0);
-            break;
-          case TargetOpcode::G_ZEXT:
-            CondReg = MIRBuilder.buildZExtInReg(CondTy, CondReg, 1).getReg(0);
-            break;
-          case TargetOpcode::G_ANYEXT:
-            break;
-          default:
-            llvm_unreachable("Unexpected BooleanContent type");
-          }
-        }
-      }
-
       // This is turning a scalar select of vectors into a vector
       // select. Broadcast the select condition.
       auto ShufSplat = MIRBuilder.buildShuffleSplat(MoreTy, CondReg);
@@ -7229,12 +7149,10 @@ LegalizerHelper::moreElementsVector(MachineInstr &MI, unsigned TypeIdx,
       return Legalized;
     }
 
+    if (CondTy.isVector())
+      return UnableToLegalize;
+
     Observer.changingInstr(MI);
-    if (CondTy.isVector()) {
-      assert(DstTy.getElementCount() == CondTy.getElementCount());
-      LLT MoreCondTy = MoreTy.changeElementType(CondTy.getScalarType());
-      moreElementsVectorSrc(MI, MoreCondTy, 1);
-    }
     moreElementsVectorSrc(MI, MoreTy, 2);
     moreElementsVectorSrc(MI, MoreTy, 3);
     moreElementsVectorDst(MI, MoreTy, 0);
@@ -9472,18 +9390,6 @@ LegalizerHelper::LegalizeResult LegalizerHelper::lowerFMODF(MachineInstr &MI) {
 
   MIRBuilder.buildFCopysign(DstFrac, FracToUse, Src, Flags);
   MIRBuilder.buildCopy(DstInt, IntPart.getReg(0));
-
-  MI.eraseFromParent();
-  return Legalized;
-}
-
-LegalizerHelper::LegalizeResult
-LegalizerHelper::lowerFSINCOS(MachineInstr &MI) {
-  auto [DstSin, DstCos, Src] = MI.getFirst3Regs();
-  auto Flags = MI.getFlags();
-
-  MIRBuilder.buildInstr(TargetOpcode::G_FSIN, {DstSin}, {Src}, Flags);
-  MIRBuilder.buildInstr(TargetOpcode::G_FCOS, {DstCos}, {Src}, Flags);
 
   MI.eraseFromParent();
   return Legalized;

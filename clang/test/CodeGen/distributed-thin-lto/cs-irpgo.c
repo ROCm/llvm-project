@@ -1,5 +1,3 @@
-// REQUIRES: x86-registered-target
-
 // RUN: mkdir -p %t
 // RUN: %clang -target x86_64-apple-darwin -fcs-profile-generate -flto=thin -c -o %t/main.bc %s
 // RUN: llvm-lto2 run --thinlto-distributed-indexes %t/main.bc -o %t/index -r=%t/main.bc,_main,px

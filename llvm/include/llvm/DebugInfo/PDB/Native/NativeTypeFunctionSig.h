@@ -59,6 +59,7 @@ private:
   };
 
   SymIndexId ClassParentId = 0;
+  codeview::TypeIndex Index;
   codeview::ArgListRecord ArgList;
   bool IsMemberFunction = false;
 };

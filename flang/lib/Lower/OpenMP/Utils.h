@@ -79,7 +79,6 @@ public:
 struct DeclareTargetCaptureInfo {
   mlir::omp::DeclareTargetCaptureClause clause;
   bool automap = false;
-  bool indirect = false;
   const semantics::Symbol &symbol;
 
   DeclareTargetCaptureInfo(mlir::omp::DeclareTargetCaptureClause c,
@@ -155,8 +154,7 @@ void insertChildMapInfoIntoParent(
     Fortran::lower::StatementContext &stmtCtx,
     std::map<Object, OmpMapParentAndMemberData> &parentMemberIndices,
     llvm::SmallVectorImpl<mlir::Value> &mapOperands,
-    llvm::SmallVectorImpl<Object> &mapObjects,
-    bool isTargetEnterExitData = false);
+    llvm::SmallVectorImpl<Object> &mapObjects);
 
 void generateMemberPlacementIndices(
     const Object &object, llvm::SmallVectorImpl<int64_t> &indices,

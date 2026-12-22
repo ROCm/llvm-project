@@ -104,7 +104,7 @@ static void embedSYCLDeviceBinary(CompilerInstance &CI, llvm::Module &M) {
   std::unique_ptr<llvm::MemoryBuffer> buffer = std::move(bufferOrErr.get());
   if (llvm::Error err = llvm::offloading::wrapSYCLBinaries(
           M, ArrayRef<char>(buffer->getBufferStart(), buffer->getBufferSize()),
-          /*IsFinalizedImage=*/true)) {
+          llvm::offloading::SYCLJITOptions(), /*IsFinalizedImage=*/true)) {
     CI.getDiagnostics().Report(diag::err_fe_error_backend)
         << llvm::toString(std::move(err));
     return;
@@ -229,11 +229,12 @@ static void emitCIRModuleOutput(
     if (LangOpts.SYCLIsHost && !CGO.OffloadBinaryToEmbedFile.empty())
       embedSYCLDeviceBinary(CI, *LLVMModule);
 
-    // Nothing registers embedded objects for OpenMP or non-RDC CUDA yet.
+    // CUDA, HIP and OpenMP offloading rely on host-side offload entries that
+    // are not emitted on the ClangIR path yet, so embedding their device
+    // objects would produce a host object that cannot be registered.
     // LangOptions::CUDA is also set for HIP.
     if (!CGO.OffloadObjects.empty() &&
-        ((LangOpts.CUDA && !LangOpts.GPURelocatableDeviceCode) ||
-         !LangOpts.OMPTargetTriples.empty())) {
+        (LangOpts.CUDA || !LangOpts.OMPTargetTriples.empty())) {
       DiagnosticsEngine &Diags = CI.getDiagnostics();
       Diags.Report(Diags.getCustomDiagID(
           DiagnosticsEngine::Error,

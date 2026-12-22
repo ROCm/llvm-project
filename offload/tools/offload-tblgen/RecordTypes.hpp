@@ -9,7 +9,6 @@
 #pragma once
 
 #include <string>
-#include <utility>
 
 #include "llvm/Support/FormatVariadic.h"
 #include "llvm/TableGen/Record.h"
@@ -21,16 +20,11 @@ namespace tblgen {
 class APIObject {
 public:
   StringRef getName() const { return rec->getName(); }
-  StringRef getDesc() const { return desc; }
-  void setDesc(StringRef Desc) { desc = Desc.str(); }
+  StringRef getDesc() const { return rec->getValueAsString("desc"); }
 
 protected:
-  APIObject(const Record *rec)
-      : rec(rec), desc(rec->getValueAsString("desc")) {}
+  APIObject(const Record *rec) : rec(rec) {}
   const Record *rec;
-
-private:
-  std::string desc;
 };
 
 class HandleRec : public APIObject {
@@ -47,6 +41,7 @@ public:
   }
   StringRef getName() const { return nameWithoutArgs; }
   StringRef getNameWithArgs() const { return rec->getName(); }
+  StringRef getDesc() const { return rec->getValueAsString("desc"); }
 
   std::optional<StringRef> getCondition() const {
     return rec->getValueAsOptionalString("condition");
@@ -70,18 +65,15 @@ public:
 
 class EnumValueRec {
 public:
-  explicit EnumValueRec(const Record *rec)
-      : rec(rec), desc(rec->getValueAsString("desc")) {}
+  explicit EnumValueRec(const Record *rec) : rec(rec) {}
   std::string getName() const { return rec->getValueAsString("name").upper(); }
-  StringRef getDesc() const { return desc; }
-  void setDesc(StringRef Desc) { desc = Desc.str(); }
+  StringRef getDesc() const { return rec->getValueAsString("desc"); }
   StringRef getTaggedType() const {
     return rec->getValueAsString("tagged_type");
   }
 
 private:
   const Record *rec;
-  std::string desc;
 };
 
 class EnumRec : public APIObject {
@@ -91,7 +83,6 @@ public:
       vals.emplace_back(EnumValueRec{Val});
     }
   }
-  std::vector<EnumValueRec> &getValues() { return vals; }
   const std::vector<EnumValueRec> &getValues() const { return vals; }
 
   std::string getEnumValNamePrefix() const {
@@ -111,18 +102,15 @@ private:
 
 class StructMemberRec {
 public:
-  explicit StructMemberRec(const Record *rec)
-      : rec(rec), desc(rec->getValueAsString("desc")) {}
+  explicit StructMemberRec(const Record *rec) : rec(rec) {}
   StringRef getType() const { return rec->getValueAsString("type"); }
   StringRef getName() const { return rec->getValueAsString("name"); }
-  StringRef getDesc() const { return desc; }
-  void setDesc(StringRef Desc) { desc = Desc.str(); }
+  StringRef getDesc() const { return rec->getValueAsString("desc"); }
   bool isPointerType() const { return getType().ends_with('*'); }
   bool isHandleType() const { return getType().ends_with("_handle_t"); }
 
 private:
   const Record *rec;
-  std::string desc;
 };
 
 class StructRec : public APIObject {
@@ -135,7 +123,6 @@ public:
   std::optional<StringRef> getBaseClass() const {
     return rec->getValueAsOptionalString("base_class");
   }
-  std::vector<StructMemberRec> &getMembers() { return members; }
   const std::vector<StructMemberRec> &getMembers() const { return members; }
 
   bool isNodiscard() const { return rec->getValueAsBit("nodiscard"); }
@@ -146,8 +133,7 @@ private:
 
 class ParamRec {
 public:
-  explicit ParamRec(const Record *rec)
-      : rec(rec), desc(rec->getValueAsString("desc")) {
+  explicit ParamRec(const Record *rec) : rec(rec) {
     flags = rec->getValueAsBitsInit("flags");
     auto *Range = rec->getValueAsDef("range");
     auto RangeBegin = Range->getValueAsString("begin");
@@ -172,8 +158,7 @@ public:
   bool isPointerType() const { return getType().ends_with('*'); }
   bool isHandleType() const { return getType().ends_with("_handle_t"); }
   bool isFptrType() const { return getType().ends_with("_cb_t"); }
-  StringRef getDesc() const { return desc; }
-  void setDesc(StringRef Desc) { desc = Desc.str(); }
+  StringRef getDesc() const { return rec->getValueAsString("desc"); }
   bool getFlagBit(unsigned int Bit) const {
     if (auto *BitValue = dyn_cast<BitInit>(flags->getBit(Bit)))
       return BitValue->getValue();
@@ -198,7 +183,6 @@ public:
 
 private:
   const Record *rec;
-  std::string desc;
   const BitsInit *flags;
   std::optional<std::pair<StringRef, StringRef>> range;
   std::optional<std::pair<StringRef, StringRef>> typeinfo;
@@ -237,8 +221,6 @@ public:
       rets.emplace_back(Ret);
     for (auto &Param : rec->getValueAsListOfDefs("params"))
       params.emplace_back(Param);
-    for (StringRef Detail : rec->getValueAsListOfStrings("details"))
-      details.push_back(Detail.str());
   }
 
   std::string getParamStructName() const {
@@ -248,13 +230,9 @@ public:
 
   StringRef getClass() const { return rec->getValueAsString("api_class"); }
   const std::vector<ReturnRec> &getReturns() const { return rets; }
-  std::vector<ParamRec> &getParams() { return params; }
   const std::vector<ParamRec> &getParams() const { return params; }
   std::vector<StringRef> getDetails() const {
-    return {details.begin(), details.end()};
-  }
-  void setDetails(std::vector<std::string> Details) {
-    details = std::move(Details);
+    return rec->getValueAsListOfStrings("details");
   }
   std::vector<StringRef> getAnalogues() const {
     return rec->getValueAsListOfStrings("analogues");
@@ -264,7 +242,6 @@ public:
 private:
   std::vector<ReturnRec> rets;
   std::vector<ParamRec> params;
-  std::vector<std::string> details;
 };
 
 class FptrTypedefRec : public APIObject {
@@ -274,7 +251,6 @@ public:
       params.emplace_back(Param);
   }
   StringRef getReturn() const { return rec->getValueAsString("return"); }
-  std::vector<ParamRec> &getParams() { return params; }
   const std::vector<ParamRec> &getParams() const { return params; }
 
 private:

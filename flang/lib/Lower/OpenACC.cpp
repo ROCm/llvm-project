@@ -1275,32 +1275,22 @@ getReductionOperator(const Fortran::parser::ReductionOperator &op,
     return mlir::acc::ReductionOperator::AccAdd;
   case Fortran::parser::ReductionOperator::Operator::Multiply:
     return mlir::acc::ReductionOperator::AccMul;
-  case Fortran::parser::ReductionOperator::Operator::Max: {
-    mlir::Type elemTy = fir::getFortranElementType(reductionTy);
-    if (fir::isa_real(elemTy)) {
+  case Fortran::parser::ReductionOperator::Operator::Max:
+    if (fir::isa_real(reductionTy)) {
       if (maxminMode == Fortran::common::FPMaxminBehavior::Extremum)
         return mlir::acc::ReductionOperator::AccMaximumf;
       else if (maxminMode == Fortran::common::FPMaxminBehavior::ExtremeNum)
         return mlir::acc::ReductionOperator::AccMaxnumf;
-      return mlir::acc::ReductionOperator::AccMax;
     }
-    if (elemTy.isUnsignedInteger())
-      return mlir::acc::ReductionOperator::AccMaxU;
-    return mlir::acc::ReductionOperator::AccMaxS;
-  }
-  case Fortran::parser::ReductionOperator::Operator::Min: {
-    mlir::Type elemTy = fir::getFortranElementType(reductionTy);
-    if (fir::isa_real(elemTy)) {
+    return mlir::acc::ReductionOperator::AccMax;
+  case Fortran::parser::ReductionOperator::Operator::Min:
+    if (fir::isa_real(reductionTy)) {
       if (maxminMode == Fortran::common::FPMaxminBehavior::Extremum)
         return mlir::acc::ReductionOperator::AccMinimumf;
       else if (maxminMode == Fortran::common::FPMaxminBehavior::ExtremeNum)
         return mlir::acc::ReductionOperator::AccMinnumf;
-      return mlir::acc::ReductionOperator::AccMin;
     }
-    if (elemTy.isUnsignedInteger())
-      return mlir::acc::ReductionOperator::AccMinU;
-    return mlir::acc::ReductionOperator::AccMinS;
-  }
+    return mlir::acc::ReductionOperator::AccMin;
   case Fortran::parser::ReductionOperator::Operator::Iand:
     return mlir::acc::ReductionOperator::AccIand;
   case Fortran::parser::ReductionOperator::Operator::Ior:

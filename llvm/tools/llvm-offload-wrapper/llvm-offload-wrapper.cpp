@@ -95,7 +95,8 @@ static Error wrapImages(ArrayRef<ArrayRef<char>> BuffersToWrap) {
     break;
   case llvm::object::OFK_SYCL:
     if (Error Err = offloading::wrapSYCLBinaries(
-            M, BuffersToWrap.front(), /*IsFinalizedImage=*/Relocatable))
+            M, BuffersToWrap.front(), offloading::SYCLJITOptions(),
+            /*IsFinalizedImage=*/Relocatable))
       return Err;
     break;
   default:

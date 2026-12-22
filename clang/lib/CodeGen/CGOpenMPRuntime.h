@@ -1,4 +1,3 @@
-
 //===----- CGOpenMPRuntime.h - Interface to OpenMP Runtimes -----*- C++ -*-===//
 //
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
@@ -687,12 +686,6 @@ public:
     return false;
   }
 
-  /// Check whether \a S is the loop the target kernel being emitted was
-  /// promoted for, to complete the promotion to a grid-stride loop SPMD kernel.
-  virtual bool canPromoteToGridStrideLoop(const OMPLoopDirective &S) const {
-    return false;
-  }
-
   /// Get call to __kmpc_alloc_shared
   virtual std::pair<llvm::Value *, llvm::Value *>
   getKmpcAllocShared(CodeGenFunction &CGF, const VarDecl *VD) {
@@ -982,6 +975,8 @@ public:
     bool IVSigned = false;
     /// true if loop is ordered, false otherwise.
     bool Ordered = false;
+    /// Address of the output variable in which the flag of the last iteration
+    /// is returned.
     Address IL = Address::invalid();
     /// Address of the output variable in which the lower iteration number is
     /// returned.
@@ -1763,14 +1758,6 @@ public:
 
   /// Returns true if the variable is a local variable in untied task.
   bool isLocalVarInUntiedTask(CodeGenFunction &CGF, const VarDecl *VD) const;
-
-  /// Used for AMDGPU architectures where certain atomics must be lowered
-  /// to a CAS loop.
-  virtual std::pair<bool, RValue> emitAtomicCASLoop(CodeGenFunction &CGF,
-                                                    LValue X, RValue Update,
-                                                    BinaryOperatorKind BO) {
-    return std::make_pair(false, RValue::get(nullptr));
-  }
 };
 
 /// Class supports emissionof SIMD-only code.

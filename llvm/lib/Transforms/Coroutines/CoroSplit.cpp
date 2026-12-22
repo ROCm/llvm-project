@@ -135,8 +135,8 @@ static void lowerAwaitSuspend(IRBuilder<> &Builder, CoroAwaitSuspendInst *CB,
                                         &*Builder.GetInsertPoint());
 
     LLVMContext &Ctx = Builder.getContext();
-    FunctionType *ResumeTy =
-        FunctionType::get(Type::getVoidTy(Ctx), NewCall->getType(), false);
+    FunctionType *ResumeTy = FunctionType::get(
+        Type::getVoidTy(Ctx), PointerType::getUnqual(Ctx), false);
     auto *ResumeCall = Builder.CreateCall(ResumeTy, ResumeAddr, {NewCall});
 
     // We can't insert the 'ret' instruction and adjust the cc until the
@@ -1097,11 +1097,11 @@ void coro::BaseCloner::create() {
   OldFramePtr->replaceAllUsesWith(NewFramePtr);
 
   // Remap vFrame pointer.
-  assert(NewFramePtr->getType() == Shape.CoroBegin->getType() &&
-         "NewFramePtr and CoroBegin must have matching pointer types");
+  auto *NewVFrame = Builder.CreateBitCast(
+      NewFramePtr, PointerType::getUnqual(Builder.getContext()), "vFrame");
   Value *OldVFrame = cast<Value>(VMap[Shape.CoroBegin]);
-  if (OldVFrame != NewFramePtr)
-    OldVFrame->replaceAllUsesWith(NewFramePtr);
+  if (OldVFrame != NewVFrame)
+    OldVFrame->replaceAllUsesWith(NewVFrame);
 
   // All uses of the arguments should have been resolved by this point,
   // so we can safely remove the dummy values.
@@ -1479,7 +1479,7 @@ struct SwitchCoroutineSplitter {
     SmallVector<Type *> NewParams;
     NewParams.reserve(OldParams.size() + 1);
     NewParams.append(OldParams.begin(), OldParams.end());
-    NewParams.push_back(Shape.FramePtr->getType());
+    NewParams.push_back(PointerType::getUnqual(Shape.FramePtr->getContext()));
 
     auto *NewFnTy = FunctionType::get(OrigFnTy->getReturnType(), NewParams,
                                       OrigFnTy->isVarArg());

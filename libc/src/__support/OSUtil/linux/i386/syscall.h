@@ -16,53 +16,54 @@ namespace LIBC_NAMESPACE_DECL {
 
 [[gnu::always_inline]] LIBC_INLINE long syscall_impl(long num) {
   long ret;
-  asm volatile("int $128" : "=a"(ret) : "a"(num) : "memory");
+  LIBC_INLINE_ASM("int $128" : "=a"(ret) : "a"(num) : "memory");
   return ret;
 }
 
 [[gnu::always_inline]] LIBC_INLINE long syscall_impl(long num, long arg1) {
   long ret;
-  asm volatile("int $128" : "=a"(ret) : "a"(num), "b"(arg1) : "memory");
+  LIBC_INLINE_ASM("int $128" : "=a"(ret) : "a"(num), "b"(arg1) : "memory");
   return ret;
 }
 
 [[gnu::always_inline]] LIBC_INLINE long syscall_impl(long num, long arg1,
                                                      long arg2) {
   long ret;
-  asm volatile("int $128"
-               : "=a"(ret)
-               : "a"(num), "b"(arg1), "c"(arg2)
-               : "memory");
+  LIBC_INLINE_ASM("int $128"
+                  : "=a"(ret)
+                  : "a"(num), "b"(arg1), "c"(arg2)
+                  : "memory");
   return ret;
 }
 
 [[gnu::always_inline]] LIBC_INLINE long syscall_impl(long num, long arg1,
                                                      long arg2, long arg3) {
   long ret;
-  asm volatile("int $128"
-               : "=a"(ret)
-               : "a"(num), "b"(arg1), "c"(arg2), "d"(arg3)
-               : "memory");
+  LIBC_INLINE_ASM("int $128"
+                  : "=a"(ret)
+                  : "a"(num), "b"(arg1), "c"(arg2), "d"(arg3)
+                  : "memory");
   return ret;
 }
 
 [[gnu::always_inline]] LIBC_INLINE long
 syscall_impl(long num, long arg1, long arg2, long arg3, long arg4) {
   long ret;
-  asm volatile("int $128"
-               : "=a"(ret)
-               : "a"(num), "b"(arg1), "c"(arg2), "d"(arg3), "S"(arg4)
-               : "memory");
+  LIBC_INLINE_ASM("int $128"
+                  : "=a"(ret)
+                  : "a"(num), "b"(arg1), "c"(arg2), "d"(arg3), "S"(arg4)
+                  : "memory");
   return ret;
 }
 
 [[gnu::always_inline]] LIBC_INLINE long
 syscall_impl(long num, long arg1, long arg2, long arg3, long arg4, long arg5) {
   long ret;
-  asm volatile("int $128"
-               : "=a"(ret)
-               : "a"(num), "b"(arg1), "c"(arg2), "d"(arg3), "S"(arg4), "D"(arg5)
-               : "memory");
+  LIBC_INLINE_ASM("int $128"
+                  : "=a"(ret)
+                  : "a"(num), "b"(arg1), "c"(arg2), "d"(arg3), "S"(arg4),
+                    "D"(arg5)
+                  : "memory");
   return ret;
 }
 
@@ -71,7 +72,7 @@ syscall_impl(long num, long arg1, long arg2, long arg3, long arg4, long arg5) {
                                                      long arg4, long arg5,
                                                      long arg6) {
   long ret;
-  asm volatile(R"(
+  LIBC_INLINE_ASM(R"(
     push %[arg6]
     push %%ebp
     mov 4(%%esp), %%ebp
@@ -79,10 +80,10 @@ syscall_impl(long num, long arg1, long arg2, long arg3, long arg4, long arg5) {
     pop %%ebp
     add $4, %%esp
   )"
-               : "=a"(ret)
-               : "a"(num), "b"(arg1), "c"(arg2), "d"(arg3), "S"(arg4),
-                 "D"(arg5), [arg6] "m"(arg6)
-               : "memory");
+                  : "=a"(ret)
+                  : "a"(num), "b"(arg1), "c"(arg2), "d"(arg3), "S"(arg4),
+                    "D"(arg5), [arg6] "m"(arg6)
+                  : "memory");
   return ret;
 }
 

@@ -47,7 +47,7 @@ const DiagnosticBuilder &operator<<(const DiagnosticBuilder &DB,
           Stream << PV.second.getAsString();
       });
   Stream << " ]";
-  DB.AddString(std::move(PlatformAsString));
+  DB.AddString(PlatformAsString);
   return DB;
 }
 
@@ -90,7 +90,7 @@ const DiagnosticBuilder &operator<<(const DiagnosticBuilder &DB,
   std::string VersionString;
   raw_string_ostream OS(VersionString);
   OS << Version;
-  DB.AddString(std::move(VersionString));
+  DB.AddString(VersionString);
   return DB;
 }
 
@@ -101,7 +101,7 @@ operator<<(const clang::DiagnosticBuilder &DB,
   raw_string_ostream OS(Entry);
 
   OS << LibAttr.first << " [ " << LibAttr.second << " ]";
-  DB.AddString(std::move(Entry));
+  DB.AddString(Entry);
   return DB;
 }
 

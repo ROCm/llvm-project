@@ -190,8 +190,7 @@ StringRef ScriptLexer::skipSpace(StringRef s) {
       size_t e = s.find("*/", 2);
       if (e == StringRef::npos) {
         setError("unclosed comment in a linker script");
-        // Return the buffer end, not "", so curBuf.s still points into it.
-        return s.substr(s.size());
+        return "";
       }
       curBuf.lineNumber += s.substr(0, e).count('\n');
       s = s.substr(e + 2);

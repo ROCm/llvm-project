@@ -879,9 +879,9 @@ readSubstitutionDiagnostic(ASTRecordReader &Record) {
   SourceLocation DiagLoc = Record.readSourceLocation();
   StringRef DiagMessage = C.backupStr(Record.readString());
 
-  return new (C) concepts::Requirement::SubstitutionDiagnostic{
-      SubstitutedEntity,
-      new (C) ConstraintSubstitutionDiagnostic{DiagLoc, DiagMessage}};
+  return new (Record.getContext())
+      concepts::Requirement::SubstitutionDiagnostic{SubstitutedEntity, DiagLoc,
+                                                    DiagMessage};
 }
 
 void ASTStmtReader::VisitRequiresExpr(RequiresExpr *E) {
@@ -2542,15 +2542,12 @@ void ASTStmtReader::VisitOMPLoopDirective(OMPLoopDirective *D) {
 
 void ASTStmtReader::VisitOMPMetaDirective(OMPMetaDirective *D) {
   VisitStmt(D);
-  // NumVariants, NumConstructTraits and HasSharedStmt were read in
-  // ReadStmtFromStream.
-  Record.skipInts(3);
+  // The NumVariants field was read in ReadStmtFromStream.
+  Record.skipInts(1);
   VisitOMPExecutableDirective(D);
   D->setHasImplicitOtherwise(Record.readBool());
   for (OMPTraitInfo *&TI : D->getTrailingTraitInfos())
     TI = Record.readOMPTraitInfo();
-  for (llvm::omp::TraitProperty &Trait : D->getTrailingConstructTraits())
-    Trait = Record.readEnum<llvm::omp::TraitProperty>();
 }
 
 void ASTStmtReader::VisitOMPParallelDirective(OMPParallelDirective *D) {
@@ -2703,11 +2700,6 @@ void ASTStmtReader::VisitOMPTaskwaitDirective(OMPTaskwaitDirective *D) {
 }
 
 void ASTStmtReader::VisitOMPAssumeDirective(OMPAssumeDirective *D) {
-  VisitStmt(D);
-  VisitOMPExecutableDirective(D);
-}
-
-void ASTStmtReader::VisitOMPTaskgraphDirective(OMPTaskgraphDirective *D) {
   VisitStmt(D);
   VisitOMPExecutableDirective(D);
 }
@@ -3746,9 +3738,7 @@ Stmt *ASTReader::ReadStmtFromStream(ModuleFile &F) {
 
     case STMT_OMP_META_DIRECTIVE:
       S = OMPMetaDirective::CreateEmpty(
-          Context, Record[ASTStmtReader::NumStmtFields],
-          Record[ASTStmtReader::NumStmtFields + 1],
-          Record[ASTStmtReader::NumStmtFields + 2], Empty);
+          Context, Record[ASTStmtReader::NumStmtFields], Empty);
       break;
 
     case STMT_OMP_PARALLEL_DIRECTIVE:
@@ -3912,11 +3902,6 @@ Stmt *ASTReader::ReadStmtFromStream(ModuleFile &F) {
 
     case STMT_OMP_TASKWAIT_DIRECTIVE:
       S = OMPTaskwaitDirective::CreateEmpty(
-          Context, Record[ASTStmtReader::NumStmtFields], Empty);
-      break;
-
-    case STMT_OMP_TASKGRAPH_DIRECTIVE:
-      S = OMPTaskgraphDirective::CreateEmpty(
           Context, Record[ASTStmtReader::NumStmtFields], Empty);
       break;
 

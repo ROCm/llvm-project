@@ -1264,7 +1264,7 @@ static llvm::Function *emitParallelOrTeamsOutlinedFunction(
   CGOpenMPOutlinedRegionInfo CGInfo(*CS, ThreadIDVar, CodeGen, InnermostKind,
                                     HasCancel, OutlinedHelperName);
   CodeGenFunction::CGCapturedStmtRAII CapInfoRAII(CGF, &CGInfo);
-  return CGF.GenerateOpenMPCapturedStmtFunction(*CS, D, D.getBeginLoc());
+  return CGF.GenerateOpenMPCapturedStmtFunction(*CS, D);
 }
 
 std::string CGOpenMPRuntime::getOutlinedHelperName(StringRef Name) const {
@@ -2734,7 +2734,6 @@ static void emitForStaticInitCall(
             Schedule == OMP_dist_sch_static_chunked_sch_static_chunkone) &&
            "expected static chunked schedule");
   }
-
   llvm::Value *Args[] = {
       UpdateLocation,
       ThreadId,
@@ -2789,6 +2788,7 @@ void CGOpenMPRuntime::emitDistributeStaticInit(
       CGM.getLangOpts().OpenMPIsTargetDevice && CGM.getTriple().isGPU();
   StaticInitFunction = OMPBuilder.createForStaticInitFunction(
       Values.IVSize, Values.IVSigned, isGPUDistribute);
+
   emitForStaticInitCall(CGF, UpdatedLocation, ThreadId, StaticInitFunction,
                         ScheduleNum, OMPC_SCHEDULE_MODIFIER_unknown,
                         OMPC_SCHEDULE_MODIFIER_unknown, Values);
@@ -2885,7 +2885,8 @@ void CGOpenMPRuntime::emitNumThreadsClause(
   if (!CGF.HaveInsertPoint())
     return;
   llvm::SmallVector<llvm::Value *, 4> Args(
-      {emitUpdateLocation(CGF, Loc), getThreadID(CGF, Loc), NumThreads});
+      {emitUpdateLocation(CGF, Loc), getThreadID(CGF, Loc),
+       CGF.Builder.CreateIntCast(NumThreads, CGF.Int32Ty, /*isSigned*/ true)});
   // Build call __kmpc_push_num_threads(&loc, global_tid, num_threads)
   // or __kmpc_push_num_threads_strict(&loc, global_tid, num_threads, severity,
   // messsage) if strict modifier is used.
@@ -6638,7 +6639,7 @@ void CGOpenMPRuntime::emitTargetOutlinedFunctionHelper(
         CodeGenFunction::CGCapturedStmtRAII CapInfoRAII(CGF, &CGInfo);
         if (CGM.getLangOpts().OpenMPIsTargetDevice && !isGPU())
           return CGF.GenerateOpenMPCapturedStmtFunctionAggregate(CS, D);
-        return CGF.GenerateOpenMPCapturedStmtFunction(CS, D, D.getBeginLoc());
+        return CGF.GenerateOpenMPCapturedStmtFunction(CS, D);
       };
 
   cantFail(OMPBuilder.emitTargetRegionFunction(
@@ -6850,6 +6851,7 @@ llvm::Value *CGOpenMPRuntime::emitNumTeamsForTargetDirective(
   assert(!CGF.getLangOpts().OpenMPIsTargetDevice &&
          "Clauses associated with the teams directive expected to be emitted "
          "only for the host!");
+  CGBuilderTy &Bld = CGF.Builder;
   int32_t MinNT = -1, MaxNT = -1;
   const Expr *NumTeams =
       getNumTeamsExprForTargetDirective(CGF, D, MinNT, MaxNT);
@@ -6861,7 +6863,10 @@ llvm::Value *CGOpenMPRuntime::emitNumTeamsForTargetDirective(
       const auto *CS = D.getInnermostCapturedStmt();
       CGOpenMPInnerExprInfo CGInfo(CGF, *CS);
       CodeGenFunction::CGCapturedStmtRAII CapInfoRAII(CGF, &CGInfo);
-      return CGF.EmitScalarExpr(NumTeams, /*IgnoreResultAssign=*/true);
+      llvm::Value *NumTeamsVal = CGF.EmitScalarExpr(NumTeams,
+                                                  /*IgnoreResultAssign*/ true);
+      return Bld.CreateIntCast(NumTeamsVal, CGF.Int32Ty,
+                             /*isSigned=*/true);
     }
     case OMPD_target_teams:
     case OMPD_target_teams_distribute:
@@ -6869,7 +6874,10 @@ llvm::Value *CGOpenMPRuntime::emitNumTeamsForTargetDirective(
     case OMPD_target_teams_distribute_parallel_for:
     case OMPD_target_teams_distribute_parallel_for_simd: {
       CodeGenFunction::RunCleanupsScope NumTeamsScope(CGF);
-      return CGF.EmitScalarExpr(NumTeams, /*IgnoreResultAssign=*/true);
+      llvm::Value *NumTeamsVal = CGF.EmitScalarExpr(NumTeams,
+                                                  /*IgnoreResultAssign*/ true);
+      return Bld.CreateIntCast(NumTeamsVal, CGF.Int32Ty,
+                             /*isSigned=*/true);
     }
     default:
       break;
@@ -7178,6 +7186,8 @@ llvm::Value *CGOpenMPRuntime::emitNumThreadsForTargetDirective(
   if (ThreadLimitExpr) {
     ThreadLimitVal =
         CGF.EmitScalarExpr(ThreadLimitExpr, /*IgnoreResultAssign=*/true);
+    ThreadLimitVal = CGF.Builder.CreateIntCast(ThreadLimitVal, CGF.Int32Ty,
+                                               /*isSigned=*/false);
   }
 
   // Generate the num teams expression.
@@ -7185,6 +7195,8 @@ llvm::Value *CGOpenMPRuntime::emitNumThreadsForTargetDirective(
     NumThreadsVal = CGF.Builder.getInt32(UpperBound);
   } else if (NT) {
     NumThreadsVal = CGF.EmitScalarExpr(NT, /*IgnoreResultAssign=*/true);
+    NumThreadsVal = CGF.Builder.CreateIntCast(NumThreadsVal, CGF.Int32Ty,
+                                              /*isSigned=*/false);
   } else if (ThreadLimitVal) {
     // If we do not have a num threads value but a thread limit, replace the
     // former with the latter. We know handled the thread limit expression.
@@ -11252,8 +11264,11 @@ emitClauseForBareTargetDirective(CodeGenFunction &CGF,
   assert(!C->varlist_empty() &&
          "ompx_bare requires explicit num_teams and thread_limit");
   CodeGenFunction::RunCleanupsScope Scope(CGF);
-  for (auto *E : C->varlist())
-    Values.push_back(CGF.EmitScalarExpr(E));
+  for (auto *E : C->varlist()) {
+    llvm::Value *V = CGF.EmitScalarExpr(E);
+    Values.push_back(
+        CGF.Builder.CreateIntCast(V, CGF.Int32Ty, /*isSigned=*/true));
+  }
 }
 
 static void emitTargetCallKernelLaunch(
@@ -11633,8 +11648,6 @@ void CGOpenMPRuntime::scanForTargetRegionsFunctions(const Stmt *S,
   if (const auto *MD = dyn_cast<OMPMetaDirective>(S)) {
     for (const Stmt *V : MD->variants())
       scanForTargetRegionsFunctions(V, ParentName);
-    if (const Stmt *Shared = MD->getSharedStmt())
-      scanForTargetRegionsFunctions(Shared, ParentName);
     return;
   }
 
@@ -11864,9 +11877,7 @@ void CGOpenMPRuntime::adjustTargetSpecificDataForLambdas(
 
 void CGOpenMPRuntime::processRequiresDirective(const OMPRequiresDecl *D) {
   for (const OMPClause *Clause : D->clauselists()) {
-    // default unified_address to the same semantics as unified_shared_memory
-    if (Clause->getClauseKind() == OMPC_unified_shared_memory ||
-        Clause->getClauseKind() == OMPC_unified_address) {
+    if (Clause->getClauseKind() == OMPC_unified_shared_memory) {
       HasRequiresUnifiedSharedMemory = true;
       OMPBuilder.Config.setHasRequiresUnifiedSharedMemory(true);
     } else if (const auto *AC =
@@ -11990,10 +12001,16 @@ void CGOpenMPRuntime::emitNumTeamsClause(CodeGenFunction &CGF,
   llvm::Value *RTLoc = emitUpdateLocation(CGF, Loc);
 
   llvm::Value *NumTeamsVal =
-      NumTeams ? CGF.EmitScalarExpr(NumTeams) : CGF.Builder.getInt32(0);
+      NumTeams
+          ? CGF.Builder.CreateIntCast(CGF.EmitScalarExpr(NumTeams),
+                                      CGF.CGM.Int32Ty, /* isSigned = */ true)
+          : CGF.Builder.getInt32(0);
 
   llvm::Value *ThreadLimitVal =
-      ThreadLimit ? CGF.EmitScalarExpr(ThreadLimit) : CGF.Builder.getInt32(0);
+      ThreadLimit
+          ? CGF.Builder.CreateIntCast(CGF.EmitScalarExpr(ThreadLimit),
+                                      CGF.CGM.Int32Ty, /* isSigned = */ true)
+          : CGF.Builder.getInt32(0);
 
   // Build call __kmpc_push_num_teamss(&loc, global_tid, num_teams, thread_limit)
   llvm::Value *PushNumTeamsArgs[] = {RTLoc, getThreadID(CGF, Loc), NumTeamsVal,
@@ -12008,7 +12025,10 @@ void CGOpenMPRuntime::emitThreadLimitClause(CodeGenFunction &CGF,
                                             SourceLocation Loc) {
   llvm::Value *RTLoc = emitUpdateLocation(CGF, Loc);
   llvm::Value *ThreadLimitVal =
-      ThreadLimit ? CGF.EmitScalarExpr(ThreadLimit) : CGF.Builder.getInt32(0);
+      ThreadLimit
+          ? CGF.Builder.CreateIntCast(CGF.EmitScalarExpr(ThreadLimit),
+                                      CGF.CGM.Int32Ty, /* isSigned = */ true)
+          : CGF.Builder.getInt32(0);
 
   // Build call __kmpc_set_thread_limit(&loc, global_tid, thread_limit)
   llvm::Value *ThreadLimitArgs[] = {RTLoc, getThreadID(CGF, Loc),

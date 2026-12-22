@@ -64,7 +64,7 @@ LLVMInitializePowerPCTarget() {
 #endif
   initializePPCLoopInstrFormPrepPass(PR);
   initializePPCTOCRegDepsLegacyPass(PR);
-  initializePPCEarlyReturnLegacyPass(PR);
+  initializePPCEarlyReturnPass(PR);
   initializePPCVSXWACCCopyPass(PR);
   initializePPCVSXFMAMutatePass(PR);
   initializePPCVSXSwapRemovalPass(PR);
@@ -155,7 +155,15 @@ static Reloc::Model getEffectiveRelocModel(const Triple &TT,
     report_fatal_error("invalid relocation model, AIX only supports PIC",
                        false);
 
-  return RM ? *RM : TT.getDefaultRelocModel();
+  if (RM)
+    return *RM;
+
+  // Big Endian PPC and AIX default to PIC.
+  if (TT.getArch() == Triple::ppc64 || TT.isOSAIX())
+    return Reloc::PIC_;
+
+  // Rest are static by default.
+  return Reloc::Static;
 }
 
 static CodeModel::Model
@@ -479,7 +487,7 @@ void PPCPassConfig::addPreEmitPass() {
   addPass(createPPCPreEmitPeepholePass());
 
   if (getOptLevel() != CodeGenOptLevel::None)
-    addPass(createPPCEarlyReturnLegacyPass());
+    addPass(createPPCEarlyReturnPass());
 }
 
 void PPCPassConfig::addPreEmitPass2() {

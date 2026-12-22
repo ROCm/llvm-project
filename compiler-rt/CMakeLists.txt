@@ -324,9 +324,6 @@ if("${CMAKE_SYSTEM_NAME}" MATCHES "^(Linux|Windows)$" AND
    NOT COMPILER_RT_PROFILE_BAREMETAL)
   set(COMPILER_RT_BUILD_PROFILE_ROCM_DEFAULT ON)
 endif()
-if(APPLE)
-  set(DEFAULT_COMPILER_RT_BUILD_PROFILE_ROCM OFF)
-endif()
 
 # clang_rt.profile_rocm is supported on Linux and Windows. It is built /MD on
 # Windows and depends on the sanitizer interception library.

@@ -311,16 +311,15 @@ void LiveRangeEdit::eliminateDeadDef(MachineInstr *MI, ToShrinkSet &ToShrink) {
       TII.isReMaterializable(*MI)) {
     LiveInterval &NewLI = createEmptyIntervalFrom(Dest, false);
     VNInfo::Allocator &Alloc = LIS.getVNInfoAllocator();
-    SlotIndex DefIdx = Idx.getRegSlot(MI->getOperand(0).isEarlyClobber());
-    VNInfo *VNI = NewLI.getNextValue(DefIdx, Alloc);
-    NewLI.addSegment(LiveInterval::Segment(DefIdx, DefIdx.getDeadSlot(), VNI));
+    VNInfo *VNI = NewLI.getNextValue(Idx, Alloc);
+    NewLI.addSegment(LiveInterval::Segment(Idx, Idx.getDeadSlot(), VNI));
 
     if (DestSubReg) {
       const TargetRegisterInfo *TRI = MRI.getTargetRegisterInfo();
       auto *SR =
           NewLI.createSubRange(Alloc, TRI->getSubRegIndexLaneMask(DestSubReg));
-      SR->addSegment(LiveInterval::Segment(DefIdx, DefIdx.getDeadSlot(),
-                                           SR->getNextValue(DefIdx, Alloc)));
+      SR->addSegment(LiveInterval::Segment(Idx, Idx.getDeadSlot(),
+                                           SR->getNextValue(Idx, Alloc)));
     }
 
     pop_back();

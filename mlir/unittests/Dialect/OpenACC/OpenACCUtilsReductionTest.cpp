@@ -59,17 +59,17 @@ TEST_F(OpenACCUtilsReductionTest, translateAtomicRMWKind) {
   EXPECT_EQ(translateAtomicRMWKind(arith::AtomicRMWKind::muli),
             ReductionOperator::AccMul);
   EXPECT_EQ(translateAtomicRMWKind(arith::AtomicRMWKind::maxs),
-            ReductionOperator::AccMaxS);
+            ReductionOperator::AccMax);
   EXPECT_EQ(translateAtomicRMWKind(arith::AtomicRMWKind::maxu),
-            ReductionOperator::AccMaxU);
+            ReductionOperator::AccMax);
   EXPECT_EQ(translateAtomicRMWKind(arith::AtomicRMWKind::maximumf),
             ReductionOperator::AccMaximumf);
   EXPECT_EQ(translateAtomicRMWKind(arith::AtomicRMWKind::maxnumf),
             ReductionOperator::AccMaxnumf);
   EXPECT_EQ(translateAtomicRMWKind(arith::AtomicRMWKind::mins),
-            ReductionOperator::AccMinS);
+            ReductionOperator::AccMin);
   EXPECT_EQ(translateAtomicRMWKind(arith::AtomicRMWKind::minu),
-            ReductionOperator::AccMinU);
+            ReductionOperator::AccMin);
   EXPECT_EQ(translateAtomicRMWKind(arith::AtomicRMWKind::minimumf),
             ReductionOperator::AccMinimumf);
   EXPECT_EQ(translateAtomicRMWKind(arith::AtomicRMWKind::minnumf),
@@ -91,33 +91,6 @@ TEST_F(OpenACCUtilsReductionTest, translateACCReductionOperator) {
   EXPECT_EQ(
       *translateACCReductionOperator(ReductionOperator::AccMax, b.getF32Type()),
       arith::AtomicRMWKind::maxnumf);
-  EXPECT_FALSE(
-      translateACCReductionOperator(ReductionOperator::AccMax, b.getI32Type()));
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccMaxS,
-                                           b.getI32Type()),
-            arith::AtomicRMWKind::maxs);
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccMaxU,
-                                           b.getI32Type()),
-            arith::AtomicRMWKind::maxu);
-  EXPECT_FALSE(translateACCReductionOperator(ReductionOperator::AccMaxS,
-                                             b.getF32Type()));
-  EXPECT_FALSE(translateACCReductionOperator(ReductionOperator::AccMaxU,
-                                             b.getF32Type()));
-  EXPECT_EQ(
-      *translateACCReductionOperator(ReductionOperator::AccMin, b.getF32Type()),
-      arith::AtomicRMWKind::minnumf);
-  EXPECT_FALSE(
-      translateACCReductionOperator(ReductionOperator::AccMin, b.getI32Type()));
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccMinS,
-                                           b.getI32Type()),
-            arith::AtomicRMWKind::mins);
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccMinU,
-                                           b.getI32Type()),
-            arith::AtomicRMWKind::minu);
-  EXPECT_FALSE(translateACCReductionOperator(ReductionOperator::AccMinS,
-                                             b.getF32Type()));
-  EXPECT_FALSE(translateACCReductionOperator(ReductionOperator::AccMinU,
-                                             b.getF32Type()));
   EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccMaximumf,
                                            b.getF32Type()),
             arith::AtomicRMWKind::maximumf);
@@ -130,23 +103,8 @@ TEST_F(OpenACCUtilsReductionTest, translateACCReductionOperator) {
   EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccMinnumf,
                                            b.getF32Type()),
             arith::AtomicRMWKind::minnumf);
-  Type ui32Ty = b.getIntegerType(32, /*isSigned=*/false);
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccAdd, ui32Ty),
-            arith::AtomicRMWKind::addi);
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccMul, ui32Ty),
-            arith::AtomicRMWKind::muli);
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccMaxU, ui32Ty),
-            arith::AtomicRMWKind::maxu);
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccMinU, ui32Ty),
-            arith::AtomicRMWKind::minu);
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccIand, ui32Ty),
-            arith::AtomicRMWKind::andi);
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccIor, ui32Ty),
-            arith::AtomicRMWKind::ori);
-  EXPECT_EQ(*translateACCReductionOperator(ReductionOperator::AccXor, ui32Ty),
-            arith::AtomicRMWKind::xori);
-  EXPECT_FALSE(
-      translateACCReductionOperator(ReductionOperator::AccNone, ui32Ty));
+  EXPECT_FALSE(translateACCReductionOperator(ReductionOperator::AccAdd,
+                                             b.getIntegerType(32, false)));
 }
 
 //===----------------------------------------------------------------------===//

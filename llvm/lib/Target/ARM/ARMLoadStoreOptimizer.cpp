@@ -48,6 +48,7 @@
 #include "llvm/CodeGen/TargetLowering.h"
 #include "llvm/CodeGen/TargetRegisterInfo.h"
 #include "llvm/CodeGen/TargetSubtargetInfo.h"
+#include "llvm/IR/DataLayout.h"
 #include "llvm/IR/DebugLoc.h"
 #include "llvm/IR/Function.h"
 #include "llvm/IR/Type.h"
@@ -88,6 +89,7 @@ namespace {
 /// Post- register allocation pass the combine load / store instructions to
 /// form ldm / stm instructions.
 struct ARMLoadStoreOpt {
+  const MachineFunction *MF;
   const TargetInstrInfo *TII;
   const TargetRegisterInfo *TRI;
   const ARMSubtarget *STI;
@@ -2106,6 +2108,7 @@ bool ARMLoadStoreOpt::CombineMovBx(MachineBasicBlock &MBB) {
 
 bool ARMLoadStoreOpt::runOnMachineFunction(
     MachineFunction &Fn, const RegisterClassInfo &RegClassInfo) {
+  MF = &Fn;
   STI = &Fn.getSubtarget<ARMSubtarget>();
   TL = STI->getTargetLowering();
   AFI = Fn.getInfo<ARMFunctionInfo>();
@@ -2154,6 +2157,7 @@ namespace {
 /// locations close to make it more likely they will be combined later.
 struct ARMPreAllocLoadStoreOpt {
   AliasAnalysis *AA;
+  const DataLayout *TD;
   const TargetInstrInfo *TII;
   const TargetRegisterInfo *TRI;
   const ARMSubtarget *STI;
@@ -2216,6 +2220,7 @@ bool ARMPreAllocLoadStoreOpt::runOnMachineFunction(MachineFunction &Fn,
 
   AA = AAIn;
   DT = DTIn;
+  TD = &Fn.getDataLayout();
   STI = &Fn.getSubtarget<ARMSubtarget>();
   TII = STI->getInstrInfo();
   TRI = STI->getRegisterInfo();

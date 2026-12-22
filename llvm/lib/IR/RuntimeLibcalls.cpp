@@ -57,11 +57,10 @@ static RuntimeLibrary getVectorRuntimeLibrary(VectorLibrary VecLib) {
 RuntimeLibcallsInfo::RuntimeLibcallsInfo(
     const Triple &TT, ExceptionHandling ExceptionModel, unsigned WCharSize,
     FloatABI::ABIType FloatABI, std::optional<LongDoubleFormat> LDblFormat,
-    StringRef ABIName, VectorLibrary VecLib, bool NonLazyBind)
+    StringRef ABIName, VectorLibrary VecLib)
     : WCharSize(WCharSize ? WCharSize : TT.getDefaultWCharSize()),
       LongDoubleFmt(LDblFormat.value_or(TT.getDefaultLongDoubleFormat())),
-      MathErrno(TT.supportsMathErrno()), NonLazyBind(NonLazyBind),
-      ABIName(ABIName) {
+      MathErrno(TT.supportsMathErrno()), ABIName(ABIName) {
   // Only an unspecified model resolves to the triple default; None is left as
   // an explicit disable.
   if (ExceptionModel == ExceptionHandling::Default)
@@ -81,8 +80,7 @@ RuntimeLibcallsInfo::RuntimeLibcallsInfo(const Module &M, StringRef ABIName,
                                          VectorLibrary VecLib)
     : RuntimeLibcallsInfo(M.getTargetTriple(), M.getExceptionModel(),
                           M.getWCharSize(), M.getFloatABI(),
-                          M.getLongDoubleFormat(), ABIName, VecLib,
-                          M.getRtLibUseGOT()) {}
+                          M.getLongDoubleFormat(), ABIName, VecLib) {}
 
 RTLIB::Libcall RuntimeLibcallsInfo::selectLongDoubleLibcall(
     RTLIB::Libcall F80, RTLIB::Libcall F128, RTLIB::Libcall PPCF128) const {
@@ -138,10 +136,10 @@ void RuntimeLibcallsInfo::initLibcalls(const Triple &TT,
 }
 
 LLVM_ATTRIBUTE_ALWAYS_INLINE
-RTLIB::RuntimeSymbolRange
+iota_range<RTLIB::LibcallImpl>
 RuntimeLibcallsInfo::libcallImplNameHit(uint16_t NameOffsetEntry,
                                         uint16_t StrOffset) {
-  unsigned NumAliases = 1;
+  int NumAliases = 1;
   for (uint16_t Entry : ArrayRef(RuntimeLibcallNameOffsetTable)
                             .drop_front(NameOffsetEntry + 1)) {
     if (Entry != StrOffset)
@@ -149,22 +147,11 @@ RuntimeLibcallsInfo::libcallImplNameHit(uint16_t NameOffsetEntry,
     ++NumAliases;
   }
 
-  return RTLIB::runtime_symbols(NameOffsetEntry, NameOffsetEntry + NumAliases);
-}
-
-RTLIB::RuntimeSymbolRange
-RuntimeLibcallsInfo::lookupSymbolNameImpl(StringRef Name) {
-  return lookupSymbolRange(Name);
-}
-
-iota_range<RTLIB::LibcallImpl>
-RuntimeLibcallsInfo::lookupLibcallImplNameImpl(StringRef Name) {
-  RTLIB::RuntimeSymbolRange Syms = lookupSymbolRange(Name);
-  if (Syms.empty() || !(*Syms.begin()).isEmittable())
-    return enum_seq(RTLIB::Unsupported, RTLIB::Unsupported);
-
-  RTLIB::LibcallImpl First = (*Syms.begin()).getLibcallImpl();
-  return enum_seq(First, static_cast<RTLIB::LibcallImpl>(First + size(Syms)));
+  RTLIB::LibcallImpl ImplStart = static_cast<RTLIB::LibcallImpl>(
+      &RuntimeLibcallNameOffsetTable[NameOffsetEntry] -
+      &RuntimeLibcallNameOffsetTable[0]);
+  return enum_seq(ImplStart,
+                  static_cast<RTLIB::LibcallImpl>(ImplStart + NumAliases));
 }
 
 bool RuntimeLibcallsInfo::isAAPCS_ABI(const Triple &TT, StringRef ABIName) {
@@ -452,7 +439,7 @@ RuntimeLibcallsInfo::lowerCPairReturn(const Triple &TT, Type *EltTy) const {
 std::pair<FunctionType *, AttributeList>
 RuntimeLibcallsInfo::getDefaultFunctionTy(
     LLVMContext &Ctx, const Triple &TT, const DataLayout &DL,
-    RTLIB::RuntimeSymbol LibcallImpl) const {
+    RTLIB::LibcallImpl LibcallImpl) const {
   const FuncArgTypeID *ProtoTypes =
       &SignatureTable[SignatureOffset[LibcallImpl]];
 
@@ -541,19 +528,16 @@ RuntimeLibcallsInfo::getDefaultFunctionTy(
     ArgAttrSet = ArgAttrSet.addAttributes(Ctx, StaticAttrs);
   }
 
-  AttributeList Attrs = AttributeList::get(
-      Ctx, getLibcallImplFnAttributes(Ctx, LibcallImpl, MathErrno), RetAttrs,
-      ArgAttrs);
-  if (NonLazyBind)
-    Attrs = Attrs.addFnAttribute(Ctx, Attribute::NonLazyBind);
-
-  return {FunctionType::get(RetTy, ArgTys, IsVarArg), Attrs};
+  return {FunctionType::get(RetTy, ArgTys, IsVarArg),
+          AttributeList::get(
+              Ctx, getLibcallImplFnAttributes(Ctx, LibcallImpl, MathErrno),
+              RetAttrs, ArgAttrs)};
 }
 
 Type *
 RuntimeLibcallsInfo::getVariableType(LLVMContext &Ctx, const Triple &TT,
                                      const DataLayout &DL,
-                                     RTLIB::RuntimeSymbol LibcallImpl) const {
+                                     RTLIB::LibcallImpl LibcallImpl) const {
   const FuncArgTypeID *ProtoTypes =
       &SignatureTable[SignatureOffset[LibcallImpl]];
   if (ProtoTypes[0] != Variable && ProtoTypes[0] != ThreadLocalVariable)
@@ -561,15 +545,14 @@ RuntimeLibcallsInfo::getVariableType(LLVMContext &Ctx, const Triple &TT,
   return convertToIRType(ProtoTypes[1], Ctx, TT, DL, WCharSize, LongDoubleFmt);
 }
 
-FunctionCallee
-RuntimeLibcallsInfo::getOrInsertFunctionDecl(Module &M,
-                                             RTLIB::RuntimeSymbol Sym) const {
-  assert(!isVariable(Sym) && "not a function declaration");
+FunctionCallee RuntimeLibcallsInfo::getOrInsertLibcallDecl(
+    Module &M, RTLIB::LibcallImpl LibcallImpl) const {
+  assert(!isVariable(LibcallImpl) && "not a function declaration");
 
   FunctionType *FuncTy;
   AttributeList FuncAttrs;
   std::tie(FuncTy, FuncAttrs) = getFunctionTy(
-      M.getContext(), M.getTargetTriple(), M.getDataLayout(), Sym);
+      M.getContext(), M.getTargetTriple(), M.getDataLayout(), LibcallImpl);
 
   // TODO: Every libcall should have a known signature.
   if (!FuncTy) {
@@ -578,51 +561,37 @@ RuntimeLibcallsInfo::getOrInsertFunctionDecl(Module &M,
   }
 
   return M.getOrInsertFunction(
-      getLibcallImplName(Sym), FuncTy, [&](Function &F) {
+      getLibcallImplName(LibcallImpl), FuncTy, [&](Function &F) {
         F.setAttributes(FuncAttrs);
-        F.setCallingConv(getLibcallImplCallingConv(Sym));
+        F.setCallingConv(getLibcallImplCallingConv(LibcallImpl));
       });
-}
-
-FunctionCallee RuntimeLibcallsInfo::getOrInsertLibcallDecl(
-    Module &M, RTLIB::LibcallImpl LibcallImpl) const {
-  return getOrInsertFunctionDecl(M, LibcallImpl);
 }
 
 GlobalValue *RuntimeLibcallsInfo::getOrInsertImplGlobal(
     Module &M, RTLIB::LibcallImpl LibcallImpl) const {
   assert(isVariable(LibcallImpl) && "not a variable declaration");
-  return getOrInsertSymbolDecl(M, LibcallImpl);
-}
 
-GlobalValue *
-RuntimeLibcallsInfo::getOrInsertSymbolDecl(Module &M,
-                                           RTLIB::RuntimeSymbol Sym) const {
-  if (!isVariable(Sym))
-    return cast<GlobalValue>(getOrInsertFunctionDecl(M, Sym).getCallee());
-
-  StringRef Name = getLibcallImplName(Sym);
+  StringRef Name = getLibcallImplName(LibcallImpl);
   if (GlobalValue *GV = M.getNamedValue(Name))
     return GV;
 
   Type *VarTy = getVariableType(M.getContext(), M.getTargetTriple(),
-                                M.getDataLayout(), Sym);
+                                M.getDataLayout(), LibcallImpl);
   return new GlobalVariable(
       M, VarTy, /*isConstant=*/false, GlobalValue::ExternalLinkage, nullptr,
       Name, nullptr,
-      isThreadLocalVariable(Sym) ? GlobalValue::InitialExecTLSModel
-                                 : GlobalValue::NotThreadLocal);
+      isThreadLocalVariable(LibcallImpl) ? GlobalValue::InitialExecTLSModel
+                                         : GlobalValue::NotThreadLocal);
 }
 
 std::pair<FunctionType *, AttributeList>
 RuntimeLibcallsInfo::getFunctionTy(LLVMContext &Ctx, const Triple &TT,
                                    const DataLayout &DL,
-                                   RTLIB::RuntimeSymbol LibcallImpl) const {
+                                   RTLIB::LibcallImpl LibcallImpl) const {
   switch (LibcallImpl) {
+  // FIXME: Should also include __sincospi[f]_stret
   case RTLIB::impl___sincos_stret:
-  case RTLIB::impl___sincosf_stret:
-  case RTLIB::sym___sincospi_stret:
-  case RTLIB::sym___sincospif_stret: {
+  case RTLIB::impl___sincosf_stret: {
     auto [FuncTy, Attrs] = getDefaultFunctionTy(Ctx, TT, DL, LibcallImpl);
     bool UseSRet = FuncTy->getNumParams() != 0 &&
                    Attrs.hasParamAttr(0, Attribute::StructRet);

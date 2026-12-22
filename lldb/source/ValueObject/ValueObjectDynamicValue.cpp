@@ -48,7 +48,7 @@ CompilerType ValueObjectDynamicValue::GetCompilerTypeImpl() {
   return m_parent->GetCompilerType();
 }
 
-std::string ValueObjectDynamicValue::GetTypeName() {
+ConstString ValueObjectDynamicValue::GetTypeName() {
   const bool success = UpdateValueIfNeeded(false);
   if (success) {
     if (m_dynamic_type_info.HasName())
@@ -65,7 +65,7 @@ TypeImpl ValueObjectDynamicValue::GetTypeImpl() {
   return m_parent->GetTypeImpl();
 }
 
-std::string ValueObjectDynamicValue::GetQualifiedTypeName() {
+ConstString ValueObjectDynamicValue::GetQualifiedTypeName() {
   const bool success = UpdateValueIfNeeded(false);
   if (success) {
     if (m_dynamic_type_info.HasName())
@@ -74,11 +74,11 @@ std::string ValueObjectDynamicValue::GetQualifiedTypeName() {
   return m_parent->GetQualifiedTypeName();
 }
 
-std::string ValueObjectDynamicValue::GetDisplayTypeName() {
+ConstString ValueObjectDynamicValue::GetDisplayTypeName() {
   const bool success = UpdateValueIfNeeded(false);
   if (success) {
     if (m_dynamic_type_info.HasType())
-      return GetCompilerType().GetDisplayTypeName();
+      return ConstString(GetCompilerType().GetDisplayTypeName());
     if (m_dynamic_type_info.HasName())
       return m_dynamic_type_info.GetName();
   }

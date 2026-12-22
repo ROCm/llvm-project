@@ -496,8 +496,6 @@ public:
     return strchr(getAttributesString(ID), 'g') != nullptr;
   }
 
-  static bool isConstForTriple(unsigned ID, const llvm::Triple &Trip);
-
   /// Determine whether we can generate LLVM intrinsics for the given
   /// builtin ID, based on whether it has side effects such as setting errno.
   ///

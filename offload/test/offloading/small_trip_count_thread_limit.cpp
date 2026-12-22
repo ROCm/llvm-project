@@ -1,5 +1,5 @@
 // clang-format off
-// RUN: %libomptarget-compilexx-generic -fno-openmp-target-big-jump-loop
+// RUN: %libomptarget-compilexx-generic
 // RUN: env LIBOMPTARGET_INFO=16 \
 // RUN:   %libomptarget-run-generic 2>&1 | %fcheck-generic
 
@@ -25,4 +25,4 @@ int main(int argc, char *argv[]) {
   return 0;
 }
 
-// CHECK: Launching kernel {{.*}} with [4,1,1] blocks and [256,1,1] threads in SPMD-Grid-Stride-Loop mode
+// CHECK: Launching kernel {{.*}} with [4,1,1] blocks and [256,1,1] threads in SPMD mode

@@ -208,7 +208,6 @@ void AArch64Subtarget::initializeProperties(bool HasMinSize) {
     [[fallthrough]];
   case NeoverseN2:
   case NeoverseN3:
-  case NeoverseN4:
   case NeoverseV3AE:
     PrefFunctionAlignment = Align(32);
     PrefLoopAlignment = Align(32);
@@ -254,9 +253,8 @@ void AArch64Subtarget::initializeProperties(bool HasMinSize) {
     PrefLoopAlignment = Align(4);
     break;
   case HIP12:
-    PrefFunctionAlignment = Align(32);
-    PrefLoopAlignment = Align(32);
-    MaxBytesForLoopAlignment = 16;
+    PrefFunctionAlignment = Align(16);
+    PrefLoopAlignment = Align(4);
     VScaleForTuning = 2;
     DefaultSVETFOpts = TailFoldingOpts::Simple;
     break;

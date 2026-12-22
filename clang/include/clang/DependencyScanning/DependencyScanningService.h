@@ -116,7 +116,6 @@ public:
       : Opts(std::move(Opts)), Logger(this->Opts.LogPath) {
     ModCacheEntries.ValidateAgainstInvalidatedPaths =
         this->Opts.ValidateAgainstInvalidatedPaths;
-    ModCacheEntries.BuildSessionTimestamp = this->Opts.BuildSessionTimestamp;
     if (this->Opts.FlushModuleCache)
       ModCacheEntries.startBackgroundFlushing(Logger);
   }

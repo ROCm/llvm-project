@@ -516,9 +516,8 @@ public:
         if (hasComparison)
           *hasComparison = false;
 
-        OperandExp =
-            fromCast(Solver, OperandExp.value(), RetTy,
-                     SMTConv::getSMTBitWidth(Ctx, RetTy), OperandTy, 1);
+        OperandExp = fromCast(Solver, OperandExp.value(), RetTy,
+                              Ctx.getTypeSize(RetTy), OperandTy, 1);
         OperandTy = RetTy;
       }
 
@@ -531,8 +530,7 @@ public:
       // we do not emit `SymbolCast`s for implicit casts.
       // One such implicit cast is missing if the operand of the unary operator
       // has a different type than the unary itself.
-      if (SMTConv::getSMTBitWidth(Ctx, OperandTy) !=
-          SMTConv::getSMTBitWidth(Ctx, RetTy)) {
+      if (Ctx.getTypeSize(OperandTy) != Ctx.getTypeSize(Sym->getType())) {
         if (hasComparison)
           *hasComparison = false;
         return getCastExpr(Solver, Ctx, UnaryExp, OperandTy, RetTy);

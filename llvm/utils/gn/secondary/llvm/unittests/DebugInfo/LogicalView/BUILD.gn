@@ -5,7 +5,6 @@ unittest("DebugInfoLogicalViewTests") {
     "//llvm/lib/CodeGen/AsmPrinter",
     "//llvm/lib/DebugInfo/LogicalView",
     "//llvm/lib/MC/MCDisassembler",
-    "//llvm/lib/ObjectYAML",
     "//llvm/lib/Target:AllTargetsDescs",
     "//llvm/lib/Target:AllTargetsDisassemblers",
     "//llvm/lib/Target:AllTargetsInfos",

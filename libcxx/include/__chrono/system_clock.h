@@ -24,17 +24,17 @@ _LIBCPP_BEGIN_EXPLICIT_ABI_ANNOTATIONS
 
 namespace chrono {
 
-class system_clock {
+class _LIBCPP_EXPORTED_FROM_ABI system_clock {
 public:
   typedef microseconds duration;
   typedef duration::rep rep;
   typedef duration::period period;
   typedef chrono::time_point<system_clock> time_point;
-  _LIBCPP_EXPORTED_FROM_ABI static _LIBCPP_CONSTEXPR_SINCE_CXX14 const bool is_steady = false;
+  static _LIBCPP_CONSTEXPR_SINCE_CXX14 const bool is_steady = false;
 
-  [[__nodiscard__]] _LIBCPP_EXPORTED_FROM_ABI static time_point now() _NOEXCEPT;
-  [[__nodiscard__]] _LIBCPP_EXPORTED_FROM_ABI static time_t to_time_t(const time_point& __t) _NOEXCEPT;
-  [[__nodiscard__]] _LIBCPP_EXPORTED_FROM_ABI static time_point from_time_t(time_t __t) _NOEXCEPT;
+  [[__nodiscard__]] static time_point now() _NOEXCEPT;
+  [[__nodiscard__]] static time_t to_time_t(const time_point& __t) _NOEXCEPT;
+  [[__nodiscard__]] static time_point from_time_t(time_t __t) _NOEXCEPT;
 };
 
 #if _LIBCPP_STD_VER >= 20

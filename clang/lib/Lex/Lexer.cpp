@@ -137,12 +137,12 @@ bool Token::isSimpleTypeSpecifier(const LangOptions &LangOpts) const {
 
 void Lexer::anchor() {}
 
-Lexer::Lexer(Preprocessor *PP, FileID FID, SourceLocation fileloc,
-             const LangOptions &langOpts, const char *BufStart,
-             const char *BufPtr, const char *BufEnd, bool IsFirstIncludeOfFile)
-    : PreprocessorLexer(PP, FID), BufferStart(BufStart), BufferEnd(BufEnd),
-      FileLoc(fileloc), LangOpts(langOpts), LineComment(LangOpts.LineComment),
-      BufferPtr(BufPtr), IsFirstTimeLexingFile(IsFirstIncludeOfFile) {
+void Lexer::InitLexer(const char *BufStart, const char *BufPtr,
+                      const char *BufEnd) {
+  BufferStart = BufStart;
+  BufferPtr = BufPtr;
+  BufferEnd = BufEnd;
+
   assert(BufEnd[0] == 0 &&
          "We assume that the input buffer has a null character at the end"
          " to simplify lexing!");
@@ -160,6 +160,33 @@ Lexer::Lexer(Preprocessor *PP, FileID FID, SourceLocation fileloc,
     // Skip the BOM.
     BufferPtr += BOMLength;
   }
+
+  Is_PragmaLexer = false;
+  CurrentConflictMarkerState = CMK_None;
+
+  // Start of the file is a start of line.
+  IsAtStartOfLine = true;
+  IsAtPhysicalStartOfLine = true;
+
+  HasLeadingSpace = false;
+  HasLeadingEmptyMacro = false;
+
+  // We are not after parsing a #.
+  ParsingPreprocessorDirective = false;
+
+  // We are not after parsing #include.
+  ParsingFilename = false;
+
+  // We are not in raw mode.  Raw mode disables diagnostics and interpretation
+  // of tokens (e.g. identifiers, thus disabling macro expansion).  It is used
+  // to quickly lex the tokens of the buffer, e.g. when handling a "#if 0" block
+  // or otherwise skipping over tokens.
+  LexingRawMode = false;
+
+  // Default to not keeping comments.
+  ExtendedTokenMode = 0;
+
+  NewLinePtr = nullptr;
 }
 
 /// Lexer constructor - Create a new lexer object for the specified buffer
@@ -168,10 +195,13 @@ Lexer::Lexer(Preprocessor *PP, FileID FID, SourceLocation fileloc,
 /// outlive it, so it doesn't take ownership of either of them.
 Lexer::Lexer(FileID FID, const llvm::MemoryBufferRef &InputFile,
              Preprocessor &PP, bool IsFirstIncludeOfFile)
-    : Lexer(&PP, FID, PP.getSourceManager().getLocForStartOfFile(FID),
-            PP.getLangOpts(), InputFile.getBufferStart(),
-            InputFile.getBufferStart(), InputFile.getBufferEnd(),
-            IsFirstIncludeOfFile) {
+    : PreprocessorLexer(&PP, FID),
+      FileLoc(PP.getSourceManager().getLocForStartOfFile(FID)),
+      LangOpts(PP.getLangOpts()), LineComment(LangOpts.LineComment),
+      IsFirstTimeLexingFile(IsFirstIncludeOfFile) {
+  InitLexer(InputFile.getBufferStart(), InputFile.getBufferStart(),
+            InputFile.getBufferEnd());
+
   resetExtendedTokenMode();
 }
 
@@ -181,8 +211,10 @@ Lexer::Lexer(FileID FID, const llvm::MemoryBufferRef &InputFile,
 Lexer::Lexer(SourceLocation fileloc, const LangOptions &langOpts,
              const char *BufStart, const char *BufPtr, const char *BufEnd,
              bool IsFirstIncludeOfFile)
-    : Lexer(nullptr, FileID(), fileloc, langOpts, BufStart, BufPtr, BufEnd,
-            IsFirstIncludeOfFile) {
+    : FileLoc(fileloc), LangOpts(langOpts), LineComment(LangOpts.LineComment),
+      IsFirstTimeLexingFile(IsFirstIncludeOfFile) {
+  InitLexer(BufStart, BufPtr, BufEnd);
+
   // We *are* in raw mode.
   LexingRawMode = true;
 }
@@ -1544,8 +1576,8 @@ static bool isUnicodeWhitespace(uint32_t Codepoint) {
 // The mathematical compatibility notation profile extends XID_Start and
 // XID_Continue with mathematical symbols, superscript and subscript digits.
 // https://www.unicode.org/reports/tr31/#Mathematical_Compatibility_Notation
-static bool isMathematicalExtensionID(uint32_t C, bool IsStart,
-                                      bool &IsExtension) {
+static bool isMathematicalExtensionID(uint32_t C, const LangOptions &LangOpts,
+                                      bool IsStart, bool &IsExtension) {
   static const llvm::sys::UnicodeCharSet MathStartChars(
       GeneratedMathematicalNotationProfileIDStartRanges);
   static const llvm::sys::UnicodeCharSet MathContinueChars(
@@ -1575,7 +1607,8 @@ static bool isAllowedIDChar(uint32_t C, const LangOptions &LangOpts,
         GeneratedXIDContinueRanges);
     if (C == '_' || XIDStartChars.contains(C) || XIDContinueChars.contains(C))
       return true;
-    return isMathematicalExtensionID(C, /*IsStart=*/false, IsExtension);
+    return isMathematicalExtensionID(C, LangOpts, /*IsStart=*/false,
+                                     IsExtension);
   } else if (LangOpts.C11) {
     static const llvm::sys::UnicodeCharSet C11AllowedIDChars(
         C11AllowedIDCharRanges);
@@ -1599,7 +1632,8 @@ static bool isAllowedInitiallyIDChar(uint32_t C, const LangOptions &LangOpts,
         GeneratedXIDStartRanges);
     if (XIDStartChars.contains(C))
       return true;
-    return isMathematicalExtensionID(C, /*IsStart=*/true, IsExtension);
+    return isMathematicalExtensionID(C, LangOpts, /*IsStart=*/true,
+                                     IsExtension);
   }
   if (!isAllowedIDChar(C, LangOpts, IsExtension))
     return false;
@@ -2168,14 +2202,14 @@ const char *Lexer::LexUDSuffix(Token &Result, const char *CurPtr,
     return CurPtr;
   }
 
-  // For compatibility with legacy macros (e.g. "%"PRId64), treat a ud-suffix
-  // that does not start with an underscore as if it had whitespace before it
-  // during normal lexing, except during token pasting (AllowReservedUDSuffix).
-  // We assume a suffix beginning with a UCN or UTF-8 character is more likely
-  // to be a ud-suffix than a macro, however, and accept that.
+  // C++11 [lex.ext]p10, [usrlit.suffix]p1: A program containing a ud-suffix
+  // that does not start with an underscore is ill-formed. As a conforming
+  // extension, we treat all such suffixes as if they had whitespace before
+  // them. We assume a suffix beginning with a UCN or UTF-8 character is more
+  // likely to be a ud-suffix than a macro, however, and accept that.
   if (!Consumed) {
     bool IsUDSuffix = false;
-    if (C == '_' || AllowReservedUDSuffix)
+    if (C == '_')
       IsUDSuffix = true;
     else if (IsStringLiteral && LangOpts.CPlusPlus14) {
       // In C++1y, we need to look ahead a few characters to see if this is a

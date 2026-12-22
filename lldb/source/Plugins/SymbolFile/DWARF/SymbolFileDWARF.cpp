@@ -50,6 +50,7 @@
 #include "Plugins/ExpressionParser/Clang/ClangUtil.h"
 #include "Plugins/SymbolFile/DWARF/DWARFDebugInfoEntry.h"
 #include "Plugins/SymbolFile/DWARF/SymbolFileWasm.h"
+#include "Plugins/TypeSystem/Clang/TypeSystemClang.h"
 #include "lldb/Symbol/Block.h"
 #include "lldb/Symbol/CompileUnit.h"
 #include "lldb/Symbol/CompilerDecl.h"
@@ -1817,20 +1818,24 @@ bool SymbolFileDWARF::HasForwardDeclForCompilerType(
           compiler_type_no_qualifiers.GetOpaqueQualType())) {
     return true;
   }
-  auto type_system = compiler_type.GetTypeSystem();
-  if (!type_system)
+  auto clang_type_system = compiler_type.GetTypeSystem<TypeSystemClang>();
+  if (!clang_type_system)
     return false;
-  auto *ast_parser = DWARFASTParser::GetParser(*type_system.GetSharedPointer());
-  return ast_parser && ast_parser->CanCompleteTypeFromImporter(compiler_type);
+  auto *ast_parser = llvm::dyn_cast_or_null<DWARFASTParserClang>(
+      DWARFASTParser::GetParser(*clang_type_system));
+  return ast_parser &&
+         ast_parser->GetClangASTImporter().CanImport(compiler_type);
 }
 
 bool SymbolFileDWARF::CompleteType(CompilerType &compiler_type) {
   std::lock_guard<std::recursive_mutex> guard(GetModuleMutex());
-  if (auto type_system = compiler_type.GetTypeSystem()) {
-    auto *ast_parser =
-        DWARFASTParser::GetParser(*type_system.GetSharedPointer());
-    if (ast_parser && ast_parser->CanCompleteTypeFromImporter(compiler_type))
-      return ast_parser->CompleteTypeFromImporter(compiler_type);
+  auto clang_type_system = compiler_type.GetTypeSystem<TypeSystemClang>();
+  if (clang_type_system) {
+    auto *ast_parser = llvm::dyn_cast_or_null<DWARFASTParserClang>(
+        DWARFASTParser::GetParser(*clang_type_system));
+    if (ast_parser &&
+        ast_parser->GetClangASTImporter().CanImport(compiler_type))
+      return ast_parser->GetClangASTImporter().CompleteType(compiler_type);
   }
 
   // We have a struct/union/class/enum that needs to be fully resolved.
@@ -1871,7 +1876,8 @@ bool SymbolFileDWARF::CompleteType(CompilerType &compiler_type) {
 
   if (decl_die != def_die) {
     GetDIEToType()[def_die.GetDIE()] = type;
-    dwarf_ast->MapDeclDIEToDefDIE(decl_die, def_die);
+    auto *ast_parser = llvm::cast<DWARFASTParserClang>(dwarf_ast);
+    ast_parser->MapDeclDIEToDefDIE(decl_die, def_die);
   }
 
   Log *log = GetLog(DWARFLog::DebugInfo | DWARFLog::TypeCompletion);
@@ -1879,7 +1885,7 @@ bool SymbolFileDWARF::CompleteType(CompilerType &compiler_type) {
     GetObjectFile()->GetModule()->LogMessageVerboseBacktrace(
         log, "{0:x8}: {1} ({2}) '{3}' resolving forward declaration...",
         def_die.GetID(), DW_TAG_value_to_name(def_die.Tag()), def_die.Tag(),
-        type->GetName());
+        type->GetName().GetStringRef());
   assert(compiler_type);
   return dwarf_ast->CompleteTypeFromDWARF(def_die, type, compiler_type);
 }
@@ -2649,7 +2655,8 @@ void SymbolFileDWARF::FindGlobalVariables(
     ParseAndAppendGlobalVariable(sc, die, variables);
     while (pruned_idx < variables.GetSize()) {
       VariableSP var_sp = variables.GetVariableAtIndex(pruned_idx);
-      if (name_is_mangled || var_sp->GetName().contains(name.GetStringRef()))
+      if (name_is_mangled ||
+          var_sp->GetName().GetStringRef().contains(name.GetStringRef()))
         ++pruned_idx;
       else
         variables.RemoveVariableAtIndex(pruned_idx);
@@ -4135,10 +4142,9 @@ VariableSP SymbolFileDWARF::ParseVariableDIE(const SymbolContext &sc,
   }
 
   return std::make_shared<Variable>(
-      die.GetID(), llvm::StringRef(name).str(), mangled, type_sp, scope,
-      symbol_context_scope, scope_ranges, &decl, location_list, is_external,
-      is_artificial, location_is_const_value_data, is_static_member,
-      tag_offset);
+      die.GetID(), name, mangled, type_sp, scope, symbol_context_scope,
+      scope_ranges, &decl, location_list, is_external, is_artificial,
+      location_is_const_value_data, is_static_member, tag_offset);
 }
 
 DWARFDIE
@@ -4671,9 +4677,10 @@ void SymbolFileDWARF::DumpClangAST(Stream &s, llvm::StringRef filter,
   if (!ts_or_err)
     return;
   auto ts = *ts_or_err;
-  if (!ts)
+  TypeSystemClang *clang = llvm::dyn_cast_or_null<TypeSystemClang>(ts.get());
+  if (!clang)
     return;
-  ts->Dump(s.AsRawOstream(), filter, show_color);
+  clang->Dump(s.AsRawOstream(), filter, show_color);
 }
 
 lldb_private::ModuleSpecList SymbolFileDWARF::GetSeparateDebugInfoFiles() {

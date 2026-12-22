@@ -11,7 +11,6 @@
 //===----------------------------------------------------------------------===//
 
 #include "Helpers.h"
-#include "OpenMP/OMPT/OmptCommonDefs.h"
 #include "OpenMP/OffloadRTL.h"
 #include "device.h"
 #include "omptarget.h"
@@ -30,17 +29,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
-
-EXTERN int ompx_get_team_procs(int DeviceNum) {
-  TIMESCOPE();
-  auto DeviceOrErr = PM->getDevice(DeviceNum);
-  if (!DeviceOrErr)
-    FATAL_MESSAGE(DeviceNum, "%s", toString(DeviceOrErr.takeError()).c_str());
-  int TeamProcs = DeviceOrErr->getTeamProcs();
-  ODBG(llvm::omp::target::debug::ODT_Interface)
-      << "Call to ompx_get_team_procs returning " << TeamProcs;
-  return TeamProcs;
-}
 
 EXTERN void ompx_dump_mapping_tables() {
   ident_t Loc = {0, 0, 0, 0, ";libomptarget;libomptarget;0;0;;"};

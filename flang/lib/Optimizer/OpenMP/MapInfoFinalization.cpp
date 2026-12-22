@@ -56,12 +56,6 @@ namespace {
 class MapInfoFinalizationPass
     : public flangomp::impl::MapInfoFinalizationPassBase<
           MapInfoFinalizationPass> {
-public:
-  MapInfoFinalizationPass() = default;
-
-  MapInfoFinalizationPass(
-      const flangomp::MapInfoFinalizationPassOptions &options)
-      : MapInfoFinalizationPassBase(options) {}
 
   /// Helper class tracking a members parent and its
   /// placement in the parents member list
@@ -168,15 +162,6 @@ public:
                     });
   }
 
-  // Check if the declaration operation we have refers to a dummy
-  // function argument.
-  bool isDummyArgument(mlir::Operation *op) {
-    if (auto declareOp = mlir::dyn_cast<hlfir::DeclareOp>(op))
-      if (auto dummyScope = declareOp.getDummyScope())
-        return true;
-    return false;
-  }
-
   /// An absent optional passed by reference must retain its null address and
   /// must not cause an allocation or transfer. Descriptor maps handle this when
   /// expanding the descriptor. For non-descriptor arguments, express absence
@@ -263,13 +248,8 @@ public:
     canOptimizeDescViaPrivatization = isDummyArgument(descriptor) &&
                                       fir::isAssumedShape(descriptor.getType());
 
-    // A restricted subset of canDeferDescriptorMapping for the moment
-    // can extend to encompass more as we find acceptable cases.
-    canOptimizeDescViaPrivatization = isDummyArgument(descriptor) &&
-                                      fir::isAssumedShape(descriptor.getType());
-
-    if ((!mlir::isa<fir::BaseBoxType>(descriptor.getType()) &&
-         !fir::factory::isOptionalArgument(descriptor.getDefiningOp())))
+    if (!mlir::isa<fir::BaseBoxType>(descriptor.getType()) &&
+        !fir::factory::isOptionalArgument(descriptor.getDefiningOp()))
       return descriptor;
 
     mlir::Value &alloca = localBoxAllocas[descriptor.getDefiningOp()];
@@ -335,9 +315,10 @@ public:
   /// important thing to note is that we normally move the bounds from
   /// the descriptor map onto the base address map.
   ///
-  /// \p parentOp is the MapInfoOp being expanded (the descriptor map before
-  /// this pass splits it). Lowering attaches a NameLoc there for the Fortran
-  /// map text. New ops created here use its location so NameLoc is preserved.
+  /// \p mapInfoOpLoc is the location of the MapInfoOp being expanded (the
+  /// descriptor map before this pass splits it). Lowering attaches a NameLoc
+  /// there for the Fortran map text. This is used with new Ops being
+  /// created by this function.
   mlir::omp::MapInfoOp
   genBaseAddrMap(mlir::Location mapInfoOpLoc, mlir::Value descriptor,
                  mlir::omp::MapInfoOp parentOp,
@@ -357,20 +338,6 @@ public:
         underlyingBaseAddrType = seqType.getEleTy();
 
     mlir::Type underlyingDescType = fir::unwrapRefType(descriptor.getType());
-
-    // For an allocatable array w, map(tofrom: w(i)%a, w(i)%b) synthesizes a
-    // partial STORAGE parent for w(i). An explicitly listed parent, including
-    // map(storage: w(i)), has partial_map=false. The explicit component maps
-    // retain their requested types.
-    //
-    // Mark this generated record-storage entry implicit. For example,
-    // target enter data map(to: w(i)%a) followed by target map(tofrom: w(i)%a)
-    // must reuse a's mapped descriptor storage, which can be smaller than the
-    // whole record w(i). The parent descriptor is still mapped separately for
-    // device-side addressing.
-    if (parentOp.getPartialMap() &&
-        bitEnumContainsAll(mapType, mlir::omp::ClauseMapFlags::storage))
-      mapType |= mlir::omp::ClauseMapFlags::implicit;
 
     // Member of the descriptor pointing at the allocated data
     return mlir::omp::MapInfoOp::create(
@@ -715,6 +682,12 @@ public:
 
     flags |= MapFlags::to | (mapTypeFlag & MapFlags::implicit);
 
+    // Descriptors for objects will always be copied. This is because the
+    // descriptor can be rematerialized by the compiler, and so the address
+    // of the descriptor for a given object at one place in the code may
+    // differ from that address in another place. The contents of the
+    // descriptor (the base address in particular) will remain unchanged
+    // though.
     // TODO/FIXME: We currently cannot have MAP_CLOSE and MAP_ALWAYS on
     // the descriptor at once, these are mutually exclusive and when
     // both are applied the runtime will fail to map.
@@ -1175,10 +1148,9 @@ public:
     mapOnlyDescriptor = isHasDeviceAddrFlag | canOptimizeUseDeviceAddr;
     mlir::FlatSymbolRefAttr mapperId = op.getMapperIdAttr();
     // Exclude irregular maps from optimization via privatization; at least for
-    // the moment. A partial map needs bounds-aware attachment because the
-    // descriptor's base address may lie outside the mapped component storage.
+    // the moment.
     if (isHasDeviceAddrFlag || getUseDeviceAddrBlockArg(op, *target) ||
-        isUseDevicePtr(op, *target) || op.getPartialMap())
+        isUseDevicePtr(op, *target))
       canOptimizeDescViaPrivatization = false;
 
     // If we're a derived type descriptor, that's been flagged as ref_ptr,
@@ -1362,23 +1334,12 @@ public:
     }
   }
 
-  bool hasADescriptor(mlir::omp::MapInfoOp map) {
-    mlir::Type varType = fir::unwrapRefType(map.getVarPtrType());
+  static bool hasADescriptor(mlir::Operation *varOp, mlir::Type varType) {
     if (fir::isTypeWithDescriptor(varType) ||
-        mlir::isa<fir::BoxCharType>(varType))
+        mlir::isa<fir::BoxCharType>(varType) ||
+        mlir::isa_and_present<fir::BoxAddrOp>(varOp))
       return true;
-    if (!map.getVarPtr().getDefiningOp<fir::BoxAddrOp>())
-      return false;
-
-    // A synthesized partial scalar record map on enter/exit data already
-    // names the component storage to map. Recovering its descriptor here
-    // would introduce mappings for the descriptor and the whole record.
-    if (map.getPartialMap() && map.getBounds().empty() &&
-        mlir::isa<fir::RecordType>(varType) &&
-        mlir::isa<mlir::omp::TargetEnterDataOp, mlir::omp::TargetExitDataOp>(
-            getFirstTargetUser(map)))
-      return false;
-    return true;
+    return false;
   }
 
   mlir::Value genTgtGetMappedPtrCall(fir::FirOpBuilder &builder,
@@ -1586,7 +1547,8 @@ public:
                "single users or up to two users when those users"
                "are a MapInfoOp and Target mapping directive");
 
-        if (hasADescriptor(op)) {
+        if (hasADescriptor(op.getVarPtr().getDefiningOp(),
+                           fir::unwrapRefType(op.getVarPtrType()))) {
           builder.setInsertionPoint(op);
           mlir::Operation *targetUser = getFirstTargetUser(op);
           assert(targetUser && "expected user of map operation was not found");
@@ -1625,16 +1587,14 @@ public:
       // within a target region. At which point we map the relevant descriptor
       // data and the runtime should correctly associate the data with the
       // descriptor and bind together and allow clean mapping and execution.
-      if (deferDescMapping) {
-        for (auto deferrableAndAttach : deferrableDesc) {
-          auto mapOp = llvm::dyn_cast<mlir::omp::MapInfoOp>(
-              std::get<0>(deferrableAndAttach));
-          mlir::Operation *targetUser = getFirstTargetUser(mapOp);
-          assert(targetUser && "expected user of map operation was not found");
-          builder.setInsertionPoint(mapOp);
-          removeTopLevelDescriptor(deferrableAndAttach, builder, targetUser);
-          addImplicitDescriptorMapToTargetDataOp(mapOp, builder, *targetUser);
-        }
+      for (auto deferrableAndAttach : deferrableDesc) {
+        auto mapOp = llvm::dyn_cast<mlir::omp::MapInfoOp>(
+            std::get<0>(deferrableAndAttach));
+        mlir::Operation *targetUser = getFirstTargetUser(mapOp);
+        assert(targetUser && "expected user of map operation was not found");
+        builder.setInsertionPoint(mapOp);
+        removeTopLevelDescriptor(deferrableAndAttach, builder, targetUser);
+        addImplicitDescriptorMapToTargetDataOp(mapOp, builder, *targetUser);
       }
 
       // Wait until after we have generated all of our maps to add them onto
@@ -1648,11 +1608,5 @@ public:
     });
   }
 };
-} // namespace
 
-std::unique_ptr<mlir::Pass>
-flangomp::createMapInfoFinalizationPass(bool deferDescMap) {
-  MapInfoFinalizationPassOptions options;
-  options.deferDescMapping = deferDescMap;
-  return std::make_unique<MapInfoFinalizationPass>(options);
-}
+} // namespace

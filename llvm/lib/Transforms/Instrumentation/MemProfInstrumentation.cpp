@@ -185,7 +185,7 @@ PreservedAnalyses MemProfilerPass::run(Function &F,
 ModuleMemProfilerPass::ModuleMemProfilerPass() = default;
 
 PreservedAnalyses ModuleMemProfilerPass::run(Module &M,
-                                             ModuleAnalysisManager &MAM) {
+                                             AnalysisManager<Module> &AM) {
 
   const InstrumentationOptions &Opts = getInstrumentationOptions(M);
   ModuleMemProfiler Profiler(Opts, M);

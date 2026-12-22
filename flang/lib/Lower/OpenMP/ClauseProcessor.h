@@ -94,7 +94,6 @@ public:
   bool processInbranch(mlir::omp::InbranchClauseOps &result) const;
   bool processInclusive(mlir::Location currentLocation,
                         mlir::omp::InclusiveClauseOps &result) const;
-  bool processIndirect(mlir::omp::IndirectClauseOps &result) const;
   bool processInitializer(
       lower::SymMap &symMap,
       ReductionProcessor::GenInitValueCBTy &genInitValueCB,
@@ -232,8 +231,8 @@ private:
       std::map<Object, OmpMapParentAndMemberData> &parentMemberIndices,
       llvm::SmallVectorImpl<mlir::Value> &mapVars,
       llvm::SmallVectorImpl<Object> &mapObjects,
-      llvm::StringRef mapperIdNameRef = "", bool isMotionModifier = false,
-      llvm::omp::Clause clause = llvm::omp::OMPC_unknown) const;
+      llvm::StringRef mapperIdNameRef = "",
+      bool isMotionModifier = false) const;
 
   void processMapObjectsWithIterator(
       lower::StatementContext &stmtCtx, mlir::Location clauseLocation,

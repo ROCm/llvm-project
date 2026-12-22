@@ -195,11 +195,6 @@ let Condition = AssertsOnly in
 defm : BoolField<"amdgpu-module-splitting-serial-execution", "false",
   "use a lock file so only one process in the system can run this pass at once. useful to avoid mangled debug output in multithreaded environments">;
 
-// AMDGPUStaticSimulator.cpp
-let Condition = AssertsOnly in
-defm : BoolField<"amdgpu-static-sim-verbose", "false",
-  "Enable verbose per-instruction logging in static simulator">;
-
 // AMDGPUSwLowerLDS.cpp
 defm : BoolField<"amdgpu-asan-instrument-lds", "true",
   "Run asan instrumentation on LDS instructions lowered to global memory">;
@@ -240,8 +235,6 @@ defm : BoolField<"amdgpu-enable-remove-incompatible-functions", "true",
   "Enable removal of functions when they use features not supported by the target GPU">;
 defm : BoolField<"amdgpu-enable-rewrite-partial-reg-uses", "true",
   "Enable rewrite partial reg uses pass">;
-defm : BoolField<"amdgpu-enable-static-simulator", "false",
-  "Enable static performance simulator for AMDGPU kernels">;
 defm : BoolField<"amdgpu-enable-sw-lower-lds", "true",
   "Enable lowering of lds to global memory pass and asan instrument resulting IR">;
 defm : BoolField<"amdgpu-enable-uniform-intrinsic-combine", "true",
@@ -303,8 +296,6 @@ defm : ValueField<"amdgpu-memcpy-loop-unroll", "unsigned", "16",
   "Unroll factor (affecting 4x32-bit operations) to use for memory operations when lowering statically-sized memcpy, memmove, or memset as a loop">;
 defm : ValueField<"amdgpu-unroll-max-block-to-analyze", "unsigned", "32",
   "Inner loop block size threshold to analyze in unroll for AMDGPU">;
-defm : BoolField<"amdgpu-unroll-runtime-default", "false",
-  "Set default runtime unrolling for AMDGPU">;
 defm : BoolField<"amdgpu-unroll-runtime-local", "true",
   "Allow runtime unroll for AMDGPU if local memory used in a loop">;
 defm : ValueField<"amdgpu-unroll-threshold-if", "unsigned", "200",

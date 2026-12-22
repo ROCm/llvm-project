@@ -200,6 +200,14 @@ VPBlockBase *VPBlockBase::getEnclosingBlockWithSuccessors() {
   return Parent->getEnclosingBlockWithSuccessors();
 }
 
+VPBlockBase *VPBlockBase::getEnclosingBlockWithPredecessors() {
+  if (!Predecessors.empty() || !Parent)
+    return this;
+  assert(Parent->getEntry() == this &&
+         "Block w/o predecessors not the entry of its parent.");
+  return Parent->getEnclosingBlockWithPredecessors();
+}
+
 VPBasicBlock::iterator VPBasicBlock::getFirstNonPhi() {
   iterator It = begin();
   while (It != end() && It->isPhi())
@@ -1787,9 +1795,12 @@ void LoopVectorizationPlanner::printPlans(raw_ostream &O) {
 
 bool llvm::canConstantBeExtended(const APInt *C, Type *NarrowType,
                                  TTI::PartialReductionExtendKind ExtKind) {
-  unsigned N = NarrowType->getScalarSizeInBits();
-  assert(N <= C->getBitWidth() && "NarrowType must be narrower than constant");
-  return ExtKind == TTI::PR_SignExtend ? C->isSignedIntN(N) : C->isIntN(N);
+  APInt TruncatedVal = C->trunc(NarrowType->getScalarSizeInBits());
+  unsigned WideSize = C->getBitWidth();
+  APInt ExtendedVal = ExtKind == TTI::PR_SignExtend
+                          ? TruncatedVal.sext(WideSize)
+                          : TruncatedVal.zext(WideSize);
+  return ExtendedVal == *C;
 }
 
 TargetTransformInfo::OperandValueInfo
@@ -1837,9 +1848,7 @@ InstructionCost VPCostContext::getScalarizationOverhead(
   for (auto *Op : Operands) {
     if (isa<VPIRValue>(Op) ||
         (!AlwaysIncludeReplicatingR &&
-         (isa<VPReplicateRecipe>(Op) ||
-          (isa<VPPredInstPHIRecipe>(Op) &&
-           vputils::onlyScalarValuesOrLanesUsed(Op)))) ||
+         isa<VPReplicateRecipe, VPPredInstPHIRecipe>(Op)) ||
         (isa<VPReplicateRecipe>(Op) &&
          cast<VPReplicateRecipe>(Op)->getOpcode() == Instruction::Load) ||
         !UniqueOperands.insert(Op).second)

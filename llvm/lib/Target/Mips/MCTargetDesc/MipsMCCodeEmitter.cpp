@@ -208,25 +208,19 @@ void MipsMCCodeEmitter::encodeInstruction(const MCInst &MI,
 
   int NewOpcode = -1;
   if (isMicroMips(STI)) {
-    // The mapping functions return -1 if the opcode is not in the table, and
-    // INSTRUCTION_LIST_END if it has no counterpart.
-    auto IsMapped = [](int Opc) {
-      return Opc != -1 && Opc != Mips::INSTRUCTION_LIST_END;
-    };
-
     if (isMips32r6(STI)) {
       NewOpcode = Mips::MipsR62MicroMipsR6(Opcode, Mips::Arch_micromipsr6);
-      if (!IsMapped(NewOpcode))
+      if (NewOpcode == -1)
         NewOpcode = Mips::Std2MicroMipsR6(Opcode, Mips::Arch_micromipsr6);
     }
     else
       NewOpcode = Mips::Std2MicroMips(Opcode, Mips::Arch_micromips);
 
     // Check whether it is Dsp instruction.
-    if (!IsMapped(NewOpcode))
+    if (NewOpcode == -1)
       NewOpcode = Mips::Dsp2MicroMips(Opcode, Mips::Arch_mmdsp);
 
-    if (IsMapped(NewOpcode)) {
+    if (NewOpcode != -1) {
       if (Fixups.size() > N)
         Fixups.pop_back();
 

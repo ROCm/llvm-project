@@ -116,11 +116,7 @@ static int convert_main(int argc, const char *argv[]) {
   CodeGenDataWriter Writer;
   auto Reader = ReaderOrErr->get();
   if (Reader->hasOutlinedHashTree()) {
-    auto TreeOrErr = OutlinedHashTreeRecord::createInMemory(
-        Reader->releaseOutlinedHashTree());
-    if (Error E = TreeOrErr.takeError())
-      exitWithError(std::move(E), Filename);
-    OutlinedHashTreeRecord Record(std::move(*TreeOrErr));
+    OutlinedHashTreeRecord Record(Reader->releaseOutlinedHashTree());
     Writer.addRecord(Record);
   }
   if (Reader->hasStableFunctionMap()) {
@@ -255,12 +251,7 @@ static int show_main(int argc, const char *argv[]) {
     OS << "Version: " << Reader->getVersion() << "\n";
 
   if (Reader->hasOutlinedHashTree()) {
-    // Whole-tree stats need the in-memory form.
-    auto TreeOrErr = OutlinedHashTreeRecord::createInMemory(
-        Reader->releaseOutlinedHashTree());
-    if (Error E = TreeOrErr.takeError())
-      exitWithError(std::move(E), Filename);
-    auto &Tree = *TreeOrErr;
+    auto Tree = Reader->releaseOutlinedHashTree();
     OS << "Outlined hash tree:\n";
     OS << "  Total Node Count: " << Tree->size() << "\n";
     OS << "  Terminal Node Count: " << Tree->size(/*GetTerminalCountOnly=*/true)

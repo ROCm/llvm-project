@@ -28,10 +28,10 @@ MATH_MANGLE(cexp)(double2 z)
     double2 c = sc.lo;
     double2 sn = sc.hi;
     double xc = x < -760.0 ? -760.0 : x;
-    xc = xc > 1455.0 ? 1455.0 : xc;
+    xc = xc > 760.0 ? 760.0 : xc;
     double n = BUILTIN_RINT_F64(xc * 0x1.71547652b82fep+0);
     // n*ln2_hi is exact, and so is xc - n*ln2_hi
-    double2 e = MATH_PRIVATE(epexpep)(add(BUILTIN_FMA_F64(-n, 0x1.62e42fefa3000p-1, xc), -n * 0x1.3de6af278ece6p-42));
+    double2 e = MATH_PRIVATE(epexpep)(add(BUILTIN_FMA_F64(-n, 0x1.62e42fefa3800p-1, xc), -n * 0x1.ef35793c76730p-45));
     int in = (int)n;
     double rr = BUILTIN_FLDEXP_F64(BUILTIN_FMA_F64(e.hi, c.hi, BUILTIN_FMA_F64(e.lo, c.hi, e.hi * c.lo)), in);
     // sin(y) is subnormal for subnormal y while the result may be normal
@@ -44,7 +44,7 @@ MATH_MANGLE(cexp)(double2 z)
     // e^x = 2^n e^t with 2^n applied last, so nothing overflows early; the
     // clamp keeps the reduction finite and lets NaN through
     double xc = x < -760.0 ? -760.0 : x;
-    xc = xc > 1455.0 ? 1455.0 : xc;
+    xc = xc > 760.0 ? 760.0 : xc;
     double dn = BUILTIN_RINT_F64(xc * 0x1.71547652b82fep+0);
     double t = MATH_MAD(-dn, 0x1.abc9e3b39803fp-56, MATH_MAD(-dn, 0x1.62e42fefa39efp-1, xc));
     double et = PE11(t, 0x1.ade156a5dcb37p-26, 0x1.28af3fca7ab0cp-22, 0x1.71dee623fde64p-19, 0x1.a01997c89e6b0p-16,

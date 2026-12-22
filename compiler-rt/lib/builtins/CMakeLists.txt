@@ -811,33 +811,18 @@ set(COMPILER_RT_AARCH64_FMV_USES_GLOBAL_CONSTRUCTOR NOT(FUCHSIA OR APPLE))
 
 if (COMPILER_RT_HAS_AARCH64_SME)
   if (APPLE)
-    list(APPEND aarch64_SOURCES
-      aarch64/arm_apple_sme_abi.s
-    )
+    list(APPEND aarch64_SOURCES aarch64/arm_apple_sme_abi.s)
     set_source_files_properties(aarch64/arm_apple_sme_abi.s PROPERTIES COMPILE_FLAGS -march=armv8a+sme)
     message(STATUS "AArch64 Apple SME ABI routines enabled")
   elseif (NOT COMPILER_RT_DISABLE_AARCH64_FMV AND COMPILER_RT_HAS_FNO_BUILTIN_FLAG AND COMPILER_RT_AARCH64_FMV_USES_GLOBAL_CONSTRUCTOR)
-    list(APPEND aarch64_SOURCES
-      aarch64/sme-abi.S
-      aarch64/sme-abi-assert.c
-    )
+    list(APPEND aarch64_SOURCES aarch64/sme-abi.S aarch64/sme-abi-assert.c)
     if(COMPILER_RT_HAS_ARM_UNALIGNED AND COMPILER_RT_HAS_ARM_FP)
-      list(APPEND aarch64_SOURCES
-        aarch64/sme-libc-opt-memset-memchr.S
-        aarch64/sme-libc-opt-memcpy-memmove.S
-        aarch64/sme-libc-opt-memcpy-memmove-sve.S
-      )
+      list(APPEND aarch64_SOURCES aarch64/sme-libc-opt-memset-memchr.S aarch64/sme-libc-opt-memcpy-memmove.S aarch64/sme-libc-opt-memcpy-memmove-sve.S)
     elseif(COMPILER_RT_HAS_ARM_UNALIGNED)
-      list(APPEND aarch64_SOURCES
-        aarch64/sme-libc-memset-memchr.c
-        aarch64/sme-libc-opt-memcpy-memmove.S
-      )
+      list(APPEND aarch64_SOURCES aarch64/sme-libc-memset-memchr.c aarch64/sme-libc-opt-memcpy-memmove.S)
       message(WARNING "AArch64 SME ABI assembly-optimized memset/memchr disabled: target does not have hardware floating-point support.")
     else()
-      list(APPEND aarch64_SOURCES
-        aarch64/sme-libc-memset-memchr.c
-        aarch64/sme-libc-memcpy-memmove.c
-      )
+      list(APPEND aarch64_SOURCES aarch64/sme-libc-memset-memchr.c aarch64/sme-libc-memcpy-memmove.c)
       message(WARNING "AArch64 SME ABI assembly-optimized routines disabled: target does not support unaligned accesses.")
     endif()
     message(STATUS "AArch64 SME ABI routines enabled")
@@ -1089,6 +1074,7 @@ if (APPLE)
   darwin_add_builtin_libraries(${BUILTIN_SUPPORTED_OS})
 else ()
   set(BUILTIN_CFLAGS "")
+  add_security_warnings(BUILTIN_CFLAGS 0)
 
   if (COMPILER_RT_HAS_FCF_PROTECTION_FLAG)
     append_list_if(COMPILER_RT_ENABLE_CET -fcf-protection=full BUILTIN_CFLAGS)
@@ -1126,8 +1112,6 @@ else ()
     append_list_if(COMPILER_RT_HAS_FFREESTANDING_FLAG -ffreestanding BUILTIN_CFLAGS)
     append_list_if(COMPILER_RT_HAS_NOGPULIB_FLAG -nogpulib BUILTIN_CFLAGS)
     append_list_if(COMPILER_RT_HAS_FLTO_FLAG -flto BUILTIN_CFLAGS)
-    append_list_if(COMPILER_RT_HAS_FCONVERGENT_FUNCTIONS_FLAG
-                   -fconvergent-functions BUILTIN_CFLAGS)
 
     # AMDGPU targets want to use a generic ABI.
     if(COMPILER_RT_TARGET_AMDGPU)

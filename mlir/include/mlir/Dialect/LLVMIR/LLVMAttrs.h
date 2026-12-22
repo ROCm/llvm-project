@@ -90,9 +90,6 @@ using linkage::Linkage;
 using tailcallkind::TailCallKind;
 
 namespace detail {
-/// Deprecated parameter name retained for LLVM IR export.
-inline constexpr StringLiteral kNoCaptureAttrName = "llvm.nocapture";
-
 /// Checks whether the given type is an LLVM type that can be loaded or stored.
 bool isValidLoadStoreImpl(Type type, ptr::AtomicOrdering ordering,
                           std::optional<int64_t> alignment,

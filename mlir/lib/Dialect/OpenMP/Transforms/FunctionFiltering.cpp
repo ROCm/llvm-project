@@ -97,8 +97,7 @@ class FunctionFilteringPass
       if (declareTargetOp && !declareTargetAttr)
         declareTargetOp.setDeclareTarget(omp::DeclareTargetDeviceType::host,
                                          omp::DeclareTargetCaptureClause::to,
-                                         /*automap=*/false, /*implicit=*/true,
-                                         /*indirect=*/false);
+                                         /*automap=*/false, /*implicit=*/true);
       return WalkResult::advance();
     });
   }

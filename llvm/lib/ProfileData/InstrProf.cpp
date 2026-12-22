@@ -552,8 +552,7 @@ Error InstrProfSymtab::addVTableWithName(GlobalVariable &VTable,
 }
 
 Error readAndDecodeStrings(StringRef NameStrings,
-                           std::function<Error(StringRef)> NameCallback,
-                           BumpPtrAllocator *StringStorage) {
+                           std::function<Error(StringRef)> NameCallback) {
   const uint8_t *P = NameStrings.bytes_begin();
   const uint8_t *EndP = NameStrings.bytes_end();
   while (P < EndP) {
@@ -569,28 +568,17 @@ Error readAndDecodeStrings(StringRef NameStrings,
       if (!llvm::compression::zlib::isAvailable())
         return make_error<InstrProfError>(instrprof_error::zlib_unavailable);
 
-      size_t Size = UncompressedSize;
-      uint8_t *Dst;
-      if (StringStorage) {
-        // Decompress straight into caller-owned storage so the substrings
-        // handed to the callback stay valid after we return.
-        Dst = StringStorage->Allocate<uint8_t>(Size);
-      } else {
-        UncompressedNameStrings.resize_for_overwrite(Size);
-        Dst = UncompressedNameStrings.data();
-      }
       if (Error E = compression::zlib::decompress(ArrayRef(P, CompressedSize),
-                                                  Dst, Size)) {
+                                                  UncompressedNameStrings,
+                                                  UncompressedSize)) {
         consumeError(std::move(E));
         return make_error<InstrProfError>(instrprof_error::uncompress_failed);
       }
-      NameStrings = StringRef(reinterpret_cast<const char *>(Dst), Size);
       P += CompressedSize;
+      NameStrings = toStringRef(UncompressedNameStrings);
     } else {
       NameStrings =
           StringRef(reinterpret_cast<const char *>(P), UncompressedSize);
-      if (StringStorage)
-        NameStrings = NameStrings.copy(*StringStorage);
       P += UncompressedSize;
     }
     // Now parse the name strings.

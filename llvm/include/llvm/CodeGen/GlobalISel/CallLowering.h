@@ -127,6 +127,8 @@ public:
     /// Original IR callsite corresponding to this call, if available.
     const CallBase *CB = nullptr;
 
+    MDNode *KnownCallees = nullptr;
+
     /// The auth-call information in the "ptrauth" bundle, if present.
     std::optional<PtrAuthInfo> PAI;
 

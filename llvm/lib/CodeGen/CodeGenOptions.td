@@ -243,8 +243,6 @@ defm : BoolField<"machine-licm-hoist-const-loads", "true",
   "Hoist invariant loads">;
 defm : BoolField<"machine-licm-hoist-const-stores", "true",
   "Hoist invariant stores">;
-defm : OptionalBoolField<"machine-licm-track-peak-pressure",
-  "MachineLICM should track the peak register pressure of each block (overrides the target's default)">;
 // TODO: Remove the old spellings after 2027-05.
 def : AliasOf<"block-freq-ratio-threshold", "machine-licm-block-freq-ratio-threshold">;
 def : AliasOf<"hoist-const-loads", "machine-licm-hoist-const-loads">;
@@ -739,10 +737,6 @@ defm : BoolField<"print-after-isel", "false",
   "Print machine instrs after ISel">;
 defm : BoolField<"print-isel-input", "false",
   "Print LLVM IR input to isel pass">;
-defm : BoolField<"print-mir2vec", "false",
-  "Print MIR2Vec embeddings for functions">;
-defm : BoolField<"print-mir2vec-vocab", "false",
-  "Print MIR2Vec vocabulary contents">;
 defm : BoolField<"print-regusage", "false",
   "Print register usage details collected for IPRA">;
 defm : OptionalBoolField<"regalloc-fast-tied",

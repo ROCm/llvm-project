@@ -90,9 +90,6 @@ public:
 
   ~PyRewritePatternSet();
 
-  /// Invalidate a borrowed set when the callback that supplied it returns.
-  void invalidate();
-
   MlirRewritePatternSet get() const;
 
   bool isOwned() const;

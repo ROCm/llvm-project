@@ -202,10 +202,6 @@ lldb_plugins += [
     "TypeSystemClang",
   ],
   [
-    "//lldb/source/Plugins/TypeSystem/Clike",
-    "TypeSystemClike",
-  ],
-  [
     "//lldb/source/Plugins/TypeSystem/Fortran",
     "TypeSystemFortran",
   ],

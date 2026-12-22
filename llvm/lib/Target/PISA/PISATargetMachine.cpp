@@ -37,7 +37,7 @@
 
 using namespace llvm;
 
-cl::opt<bool>
+static cl::opt<bool>
     EnableLoadStoreVectorizer("pisa-load-store-vectorizer",
                               cl::desc("Enable load store vectorizer"),
                               cl::init(true), cl::Hidden);
@@ -49,24 +49,24 @@ extern "C" LLVM_EXTERNAL_VISIBILITY void LLVMInitializePISATarget() {
 
   PassRegistry &PR = *PassRegistry::getPassRegistry();
   initializeGlobalISel(PR);
-  initializePISALegalizeCallsLegacyPass(PR);
-  initializePISAEmitIntrinsicsLegacyPass(PR);
-  initializePISAExpandIntrinsicsLegacyPass(PR);
+  initializePISALegalizeCallsPass(PR);
+  initializePISAEmitIntrinsicsPass(PR);
+  initializePISAExpandIntrinsicsPass(PR);
   initializePISALegalizeSubregAccessPass(PR);
   initializePISAPreLegalizerCombinerPass(PR);
   initializePISAPostLegalizerCombinerPass(PR);
   initializePISALegalizePredicatesPass(PR);
   initializePISAReplaceIntrinsicsPass(PR);
-  initializePISAPropagateNullPointersLegacyPass(PR);
+  initializePISAPropagateNullPointersPass(PR);
   initializePISACacheHintSelectorPass(PR);
-  initializePISAVerifierLegacyPass(PR);
+  initializePISAVerifierPass(PR);
   initializePISAOptimizeRedundantCopiesPass(PR);
   initializePISAOptimizeSubregAccessPass(PR);
   initializePISAInsertLifetimeStartPass(PR);
   initializePISAMarkConvergentNoMergePass(PR);
   initializePISAScopeSelectorPass(PR);
   initializePISAKernelByValArgsLoweringLegacyPass(PR);
-  initializePISALayoutLegacyPass(PR);
+  initializePISALayoutPass(PR);
 }
 
 MachineFunctionInfo *PISATargetMachine::createMachineFunctionInfo(
@@ -76,9 +76,10 @@ MachineFunctionInfo *PISATargetMachine::createMachineFunctionInfo(
       Allocator, F, static_cast<const PISASubtarget *>(STI));
 }
 
-static Reloc::Model getEffectiveRelocModel(const Triple &TT,
-                                           std::optional<Reloc::Model> RM) {
-  return RM ? *RM : TT.getDefaultRelocModel();
+static Reloc::Model getEffectiveRelocModel(std::optional<Reloc::Model> RM) {
+  if (!RM)
+    return Reloc::PIC_;
+  return *RM;
 }
 
 // Pin PISATargetObjectFile's vtables to this file.
@@ -91,7 +92,7 @@ PISATargetMachine::PISATargetMachine(const Target &T, const Triple &TT,
                                      std::optional<CodeModel::Model> CM,
                                      CodeGenOptLevel OL, bool JIT)
     : CodeGenTargetMachineImpl(T, TT, CPU, FS, Options,
-                               getEffectiveRelocModel(TT, RM),
+                               getEffectiveRelocModel(RM),
                                getEffectiveCodeModel(CM, CodeModel::Small), OL),
       TLOF(std::make_unique<PISATargetObjectFile>()),
       Subtarget(TT, CPU.str(), FS.str(), *this) {
@@ -189,7 +190,7 @@ public:
 } // namespace
 
 void PISAPassConfig::addIRPasses() {
-  addPass(createPISAVerifierLegacyPass());
+  addPass(createPISAVerifierPass());
 
   // Legalize atomics with LLVM's AtomicExpandPass, driven by the
   // PISATargetLowering atomic hooks, before the standard IR transformation
@@ -198,16 +199,16 @@ void PISAPassConfig::addIRPasses() {
 
   TargetPassConfig::addIRPasses();
 
-  addPass(createPISAPropagateNullPointersLegacyPass());
+  addPass(createPISAPropagateNullPointersPass());
   addPass(createPISAKernelByValArgsLoweringLegacyPass());
-  addPass(createPISAExpandIntrinsicsLegacyPass());
-  addPass(createPISALegalizeCallsLegacyPass());
+  addPass(createPISAExpandIntrinsicsPass());
+  addPass(createPISALegalizeCallsPass());
 
   if ((getOptLevel() != CodeGenOptLevel::None) && EnableLoadStoreVectorizer)
     addPass(createLoadStoreVectorizerPass());
 
   // A temporary solution to prevent divergent barrier calls.
-  addPass(createPISALayoutLegacyPass());
+  addPass(createPISALayoutPass());
 
   // Disable post-RA passes not desired by PISA.
   disablePass(&PrologEpilogCodeInserterID);
@@ -216,7 +217,7 @@ void PISAPassConfig::addIRPasses() {
 }
 
 void PISAPassConfig::addISelPrepare() {
-  addPass(createPISAEmitIntrinsicsLegacyPass());
+  addPass(createPISAEmitIntrinsicsPass());
   TargetPassConfig::addISelPrepare();
 }
 

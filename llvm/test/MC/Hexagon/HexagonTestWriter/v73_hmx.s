@@ -2,78 +2,45 @@
 // RUN: llvm-mc --mattr=+hmx --hexagon-add-build-attributes -triple=hexagon --mcpu=hexagonv73 -filetype=obj %s | \
 // RUN:   llvm-objdump --mattr=+hmx -d - | FileCheck %s
 
-//M8_mxmem_wei_n_2x
-//weight.n=mxmem(Rs32,Rt32):2x
+//M8_mxmem_blk_sm_act_hf
+//activation.hf=mxmem(Rs32,Rt32)
 {
-    activation.ub = mxmem(r0,r0):dilate:cm
-    weight.n=mxmem(r0,r0):2x
+    activation.hf=mxmem(r0,r0)
+    weight.hf = mxmem(r0,r0)
 }
-//CHECK: 9200e046
+//CHECK: 920040e4
 
-//M8_mxmems_wei_n_2x
-//weight.n=mxmem(Rs32,Rt32):2x:single
+//M8_mxmem_sm_act_hf
+//activation.hf=mxmem(Rs32,Rt32):deep
 {
-    activation.ub = mxmem(r0,r0):dilate:cm
-    weight.n=mxmem(r0,r0):2x:single
+    activation.hf=mxmem(r0,r0):deep
+    weight.hf = mxmem(r0,r0)
 }
-//CHECK: 9200e041
+//CHECK: 920040e2
 
-//M8_mxmemdr_wei_n_2x
-//weight.n=mxmem(Rs32,Rt32):2x:drop
+//M8_mxmems_blk_sm_act_hf
+//activation.hf=mxmem(Rs32,Rt32):single
 {
-    activation.ub = mxmem(r0,r0):dilate:cm
-    weight.n=mxmem(r0,r0):2x:drop
+    activation.hf=mxmem(r0,r0):single
+    weight.hf = mxmem(r0,r0)
 }
-//CHECK: 9200e042
+//CHECK: 920040f8
 
-//M8_mxmemdp_wei_n_2x
-//weight.n=mxmem(Rs32,Rt32):2x:deep
+//M8_mxmem_wei_hf
+//weight.hf=mxmem(Rs32,Rt32)
 {
-    activation.ub = mxmem(r0,r0):dilate:cm
-    weight.n=mxmem(r0,r0):2x:deep
+    activation.hf = mxmem(r0,r0)
+    weight.hf=mxmem(r0,r0)
 }
-//CHECK: 9200e043
+//CHECK: 9200e0ef
 
-//M8_mxmema_wei_n_2x
-//weight.n=mxmem(Rs32,Rt32):2x:after
+//M8_mxmemdp_wei_hf
+//weight.hf=mxmem(Rs32,Rt32):deep
 {
-    activation.ub = mxmem(r0,r0):dilate:cm
-    weight.n=mxmem(r0,r0):2x:after
+    activation.hf = mxmem(r0,r0)
+    weight.hf=mxmem(r0,r0):deep
 }
-//CHECK: 9200e045
-
-//M8_mxmemdi_wei_n_2x
-//weight.n=mxmem(Rs32,Rt32):2x:dilate
-{
-    activation.ub = mxmem(r0,r0):dilate:cm
-    weight.n=mxmem(r0,r0):2x:dilate
-}
-//CHECK: 9200e044
-
-//M8_cvt_rs_ub
-//cvt.ub=acc(Rs32)
-cvt.ub=acc(r0)
-//CHECK: a6e0d710
-
-//M8_cvt_rs_ub_sc0
-//cvt.ub=acc(Rs32):sc0
-cvt.ub=acc(r0):sc0
-//CHECK: a6e0dc10
-
-//M8_cvt_rs_ub_sc1
-//cvt.ub=acc(Rs32):sc1
-cvt.ub=acc(r0):sc1
-//CHECK: a6e0dd10
-
-//M8_cvt_rs_uh_2x1
-//cvt.uh=acc(Rs32):2x1
-cvt.uh=acc(r0):2x1
-//CHECK: a6e0d810
-
-//M8_cvt_rs_uh_2x2
-//cvt.uh=acc(Rs32):2x2
-cvt.uh=acc(r0):2x2
-//CHECK: a6e0d910
+//CHECK: 9200e0f4
 
 //M8_cvt_rs_hf
 //cvt.hf=acc(Rs32)
@@ -85,12 +52,17 @@ cvt.hf=acc(r0)
 mxmem(r0,r0)=cvt
 //CHECK: a6e0c018
 
-//M8_mxmem_cm
-//mxmem(Rs32,Rt32):cm=cvt
-mxmem(r0,r0):cm=cvt
-//CHECK: a6e0c019
+//M8_mxmem2_bias
+//bias=mxmem2(Rs32)
+bias=mxmem2(r0)
+//CHECK: 9200c3fe
 
-//M8_mxmem_2x2
-//mxmem(Rs32,Rt32):2x2=cvt
-mxmem(r0,r0):2x2=cvt
-//CHECK: a6e0c01a
+//M8_mxmem2_st_bias
+//mxmem2(Rs32)=bias
+mxmem2(r0)=bias
+//CHECK: a6e0c016
+
+//M8_mxclracc_hf
+//mxclracc.hf
+mxclracc.hf
+//CHECK: a6e0c013

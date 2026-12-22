@@ -32,10 +32,8 @@
 #include "llvm/IR/DerivedTypes.h"
 #include "llvm/IR/Function.h"
 #include "llvm/IR/FunctionLocalMetadata.h"
-#include "llvm/IR/GetElementPtrTypeIterator.h"
 #include "llvm/IR/GlobalIFunc.h"
 #include "llvm/IR/GlobalObject.h"
-#include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/InlineAsm.h"
 #include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Instructions.h"
@@ -44,7 +42,6 @@
 #include "llvm/IR/LLVMContext.h"
 #include "llvm/IR/Metadata.h"
 #include "llvm/IR/Module.h"
-#include "llvm/IR/NoFolder.h"
 #include "llvm/IR/Operator.h"
 #include "llvm/IR/Value.h"
 #include "llvm/IR/ValueSymbolTable.h"
@@ -68,10 +65,6 @@ static cl::opt<bool> AllowIncompleteIR(
     cl::desc(
         "Allow incomplete IR on a best effort basis (references to unknown "
         "metadata will be dropped)"));
-
-static cl::opt<bool> CanonicalizeGEPs(
-    "irparser-canonicalize-geps", cl::init(false), cl::Hidden,
-    cl::desc("Canonicalize getelementptr to ptradd during IR parsing"));
 
 static std::string getTypeString(Type *T) {
   std::string Result;
@@ -3423,16 +3416,6 @@ bool LLParser::parseType(Type *&Result, const Twine &Msg, bool AllowVoid) {
   }
 }
 
-/// parseFirstClassType - parse a first class type.
-bool LLParser::parseFirstClassType(Type *&Result) {
-  LocTy TyLoc;
-  if (parseType(Result, TyLoc))
-    return true;
-  if (!Result->isFirstClassType())
-    return error(TyLoc, "expected first class type");
-  return false;
-}
-
 /// parseParameterList
 ///    ::= '(' ')'
 ///    ::= '(' Arg (',' Arg)* ')'
@@ -4963,22 +4946,13 @@ bool LLParser::parseValID(ValID &ID, PerFunctionState *PFS, Type *ExpectedTy) {
       if (!ConstantExpr::isSupportedGetElementPtr(Ty))
         return error(ID.Loc, "invalid base element for constant getelementptr");
 
-      if (checkGEPIndices(
-              ID.Loc, Ty,
-              ArrayRef((Value *const *)Indices.data(), Indices.size())))
-        return true;
+      if (!GetElementPtrInst::getIndexedType(Ty, Indices))
+        return error(ID.Loc, "invalid getelementptr indices");
 
-      if (CanonicalizeGEPs) {
-        ID.ConstantVal = ConstantExpr::getGetElementPtr(
-            M->getDataLayout(), Ty, Elts[0], Indices, NW, InRange);
-        if (!ID.ConstantVal)
-          return error(ID.Loc, "could not convert getelementptr to ptradd");
-      } else {
-        LLVM_SUPPRESS_DEPRECATED_DECLARATIONS_PUSH
-        ID.ConstantVal =
-            ConstantExpr::getGetElementPtr(Ty, Elts[0], Indices, NW, InRange);
-        LLVM_SUPPRESS_DEPRECATED_DECLARATIONS_POP
-      }
+      LLVM_SUPPRESS_DEPRECATED_DECLARATIONS_PUSH
+      ID.ConstantVal =
+          ConstantExpr::getGetElementPtr(Ty, Elts[0], Indices, NW, InRange);
+      LLVM_SUPPRESS_DEPRECATED_DECLARATIONS_POP
     } else if (Opc == Instruction::ShuffleVector) {
       if (Elts.size() != 3)
         return error(ID.Loc, "expected three operands to shufflevector");
@@ -5212,16 +5186,6 @@ struct DwarfEnumKindField : public MDUnsignedField {
   DwarfEnumKindField()
       : MDUnsignedField(dwarf::DW_APPLE_ENUM_KIND_invalid,
                         dwarf::DW_APPLE_ENUM_KIND_max) {}
-};
-
-struct DwarfMSpaceField : public MDUnsignedField {
-  dwarf::MemorySpace val() const {
-    return static_cast<dwarf::MemorySpace>(Val);
-  }
-
-  DwarfMSpaceField()
-      : MDUnsignedField(dwarf::DW_MSPACE_LLVM_none,
-                        dwarf::DW_MSPACE_LLVM_hi_user) {}
 };
 
 struct EmissionKindField : public MDUnsignedField {
@@ -5541,26 +5505,6 @@ bool LLParser::parseMDField(LocTy Loc, StringRef Name, DwarfCCField &Result) {
                     Lex.getStrVal() + "'");
   assert(CC <= Result.Max && "Expected valid DWARF calling convention");
   Result.assign(CC);
-  Lex.Lex();
-  return false;
-}
-
-template <>
-bool LLParser::parseMDField(LocTy Loc, StringRef Name,
-                            DwarfMSpaceField &Result) {
-  if (Lex.getKind() == lltok::APSInt)
-    return parseMDField(Loc, Name, static_cast<MDUnsignedField &>(Result));
-
-  if (Lex.getKind() != lltok::DwarfMSpaceLLVM)
-    return tokError("expected DWARF memory space");
-
-  unsigned MS = dwarf::getMemorySpace(Lex.getStrVal());
-  if (!MS)
-    return tokError("invalid DWARF memory space" + Twine(" '") +
-                    Lex.getStrVal() + "'");
-  assert(MS <= dwarf::DW_MSPACE_LLVM_hi_user &&
-         "Expected valid DWARF memorySpace");
-  Result.assign(MS);
   Lex.Lex();
   return false;
 }
@@ -6443,7 +6387,6 @@ bool LLParser::parseDIDerivedType(MDNode *&Result, bool IsDistinct) {
   OPTIONAL(flags, DIFlagField, );                                              \
   OPTIONAL(extraData, MDField, );                                              \
   OPTIONAL(dwarfAddressSpace, MDUnsignedField, (UINT32_MAX, UINT32_MAX));      \
-  OPTIONAL(memorySpace, DwarfMSpaceField, );                                   \
   OPTIONAL(annotations, MDField, );                                            \
   OPTIONAL(ptrAuthKey, MDUnsignedField, (0, 7));                               \
   OPTIONAL(ptrAuthIsAddressDiscriminated, MDBoolField, );                      \
@@ -6467,7 +6410,6 @@ bool LLParser::parseDIDerivedType(MDNode *&Result, bool IsDistinct) {
       DIDerivedType, (Context, tag.Val, name.Val, file.Val, line.Val, scope.Val,
                       baseType.Val, size.getValueAsMetadata(Context), align.Val,
                       offset.getValueAsMetadata(Context), DWARFAddressSpace,
-                      memorySpace.val(),
                       PtrAuthData, flags.Val, extraData.Val, annotations.Val));
   return false;
 }
@@ -6892,17 +6834,17 @@ bool LLParser::parseDIGlobalVariable(MDNode *&Result, bool IsDistinct) {
   OPTIONAL(isDefinition, MDBoolField, (true));                                 \
   OPTIONAL(templateParams, MDField, );                                         \
   OPTIONAL(declaration, MDField, );                                            \
-  OPTIONAL(memorySpace, DwarfMSpaceField, );                                   \
   OPTIONAL(align, MDUnsignedField, (0, UINT32_MAX));                           \
   OPTIONAL(annotations, MDField, );
   PARSE_MD_FIELDS();
 #undef VISIT_MD_FIELDS
 
-  Result = GET_OR_DISTINCT(
-      DIGlobalVariable,
-      (Context, scope.Val, name.Val, linkageName.Val, file.Val, line.Val,
-       type.Val, isLocal.Val, isDefinition.Val, declaration.Val,
-       templateParams.Val, memorySpace.val(), align.Val, annotations.Val));
+  Result =
+      GET_OR_DISTINCT(DIGlobalVariable,
+                      (Context, scope.Val, name.Val, linkageName.Val, file.Val,
+                       line.Val, type.Val, isLocal.Val, isDefinition.Val,
+                       declaration.Val, templateParams.Val, align.Val,
+                       annotations.Val));
   return false;
 }
 
@@ -6922,7 +6864,6 @@ bool LLParser::parseDILocalVariable(MDNode *&Result, bool IsDistinct) {
   OPTIONAL(line, LineField, );                                                 \
   OPTIONAL(type, MDField, );                                                   \
   OPTIONAL(flags, DIFlagField, );                                              \
-  OPTIONAL(memorySpace, DwarfMSpaceField, );                                   \
   OPTIONAL(align, MDUnsignedField, (0, UINT32_MAX));                           \
   OPTIONAL(annotations, MDField, );
   PARSE_MD_FIELDS();
@@ -6930,8 +6871,8 @@ bool LLParser::parseDILocalVariable(MDNode *&Result, bool IsDistinct) {
 
   Result = GET_OR_DISTINCT(DILocalVariable,
                            (Context, scope.Val, name.Val, file.Val, line.Val,
-                            type.Val, arg.Val, flags.Val, memorySpace.val(),
-                            align.Val, annotations.Val));
+                            type.Val, arg.Val, flags.Val, align.Val,
+                            annotations.Val));
   return false;
 }
 
@@ -6959,153 +6900,11 @@ bool LLParser::parseDILabel(MDNode *&Result, bool IsDistinct) {
   return false;
 }
 
-// Common parser for both DIExpr and DIOp-based ("NewElements") DIExpression.
-// Begins parsing assuming the name and open parenthesis has been parsed
-// already, and populates Result with the appropriate metadata based on
-// IsDIExpr.
-//
-// An empty DIExpr is permitted (although currently has no use), but an empty
-// DIOp-based DIExpression is not as at least one DIOp token is required to
-// disambiguate with an empty "OldElements" DIExpression.
-bool LLParser::parseDIOpExpression(MDNode *&Result) {
-  DIExprBuilder Builder(Context);
-  if (Lex.getKind() != lltok::rparen)
-    do {
-      if (Lex.getKind() != lltok::DIOp)
-        return tokError("expected DIOp");
-      std::string Name = Lex.getStrVal();
-      Lex.Lex();
-      if (parseToken(lltok::lparen, "expected '(' here"))
-        return true;
-      if (Name == DIOp::Referrer::getAsmName()) {
-        Type *Ty = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::Referrer>(Ty);
-      } else if (Name == DIOp::Arg::getAsmName()) {
-        uint32_t I;
-        Type *Ty = nullptr;
-        if (parseUInt32(I))
-          return true;
-        if (parseToken(lltok::comma, "expected ',' here"))
-          return true;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::Arg>(I, Ty);
-      } else if (Name == DIOp::TypeObject::getAsmName()) {
-        Type *Ty = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::TypeObject>(Ty);
-      } else if (Name == DIOp::Constant::getAsmName()) {
-        Type *Ty = nullptr;
-        Constant *C = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        LocTy ValLoc = Lex.getLoc();
-        if (parseConstantValue(Ty, C))
-          return true;
-        if (!isa<ConstantData>(C))
-          return error(ValLoc, "expected constant data");
-        Builder.append<DIOp::Constant>(cast<ConstantData>(C));
-      } else if (Name == DIOp::Convert::getAsmName()) {
-        Type *Ty = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::Convert>(Ty);
-      } else if (Name == DIOp::ZExt::getAsmName()) {
-        Type *Ty = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::ZExt>(Ty);
-      } else if (Name == DIOp::SExt::getAsmName()) {
-        Type *Ty = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::SExt>(Ty);
-      } else if (Name == DIOp::Reinterpret::getAsmName()) {
-        Type *Ty = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::Reinterpret>(Ty);
-      } else if (Name == DIOp::BitOffset::getAsmName()) {
-        Type *Ty = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::BitOffset>(Ty);
-      } else if (Name == DIOp::ByteOffset::getAsmName()) {
-        Type *Ty = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::ByteOffset>(Ty);
-      } else if (Name == DIOp::Composite::getAsmName()) {
-        uint32_t I;
-        Type *Ty = nullptr;
-        if (parseUInt32(I))
-          return true;
-        if (parseToken(lltok::comma, "expected ',' here"))
-          return true;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::Composite>(I, Ty);
-      } else if (Name == DIOp::Extend::getAsmName()) {
-        uint32_t I;
-        if (parseUInt32(I))
-          return true;
-        Builder.append<DIOp::Extend>(I);
-      } else if (Name == DIOp::AddrOf::getAsmName()) {
-        uint32_t I;
-        if (parseUInt32(I))
-          return true;
-        Builder.append<DIOp::AddrOf>(I);
-      } else if (Name == DIOp::Deref::getAsmName()) {
-        Type *Ty = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::Deref>(Ty);
-      } else if (Name == DIOp::PushLane::getAsmName()) {
-        Type *Ty = nullptr;
-        if (parseFirstClassType(Ty))
-          return true;
-        Builder.append<DIOp::PushLane>(Ty);
-      } else if (Name == DIOp::Fragment::getAsmName()) {
-        uint32_t BitOffset, BitSize;
-        if (parseUInt32(BitOffset))
-          return true;
-        if (parseToken(lltok::comma, "expected ',' here"))
-          return true;
-        if (parseUInt32(BitSize))
-          return true;
-        Builder.append<DIOp::Fragment>(BitOffset, BitSize);
-      }
-#define HANDLE_OP0(NAME)                                                       \
-  else if (Name == DIOp::NAME::getAsmName()) {                                 \
-    Builder.append<DIOp::NAME>();                                              \
-  }
-#include "llvm/IR/DIExprOps.def"
-#undef HANDLE_OP0
-      else {
-        llvm_unreachable("unhandled DIOp");
-      }
-      if (parseToken(lltok::rparen, "expected ')' here"))
-        return true;
-    } while (EatIfPresent(lltok::comma));
-
-  if (parseToken(lltok::rparen, "expected ')' here"))
-    return true;
-
-  Result = Builder.intoExpression();
-  return false;
-}
-
 /// parseDIExpressionBody:
 ///   ::= (0, 7, -1)
 bool LLParser::parseDIExpressionBody(MDNode *&Result, bool IsDistinct) {
   if (parseToken(lltok::lparen, "expected '(' here"))
     return true;
-
-  if (Lex.getKind() == lltok::DIOp)
-    return parseDIOpExpression(Result);
 
   SmallVector<uint64_t, 8> Elements;
   if (Lex.getKind() != lltok::rparen)
@@ -8402,7 +8201,7 @@ int LLParser::parseInstruction(Instruction *&Inst, BasicBlock *BB,
   case lltok::kw_fence:
     return parseFence(Inst, PFS);
   case lltok::kw_getelementptr:
-    return parseGetElementPtr(Inst, BB, PFS);
+    return parseGetElementPtr(Inst, PFS);
   case lltok::kw_extractvalue:
     return parseExtractValue(Inst, PFS);
   case lltok::kw_insertvalue:
@@ -9901,30 +9700,9 @@ int LLParser::parseFence(Instruction *&Inst, PerFunctionState &PFS) {
   return InstNormal;
 }
 
-bool LLParser::checkGEPIndices(LocTy Loc, Type *Ty, ArrayRef<Value *> Indices) {
-  if (!GetElementPtrInst::getIndexedType(Ty, Indices))
-    return error(Loc, "invalid getelementptr indices");
-
-  // Check that GEP does not index into a vector with non-byte-addressable
-  // elements.
-  for (auto GTI = gep_type_begin(Ty, Indices), GTE = gep_type_end(Ty, Indices);
-       GTI != GTE; ++GTI) {
-    if (GTI.isVector()) {
-      Type *ElemTy = GTI.getIndexedType();
-      if (!M->getDataLayout().typeSizeEqualsStoreSize(ElemTy))
-        return error(
-            Loc,
-            "getelementptr into vector with non-byte-addressable element type");
-    }
-  }
-
-  return false;
-}
-
 /// parseGetElementPtr
 ///   ::= 'getelementptr' 'inbounds'? TypeAndValue (',' TypeAndValue)*
-int LLParser::parseGetElementPtr(Instruction *&Inst, BasicBlock *BB,
-                                 PerFunctionState &PFS) {
+int LLParser::parseGetElementPtr(Instruction *&Inst, PerFunctionState &PFS) {
   Value *Ptr = nullptr;
   Value *Val = nullptr;
   LocTy Loc, EltLoc;
@@ -9984,19 +9762,11 @@ int LLParser::parseGetElementPtr(Instruction *&Inst, BasicBlock *BB,
   if (!Indices.empty() && !Ty->isSized())
     return error(Loc, "base element of getelementptr must be sized");
 
-  if (checkGEPIndices(Loc, Ty, Indices))
-    return true;
-
-  if (CanonicalizeGEPs) {
-    IRBuilder<NoFolder> Builder(BB->end());
-    Inst = cast<Instruction>(Builder.CreateGEP(Ty, Ptr, Indices, "", NW));
-    // Caller expects a non-inserted instruction.
-    Inst->removeFromParent();
-  } else {
-    GetElementPtrInst *GEP = GetElementPtrInst::Create(Ty, Ptr, Indices);
-    Inst = GEP;
-    GEP->setNoWrapFlags(NW);
-  }
+  if (!GetElementPtrInst::getIndexedType(Ty, Indices))
+    return error(Loc, "invalid getelementptr indices");
+  GetElementPtrInst *GEP = GetElementPtrInst::Create(Ty, Ptr, Indices);
+  Inst = GEP;
+  GEP->setNoWrapFlags(NW);
   return AteExtraComma ? InstExtraComma : InstNormal;
 }
 
@@ -10633,9 +10403,8 @@ static void resolveFwdRef(ValueInfo *Fwd, ValueInfo &Resolved) {
 /// Stores the given Name/GUID and associated summary into the Index.
 /// Also updates any forward references to the associated entry ID.
 bool LLParser::addGlobalValueToIndex(
-    std::string Name, GlobalValue::GUID &GUID,
-    GlobalValue::LinkageTypes Linkage, unsigned ID,
-    std::unique_ptr<GlobalValueSummary> Summary, LocTy Loc) {
+    std::string Name, GlobalValue::GUID GUID, GlobalValue::LinkageTypes Linkage,
+    unsigned ID, std::unique_ptr<GlobalValueSummary> Summary, LocTy Loc) {
   // First create the ValueInfo utilizing the Name or GUID.
   ValueInfo VI;
   if (GUID != 0) {
@@ -10771,10 +10540,8 @@ bool LLParser::parseCfiFunctions() {
 
 /// parseGVEntry
 ///   ::= 'gv' ':' '(' ('name' ':' STRINGCONSTANT | 'guid' ':' UInt64)
-///         [',' 'summaries' ':' Summary[',' Summary]* ]?
-///         [',' 'sectionInfo' ':' SectionInfo] ')'
+///         [',' 'summaries' ':' Summary[',' Summary]* ]? ')'
 /// Summary ::= '(' (FunctionSummary | VariableSummary | AliasSummary) ')'
-/// SectionInfo ::= '(' 'outputSectionName' ':' STRINGCONSTANT ')'
 bool LLParser::parseGVEntry(unsigned ID) {
   assert(Lex.getKind() == lltok::kw_gv);
   Lex.Lex();
@@ -10803,86 +10570,46 @@ bool LLParser::parseGVEntry(unsigned ID) {
     return error(Lex.getLoc(), "expected name or guid tag");
   }
 
-  ModuleSummaryIndex::SectionInfo SectionInfo;
-  bool HasComma = EatIfPresent(lltok::comma);
-  bool HasSectionInfo = HasComma && Lex.getKind() == lltok::kw_sectionInfo;
-  bool HasSummaries = HasComma && !HasSectionInfo;
-  GlobalValue::GUID ResolvedGUID = GUID;
-
-  if (HasSummaries) {
-    if (parseToken(lltok::kw_summaries, "expected 'summaries' here") ||
-        parseToken(lltok::colon, "expected ':' here") ||
-        parseToken(lltok::lparen, "expected '(' here"))
-      return true;
-    const GlobalValue::GUID InputGUID = GUID;
-    do {
-      GlobalValue::GUID SummaryGUID = InputGUID;
-      switch (Lex.getKind()) {
-      case lltok::kw_function:
-        if (parseFunctionSummary(Name, SummaryGUID, ID))
-          return true;
-        break;
-      case lltok::kw_variable:
-        if (parseVariableSummary(Name, SummaryGUID, ID))
-          return true;
-        break;
-      case lltok::kw_alias:
-        if (parseAliasSummary(Name, SummaryGUID, ID))
-          return true;
-        break;
-      default:
-        return error(Lex.getLoc(), "expected summary type");
-      }
-      if (!ResolvedGUID)
-        ResolvedGUID = SummaryGUID;
-    } while (EatIfPresent(lltok::comma));
-
+  if (!EatIfPresent(lltok::comma)) {
+    // No summaries. Wrap up.
     if (parseToken(lltok::rparen, "expected ')' here"))
       return true;
-
-    HasSectionInfo = EatIfPresent(lltok::comma);
-  }
-
-  if (HasSectionInfo) {
-    if (parseToken(lltok::kw_sectionInfo, "expected 'sectionInfo' here") ||
-        parseToken(lltok::colon, "expected ':' here") ||
-        parseToken(lltok::lparen, "expected '(' here"))
-      return true;
-
-    do {
-      if (parseToken(lltok::kw_outputSectionName,
-                     "expected 'outputSectionName' here") ||
-          parseToken(lltok::colon, "expected ':' here"))
-        return true;
-      std::string OutputSectionName;
-      if (parseStringConstant(OutputSectionName))
-        return true;
-      SectionInfo.OutputSectionName = Index->saveString(OutputSectionName);
-    } while (EatIfPresent(lltok::comma));
-
-    if (parseToken(lltok::rparen, "expected ')' here"))
-      return true;
-  }
-
-  if (!HasSummaries) {
     // This was created for a call to an external or indirect target.
     // A GUID with no summary came from a VALUE_GUID record, dummy GUID
     // created for indirect calls with VP. A Name with no GUID came from
     // an external definition. We pass ExternalLinkage since that is only
     // used when the GUID must be computed from Name, and in that case
     // the symbol must have external linkage.
-    if (addGlobalValueToIndex(Name, ResolvedGUID, GlobalValue::ExternalLinkage,
-                              ID, nullptr, Loc))
-      return true;
+    return addGlobalValueToIndex(Name, GUID, GlobalValue::ExternalLinkage, ID,
+                                 nullptr, Loc);
   }
 
-  if (HasSectionInfo) {
-    if (!ResolvedGUID)
-      return error(Lex.getLoc(), "missing GUID parsing sectionInfo");
-    Index->sectionInfos().insert_or_assign(ResolvedGUID, SectionInfo);
-  }
+  // Have a list of summaries
+  if (parseToken(lltok::kw_summaries, "expected 'summaries' here") ||
+      parseToken(lltok::colon, "expected ':' here") ||
+      parseToken(lltok::lparen, "expected '(' here"))
+    return true;
+  do {
+    switch (Lex.getKind()) {
+    case lltok::kw_function:
+      if (parseFunctionSummary(Name, GUID, ID))
+        return true;
+      break;
+    case lltok::kw_variable:
+      if (parseVariableSummary(Name, GUID, ID))
+        return true;
+      break;
+    case lltok::kw_alias:
+      if (parseAliasSummary(Name, GUID, ID))
+        return true;
+      break;
+    default:
+      return error(Lex.getLoc(), "expected summary type");
+    }
+  } while (EatIfPresent(lltok::comma));
 
-  if (parseToken(lltok::rparen, "expected ')' here"))
+  if (parseToken(lltok::rparen, "expected ')' here") ||
+      parseToken(lltok::rparen, "expected ')' here"))
     return true;
 
   return false;
@@ -10891,10 +10618,9 @@ bool LLParser::parseGVEntry(unsigned ID) {
 /// FunctionSummary
 ///   ::= 'function' ':' '(' 'module' ':' ModuleReference ',' GVFlags
 ///         ',' 'insts' ':' UInt32 [',' OptionalFFlags]? [',' OptionalCalls]?
-///         [',' OptionalTypeIdInfo]? [',' 'callTypeId' ':' UInt64]?
-///         [',' OptionalIndirectCallTypeIds]? [',' OptionalParamAccesses]?
+///         [',' OptionalTypeIdInfo]? [',' OptionalParamAccesses]?
 ///         [',' OptionalRefs]? ')'
-bool LLParser::parseFunctionSummary(std::string Name, GlobalValue::GUID &GUID,
+bool LLParser::parseFunctionSummary(std::string Name, GlobalValue::GUID GUID,
                                     unsigned ID) {
   LocTy Loc = Lex.getLoc();
   assert(Lex.getKind() == lltok::kw_function);
@@ -10909,7 +10635,6 @@ bool LLParser::parseFunctionSummary(std::string Name, GlobalValue::GUID &GUID,
   unsigned InstCount;
   SmallVector<FunctionSummary::EdgeTy, 0> Calls;
   FunctionSummary::TypeIdInfo TypeIdInfo;
-  std::optional<FunctionSummary::CallTypeIdInfo> CallTypeIds;
   std::vector<FunctionSummary::ParamAccess> ParamAccesses;
   SmallVector<ValueInfo, 0> Refs;
   std::vector<CallsiteInfo> Callsites;
@@ -10938,20 +10663,6 @@ bool LLParser::parseFunctionSummary(std::string Name, GlobalValue::GUID &GUID,
       break;
     case lltok::kw_typeIdInfo:
       if (parseOptionalTypeIdInfo(TypeIdInfo))
-        return true;
-      break;
-    case lltok::kw_callTypeId:
-      Lex.Lex();
-      if (!CallTypeIds)
-        CallTypeIds.emplace();
-      if (parseToken(lltok::colon, "expected ':' here") ||
-          parseUInt64(CallTypeIds->CallTypeId))
-        return true;
-      break;
-    case lltok::kw_indirectCallTypeIds:
-      if (!CallTypeIds)
-        CallTypeIds.emplace();
-      if (parseOptionalIndirectCallTypeIds(CallTypeIds->IndirectCallTypeIds))
         return true;
       break;
     case lltok::kw_refs:
@@ -10987,8 +10698,6 @@ bool LLParser::parseFunctionSummary(std::string Name, GlobalValue::GUID &GUID,
       std::move(TypeIdInfo.TypeCheckedLoadConstVCalls),
       std::move(ParamAccesses), std::move(Callsites), std::move(Allocs));
 
-  if (CallTypeIds)
-    FS->setCallTypeIds(std::move(*CallTypeIds));
   FS->setModulePath(ModulePath);
 
   return addGlobalValueToIndex(Name, GUID,
@@ -10999,7 +10708,7 @@ bool LLParser::parseFunctionSummary(std::string Name, GlobalValue::GUID &GUID,
 /// VariableSummary
 ///   ::= 'variable' ':' '(' 'module' ':' ModuleReference ',' GVFlags
 ///         [',' OptionalRefs]? ')'
-bool LLParser::parseVariableSummary(std::string Name, GlobalValue::GUID &GUID,
+bool LLParser::parseVariableSummary(std::string Name, GlobalValue::GUID GUID,
                                     unsigned ID) {
   LocTy Loc = Lex.getLoc();
   assert(Lex.getKind() == lltok::kw_variable);
@@ -11058,7 +10767,7 @@ bool LLParser::parseVariableSummary(std::string Name, GlobalValue::GUID &GUID,
 /// AliasSummary
 ///   ::= 'alias' ':' '(' 'module' ':' ModuleReference ',' GVFlags ','
 ///         'aliasee' ':' GVReference ')'
-bool LLParser::parseAliasSummary(std::string Name, GlobalValue::GUID &GUID,
+bool LLParser::parseAliasSummary(std::string Name, GlobalValue::GUID GUID,
                                  unsigned ID) {
   assert(Lex.getKind() == lltok::kw_alias);
   LocTy Loc = Lex.getLoc();
@@ -11686,27 +11395,6 @@ bool LLParser::parseTypeTests(std::vector<GlobalValue::GUID> &TypeTests) {
     return true;
 
   return false;
-}
-
-/// OptionalIndirectCallTypeIds
-///   ::= 'indirectCallTypeIds' ':' '(' UInt64 [',' UInt64]* ')'
-bool LLParser::parseOptionalIndirectCallTypeIds(
-    std::vector<GlobalValue::GUID> &IndirectCallTypeIds) {
-  assert(Lex.getKind() == lltok::kw_indirectCallTypeIds);
-  Lex.Lex();
-
-  if (parseToken(lltok::colon, "expected ':' here") ||
-      parseToken(lltok::lparen, "expected '(' here"))
-    return true;
-
-  do {
-    GlobalValue::GUID Id;
-    if (parseUInt64(Id))
-      return true;
-    IndirectCallTypeIds.push_back(Id);
-  } while (EatIfPresent(lltok::comma));
-
-  return parseToken(lltok::rparen, "expected ')' here");
 }
 
 /// VFuncIdList

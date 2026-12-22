@@ -61,7 +61,7 @@ getMatchingBundle(ArrayRef<Value *> Bndl, const InstrMaps &IMaps, Value *Seed,
 }
 
 SmallVector<BundleTy>
-VecUtils::getNextUserBundles(BndlRef<Value *> Bndl, const InstrMaps &IMaps,
+VecUtils::getNextUserBundles(ArrayRef<Value *> Bndl, const InstrMaps &IMaps,
                              SmallPtrSet<Instruction *, 4> &Claimed) {
   SmallVector<BundleTy> Bundles;
   if (Bndl.empty())
@@ -198,7 +198,7 @@ void VecUtils::DeadInstructionMorgue::collectPotentiallyDeadInstrs(
   }
 }
 
-template LLVM_EXPORT_TEMPLATE void
+template void
     VecUtils::DeadInstructionMorgue::collectPotentiallyDeadInstrs<Value>(
         BndlRef<Value *>);
 template LLVM_EXPORT_TEMPLATE void

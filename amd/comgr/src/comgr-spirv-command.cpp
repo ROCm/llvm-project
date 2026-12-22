@@ -55,7 +55,6 @@ amd_comgr_status_t SPIRVCommand::execute(raw_ostream &LogS) {
   std::string Err;
 
   SPIRV::TranslatorOpts Opts;
-  Opts.setErrorHandlingKind(SPIRV::SPIRVDbgErrorHandlingKinds::Ignore);
   Opts.enableAllExtensions();
   Opts.setDesiredBIsRepresentation(SPIRV::BIsRepresentation::OpenCL20);
   Opts.setPreserveAuxData(true);

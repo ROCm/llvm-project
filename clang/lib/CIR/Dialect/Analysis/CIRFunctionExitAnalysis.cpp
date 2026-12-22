@@ -82,10 +82,10 @@ class GlobalBlockAddresses {
 public:
   explicit GlobalBlockAddresses(mlir::ModuleOp module) : module(module) {}
 
-  llvm::ArrayRef<LabelAttr> lookup(mlir::StringAttr func) {
+  llvm::ArrayRef<mlir::StringAttr> lookup(mlir::StringAttr func) {
     llvm::call_once(collected, [&] { collect(); });
     auto it = labels.find(func);
-    return it == labels.end() ? llvm::ArrayRef<LabelAttr>() : it->second;
+    return it == labels.end() ? llvm::ArrayRef<mlir::StringAttr>() : it->second;
   }
 
 private:
@@ -94,15 +94,16 @@ private:
       return;
     for (GlobalOp global : module.getOps<GlobalOp>())
       global->walk([&](mlir::Operation *op) {
-        walkBlockAddressLabels(op, [&](mlir::StringAttr func, LabelAttr label) {
-          labels[func].push_back(label);
-        });
+        walkBlockAddressLabels(
+            op, [&](mlir::StringAttr func, mlir::StringAttr label) {
+              labels[func].push_back(label);
+            });
       });
   }
 
   mlir::ModuleOp module;
   llvm::once_flag collected;
-  llvm::DenseMap<mlir::StringAttr, llvm::SmallVector<LabelAttr>> labels;
+  llvm::DenseMap<mlir::StringAttr, llvm::SmallVector<mlir::StringAttr>> labels;
 };
 
 /// The labels gotos can reach. A reached goto may target a label in a region
@@ -140,9 +141,9 @@ private:
 
   FuncOp func;
   GlobalBlockAddresses &globalAddresses;
-  llvm::DenseSet<LabelAttr> targets;
+  llvm::DenseSet<mlir::StringAttr> targets;
   llvm::DenseSet<mlir::Operation *> targetAncestors;
-  llvm::DenseSet<LabelAttr> reachedGotos;
+  llvm::DenseSet<mlir::StringAttr> reachedGotos;
   bool reachedIndirectGoto = false;
   bool addedAddressTakenLabels = false;
   /// The function's labels, collected once a goto makes them matter. Never
@@ -398,11 +399,11 @@ void GotoTargets::addAddressTakenLabels() {
   addedAddressTakenLabels = true;
   mlir::StringAttr funcName = func.getSymNameAttr();
   auto addFromOp = [&](mlir::Operation *op) {
-    walkBlockAddressLabels(op,
-                           [&](mlir::StringAttr labelFunc, LabelAttr label) {
-                             if (labelFunc == funcName)
-                               targets.insert(label);
-                           });
+    walkBlockAddressLabels(
+        op, [&](mlir::StringAttr labelFunc, mlir::StringAttr label) {
+          if (labelFunc == funcName)
+            targets.insert(label);
+        });
   };
   func.getBody().walk(addFromOp);
   // As in the CFG, addresses taken in static initializers count too.

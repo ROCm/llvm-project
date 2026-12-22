@@ -421,16 +421,12 @@ Example:
 
 Class:
 
-: `NamedDecl *` or `Expr *`
+: `NamedDecl *`
 
 Description:
 
-: For a `NamedDecl *`, this formatter indicates that the fully-qualified name of
-  the declaration should be printed, e.g., "`std::vector`" rather than
-  "`vector`". For an `Expr *`, it prints the expression with canonicalized
-  types and expanded template arguments in qualified references (without
-  expanding the full contents of large arrays), used for failed boolean
-  requirement expressions.
+: This formatter indicates that the fully-qualified name of the declaration
+  should be printed, e.g., "`std::vector`" rather than "`vector`".
 
 **"diff" format**
 

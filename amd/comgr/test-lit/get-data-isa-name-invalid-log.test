@@ -1,8 +1,0 @@
-// COM: The reason amd_comgr_get_data_isa_name() rejects a code object is
-// COM: reported through the Comgr logger.
-
-// RUN: %yaml2obj --docnum=1 %S/get-data-isa-name-invalid-mach.yaml -o %t.r600.o
-// RUN: env AMD_COMGR_REDIRECT_LOGS=stderr \
-// RUN:   test-get-data-isa-name --expect-fail %t.r600.o 2>&1 \
-// RUN:   | %FileCheck %s
-// CHECK: comgr: failed to determine code object ISA name: failed to derive ISA name from ELF header

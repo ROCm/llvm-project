@@ -76,8 +76,7 @@ public:
       // Align the loop machine basic block to a target-specific boundary
       // to promote optimal instruction fetch/predecoding conditions.
       Loop.MBB->setAlignment(
-          Filler.MF.getSubtarget().getTargetLowering()->getPrefLoopAlignment(
-              Filler.MF));
+          Filler.MF.getSubtarget().getTargetLowering()->getPrefLoopAlignment());
 
       const unsigned LoopUnrollFactor =
           LoopBodySize <= Instructions.size()

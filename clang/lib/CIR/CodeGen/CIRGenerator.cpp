@@ -166,16 +166,8 @@ void CIRGenerator::HandleTagDeclDefinition(TagDecl *d) {
 
   // For MSVC compatibility, treat declarations of static data members with
   // inline initializers as definitions.
-  assert(astContext && "Initialize() not called");
-  if (astContext->getTargetInfo().getCXXABI().isMicrosoft()) {
-    for (Decl *member : d->decls()) {
-      if (auto *vd = dyn_cast<VarDecl>(member)) {
-        if (astContext->isMSStaticDataMemberInlineDefinition(vd) &&
-            astContext->DeclMustBeEmitted(vd))
-          cgm->emitGlobal(vd);
-      }
-    }
-  }
+  if (astContext->getTargetInfo().getCXXABI().isMicrosoft())
+    cgm->errorNYI(d->getSourceRange(), "HandleTagDeclDefinition: MSABI");
 
   // For OpenMP emit declare reduction functions or declare mapper, if
   // required.

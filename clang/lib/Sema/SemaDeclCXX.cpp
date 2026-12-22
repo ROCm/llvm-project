@@ -724,7 +724,8 @@ bool Sema::MergeCXXFunctionDecl(FunctionDecl *New, FunctionDecl *Old,
         << static_cast<int>(Old->getConstexprKind());
     Diag(Old->getLocation(), diag::note_previous_declaration);
     Invalid = true;
-  } else if (New->isInlined() && Old->isDefined(Def) && !Def->isInlined() &&
+  } else if (!Old->getMostRecentDecl()->isInlined() && New->isInlined() &&
+             Old->isDefined(Def) &&
              // If a friend function is inlined but does not have 'inline'
              // specifier, it is a definition. Do not report attribute conflict
              // in this case, redefinition will be diagnosed later.
@@ -1093,7 +1094,6 @@ static bool checkSimpleDecomposition(
     E = GetInit(Loc, E.get(), I++);
     if (E.isInvalid())
       return true;
-    E = S.MaybeCreateExprWithCleanups(E.get());
     B->setBinding(ElemType, E.get());
   }
 
@@ -1675,7 +1675,6 @@ static bool checkMemberDecomposition(Sema &S, ArrayRef<BindingDecl*> Bindings,
     Qualifiers Q = DecompType.getQualifiers();
     if (FD->isMutable())
       Q.removeConst();
-    E = S.MaybeCreateExprWithCleanups(E.get());
     B->setBinding(S.BuildQualifiedType(FD->getType(), Loc, Q), E.get());
   }
 
@@ -12204,10 +12203,6 @@ void Sema::CheckConversionDeclarator(Declarator &D, QualType &R,
   if (D.isInvalidType())
     R = Context.getFunctionType(ConvType, {}, Proto->getExtProtoInfo());
 
-  if (!D.isInvalidType() && getLangOpts().HLSL &&
-      getLangOpts().getHLSLVersion() < LangOptions::HLSL_202x)
-    Diag(D.getIdentifierLoc(), diag::ext_hlsl_user_defined_conversion);
-
   // C++0x explicit conversion operators.
   if (DS.hasExplicitSpecifier())
     DiagCompat(DS.getExplicitSpecLoc(),
@@ -17624,11 +17619,6 @@ bool Sema::CheckOverloadedOperatorDeclaration(FunctionDecl *FnDecl) {
                << FnDecl;
     }
   } else {
-    if (getLangOpts().HLSL &&
-        getLangOpts().getHLSLVersion() < LangOptions::HLSL_202x &&
-        !inTemplateInstantiation())
-      Diag(FnDecl->getLocation(), diag::ext_hlsl_non_member_operator);
-
     bool ClassOrEnumParam = false;
     for (auto *Param : FnDecl->parameters()) {
       QualType ParamType = Param->getType().getNonReferenceType();
@@ -18713,7 +18703,10 @@ Decl *Sema::BuildStaticAssertDeclaration(SourceLocation StaticAssertLoc,
                      !Str.empty();
         Msg << Str;
       }
-      Expr *InnerCond = findFailedBooleanCondition(Converted.get());
+      Expr *InnerCond = nullptr;
+      std::string InnerCondDescription;
+      std::tie(InnerCond, InnerCondDescription) =
+        findFailedBooleanCondition(Converted.get());
       if (const auto *ConceptIDExpr =
               dyn_cast_or_null<ConceptSpecializationExpr>(InnerCond)) {
         const ASTConstraintSatisfaction &Satisfaction =
@@ -18729,7 +18722,7 @@ Decl *Sema::BuildStaticAssertDeclaration(SourceLocation StaticAssertLoc,
                  !isa<IntegerLiteral>(InnerCond)) {
         Diag(InnerCond->getBeginLoc(),
              diag::err_static_assert_requirement_failed)
-            << InnerCond << !HasMessage << Msg.str()
+            << InnerCondDescription << !HasMessage << Msg.str()
             << InnerCond->getSourceRange();
         DiagnoseStaticAssertDetails(InnerCond);
       } else {

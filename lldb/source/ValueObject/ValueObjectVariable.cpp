@@ -64,7 +64,7 @@ ValueObjectVariable::ValueObjectVariable(ExecutionContextScope *exe_scope,
     : ValueObject(exe_scope, manager), m_variable_sp(var_sp) {
   // Do not attempt to construct one of these objects with no variable!
   assert(m_variable_sp.get() != nullptr);
-  m_name = var_sp->GetName().str();
+  m_name = var_sp->GetName().GetString();
 }
 
 ValueObjectVariable::~ValueObjectVariable() = default;
@@ -103,25 +103,25 @@ CompilerType ValueObjectVariable::GetCompilerTypeImpl() {
                       nullptr);
 }
 
-std::string ValueObjectVariable::GetTypeName() {
+ConstString ValueObjectVariable::GetTypeName() {
   Type *var_type = m_variable_sp->GetType();
   if (var_type)
     return var_type->GetName();
-  return {};
+  return ConstString();
 }
 
-std::string ValueObjectVariable::GetDisplayTypeName() {
+ConstString ValueObjectVariable::GetDisplayTypeName() {
   Type *var_type = m_variable_sp->GetType();
   if (var_type)
-    return var_type->GetForwardCompilerType().GetDisplayTypeName();
-  return {};
+    return ConstString(var_type->GetForwardCompilerType().GetDisplayTypeName());
+  return ConstString();
 }
 
-std::string ValueObjectVariable::GetQualifiedTypeName() {
+ConstString ValueObjectVariable::GetQualifiedTypeName() {
   Type *var_type = m_variable_sp->GetType();
   if (var_type)
     return var_type->GetQualifiedName();
-  return {};
+  return ConstString();
 }
 
 llvm::Expected<uint32_t>

@@ -32,9 +32,6 @@ class InstructionWorklist {
   // The function and number epoch of the instructions in WorklistMap.
   const Function *NumberedFn;
   unsigned NumberEpoch;
-  // Debug type used for DEBUG_WITH_TYPE logging; stored unconditionally to
-  // avoid layout differences between NDEBUG and debug builds.
-  [[maybe_unused]] const char *DebugType;
   /// These instructions will be added in reverse order after the current
   /// combine has finished. This means that these instructions will be visited
   /// in the order they have been added.
@@ -48,9 +45,8 @@ class InstructionWorklist {
   }
 
 public:
-  InstructionWorklist(const Function &F, const char *DebugType)
-      : NumberedFn(&F), NumberEpoch(F.getInstructionNumberEpoch()),
-        DebugType(DebugType) {}
+  explicit InstructionWorklist(const Function &F)
+      : NumberedFn(&F), NumberEpoch(F.getInstructionNumberEpoch()) {}
 
   InstructionWorklist(InstructionWorklist &&) = default;
   InstructionWorklist &operator=(InstructionWorklist &&) = default;
@@ -62,7 +58,7 @@ public:
   /// You likely want to use this method.
   void add(Instruction *I) {
     if (Deferred.insert(I))
-      DEBUG_WITH_TYPE(DebugType, dbgs() << "ADD DEFERRED: " << *I << '\n');
+      LLVM_DEBUG(dbgs() << "ADD DEFERRED: " << *I << '\n');
   }
 
   /// Add value to the worklist if it is an instruction.
@@ -82,7 +78,7 @@ public:
     if (N >= WorklistMap.size())
       WorklistMap.resize(N + 1);
     if (!WorklistMap[N]) {
-      DEBUG_WITH_TYPE(DebugType, dbgs() << "ADD: " << *I << '\n');
+      LLVM_DEBUG(dbgs() << "ADD: " << *I << '\n');
       Worklist.push_back(I);
       WorklistMap[N] = Worklist.size();
     }

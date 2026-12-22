@@ -77,8 +77,7 @@ static void BM_Mapper_Scale(benchmark::State &State) {
 
   IntrusiveRefCntPtr<DiagnosticIDs> DiagID(new DiagnosticIDs());
   DiagnosticOptions DiagOpts;
-  ThreadSafeDiagnosticsEngine Diags(DiagID, DiagOpts,
-                                    new IgnoringDiagConsumer());
+  DiagnosticsEngine Diags(DiagID, DiagOpts, new IgnoringDiagConsumer());
 
   for (auto _ : State) {
     tooling::InMemoryToolResults Results;
@@ -194,8 +193,7 @@ static void BM_JSONGenerator_Scale(benchmark::State &State) {
 
   IntrusiveRefCntPtr<DiagnosticIDs> DiagID(new DiagnosticIDs());
   DiagnosticOptions DiagOpts;
-  ThreadSafeDiagnosticsEngine Diags(DiagID, DiagOpts,
-                                    new IgnoringDiagConsumer());
+  DiagnosticsEngine Diags(DiagID, DiagOpts, new IgnoringDiagConsumer());
   ClangDocContext CDCtx(nullptr, "test-project", false, "", "", "", "", "", {},
                         Diags, OutputFormatTy::json, false);
 

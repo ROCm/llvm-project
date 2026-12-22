@@ -10,16 +10,16 @@ void bar(void);
 
 void foo(void) {
 #pragma omp metadirective when(implementation = {vendor(score(0)  \
-                                                        : amd)}, \
+                                                        : llvm)}, \
                                device = {kind(cpu)}               \
                                : parallel) default(target teams)
   bar();
 #pragma omp metadirective when(device = {kind(gpu)}                                 \
-                               : target teams) when(implementation = {vendor(amd)} \
+                               : target teams) when(implementation = {vendor(llvm)} \
                                                     : parallel) default()
   bar();
 #pragma omp metadirective default(target) when(implementation = {vendor(score(5)  \
-                                                                        : amd)}, \
+                                                                        : llvm)}, \
                                                device = {kind(cpu, host)}         \
                                                : parallel)
   bar();
@@ -72,12 +72,12 @@ void foo(void) {
 // with the second, so the second is selected.
 void tie(void) {
 #pragma omp metadirective                                                    \
-    when(user = {condition(1)}, implementation = {vendor(score(4) : amd)}    \
+    when(user = {condition(1)}, implementation = {vendor(score(4) : llvm)}   \
          : taskyield)                                                        \
-    when(device = {kind(cpu)}, implementation = {vendor(score(3) : amd)}     \
+    when(device = {kind(cpu)}, implementation = {vendor(score(3) : llvm)}    \
          : taskwait)                                                         \
     when(user = {condition(1)}, device = {kind(host)},                       \
-         implementation = {vendor(score(3) : amd)} : barrier)
+         implementation = {vendor(score(3) : llvm)} : barrier)
 }
 
 // CHECK-LABEL: define {{.*}}void @tie(

@@ -868,7 +868,7 @@ TypeSystemClang::GetBuiltinTypeForEncodingAndBitSize(Encoding encoding,
   std::lock_guard<TypeSystemClangMutex> guard(GetMutex());
   ASTContext &ast = getASTContext();
 
-  if (!IsValidAST(ast))
+  if (!ast.VoidPtrTy)
     return {};
 
   switch (encoding) {
@@ -1034,7 +1034,7 @@ CompilerType TypeSystemClang::GetBuiltinTypeForDWARFEncodingAndBitSize(
   std::lock_guard<TypeSystemClangMutex> guard(GetMutex());
   ASTContext &ast = getASTContext();
 
-  if (!IsValidAST(ast))
+  if (!ast.VoidPtrTy)
     return {};
 
   switch (dw_ate) {
@@ -1273,8 +1273,6 @@ CompilerType TypeSystemClang::GetBuiltinTypeForDWARFEncodingAndBitSize(
 CompilerType TypeSystemClang::GetCStringType(bool is_const) {
   std::lock_guard<TypeSystemClangMutex> guard(GetMutex());
   ASTContext &ast = getASTContext();
-  if (!IsValidAST(ast))
-    return {};
   QualType char_type(ast.CharTy);
 
   if (is_const)
@@ -2154,9 +2152,6 @@ clang::VarDecl *TypeSystemClang::CreateVariableDeclaration(
 lldb::opaque_compiler_type_t
 TypeSystemClang::GetOpaqueCompilerType(clang::ASTContext *ast,
                                        lldb::BasicType basic_type) {
-  if (!IsValidAST(*ast))
-    return nullptr;
-
   switch (basic_type) {
   case eBasicTypeVoid:
     return ast->VoidTy.getAsOpaquePtr();
@@ -2515,7 +2510,7 @@ CompilerType TypeSystemClang::GetIntTypeFromBitSize(size_t bit_size,
   std::lock_guard<TypeSystemClangMutex> guard(GetMutex());
   clang::ASTContext &ast = getASTContext();
 
-  if (!IsValidAST(ast))
+  if (!ast.VoidPtrTy)
     return {};
 
   if (is_signed) {
@@ -2560,7 +2555,7 @@ CompilerType TypeSystemClang::GetIntTypeFromBitSize(size_t bit_size,
 
 CompilerType TypeSystemClang::GetPointerSizedIntType(bool is_signed) {
   std::lock_guard<TypeSystemClangMutex> guard(GetMutex());
-  if (!IsValidAST(getASTContext()))
+  if (!getASTContext().VoidPtrTy)
     return {};
 
   return GetIntTypeFromBitSize(
@@ -2570,7 +2565,7 @@ CompilerType TypeSystemClang::GetPointerSizedIntType(bool is_signed) {
 CompilerType TypeSystemClang::GetPointerDiffType(bool is_signed) {
   std::lock_guard<TypeSystemClangMutex> guard(GetMutex());
   // Check if builtin types are initialized.
-  if (!IsValidAST(getASTContext()))
+  if (!getASTContext().VoidPtrTy)
     return {};
 
   if (is_signed)
@@ -2580,7 +2575,7 @@ CompilerType TypeSystemClang::GetPointerDiffType(bool is_signed) {
 
 CompilerType TypeSystemClang::GetSizeType() {
   // Check if builtin types are initialized.
-  if (!IsValidAST(getASTContext()))
+  if (!getASTContext().VoidPtrTy)
     return {};
 
   return GetType(getASTContext().getSizeType());
@@ -4773,8 +4768,7 @@ TypeSystemClang::GetMemberFunctionAtIndex(lldb::opaque_compiler_type_t type,
   if (kind == eMemberFunctionKindUnknown)
     return TypeMemberFunctionImpl();
   else
-    return TypeMemberFunctionImpl(clang_type, clang_decl, std::move(name),
-                                  kind);
+    return TypeMemberFunctionImpl(clang_type, clang_decl, name, kind);
 }
 
 CompilerType
@@ -4984,8 +4978,6 @@ CompilerType TypeSystemClang::GetBasicTypeFromAST(lldb::BasicType basic_type) {
 CompilerType TypeSystemClang::CreateGenericFunctionPrototype() {
   std::lock_guard<TypeSystemClangMutex> guard(GetMutex());
   clang::ASTContext &ast = getASTContext();
-  if (!IsValidAST(ast))
-    return {};
   const FunctionType::ExtInfo generic_ext_info(
     /*noReturn=*/false,
     /*hasRegParm=*/false,
@@ -5004,8 +4996,6 @@ const llvm::fltSemantics &
 TypeSystemClang::GetFloatTypeSemantics(size_t byte_size, lldb::Format format) {
   std::lock_guard<TypeSystemClangMutex> guard(GetMutex());
   clang::ASTContext &ast = getASTContext();
-  if (!IsValidAST(ast))
-    return llvm::APFloatBase::Bogus();
   const size_t bit_size = byte_size * 8;
   if (bit_size == ast.getTypeSize(ast.FloatTy))
     return ast.getFloatTypeSemantics(ast.FloatTy);
@@ -7702,7 +7692,7 @@ clang::FieldDecl *TypeSystemClang::AddFieldToRecordType(
 
   clang::Expr *bit_width = nullptr;
   if (bitfield_bit_size != 0) {
-    if (!IsValidAST(clang_ast)) {
+    if (clang_ast.IntTy.isNull()) {
       LLDB_LOG(GetLog(LLDBLog::Expressions),
                "builtin ASTContext types have not been initialized");
       return nullptr;
@@ -8891,12 +8881,11 @@ void TypeSystemClang::DumpFromSymbolFile(Stream &s,
   for (size_t i = 0; i < ntypes; ++i) {
     TypeSP type = type_list.GetTypeAtIndex(i);
 
-    std::string type_name = type->GetName();
     if (!symbol_name.empty())
-      if (symbol_name != type_name)
+      if (symbol_name != type->GetName().GetStringRef())
         continue;
 
-    s << type_name << "\n";
+    s << type->GetName() << "\n";
 
     CompilerType full_type = type->GetFullCompilerType();
     if (clang::TagDecl *tag_decl = GetAsTagDecl(full_type)) {
@@ -9319,7 +9308,7 @@ void TypeSystemClang::DumpTypeName(const CompilerType &type) {
 
 clang::ClassTemplateDecl *TypeSystemClang::ParseClassTemplateDecl(
     clang::DeclContext *decl_ctx, OptionalClangModuleID owning_module,
-    llvm::StringRef parent_name, int tag_decl_kind,
+    const char *parent_name, int tag_decl_kind,
     const TypeSystemClang::TemplateParameterInfos &template_param_infos) {
   if (template_param_infos.IsValid()) {
     std::string template_basename(parent_name);

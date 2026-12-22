@@ -23,8 +23,6 @@
 #include "llvm/Support/Compiler.h"
 #include <optional>
 
-#include <string>
-
 namespace llvm {
 class Triple;
 namespace omp {
@@ -181,9 +179,6 @@ struct VariantMatchInfo {
   SmallVector<TraitProperty, 8> ConstructTraits;
   SmallDenseMap<TraitProperty, APInt> ScoreMap;
   SmallVector<UnknownTrait, 2> UnknownTraits;
-  /// Identifies a runtime user condition, which also requires a user condition
-  /// trait; empty for a constant condition.
-  std::string UserCondition;
 };
 
 /// Return the construct traits that \p Kind contributes to a context, in
@@ -253,17 +248,6 @@ isVariantApplicableInContext(const VariantMatchInfo &VMI, const OMPContext &Ctx,
 LLVM_ABI int
 getBestVariantMatchForContext(const SmallVectorImpl<VariantMatchInfo> &VMIs,
                               const OMPContext &Ctx);
-
-/// Return true if \p VMI0 is a strict subset of \p VMI1.
-LLVM_ABI bool isStrictSubset(const VariantMatchInfo &VMI0,
-                             const VariantMatchInfo &VMI1);
-
-/// Return the indices (into \p VMIs) of the variants applicable in \p Ctx,
-/// grouped by equal score in decreasing score order and ordered by position
-/// in \p VMIs within each group.
-LLVM_ABI SmallVector<SmallVector<unsigned>>
-getOrderedVariantMatchGroupsForContext(
-    const SmallVectorImpl<VariantMatchInfo> &VMIs, const OMPContext &Ctx);
 
 } // namespace omp
 

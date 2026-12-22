@@ -23,6 +23,7 @@ namespace clang {
 
 class AnalysisDeclContext;
 class Decl;
+class FunctionDecl;
 class QualType;
 class Sema;
 class VarDecl;
@@ -58,6 +59,8 @@ private:
   class InterProceduralData;
   std::unique_ptr<InterProceduralData> IPData;
 
+  enum VisitFlag { NotVisited = 0, Visited = 1, Pending = 2 };
+  llvm::DenseMap<const FunctionDecl*, VisitFlag> VisitedFD;
   std::multimap<VarDecl *, PossiblyUnreachableDiag>
       VarDeclPossiblyUnreachableDiags;
 

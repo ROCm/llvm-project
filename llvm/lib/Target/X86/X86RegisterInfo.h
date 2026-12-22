@@ -177,11 +177,17 @@ public:
   }
 
   unsigned getCSRFirstUseCost(const MachineFunction &MF) const override;
-  unsigned getCSRCostScale(const MachineFunction &MF) const override;
+  unsigned getCSRCostScale(const MachineFunction &MF) const override {
+    return 30;
+  }
 
   const TargetRegisterClass *
   getRegClassToMinimizeDomainCrossings() const override {
     return &X86::VR128XRegClass;
+  }
+
+  bool shouldCompactSlotIndexes(const MachineFunction &MF) const override {
+    return true;
   }
 };
 

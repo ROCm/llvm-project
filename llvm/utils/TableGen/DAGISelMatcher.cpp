@@ -97,10 +97,6 @@ void MoveParentMatcher::printImpl(raw_ostream &OS, indent Indent) const {
   OS << Indent << "MoveParent\n";
 }
 
-void MoveAncestorsMatcher::printImpl(raw_ostream &OS, indent Indent) const {
-  OS << Indent << "MoveAncestors" << Levels << '\n';
-}
-
 void CheckSameMatcher::printImpl(raw_ostream &OS, indent Indent) const {
   OS << Indent << "CheckSame " << MatchNumber << '\n';
 }

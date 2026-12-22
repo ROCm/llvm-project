@@ -13,7 +13,6 @@
 #include <cfenv>
 #include <cstdio>
 #include <cstdlib>
-#include <thread>
 
 static void ConfigureFloatingPoint() {
 #ifdef feclearexcept // a macro in some environments; omit std::
@@ -27,9 +26,6 @@ static void ConfigureFloatingPoint() {
   std::fesetround(FE_TONEAREST);
 #endif
 }
-
-std::thread::id _main_thread_id = std::this_thread::get_id();
-std::thread::id RTNAME(GetMainThreadId)() { return _main_thread_id; }
 
 extern "C" {
 void RTNAME(ProgramStart)(int argc, const char *argv[], const char *envp[],

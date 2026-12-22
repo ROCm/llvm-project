@@ -22,16 +22,6 @@ void foo() {
   //              "123 \x \z";
   // CHECK: {{^       \^~$}}
   // CHECK: {{^          \^~$}}
-
-  (void)"\x{} \o{} \u{} \N{} \N{LOTUS";
-  // CHECK: {{^  \(void\)"\\x\{\} \\o\{\} \\u\{\} \\N\{\} \\N\{LOTUS";$}}
-  //
-  //              (void)"\x{} \o{} \u{} \N{} \N{LOTUS";
-  // CHECK: {{^         \^~~~$}}
-  // CHECK: {{^              \^~~~$}}
-  // CHECK: {{^                   \^~~~$}}
-  // CHECK: {{^                        \^~~~$}}
-  // CHECK: {{^                             \^~~~~~~~$}}
 }
 
 #define foo() lots and lots of tokens, need at least 8 to fill up the smallvector buffer #BadThingsHappenNow

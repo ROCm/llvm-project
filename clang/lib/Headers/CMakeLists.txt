@@ -11,6 +11,7 @@ set(core_files
   inttypes.h
   iso646.h
   limits.h
+  meta
   module.modulemap
   stdalign.h
   stdarg.h
@@ -172,8 +173,6 @@ set(webassembly_files
 set(x86_files
 # Intrinsics
   acev1intrin.h
-  aceopfp16intrin.h
-  aceopfp32intrin.h
   adcintrin.h
   adxintrin.h
   ammintrin.h
@@ -191,7 +190,6 @@ set(x86_files
   avx10_2_512satcvtintrin.h
   avx10v2aux_512intrin.h
   avx10v2auxintrin.h
-  avx10vpmldsabflydqintrin.h
   avx10_2bf16intrin.h
   avx10_2convertintrin.h
   avx10_2copyintrin.h
@@ -199,7 +197,6 @@ set(x86_files
   avx10_2niintrin.h
   avx10_2satcvtdsintrin.h
   avx10_2satcvtintrin.h
-  avx10_3intrin.h
   avx2intrin.h
   avx512bf16intrin.h
   avx512bitalgintrin.h
@@ -266,9 +263,6 @@ set(x86_files
   movrsintrin.h
   mwaitxintrin.h
   nmmintrin.h
-  omp_libmextras.h
-  opencl-c.h
-  opencl-c-base.h
   pconfigintrin.h
   pkuintrin.h
   pmmintrin.h
@@ -367,11 +361,6 @@ set(files
   ${utility_files}
   )
 
-set(cxx_files
-  cxx/meta
-  cxx/module.modulemap
-)
-
 set(cuda_wrapper_files
   cuda_wrappers/algorithm
   cuda_wrappers/cmath
@@ -416,7 +405,6 @@ set(openmp_wrapper_files
   openmp_wrappers/__clang_openmp_device_functions.h
   openmp_wrappers/complex_cmath.h
   openmp_wrappers/new
-  openmp_wrappers/hip/hip_runtime.h
 )
 
 set(llvm_offload_wrapper_files
@@ -494,7 +482,7 @@ endfunction(clang_generate_header)
 
 
 # Copy header files from the source directory to the build directory
-foreach( f ${files} ${cxx_files} ${cuda_wrapper_files} ${cuda_wrapper_bits_files}
+foreach( f ${files} ${cuda_wrapper_files} ${cuda_wrapper_bits_files}
            ${cuda_wrapper_utility_files} ${ppc_wrapper_files} ${openmp_wrapper_files}
            ${zos_wrapper_files} ${hlsl_files} ${llvm_libc_wrapper_files}
            ${llvm_offload_wrapper_files} ${gpu_hip_wrapper_files})
@@ -610,7 +598,7 @@ add_dependencies("clang-resource-headers"
                  "utility-resource-headers")
 
 # Core/common headers
-add_header_target("core-resource-headers" "${core_files};${cxx_files}")
+add_header_target("core-resource-headers" ${core_files})
 add_header_target("arm-common-resource-headers" "${arm_common_files};${arm_common_generated_files}")
 
 # Architecture/platform specific targets
@@ -651,11 +639,6 @@ set_property(GLOBAL APPEND PROPERTY CLANG_EXPORTS clang-resource-headers)
 install(
   FILES ${files} ${generated_files}
   DESTINATION ${header_install_dir}
-  COMPONENT clang-resource-headers)
-
-install(
-  FILES ${cxx_files}
-  DESTINATION ${header_install_dir}/cxx
   COMPONENT clang-resource-headers)
 
 install(
@@ -728,12 +711,6 @@ install(
   DESTINATION ${header_install_dir}
   EXCLUDE_FROM_ALL
   COMPONENT aarch64-resource-headers)
-
-install(
-  FILES ${cxx_files}
-  DESTINATION ${header_install_dir}/cxx
-  EXCLUDE_FROM_ALL
-  COMPONENT core-resource-headers)
 
 install(
   FILES ${cuda_wrapper_files}

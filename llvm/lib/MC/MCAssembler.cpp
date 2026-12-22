@@ -95,7 +95,6 @@ void MCAssembler::reset() {
   BundleAlign.reset();
   Sections.clear();
   Symbols.clear();
-  relocDirectives.clear();
   ThumbFuncs.clear();
 
   // reset objects owned by us

@@ -167,6 +167,12 @@ struct IndirectSymbolTable {
   std::vector<IndirectSymbolEntry> Symbols;
 };
 
+/// The location of the string table inside the binary is described by LC_SYMTAB
+/// load command.
+struct StringTable {
+  std::vector<std::string> Strings;
+};
+
 struct RelocationInfo {
   // The referenced symbol entry. Set if !Scattered && Extern.
   std::optional<SymbolEntry *> Symbol;
@@ -298,6 +304,7 @@ struct Object {
   std::vector<LoadCommand> LoadCommands;
 
   SymbolTable SymTable;
+  StringTable StrTable;
 
   RebaseInfo Rebases;
   BindInfo Binds;

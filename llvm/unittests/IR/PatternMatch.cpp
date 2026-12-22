@@ -779,9 +779,9 @@ TEST_F(PatternMatchTest, CheckedInt) {
     CRes = nullptr;
     EXPECT_EQ(CheckPow2(APVal), m_CheckedInt(CheckPow2).match(C));
     EXPECT_EQ(CheckPow2(APVal), m_CheckedInt(CRes, CheckPow2).match(C));
-    if (CheckPow2(APVal)) {
+    if (CheckPow2(APVal))
       EXPECT_EQ(CRes, C);
-    }
+
   };
 
   DoScalarCheck(0);
@@ -1572,22 +1572,6 @@ TEST_F(PatternMatchTest, BitOps) {
       match(BE, m_BitExtract(m_BitInsert(m_Value(), m_Value(), m_Value()),
                              m_SpecificInt(8))));
   EXPECT_FALSE(match(BI, m_BitExtract(m_Value(), m_Value())));
-}
-
-TEST_F(PatternMatchTest, NullPtr) {
-  Type *PtrTy = IRB.getPtrTy();
-  Type *VecPtrTy = FixedVectorType::get(PtrTy, 2);
-
-  EXPECT_TRUE(match(ConstantPointerNull::get(PtrTy), m_NullPtr()));
-  EXPECT_TRUE(match(ConstantPointerNull::get(VecPtrTy), m_NullPtr()));
-  EXPECT_TRUE(match(Constant::getNullValue(VecPtrTy), m_NullPtr()));
-
-  // Integer and floating-point zero, and pointers that are not null.
-  EXPECT_FALSE(match(IRB.getInt64(0), m_NullPtr()));
-  EXPECT_FALSE(match(ConstantFP::getZero(IRB.getDoubleTy()), m_NullPtr()));
-  EXPECT_FALSE(match(PoisonValue::get(PtrTy), m_NullPtr()));
-  EXPECT_FALSE(
-      match(ConstantExpr::getIntToPtr(IRB.getInt64(1), PtrTy), m_NullPtr()));
 }
 
 TEST_F(PatternMatchTest, UndefPoisonMix) {

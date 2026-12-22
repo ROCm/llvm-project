@@ -98,7 +98,7 @@ end subroutine
 subroutine test_begin_construct_selected_parent()
   !$omp target
     !$omp begin metadirective &
-    !$omp & when(implementation={vendor(amd)}: parallel)
+    !$omp & when(implementation={vendor(llvm)}: parallel)
       !$omp metadirective &
       !$omp & when(construct={target, parallel}: barrier) &
       !$omp & default(taskyield)
@@ -157,7 +157,7 @@ subroutine test_construct_inside_target()
       !$omp parallel
         !$omp metadirective &
         !$omp & when(construct={parallel, target}, &
-        !$omp &      implementation={vendor(score(10): amd)}: barrier) &
+        !$omp &      implementation={vendor(score(10): llvm)}: barrier) &
         !$omp & when(construct={target, parallel}: taskwait) &
         !$omp & default(taskyield)
       !$omp end parallel
@@ -195,7 +195,7 @@ subroutine test_device_weight_outside_target()
     !$omp target
       !$omp metadirective &
       !$omp & when(device={kind(host)}: taskyield) &
-      !$omp & when(implementation={vendor(score(3): amd)}: taskwait)
+      !$omp & when(implementation={vendor(score(3): llvm)}: taskwait)
     !$omp end target
   !$omp end parallel
 end subroutine
@@ -212,7 +212,7 @@ subroutine test_device_weight_inside_target()
     !$omp parallel
       !$omp metadirective &
       !$omp & when(device={kind(host)}: taskyield) &
-      !$omp & when(implementation={vendor(score(3): amd)}: taskwait)
+      !$omp & when(implementation={vendor(score(3): llvm)}: taskwait)
     !$omp end parallel
   !$omp end target
 end subroutine
@@ -232,9 +232,9 @@ subroutine test_repeated_construct_subset()
     !$omp parallel
       !$omp metadirective &
       !$omp & when(construct={parallel do}, &
-      !$omp &      implementation={vendor(score(4): amd)}: taskyield) &
+      !$omp &      implementation={vendor(score(4): llvm)}: taskyield) &
       !$omp & when(construct={parallel do, parallel}, &
-      !$omp &      implementation={vendor(amd)}: taskwait)
+      !$omp &      implementation={vendor(llvm)}: taskwait)
     !$omp end parallel
   end do
   !$omp end parallel do
@@ -253,9 +253,9 @@ subroutine test_repeated_construct_superset_first()
     !$omp parallel
       !$omp metadirective &
       !$omp & when(construct={parallel do, parallel}, &
-      !$omp &      implementation={vendor(amd)}: taskwait) &
+      !$omp &      implementation={vendor(llvm)}: taskwait) &
       !$omp & when(construct={parallel do}, &
-      !$omp &      implementation={vendor(score(4): amd)}: taskyield)
+      !$omp &      implementation={vendor(score(4): llvm)}: taskyield)
     !$omp end parallel
   end do
   !$omp end parallel do
@@ -280,9 +280,9 @@ subroutine test_repeated_construct_three_way_tie()
       !$omp metadirective &
       !$omp & when(construct={parallel do, parallel}: taskyield) &
       !$omp & when(construct={parallel do}, &
-      !$omp &      implementation={vendor(score(4): amd)}: taskwait) &
+      !$omp &      implementation={vendor(score(4): llvm)}: taskwait) &
       !$omp & when(construct={parallel do, parallel}, &
-      !$omp &      implementation={vendor(score(0): amd)}: barrier)
+      !$omp &      implementation={vendor(score(0): llvm)}: barrier)
     !$omp end parallel
   end do
   !$omp end do
@@ -311,68 +311,9 @@ subroutine test_repeated_construct_conditions(a, b)
     !$omp parallel
       !$omp metadirective &
       !$omp & when(construct={parallel do}, user={condition(a)}, &
-      !$omp &      implementation={vendor(score(4): amd)}: taskyield) &
+      !$omp &      implementation={vendor(score(4): llvm)}: taskyield) &
       !$omp & when(construct={parallel do, parallel}, user={condition(b)}, &
-      !$omp &      implementation={vendor(amd)}: taskwait)
-    !$omp end parallel
-  end do
-  !$omp end parallel do
-end subroutine
-
-! Both candidates score 8 and have the same condition, so the first selector is
-! a strict subset of the second because the second repeats PARALLEL.
-! CHECK-LABEL: func.func @_QPtest_repeated_construct_same_condition(
-! CHECK-SAME:    %[[ARG0:[^,]*]]: !fir.ref<!fir.logical<4>>
-! CHECK:         %[[A:.*]]:2 = hlfir.declare %[[ARG0]]
-! CHECK:         omp.wsloop
-! CHECK:           omp.parallel
-! CHECK:             %[[LOADA:.*]] = fir.load %[[A]]#0
-! CHECK:             %[[CONDA:.*]] = fir.convert %[[LOADA]]
-! CHECK:             fir.if %[[CONDA]] {
-! CHECK-NEXT:          omp.taskwait
-! CHECK-NEXT:        } else {
-! CHECK-NEXT:        }
-! CHECK-NOT:         omp.taskyield
-! CHECK:         return
-subroutine test_repeated_construct_same_condition(a)
-  logical :: a
-  integer :: i
-  !$omp parallel do
-  do i = 1, 2
-    !$omp parallel
-      !$omp metadirective &
-      !$omp & when(construct={parallel do}, user={condition(a)}, &
-      !$omp &      implementation={vendor(score(4): amd)}: taskyield) &
-      !$omp & when(construct={parallel do, parallel}, user={condition(a)}, &
-      !$omp &      implementation={vendor(amd)}: taskwait)
-    !$omp end parallel
-  end do
-  !$omp end parallel do
-end subroutine
-
-! Under match_any, both WHEN clauses also match through `vendor(amd)` when `a`
-! is false. Either way the first selector is a strict subset of the second, so
-! TASKWAIT is always selected.
-! CHECK-LABEL: func.func @_QPtest_repeated_construct_same_condition_match_any(
-! CHECK:         omp.wsloop
-! CHECK:           omp.parallel
-! CHECK-NOT:         {{fir.if|omp.taskyield}}
-! CHECK:             omp.taskwait
-! CHECK-NOT:         {{fir.if|omp.taskyield}}
-! CHECK:         return
-subroutine test_repeated_construct_same_condition_match_any(a)
-  logical :: a
-  integer :: i
-  !$omp parallel do
-  do i = 1, 2
-    !$omp parallel
-      !$omp metadirective &
-      !$omp & when(construct={parallel do}, user={condition(a)}, &
-      !$omp &      implementation={vendor(score(4): amd), &
-      !$omp &      extension(match_any)}: taskyield) &
-      !$omp & when(construct={parallel do, parallel}, user={condition(a)}, &
-      !$omp &      implementation={vendor(amd), extension(match_any)}: &
-      !$omp &      taskwait)
+      !$omp &      implementation={vendor(llvm)}: taskwait)
     !$omp end parallel
   end do
   !$omp end parallel do

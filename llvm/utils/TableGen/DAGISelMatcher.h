@@ -67,7 +67,6 @@ public:
     MoveChild,        // Move current node to specified child.
     MoveSibling,      // Move current node to specified sibling.
     MoveParent,       // Move current node to parent.
-    MoveAncestors,    // Move up multiple ancestors.
 
     // Predicate checking.
     CheckSame,      // Fail if not same as prev match.
@@ -555,30 +554,6 @@ public:
   MoveParentMatcher() : Matcher(MoveParent) {}
 
   static bool classof(const Matcher *N) { return N->getKind() == MoveParent; }
-
-private:
-  void printImpl(raw_ostream &OS, indent Indent) const override;
-  bool isEqualImpl(const Matcher *M) const override { return true; }
-};
-
-/// MoveAncestorsMatcher - This tells the interpreter to move up multiple
-/// ancestors from the current node.
-class MoveAncestorsMatcher : public Matcher {
-  unsigned Levels;
-
-public:
-  MoveAncestorsMatcher(unsigned Levels)
-      : Matcher(MoveAncestors), Levels(Levels) {
-    assert(Levels >= 2 && "Use MoveParentMatcher for <= 1 one levels");
-  }
-
-  static bool classof(const Matcher *N) {
-    return N->getKind() == MoveAncestors;
-  }
-
-  unsigned getNumLevels() const { return Levels; }
-
-  void incrementNumLevels() { ++Levels; }
 
 private:
   void printImpl(raw_ostream &OS, indent Indent) const override;

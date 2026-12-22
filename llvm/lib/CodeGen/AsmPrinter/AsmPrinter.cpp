@@ -780,7 +780,7 @@ MCSymbol *AsmPrinter::getSymbolPreferLocal(const GlobalValue &GV) const {
   const Module &M = *GV.getParent();
   if (M.getTargetTriple().isOSBinFormatELF() && GV.canBenefitFromLocalAlias()) {
     if (TM.getRelocationModel() != Reloc::Static &&
-        M.getPIELevel() == PIELevel::Default && TM.shouldAssumeDSOLocal(&GV))
+        M.getPIELevel() == PIELevel::Default && GV.isDSOLocal())
       return getSymbolWithGlobalValueBase(&GV, "$local");
   }
   return TM.getSymbol(&GV);
@@ -1415,27 +1415,6 @@ static bool emitDebugLabelComment(const MachineInstr *MI, AsmPrinter &AP) {
   // NOTE: Want this comment at start of line, don't emit with AddComment.
   AP.OutStreamer->emitRawComment(OS.str());
   return true;
-}
-
-/// This method handles the target-independent form
-/// of DBG_DEF, returning true if it was able to do so.  A false return
-/// means the target will need to handle MI in EmitInstruction.
-bool AsmPrinter::emitDebugComment(const MachineInstr *MI) {
-  assert(MI->isDebugInstr());
-
-  if (!isVerbose())
-    return true;
-
-  switch(MI->getOpcode()) {
-      case TargetOpcode::DBG_VALUE:
-      case TargetOpcode::DBG_VALUE_LIST:
-        return emitDebugValueComment(MI, *this);
-      case TargetOpcode::DBG_LABEL:
-        return emitDebugLabelComment(MI, *this);
-      default:
-        break;
-  }
-  return false;
 }
 
 AsmPrinter::CFISection
@@ -2261,9 +2240,9 @@ void AsmPrinter::emitFunctionBody() {
         break;
       case TargetOpcode::DBG_VALUE:
       case TargetOpcode::DBG_VALUE_LIST:
-      case TargetOpcode::DBG_LABEL:
-        if(!emitDebugComment(&MI)) {
-          emitInstruction(&MI);
+        if (isVerbose()) {
+          if (!emitDebugValueComment(&MI, *this))
+            emitInstruction(&MI);
         }
         break;
       case TargetOpcode::DBG_INSTR_REF:
@@ -2274,6 +2253,12 @@ void AsmPrinter::emitFunctionBody() {
       case TargetOpcode::DBG_PHI:
         // This instruction is only used to label a program point, it's purely
         // meta information.
+        break;
+      case TargetOpcode::DBG_LABEL:
+        if (isVerbose()) {
+          if (!emitDebugLabelComment(&MI, *this))
+            emitInstruction(&MI);
+        }
         break;
       case TargetOpcode::IMPLICIT_DEF:
         if (isVerbose()) emitImplicitDef(&MI);
@@ -3107,12 +3092,10 @@ bool AsmPrinter::doFinalization(Module &M) {
   if (Target.isOSBinFormatELF()) {
     MachineModuleInfoELF &MMIELF = MMI->getObjFileInfo<MachineModuleInfoELF>();
 
-    // Output stubs for external and common global variables. A stub is only
-    // ever written by the dynamic linker's relocation of the address it
-    // holds, so it can be read-only after relocation.
+    // Output stubs for external and common global variables.
     MachineModuleInfoELF::SymbolListTy Stubs = MMIELF.GetGVStubList();
     if (!Stubs.empty()) {
-      OutStreamer->switchSection(TLOF.getDataRelROSection());
+      OutStreamer->switchSection(TLOF.getDataSection());
       const DataLayout &DL = M.getDataLayout();
 
       emitAlignment(Align(DL.getPointerSize()));
@@ -4964,9 +4947,8 @@ void AsmPrinter::emitBasicBlockStart(const MachineBasicBlock &MBB) {
   for (auto &Handler : Handlers)
     Handler->beginCodeAlignment(MBB);
 
-  // Emit an alignment directive for this block, if needed. Block alignment is
-  // clamped to the largest alignment assemblers accept.
-  const Align Alignment = std::min(MBB.getAlignment(), Align(1ULL << 31));
+  // Emit an alignment directive for this block, if needed.
+  const Align Alignment = MBB.getAlignment();
   if (Alignment != Align(1))
     emitAlignment(Alignment, nullptr, MBB.getMaxBytesForAlignment());
 

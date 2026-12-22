@@ -48,7 +48,6 @@ constexpr double CopyWeight = 0.2, LoadWeight = 4.0, StoreWeight = 1.0,
   MACRO(LoadStore, 0, (1ULL << MCID::MayLoad) | (1ULL << MCID::MayStore))      \
   MACRO(CheapRemat, 0, 1ULL << MCID::CheapAsAMove)                             \
   MACRO(ExpensiveRemat, 0, 0)                                                  \
-  MACRO(MoveReg, 0, 1ULL << MCID::MoveReg)                                     \
   MACRO(Dbg, TargetOpcode::DBG_LABEL,                                          \
         (1ULL << MCID::MayLoad) | (1ULL << MCID::MayStore))                    \
   MACRO(InlAsm, TargetOpcode::INLINEASM,                                       \
@@ -94,11 +93,6 @@ MachineInstr *createMockCheapRemat(MachineFunction &MF) {
 
 MachineInstr *createMockExpensiveRemat(MachineFunction &MF) {
   return MF.CreateMachineInstr(MockInstrDescs[MockInstrId::ExpensiveRemat],
-                               DebugLoc());
-}
-
-MachineInstr *createMockMoveReg(MachineFunction &MF) {
-  return MF.CreateMachineInstr(MockInstrDescs[MockInstrId::MoveReg],
                                DebugLoc());
 }
 
@@ -165,15 +159,14 @@ TEST(RegAllocScoreTest, Counts) {
   Next = MBB2->insertAfter(Next, createMockStore(*MF));
   Next = MBB2->insertAfter(Next, createMockLoadStore(*MF));
   auto *ExpensiveRemat = createMockExpensiveRemat(*MF);
-  Next = MBB2->insertAfter(Next, ExpensiveRemat);
-  MBB2->insertAfter(Next, createMockMoveReg(*MF));
+  MBB2->insertAfter(Next, ExpensiveRemat);
   auto IsRemat = [&](const MachineInstr &MI) {
     return &MI == CheapRemat || &MI == ExpensiveRemat;
   };
   ASSERT_EQ(MF->size(), 2U);
   const auto TotalScore =
       llvm::calculateRegAllocScore(*MF, MBBFreqMock, IsRemat);
-  ASSERT_DOUBLE_EQ(Freq1 + Freq2, TotalScore.copyCounts());
+  ASSERT_DOUBLE_EQ(Freq1, TotalScore.copyCounts());
   ASSERT_DOUBLE_EQ(2.0 * Freq1 + Freq2, TotalScore.loadCounts());
   ASSERT_DOUBLE_EQ(Freq1 + Freq2, TotalScore.storeCounts());
   ASSERT_DOUBLE_EQ(Freq2, TotalScore.loadStoreCounts());

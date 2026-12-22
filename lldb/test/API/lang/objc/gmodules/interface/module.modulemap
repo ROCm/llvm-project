@@ -1,4 +1,0 @@
-module Interfaces {
-  header "interfaces.h"
-  export *
-}

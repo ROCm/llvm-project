@@ -22,8 +22,7 @@
 
 namespace llvm {
 
-extern template class LLVM_TEMPLATE_ABI
-    GenericUniformityInfo<MachineSSAContext>;
+extern template class GenericUniformityInfo<MachineSSAContext>;
 using MachineUniformityInfo = GenericUniformityInfo<MachineSSAContext>;
 
 /// \brief Compute uniformity information for a Machine IR function.

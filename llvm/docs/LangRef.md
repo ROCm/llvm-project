@@ -1647,12 +1647,10 @@ Currently, only the following parameter attributes are defined:
 (attr_nonnull)=
 
 `nonnull`
-:   This indicates that the parameter or return pointer (or vector of pointers)
-    is not null. This attribute may only be applied to pointer or vector of
-    pointer parameters and return values. This is not checked or enforced by
-    LLVM; if the parameter or return pointer is null,
-    {ref}`poison value <poisonvalues>` is returned or passed instead. If applied
-    to a vector of pointers, the attribute applies lane-wise.
+:   This indicates that the parameter or return pointer is not null. This
+    attribute may only be applied to pointer-typed parameters. This is not
+    checked or enforced by LLVM; if the parameter or return pointer is null,
+    {ref}`poison value <poisonvalues>` is returned or passed instead.
     The `nonnull` attribute only refers to the address bits of the pointers.
     If all the address bits are zero, the result will be a poison value, even
     if the pointer has non-zero non-address bits or non-zero external state.
@@ -2132,17 +2130,6 @@ define void @f() "no-sse" { ... }
     Specify the desired alignment, which must be a power of two, in
     parentheses.
 
-`"align-loops"="<n>"`
-:   This attribute sets the preferred alignment, in bytes, of loops in the
-    function, replacing the target's default preferred loop alignment. The
-    value is a base 10 integer which must be a power of two. A value of 1
-    requests no loop alignment. Per-loop `llvm.loop.align` metadata may still
-    raise the alignment of an individual loop, and a target may still prefer a
-    different alignment for particular loops. The backend may choose not to
-    align loops it considers cold, does not align loops in `minsize`
-    functions or, on most targets, `optsize` functions, and may limit the
-    alignment to what the object format or assembler supports.
-
 `"alloc-family"="FAMILY"`
 :   This indicates which "family" an allocator function is part of. To avoid
     collisions, the family name should match the mangled name of the primary
@@ -2335,24 +2322,6 @@ define void @f() "no-sse" { ... }
     just a hint; it imposes no requirements on the inliner or other
     optimizations, and furthermore it must not be relied upon for correctness,
     as the function may still be referenced from another module.
-
-`"linker_output_section"`
-:   This attribute is set by the linker during LTO to indicate optimization
-    boundaries. Globals are grouped based on the value of this attribute.
-    Full interprocedural optimizations are allowed across globals with the
-    same value for this attribute. Optimizations are limited for globals with
-    different values. Operations with side-effects cannot be moved between
-    functions with different values. Constants with the same value can be
-    merged; constants with different values cannot be merged. This grouping
-    overrides the normal rules for optimizing globals with an explicit section
-    marking.
-
-    The values of this attribute have no inherent meaning; they can only be
-    compared for equality.
-
-    When linking with GNU-style linker scripts, the linker will usually set
-    this based on the output sections specified in the linker script. The name
-    of the attribute comes from this usage.
 
 `memory(...)`
 :   This attribute specifies the possible memory effects of the call-site or
@@ -2793,11 +2762,6 @@ fn -> other_fn -> other_fn ; fn is norecurse
 :   This attribute indicates that HWAddressSanitizer checks
     (dynamic address safety analysis based on tagged pointers) are enabled for
     this function.
-
-`sanitize_region_encoded_address`
-:   This attribute indicates that RegionEncodedAddressSanitizer checks
-    (dynamic address safety analysis for memory accessed by offloading
-    devices) are enabled for this function.
 
 `sanitize_memtag`
 :   This attribute indicates that MemTagSanitizer checks
@@ -3735,8 +3699,7 @@ as follows:
 
 `n<size1>:<size2>:<size3>...`
 :   This specifies a set of native integer widths for the target CPU in
-    bits. Each width must be in the range [1,2^24).
-    For example, it might contain `n32` for 32-bit PowerPC,
+    bits. For example, it might contain `n32` for 32-bit PowerPC,
     `n32:64` for PowerPC 64, or `n8:16:32:64` for X86-64. Elements of
     this set are considered to support most general arithmetic operations
     efficiently.
@@ -3873,14 +3836,6 @@ keeping the same base address, but increasing their size) while maintaining the
 validity of existing pointers, as long as they always satisfy the properties
 described above. Allocated objects are not permitted to grow to the left or to
 shrink, nor can they have holes.
-
-Allocations created based on types (such as for `alloca`, `byval`, or globals)
-use the "allocation size" of the type, which is the size of the type rounded
-up to the ABI alignment of the type. Additionally, allocations may have an
-explicitly specified minimum alignment requirement. However, this alignment has
-no impact on the allocation size. In particular, if the explicit alignment is
-larger than the allocation size, accessing an offset larger than the size but
-smaller than the alignment still causes undefined behavior.
 
 (objectlifetime)=
 
@@ -8901,9 +8856,8 @@ For example:
 !0 = !{!"llvm.loop.align", i32 64}
 ```
 
-The backend aligns the loop to the maximum of this value and the preferred loop
-alignment, which is the target's default unless the function has the
-`"align-loops"` attribute. This corresponds to the Clang `[[clang::code_align(N)]]`
+The backend aligns the loop to the maximum of this value and the target's
+preferred loop alignment. This corresponds to the Clang `[[clang::code_align(N)]]`
 statement attribute.
 
 #### '`irr_loop`' Metadata
@@ -9552,23 +9506,6 @@ Example:
 
 This defines a global with type `SHT_LLVM_CFI_JUMP_TABLE` and entry
 size 8.
-
-#### '`llvm.slp.disable`' Metadata
-
-The `llvm.slp.disable` metadata may be attached to a function definition. It
-indicates that the SLP vectorizer should not vectorize the code of that
-function. The metadata node has no operands:
-
-```llvm
-define void @f(ptr %p) !llvm.slp.disable !0 {
-  ...
-}
-
-!0 = !{}
-```
-
-The metadata only applies to the function it is attached to. Code inlined from
-that function into a function without the metadata may be vectorized.
 
 
 (module-flags-metadata)=
@@ -10248,7 +10185,7 @@ Each `Summary` format will depend on whether the global value is a
 If the global value is a function, the `Summary` entry will look like:
 
 ```text
-function: (module: ^0, flags: (linkage: external, notEligibleToImport: 0, live: 0, dsoLocal: 0), insts: 2[, FuncFlags]?[, Calls]?[, TypeIdInfo]?[, CallTypeIds]?[, Params]?[, Refs]?
+function: (module: ^0, flags: (linkage: external, notEligibleToImport: 0, live: 0, dsoLocal: 0), insts: 2[, FuncFlags]?[, Calls]?[, TypeIdInfo]?[, Params]?[, Refs]?
 ```
 
 The `module` field includes the summary entry id for the module containing
@@ -10259,8 +10196,7 @@ to a local definition (the latter two are populated during the thin link).
 The `insts` field contains the number of IR instructions in the function.
 Finally, there are several optional fields: {ref}`FuncFlags<funcflags_summary>`,
 {ref}`Calls<calls_summary>`, {ref}`TypeIdInfo<typeidinfo_summary>`,
-{ref}`CallTypeIds<calltypeids_summary>`, {ref}`Params<params_summary>`,
-{ref}`Refs<refs_summary>`.
+{ref}`Params<params_summary>`, {ref}`Refs<refs_summary>`.
 
 (variable_summary)=
 
@@ -10476,31 +10412,6 @@ typeCheckedLoadConstVCalls: (ConstVCall[, ConstVCall]*)
 
 Where each ConstVCall has the format described for
 `TypeTestAssumeConstVCalls`.
-
-(calltypeids_summary)=
-
-#### CallTypeIds
-
-The optional `CallTypeIds` fields describe the signatures of the function and
-of its indirect calls with call type identifiers. They look like:
-
-```text
-callTypeId: 657395674655738670[, indirectCallTypeIds: (13568473337159563479[, 11966876714456557523]*)]?
-```
-
-Each identifier is the `GUID` of a string that describes a calling convention
-and a function type. By default, two signatures have the same identifier if
-they have the same calling convention and structurally equal function types,
-where identified structure types are compared by their elements. A target can
-use a less strict rule if its ABI lets calls with different IR signatures
-reach the same function.
-
-`callTypeId` is the identifier of the function. It is present only if an
-indirect call can reach the function: the calling convention of the function
-permits calls, and the function has non-local linkage or its address is taken.
-`indirectCallTypeIds` lists the distinct identifiers of the indirect calls in
-the function. An indirect call can reach a function only if both have the same
-identifier.
 
 (typeid_summary)=
 
@@ -17138,8 +17049,8 @@ external functions.
 ##### Syntax:
 
 This is an overloaded intrinsic. You can use
-`llvm.experimental.memset.pattern` on any sized type with a non-zero store
-size that equals its allocation size, and for different address spaces.
+`llvm.experimental.memset.pattern` on any sized type whose store size equals
+its allocation size, and for different address spaces.
 
 ```
 declare void @llvm.experimental.memset.pattern.p0.i128.i64(ptr <dest>, i128 <val>,
@@ -17160,8 +17071,8 @@ is the value with which to fill it, the third argument is an integer
 argument specifying the number of times to fill the value, and the fourth is a
 boolean indicating a volatile access.
 
-The type of the value must be sized, and its store size must be non-zero and
-equal to its allocation size.
+The type of the value must be sized, and its store size must equal its
+allocation size.
 
 The {ref}`align <attr_align>` parameter attribute can be provided
 for the first argument.
@@ -23908,15 +23819,19 @@ vector of boolean values with the same number of elements as the return type.
 The third is the explicit vector length of the operation. The return type and
 underlying type of the base pointer are the same vector types.
 
-The alignment of the base pointer can be specified using the `align` attribute on the first argument.
+The {ref}`align <attr_align>` parameter attribute can be provided for the first
+argument.
 
 ##### Semantics:
 
 The '`llvm.vp.load`' intrinsic reads a vector from memory in the same way as
 the '`llvm.masked.load`' intrinsic, where the mask is taken from the
 combination of the '`mask`' and '`evl`' arguments in the usual VP way.
-The '`passthru`' argument of '`llvm.masked.load`' does not have a
-corresponding argument in '`llvm.vp.load`': it is implicitly `poison`.
+Certain '`llvm.masked.load`' arguments do not have corresponding arguments in
+'`llvm.vp.load`': the '`passthru`' argument is implicitly `poison`; the
+'`alignment`' argument is taken as the `align` parameter attribute, if
+provided. The default alignment is taken as the ABI alignment of the return
+type as specified by the {ref}`datalayout string<langref_datalayout>`.
 
 ##### Examples:
 
@@ -23954,7 +23869,8 @@ vector of boolean values with the same number of elements as the first return
 type.  The third is the explicit vector length of the operation. The first
 return type and underlying type of the base pointer are the same vector types.
 
-The alignment of the base pointer can be specified using the `align` attribute on the first argument.
+The {ref}`align <attr_align>` parameter attribute can be provided for the first
+argument.
 
 ##### Semantics:
 
@@ -23997,6 +23913,9 @@ valid to look for the null terminator. If the terminator is not found, the
 pointer should be advanced by the number of elements in the second result and
 the intrinsic called again.
 
+The default alignment is taken as the ABI alignment of the first return
+type as specified by the {ref}`datalayout string<langref_datalayout>`.
+
 ##### Examples:
 
 ```text
@@ -24030,13 +23949,18 @@ the value argument. The third argument is a vector of boolean values with the
 same number of elements as the return type. The fourth is the explicit vector
 length of the operation.
 
-The alignment of the base pointer can be specified using the `align` attribute on the second argument.
+The {ref}`align <attr_align>` parameter attribute can be provided for the
+second argument.
 
 ##### Semantics:
 
 The '`llvm.vp.store`' intrinsic reads a vector from memory in the same way as
 the '`llvm.masked.store`' intrinsic, where the mask is taken from the
-combination of the '`mask`' and '`evl`' arguments in the usual VP way.
+combination of the '`mask`' and '`evl`' arguments in the usual VP way. The
+alignment of the operation (corresponding to the '`alignment`' argument of
+'`llvm.masked.store`') is specified by the `align` parameter attribute (see
+above). If it is not provided then the ABI alignment of the type of the
+'`value`' argument as specified by the {ref}`datalayout string<langref_datalayout>` is used instead.
 
 ##### Examples:
 
@@ -24044,7 +23968,7 @@ combination of the '`mask`' and '`evl`' arguments in the usual VP way.
 call void @llvm.vp.store.v8i8.p0(<8 x i8> %val, ptr align 4 %ptr, <8 x i1> %mask, i32 %evl)
 ;; For all lanes below %evl, the call above is lane-wise equivalent to the call below.
 
-call void @llvm.masked.store.v8i8.p0(<8 x i8> %val, ptr align 4 %ptr, <8 x i1> %mask)
+call void @llvm.masked.store.v8i8.p0(<8 x i8> %val, ptr %ptr, i32 4, <8 x i1> %mask)
 ```
 
 (int_experimental_vp_strided_load)=
@@ -24184,15 +24108,19 @@ elements as the return type. The third is the explicit vector length of the
 operation. The return type and underlying type of the vector of pointers are
 the same vector types.
 
-The alignment of the pointers can be specified using the `align` attribute on the first argument.
+The {ref}`align <attr_align>` parameter attribute can be provided for the first
+argument.
 
 ##### Semantics:
 
 The '`llvm.vp.gather`' intrinsic reads multiple scalar values from memory in
 the same way as the '`llvm.masked.gather`' intrinsic, where the mask is taken
 from the combination of the '`mask`' and '`evl`' arguments in the usual VP
-way. The '`passthru`' argument of '`llvm.masked.gather`' does not have a
-corresponding argument in '`llvm.vp.gather`': it is implicitly `poison`.
+way. Certain '`llvm.masked.gather`' arguments do not have corresponding
+arguments in '`llvm.vp.gather`': the '`passthru`' argument is implicitly
+`poison`; the '`alignment`' argument is taken as the `align` parameter, if
+provided. The default alignment is taken as the ABI alignment of the source
+addresses as specified by the {ref}`datalayout string<langref_datalayout>`.
 
 ##### Examples:
 
@@ -24230,14 +24158,19 @@ The third argument is a vector of boolean values with the same number of
 elements as the return type. The fourth is the explicit vector length of the
 operation.
 
-The alignment of the pointers can be specified using the `align` attribute on the second argument.
+The {ref}`align <attr_align>` parameter attribute can be provided for the
+second argument.
 
 ##### Semantics:
 
 The '`llvm.vp.scatter`' intrinsic writes multiple scalar values to memory in
 the same way as the '`llvm.masked.scatter`' intrinsic, where the mask is
 taken from the combination of the '`mask`' and '`evl`' arguments in the
-usual VP way.
+usual VP way. The '`alignment`' argument of the '`llvm.masked.scatter`' does
+not have a corresponding argument in '`llvm.vp.scatter`': it is instead
+provided via the optional `align` parameter attribute on the
+vector-of-pointers argument. Otherwise it is taken as the ABI alignment of the
+destination addresses as specified by the {ref}`datalayout string<langref_datalayout>`.
 
 ##### Examples:
 

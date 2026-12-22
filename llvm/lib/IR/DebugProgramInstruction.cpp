@@ -357,11 +357,10 @@ void DbgVariableRecord::replaceVariableLocationOp(unsigned OpIdx,
 
 void DbgVariableRecord::addVariableLocationOps(ArrayRef<Value *> NewValues,
                                                DIExpression *NewExpr) {
-  assert(NewExpr->holdsNewElements() ||
-         NewExpr->hasAllLocationOps(getNumVariableLocationOps() +
+  assert(NewExpr->hasAllLocationOps(getNumVariableLocationOps() +
                                     NewValues.size()) &&
-             "NewExpr for debug variable intrinsic does not reference every "
-             "location operand.");
+         "NewExpr for debug variable intrinsic does not reference every "
+         "location operand.");
   assert(!is_contained(NewValues, nullptr) && "New values must be non-null");
   setExpression(NewExpr);
   SmallVector<ValueAsMetadata *, 4> MDs;
@@ -649,6 +648,7 @@ void DbgMarker::removeMarker() {
   Instruction *Owner = MarkedInstr;
   if (StoredDbgRecords.empty()) {
     eraseFromParent();
+    Owner->DebugMarker = nullptr;
     return;
   }
 
@@ -666,17 +666,17 @@ void DbgMarker::removeMarker() {
     BasicBlock::iterator NextIt = std::next(Owner->getIterator());
     if (NextIt == getParent()->end()) {
       getParent()->setTrailingDbgRecords(this);
-      Owner->clearDbgMarker();
       MarkedInstr = nullptr;
     } else {
-      NextIt->takeDbgMarker(*Owner);
+      NextIt->DebugMarker = this;
       MarkedInstr = &*NextIt;
     }
   }
+  Owner->DebugMarker = nullptr;
 }
 
 void DbgMarker::removeFromParent() {
-  MarkedInstr->clearDbgMarker();
+  MarkedInstr->DebugMarker = nullptr;
   MarkedInstr = nullptr;
 }
 

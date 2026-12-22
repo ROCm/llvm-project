@@ -159,6 +159,7 @@ namespace {
   private:
     const HexagonInstrInfo *HII = nullptr;
     const TargetRegisterInfo *TRI = nullptr;
+    MachineDominatorTree *MDT;
     MachineRegisterInfo *MRI = nullptr;
     LiveIntervals *LIS = nullptr;
     bool CoaLimitActive = false;
@@ -378,13 +379,12 @@ void HexagonExpandCondsets::updateDeadsInRange(Register Reg, LaneBitmask LM,
   // We need to identify predicated defs that need implicit uses, and
   // dead defs that are not really dead, and correct both problems.
 
-  // Return true if the blocks in Defs jointly reach Dest, i.e. every path from
-  // the entry block to Dest passes through a block in Defs. A landing pad is
-  // entered only through exception edges, so a definition reaches it from above
-  // only if the register is live-in to the landing pad (e.g. defined before the
-  // throwing call); otherwise no value crosses the exception edge.
-  auto Dominate = [this, &Range](SetVector<MachineBasicBlock *> &Defs,
-                                 MachineBasicBlock *Dest) -> bool {
+  auto Dominate = [this] (SetVector<MachineBasicBlock*> &Defs,
+                          MachineBasicBlock *Dest) -> bool {
+    for (MachineBasicBlock *D : Defs) {
+      if (D != Dest && MDT->dominates(D, Dest))
+        return true;
+    }
     MachineBasicBlock *Entry = &Dest->getParent()->front();
     SetVector<MachineBasicBlock *> Work(llvm::from_range, Dest->predecessors());
     for (unsigned i = 0; i < Work.size(); ++i) {
@@ -393,11 +393,6 @@ void HexagonExpandCondsets::updateDeadsInRange(Register Reg, LaneBitmask LM,
         continue;
       if (B == Entry)
         return false;
-      if (B->isEHPad()) {
-        if (!LIS->isLiveInToMBB(Range, B))
-          return false;
-        continue;
-      }
       Work.insert_range(B->predecessors());
     }
     return true;
@@ -1275,6 +1270,7 @@ bool HexagonExpandCondsets::runOnMachineFunction(MachineFunction &MF) {
 
   HII = static_cast<const HexagonInstrInfo*>(MF.getSubtarget().getInstrInfo());
   TRI = MF.getSubtarget().getRegisterInfo();
+  MDT = &getAnalysis<MachineDominatorTreeWrapperPass>().getDomTree();
   LIS = &getAnalysis<LiveIntervalsWrapperPass>().getLIS();
   MRI = &MF.getRegInfo();
 

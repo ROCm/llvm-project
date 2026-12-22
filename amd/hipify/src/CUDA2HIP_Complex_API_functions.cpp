@@ -22,9 +22,7 @@ THE SOFTWARE.
 
 #include "CUDA2HIP.h"
 
-// Maps the names of CUDA Complex API functions to the corresponding HIP
-// functions
-// clang-format off
+// Maps the names of CUDA Complex API functions to the corresponding HIP functions
 const std::map<llvm::StringRef, hipCounter> CUDA_COMPLEX_FUNCTION_MAP = [] {
   std::map<llvm::StringRef, hipCounter> m;
 
@@ -54,16 +52,12 @@ const std::map<llvm::StringRef, hipCounter> CUDA_COMPLEX_FUNCTION_MAP = [] {
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, cudaAPIversions> CUDA_COMPLEX_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIversions> m;
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, hipAPIversions> HIP_COMPLEX_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, hipAPIversions> m;
 
@@ -93,9 +87,7 @@ const std::map<llvm::StringRef, hipAPIversions> HIP_COMPLEX_FUNCTION_VER_MAP = [
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<unsigned int, llvm::StringRef> CUDA_COMPLEX_API_SECTION_MAP = [] {
   std::map<unsigned int, llvm::StringRef> m;
 
@@ -104,4 +96,3 @@ const std::map<unsigned int, llvm::StringRef> CUDA_COMPLEX_API_SECTION_MAP = [] 
 
   return m;
 }();
-// clang-format on

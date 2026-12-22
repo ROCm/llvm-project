@@ -21,7 +21,7 @@
 
 namespace llvm {
 
-extern template class LLVM_TEMPLATE_ABI GenericUniformityInfo<SSAContext>;
+extern template class GenericUniformityInfo<SSAContext>;
 using UniformityInfo = GenericUniformityInfo<SSAContext>;
 
 /// Analysis pass which computes \ref UniformityInfo.

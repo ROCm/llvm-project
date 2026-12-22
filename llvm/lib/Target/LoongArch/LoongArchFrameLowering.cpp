@@ -146,8 +146,7 @@ static bool needScavSlotForCFR(MachineFunction &MF) {
     return false;
   for (auto &MBB : MF)
     for (auto &MI : MBB)
-      if (MI.getOpcode() == LoongArch::PseudoST_CFR ||
-          MI.getOpcode() == LoongArch::PseudoLD_CFR)
+      if (MI.getOpcode() == LoongArch::PseudoST_CFR)
         return true;
   return false;
 }

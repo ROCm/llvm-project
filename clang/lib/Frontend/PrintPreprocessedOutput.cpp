@@ -233,7 +233,6 @@ public:
                      unsigned ExtraLen=0);
   bool LineMarkersAreDisabled() const { return DisableLineMarkers; }
   void HandleNewlinesInToken(const char *TokStr, unsigned Len);
-  void WriteStringLiteral(StringRef Spelling);
 
   /// MacroDefined - This hook is called whenever a macro definition is seen.
   void MacroDefined(const Token &MacroNameTok,
@@ -845,25 +844,6 @@ void PrintPPOutputPPCallbacks::HandleWhitespaceBeforeTok(const Token &Tok,
   PrevTok = Tok;
 }
 
-void PrintPPOutputPPCallbacks::WriteStringLiteral(StringRef Spelling) {
-  if (Spelling.find_first_of("\r\n") == StringRef::npos) {
-    OS->write(Spelling.data(), Spelling.size());
-    return;
-  }
-
-  HandleNewlinesInToken(Spelling.data(), Spelling.size());
-
-  while (!Spelling.empty()) {
-    size_t Pos = Spelling.find("\r\n");
-    if (Pos == StringRef::npos) {
-      OS->write(Spelling.data(), Spelling.size());
-      break;
-    }
-    OS->write(Spelling.data(), Pos);
-    Spelling = Spelling.substr(Pos + 1);
-  }
-}
-
 void PrintPPOutputPPCallbacks::HandleNewlinesInToken(const char *TokStr,
                                                      unsigned Len) {
   unsigned NumNewlines = 0;
@@ -898,8 +878,8 @@ struct UnknownPragmaHandler : public PragmaHandler {
   bool ShouldExpandTokens;
 
   UnknownPragmaHandler(const char *prefix, PrintPPOutputPPCallbacks *callbacks,
-                       bool RequireTokenExpansion, StringRef Name = {})
-      : PragmaHandler(Name), Prefix(prefix), Callbacks(callbacks),
+                       bool RequireTokenExpansion)
+      : Prefix(prefix), Callbacks(callbacks),
         ShouldExpandTokens(RequireTokenExpansion) {}
   void HandlePragma(Preprocessor &PP, PragmaIntroducer Introducer,
                     Token &PragmaTok) override {
@@ -909,10 +889,9 @@ struct UnknownPragmaHandler : public PragmaHandler {
     Callbacks->OS->write(Prefix, strlen(Prefix));
     Callbacks->setEmittedTokensOnThisLine();
 
-    if (ShouldExpandTokens && getName().empty()) {
+    if (ShouldExpandTokens) {
       // The first token does not have expanded macros. Expand them, if
-      // required. A named handler was selected by matching this token
-      // unexpanded, so print it as written.
+      // required.
       auto Toks = std::make_unique<Token[]>(1);
       Toks[0] = PragmaTok;
       PP.EnterTokenStream(std::move(Toks), /*NumToks=*/1,
@@ -1068,18 +1047,11 @@ static void PrintPreprocessedTokens(Preprocessor &PP, Token &Tok,
       *Callbacks->OS << II->getName();
     } else if (Tok.isLiteral() && !Tok.needsCleaning() &&
                Tok.getLiteralData()) {
-      if (tok::isStringLiteral(Tok.getKind()))
-        Callbacks->WriteStringLiteral(
-            StringRef(Tok.getLiteralData(), Tok.getLength()));
-      else
-        Callbacks->OS->write(Tok.getLiteralData(), Tok.getLength());
+      Callbacks->OS->write(Tok.getLiteralData(), Tok.getLength());
     } else if (Tok.getLength() < std::size(Buffer)) {
       const char *TokPtr = Buffer;
       unsigned Len = PP.getSpelling(Tok, TokPtr);
-      if (tok::isStringLiteral(Tok.getKind()))
-        Callbacks->WriteStringLiteral(StringRef(TokPtr, Len));
-      else
-        Callbacks->OS->write(TokPtr, Len);
+      Callbacks->OS->write(TokPtr, Len);
 
       // Tokens that can contain embedded newlines need to adjust our current
       // line number.
@@ -1096,10 +1068,7 @@ static void PrintPreprocessedTokens(Preprocessor &PP, Token &Tok,
       }
     } else {
       std::string S = PP.getSpelling(Tok);
-      if (tok::isStringLiteral(Tok.getKind()))
-        Callbacks->WriteStringLiteral(S);
-      else
-        Callbacks->OS->write(S.data(), S.size());
+      Callbacks->OS->write(S.data(), S.size());
 
       // Tokens that can contain embedded newlines need to adjust our current
       // line number.
@@ -1199,13 +1168,6 @@ void clang::DoPrintPreprocessedInput(Preprocessor &PP, raw_ostream *OS,
   PP.AddPragmaHandler("GCC", GCCHandler.get());
   PP.AddPragmaHandler("clang", ClangHandler.get());
 
-  // The parser expands macros in the tokens after pragma clang fp, so they
-  // need to be expanded here too.
-  std::unique_ptr<UnknownPragmaHandler> ClangFPHandler(
-      new UnknownPragmaHandler("#pragma clang", Callbacks,
-                               /*RequireTokenExpansion=*/true, "fp"));
-  PP.AddPragmaHandler("clang", ClangFPHandler.get());
-
   // The tokens after pragma omp need to be expanded.
   //
   //  OpenMP [2.1, Directive format]
@@ -1250,6 +1212,5 @@ void clang::DoPrintPreprocessedInput(Preprocessor &PP, raw_ostream *OS,
   PP.RemovePragmaHandler(MicrosoftExtHandler.get());
   PP.RemovePragmaHandler("GCC", GCCHandler.get());
   PP.RemovePragmaHandler("clang", ClangHandler.get());
-  PP.RemovePragmaHandler("clang", ClangFPHandler.get());
   PP.RemovePragmaHandler("omp", OpenMPHandler.get());
 }

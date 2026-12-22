@@ -128,6 +128,10 @@ public:
     return 27;
   }
 
+  bool shouldCompactSlotIndexes(const MachineFunction &MF) const override {
+    return true;
+  }
+
   // When building a block VGPR load, we only really transfer a subset of the
   // registers in the block, based on a mask. Liveness analysis is not aware of
   // the mask, so it might consider that any register in the block is available
@@ -177,9 +181,6 @@ public:
 
   bool isFrameOffsetLegal(const MachineInstr *MI, Register BaseReg,
                           int64_t Offset) const override;
-
-  std::optional<unsigned> getDwarfRegLaneSize(int64_t DwarfReg,
-                                              bool isEH) const override;
 
   /// Returns a legal register class to copy a register in the specified class
   /// to or from. If it is possible to copy the register directly without using
@@ -492,11 +493,8 @@ public:
                               bool IncludeCalls = true) const;
 
   std::optional<uint8_t> getVRegFlagValue(StringRef Name) const override {
-    if (Name == "WWM_REG")
-      return AMDGPU::VirtRegFlag::WWM_REG;
-    if (Name == "LDS_FLUSH_SCRATCH")
-      return AMDGPU::VirtRegFlag::LDS_FLUSH_SCRATCH;
-    return std::nullopt;
+    return Name == "WWM_REG" ? AMDGPU::VirtRegFlag::WWM_REG
+                             : std::optional<uint8_t>{};
   }
 
   SmallVector<StringLiteral>
@@ -504,15 +502,13 @@ public:
 
   float
   getSpillWeightScaleFactor(const TargetRegisterClass *RC) const override {
-    // A range confined to v0-v255 cannot use the upper half of the file, so
-    // weigh it enough to evict unconfined ranges there instead of spilling.
+    // Prioritize VGPR_32_Lo256 over other classes which may occupy registers
+    // beyond v256.
     return AMDGPUGenRegisterInfo::getSpillWeightScaleFactor(RC) *
-           (isLo256VGPRClass(RC) ? 8.0 : 1.0);
-  }
-
-  bool isLo256VGPRClass(const TargetRegisterClass *RC) const {
-    return RC && isVGPRClass(RC) &&
-           RC == getAlignedLo256VGPRClassForBitWidth(getRegSizeInBits(*RC));
+           ((RC == &AMDGPU::VGPR_32_Lo256RegClass ||
+             RC == &AMDGPU::VReg_64_Lo256_Align2RegClass)
+                ? 2.0
+                : 1.0);
   }
 };
 

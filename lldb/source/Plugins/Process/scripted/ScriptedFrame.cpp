@@ -301,7 +301,8 @@ void ScriptedFrame::PopulateVariableListFromInterface(
     // value_list_sp in order to make sure they're unique.
     const std::string name = v->GetName().str();
     m_variable_list_sp->AddVariable(std::make_shared<lldb_private::Variable>(
-        (lldb::user_id_t)value_list_sp->GetSize() + i, name, name, nullptr, vt,
+        (lldb::user_id_t)value_list_sp->GetSize() + i, name.c_str(),
+        name.c_str(), nullptr, vt,
         /*owner_scope=*/nullptr,
         /*scope_range=*/Variable::RangeList{},
         /*decl=*/nullptr, DWARFExpressionList{}, /*external=*/false,
@@ -316,8 +317,8 @@ lldb::ValueObjectSP ScriptedFrame::GetValueObjectForFrameVariable(
   if (!values)
     return {};
 
-  lldb::ValueObjectSP valobj_sp =
-      values->FindValueObjectByValueName(variable_sp->GetName());
+  lldb::ValueObjectSP valobj_sp = values->FindValueObjectByValueName(
+      variable_sp->GetName().AsCString(nullptr));
   if (!valobj_sp)
     return {};
 
@@ -331,7 +332,8 @@ lldb::ValueObjectSP ScriptedFrame::FindVariable(ConstString name) {
   if (!values)
     return {};
 
-  lldb::ValueObjectSP valobj_sp = values->FindValueObjectByValueName(name);
+  lldb::ValueObjectSP valobj_sp =
+      values->FindValueObjectByValueName(name.AsCString(nullptr));
   if (!valobj_sp)
     return {};
 

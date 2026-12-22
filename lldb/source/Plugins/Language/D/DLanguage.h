@@ -25,7 +25,7 @@ public:
   /// Null pointers print like in C.
   llvm::StringRef GetNilReferenceSummaryString() override { return "NULL"; }
 
-  DemangledName DemangleSymbol(llvm::StringRef mangled,
+  DemangledName DemangleSymbol(ConstString mangled,
                                Mangled::ManglingScheme scheme,
                                const DemangleOptions &options) const override;
 

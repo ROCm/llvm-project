@@ -134,9 +134,6 @@ void AddAssemblerKPIC(const ToolChain &ToolChain,
                       const llvm::opt::ArgList &Args,
                       llvm::opt::ArgStringList &CmdArgs);
 
-void addOpenMPRuntimeSpecificRPath(const ToolChain &TC,
-                                   const llvm::opt::ArgList &Args,
-                                   llvm::opt::ArgStringList &CmdArgs);
 void addArchSpecificRPath(const ToolChain &TC, const llvm::opt::ArgList &Args,
                           llvm::opt::ArgStringList &CmdArgs);
 void addOpenMPRuntimeLibraryPath(const ToolChain &TC,
@@ -242,17 +239,6 @@ unsigned getAMDGPUCodeObjectVersion(const Driver &D,
 bool haveAMDGPUCodeObjectVersionArgument(const Driver &D,
                                          const llvm::opt::ArgList &Args);
 
-/// Return true if the AMDGPU backend must use object linking for device code
-/// of offload kind \p Kind on \p TC. This is the case for HIP and CUDA device
-/// code when the backend emits relocatable objects that are linked with other
-/// objects: RDC mode with device LTO disabled or with ThinLTO. If \p AssumeRDC
-/// is true, the caller links relocatable device code, so RDC mode is implied
-/// even if `-fgpu-rdc` is not given.
-bool shouldUseAMDGPUObjectLinking(const ToolChain &TC,
-                                  const llvm::opt::ArgList &Args,
-                                  Action::OffloadKind Kind,
-                                  bool AssumeRDC = false);
-
 void addMachineOutlinerArgs(const Driver &D, const llvm::opt::ArgList &Args,
                             llvm::opt::ArgStringList &CmdArgs,
                             const llvm::Triple &Triple, bool IsLTO,
@@ -339,17 +325,6 @@ void handleVectorizeLoopsArgs(const llvm::opt::ArgList &Args,
 /// Enable -fslp-vectorize based on the optimization level selected.
 void handleVectorizeSLPArgs(const llvm::opt::ArgList &Args,
                             llvm::opt::ArgStringList &CmdArgs);
-
-/// Render -funwind-tables=<level> for the unwind tables to generate, and
-/// return their level. -f[no-]asynchronous-unwind-tables and
-/// -f[no-]unwind-tables override the default of \p TC.
-/// \p NeedsAsyncUnwindTables makes asynchronous tables the default, and
-/// \p Freestanding drops the default.
-ToolChain::UnwindTableLevel
-renderUnwindTableArgs(const ToolChain &TC, const llvm::opt::ArgList &Args,
-                      llvm::opt::ArgStringList &CmdArgs,
-                      bool NeedsAsyncUnwindTables = false,
-                      bool Freestanding = false);
 
 // Convert ComplexRangeKind to a string that can be passed as a frontend option.
 std::string complexRangeKindToStr(LangOptions::ComplexRangeKind Range);

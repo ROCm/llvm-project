@@ -2445,9 +2445,8 @@ static bool mapTypeToBool(ClauseMapFlags value, ClauseMapFlags flag) {
 /// Parses a map_entries map type from a string format back into its numeric
 /// value.
 ///
-/// map-clause = `map_clauses (  ( `(` `attach, `? `always, `? `implicit, `?
-/// `ompx_hold, `? `close, `? `present, `? ( `to` | `from` | `delete` `)` )+ `)`
-/// )
+/// map-clause = `map_clauses (  ( `(` `always, `? `implicit, `? `ompx_hold, `?
+/// `close, `? `present, `? ( `to` | `from` | `delete` `)` )+ `)` )
 static ParseResult parseMapClause(OpAsmParser &parser,
                                   ClauseMapFlagsAttr &mapType) {
   ClauseMapFlags mapTypeBits = ClauseMapFlags::none;

@@ -78,7 +78,6 @@
 ///
 //===----------------------------------------------------------------------===//
 
-#include "InstrRefBasedImpl.h"
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/ADT/STLExtras.h"
@@ -125,6 +124,7 @@
 #include <utility>
 #include <vector>
 
+#include "InstrRefBasedImpl.h"
 #include "LiveDebugValues.h"
 #include <optional>
 
@@ -708,7 +708,7 @@ public:
     Register Reg = MTracker->LocIdxToLocID[Num.getLoc()];
     MachineOperand MO = MachineOperand::CreateReg(Reg, false);
     PendingDbgValues.push_back(std::make_pair(
-        VarID, &*emitMOLoc(MO, Var, {NewExpr, Prop.Indirect, false, 1})));
+        VarID, &*emitMOLoc(MO, Var, {NewExpr, Prop.Indirect, false})));
     return true;
   }
 
@@ -1042,8 +1042,8 @@ void DbgValue::dump(const MLocTracker *MTrack,
 MLocTracker::MLocTracker(MachineFunction &MF, const TargetInstrInfo &TII,
                          const TargetRegisterInfo &TRI,
                          const TargetLowering &TLI)
-    : MF(MF), TII(TII), TRI(TRI), LocIdxToIDNum(ValueIDNum::EmptyValue),
-      LocIdxToLocID(0) {
+    : MF(MF), TII(TII), TRI(TRI), TLI(TLI),
+      LocIdxToIDNum(ValueIDNum::EmptyValue), LocIdxToLocID(0) {
   NumRegs = TRI.getNumRegs();
   reset();
   LocIDToLocIdx.resize(NumRegs, LocIdx::MakeIllegalLoc());
@@ -1699,7 +1699,7 @@ bool InstrRefBasedLDV::transferDebugInstrRef(MachineInstr &MI,
   // tracker about it. The rest of this LiveDebugValues implementation acts
   // exactly the same for DBG_INSTR_REFs as DBG_VALUEs (just, the former can
   // refer to values that aren't immediately available).
-  DbgValueProperties Properties(Expr, false, true, MI.getNumDebugOperands());
+  DbgValueProperties Properties(Expr, false, true);
   if (VTracker)
     VTracker->defVar(MI, Properties, DbgOpIDs);
 
@@ -1783,9 +1783,8 @@ bool InstrRefBasedLDV::transferDebugInstrRef(MachineInstr &MI,
     }
     if (IsValidUseBeforeDef) {
       DebugVariableID VID = DVMap.insertDVID(V, MI.getDebugLoc().get());
-      TTracker->addUseBeforeDef(
-          VID, {MI.getDebugExpression(), false, true, MI.getNumDebugOperands()},
-          DbgOps, LastUseBeforeDef);
+      TTracker->addUseBeforeDef(VID, {MI.getDebugExpression(), false, true},
+                                DbgOps, LastUseBeforeDef);
     }
   }
 

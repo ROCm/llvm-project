@@ -2,7 +2,6 @@
 ; Tests that we add DILabels for the suspend points.
 ;
 ; Check the generated LLVM:
-; XFAIL: padded-dwarf-in-goff
 ; RUN: opt < %s -passes='cgscc(coro-split)' -S | FileCheck %s
 ;
 ; Check the generated DWARF debug info:

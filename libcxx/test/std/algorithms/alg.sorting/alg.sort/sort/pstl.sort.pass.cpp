@@ -6,177 +6,110 @@
 //
 //===----------------------------------------------------------------------===//
 
-// REQUIRES: std-at-least-c++17
+// UNSUPPORTED: c++03, c++11, c++14
 
 // UNSUPPORTED: libcpp-has-no-incomplete-pstl
-
-// <algorithm>
 
 // template<class ExecutionPolicy, class RandomAccessIterator>
 //   void sort(ExecutionPolicy&& exec,
 //             RandomAccessIterator first, RandomAccessIterator last);
+//
+// template<class ExecutionPolicy, class RandomAccessIterator, class Compare>
+//   void sort(ExecutionPolicy&& exec,
+//             RandomAccessIterator first, RandomAccessIterator last,
+//             Compare comp);
 
 #include <algorithm>
 #include <cassert>
-#include <cstddef>
-#include <iterator>
-#include <string>
-#include <type_traits>
+#include <functional>
+#include <numeric>
+#include <random>
 #include <vector>
 
-#include "MoveOnly.h"
-#include "constexpr_random.h"
-#include "copy_move_types.h"
-#include "runway_sample.h"
 #include "test_execution_policies.h"
 #include "test_iterators.h"
 #include "test_macros.h"
 #include "type_algorithms.h"
 
-EXECUTION_POLICY_SFINAE_TEST(sort);
-
-static_assert(sfinae_test_sort<int, int*, int*>);
-static_assert(!sfinae_test_sort<std::execution::parallel_policy, int*, int*>);
-
 template <class Iter>
-struct TestInt {
+struct Test {
   template <class ExecutionPolicy>
   void operator()(ExecutionPolicy&& policy) {
-    { // Check the return type
-      int a[] = {1};
-      static_assert(std::is_same_v<decltype(std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)))), void>);
-    }
-    { // Check empty range
-      int a[]        = {1, 2, 3, 2, 6, 4};
-      int expected[] = {1, 2, 3, 2, 6, 4};
-      std::sort(policy, Iter(std::begin(a)), Iter(std::begin(a)));
-      assert(std::equal(std::begin(a), std::end(a), std::begin(expected)));
-    }
-    { // Check one element
-      int a[]        = {1};
-      int expected[] = {1};
-      std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-      assert(std::equal(std::begin(a), std::end(a), std::begin(expected)));
-    }
-    { // Check two elements
-      int a[]        = {2, 1};
-      int expected[] = {1, 2};
-      std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-      assert(std::equal(std::begin(a), std::end(a), std::begin(expected)));
-    }
-    { // Check three elements
-      int a[]        = {2, 1, 4};
-      int expected[] = {1, 2, 4};
-      std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-      assert(std::equal(std::begin(a), std::end(a), std::begin(expected)));
-    }
-    { // Check some elements
-      int a[]        = {1, 2, 3, 2, 6, 4};
+    { // simple test
+      int in[]       = {1, 2, 3, 2, 6, 4};
       int expected[] = {1, 2, 2, 3, 4, 6};
-      std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-      assert(std::equal(std::begin(a), std::end(a), std::begin(expected)));
+      std::sort(policy, Iter(std::begin(in)), Iter(std::end(in)));
+      assert(std::equal(std::begin(in), std::end(in), std::begin(expected)));
     }
-    { // Check a longer range
-      int a[]        = {2, 1, 4, 4, 7, 2, 4, 1, 6};
+    { // empty range works
+      int in[]       = {1, 2, 3, 2, 6, 4};
+      int expected[] = {1, 2, 3, 2, 6, 4};
+      std::sort(policy, Iter(std::begin(in)), Iter(std::begin(in)));
+      assert(std::equal(std::begin(in), std::end(in), std::begin(expected)));
+    }
+    { // single element range works
+      int in[]       = {1};
+      int expected[] = {1};
+      std::sort(policy, Iter(std::begin(in)), Iter(std::begin(in)));
+      assert(std::equal(std::begin(in), std::end(in), std::begin(expected)));
+    }
+    { // two element range works
+      int in[]       = {2, 1};
+      int expected[] = {1, 2};
+      std::sort(policy, Iter(std::begin(in)), Iter(std::end(in)));
+      assert(std::equal(std::begin(in), std::end(in), std::begin(expected)));
+    }
+    { // three element range works
+      int in[]       = {2, 1, 4};
+      int expected[] = {1, 2, 4};
+      std::sort(policy, Iter(std::begin(in)), Iter(std::end(in)));
+      assert(std::equal(std::begin(in), std::end(in), std::begin(expected)));
+    }
+    { // longer range works
+      int in[]       = {2, 1, 4, 4, 7, 2, 4, 1, 6};
       int expected[] = {1, 1, 2, 2, 4, 4, 4, 6, 7};
-      std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-      assert(std::equal(std::begin(a), std::end(a), std::begin(expected)));
+      std::sort(policy, Iter(std::begin(in)), Iter(std::end(in)));
+      assert(std::equal(std::begin(in), std::end(in), std::begin(expected)));
     }
-    { // Check already sorted
-      int a[]        = {1, 1, 2, 2, 4, 4, 4, 6, 7};
+    { // already sorted
+      int in[]       = {1, 1, 2, 2, 4, 4, 4, 6, 7};
       int expected[] = {1, 1, 2, 2, 4, 4, 4, 6, 7};
-      std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-      assert(std::equal(std::begin(a), std::end(a), std::begin(expected)));
+      std::sort(policy, Iter(std::begin(in)), Iter(std::end(in)));
+      assert(std::equal(std::begin(in), std::end(in), std::begin(expected)));
     }
-    { // Check reversed
-      int a[]        = {7, 6, 4, 4, 4, 2, 2, 1, 1};
+    { // reversed
+      int in[]       = {7, 6, 4, 4, 4, 2, 2, 1, 1};
       int expected[] = {1, 1, 2, 2, 4, 4, 4, 6, 7};
-      std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-      assert(std::equal(std::begin(a), std::end(a), std::begin(expected)));
+      std::sort(policy, Iter(std::begin(in)), Iter(std::end(in)));
+      assert(std::equal(std::begin(in), std::end(in), std::begin(expected)));
     }
-    { // Check a repeating pattern
-      int a[]        = {1, 2, 3, 1, 2, 3, 1, 2, 3};
+    { // repeating pattern
+      int in[]       = {1, 2, 3, 1, 2, 3, 1, 2, 3};
       int expected[] = {1, 1, 1, 2, 2, 2, 3, 3, 3};
-      std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-      assert(std::equal(std::begin(a), std::end(a), std::begin(expected)));
+      std::sort(policy, Iter(std::begin(in)), Iter(std::end(in)));
+      assert(std::equal(std::begin(in), std::end(in), std::begin(expected)));
     }
-    { // Check all equal
-      int a[] = {7, 7, 7, 7, 7};
-      std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-      assert(std::all_of(std::begin(a), std::end(a), [](int x) { return x == 7; }));
+    { // a custom comparator is used
+      int in[]       = {1, 2, 3, 2, 6, 4};
+      int expected[] = {6, 4, 3, 2, 2, 1};
+      std::sort(policy, Iter(std::begin(in)), Iter(std::end(in)), std::greater{});
+      assert(std::equal(std::begin(in), std::end(in), std::begin(expected)));
     }
-    { // Check all permutations of five elements
-      int sorted[] = {0, 1, 2, 3, 4};
-      int p[]      = {0, 1, 2, 3, 4};
-      do {
-        int a[std::size(p)];
-        std::copy(std::begin(p), std::end(p), std::begin(a));
-        std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-        assert(std::equal(std::begin(a), std::end(a), std::begin(sorted)));
-      } while (std::next_permutation(std::begin(p), std::end(p)));
+#ifndef TEST_HAS_NO_RANDOM_DEVICE
+    { // large range
+      std::vector<int> vec(300);
+      std::iota(std::begin(vec), std::end(vec), 0);
+      auto expected = vec;
+      std::shuffle(std::begin(vec), std::end(vec), std::mt19937_64(std::random_device{}()));
+      std::sort(Iter(std::data(vec)), Iter(std::data(vec) + std::size(vec)));
+      assert(vec == expected);
     }
-    { // Check shuffled inputs of sampled sizes
-      int sorted[1073];
-      std::generate(std::begin(sorted), std::end(sorted), [v = 0]() mutable { return v++ / 2; });
-      support::simple_random_generator randomness;
-      runway_sample(std::size(sorted) + 1, [&](std::size_t n) {
-        int a[std::size(sorted)];
-        std::copy(std::begin(sorted), std::begin(sorted) + n, std::begin(a));
-        support::shuffle(std::begin(a), std::begin(a) + n, randomness);
-        std::sort(policy, Iter(std::begin(a)), Iter(std::begin(a) + n));
-        assert(std::equal(std::begin(a), std::begin(a) + n, std::begin(sorted)));
-      });
-    }
-  }
-};
-
-template <class Iter>
-struct TestMoveOnly {
-  template <class ExecutionPolicy>
-  void operator()(ExecutionPolicy&& policy) {
-    MoveOnly a[] = {3, 5, 0, 4, 1, 2};
-    std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-    for (std::size_t i = 0; i != std::size(a); ++i)
-      assert(a[i].get() == static_cast<int>(i));
-  }
-};
-
-template <class Iter>
-struct TestNonDefaultConstructible {
-  template <class ExecutionPolicy>
-  void operator()(ExecutionPolicy&& policy) {
-    using NDC = NonDefaultConstructible;
-    NDC a[]   = {NDC(3), NDC(5), NDC(0), NDC(4), NDC(1), NDC(2)};
-    std::sort(policy, Iter(std::begin(a)), Iter(std::end(a)));
-    for (std::size_t i = 0; i != std::size(a); ++i)
-      assert(a[i].get() == static_cast<int>(i));
-  }
-};
-
-template <class Iter>
-struct TestString {
-  template <class ExecutionPolicy>
-  void operator()(ExecutionPolicy&& policy) {
-    support::simple_random_generator randomness;
-    for (std::size_t size : {0, 1, 2, 3, 10, 100}) {
-      std::vector<std::string> sorted(size);
-      for (std::size_t i = 0; i < size; ++i) {
-        std::string num = std::to_string(i);
-        sorted[i]       = std::string(32 - num.size(), '0') + num;
-      }
-      std::vector<std::string> a = sorted;
-      support::shuffle(a.begin(), a.end(), randomness);
-      std::sort(policy, Iter(a.data()), Iter(a.data() + size));
-      assert(a == sorted);
-    }
+#endif
   }
 };
 
 int main(int, char**) {
-  types::for_each(types::random_access_iterator_list<int*>{}, TestIteratorWithPolicies<TestInt>{});
-  types::for_each(types::random_access_iterator_list<MoveOnly*>{}, TestIteratorWithPolicies<TestMoveOnly>{});
-  types::for_each(types::random_access_iterator_list<NonDefaultConstructible*>{},
-                  TestIteratorWithPolicies<TestNonDefaultConstructible>{});
-  types::for_each(types::random_access_iterator_list<std::string*>{}, TestIteratorWithPolicies<TestString>{});
+  types::for_each(types::random_access_iterator_list<int*>{}, TestIteratorWithPolicies<Test>{});
+
   return 0;
 }

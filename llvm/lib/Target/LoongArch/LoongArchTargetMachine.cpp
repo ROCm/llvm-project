@@ -38,7 +38,6 @@ LLVMInitializeLoongArchTarget() {
   RegisterTargetMachine<LoongArchTargetMachine> Y(getTheLoongArch64Target());
   static opt::RegisterLibraryOptions<LoongArchOptions> O;
   auto *PR = PassRegistry::getPassRegistry();
-  initializeLoongArchAvoidSFBLegacyPass(*PR);
   initializeLoongArchDeadRegisterDefinitionsLegacyPass(*PR);
   initializeLoongArchMemoryBarrierOptLegacyPass(*PR);
   initializeLoongArchMergeBaseOffsetLegacyPass(*PR);
@@ -48,13 +47,10 @@ LLVMInitializeLoongArchTarget() {
   initializeLoongArchDAGToDAGISelLegacyPass(*PR);
   initializeLoongArchExpandAtomicPseudoLegacyPass(*PR);
   initializeLoongArchLateBranchOptLegacyPass(*PR);
-  initializeLoongArchFoldMemOffsetLegacyPass(*PR);
-  initializeLoongArchPostRAFoldLoadOffsetLegacyPass(*PR);
 }
 
-static Reloc::Model getEffectiveRelocModel(const Triple &TT,
-                                           std::optional<Reloc::Model> RM) {
-  return RM ? *RM : TT.getDefaultRelocModel();
+static Reloc::Model getEffectiveRelocModel(std::optional<Reloc::Model> RM) {
+  return RM.value_or(Reloc::Static);
 }
 
 static CodeModel::Model
@@ -82,7 +78,7 @@ LoongArchTargetMachine::LoongArchTargetMachine(
     const TargetOptions &Options, std::optional<Reloc::Model> RM,
     std::optional<CodeModel::Model> CM, CodeGenOptLevel OL, bool JIT)
     : CodeGenTargetMachineImpl(T, TT, CPU, FS, Options,
-                               getEffectiveRelocModel(TT, RM),
+                               getEffectiveRelocModel(RM),
                                getEffectiveLoongArchCodeModel(TT, CM), OL),
       CLOpts(cl::LibraryOptionsContext::get<LoongArchOptions>(
           Options.MCOptions.LibraryOptions)),
@@ -206,18 +202,7 @@ LoongArchTargetMachine::getTargetTransformInfo(const Function &F) const {
   return TargetTransformInfo(std::make_unique<LoongArchTTIImpl>(this, F));
 }
 
-void LoongArchPassConfig::addPreEmitPass() {
-  if (TM->getOptLevel() >= CodeGenOptLevel::Default &&
-      CLOpts.enable_copy_propagation)
-    addPass(createMachineCopyPropagationPass(true));
-  // Machine Block Placement and Machine Copy Propagation might have created new
-  // opportunities. Run the branch optimizer once more.
-  if (TM->getOptLevel() >= CodeGenOptLevel::Default)
-    addPass(createLoongArchLateBranchOptLegacyPass());
-  if (TM->getOptLevel() >= CodeGenOptLevel::Default)
-    addPass(createLoongArchPostRAFoldLoadOffsetLegacyPass());
-  addPass(&BranchRelaxationPassID);
-}
+void LoongArchPassConfig::addPreEmitPass() { addPass(&BranchRelaxationPassID); }
 
 void LoongArchPassConfig::addPreEmitPass2() {
   addPass(createLoongArchExpandPseudoLegacyPass());
@@ -230,8 +215,6 @@ void LoongArchPassConfig::addPreEmitPass2() {
 }
 
 void LoongArchPassConfig::addMachineSSAOptimization() {
-  addPass(createLoongArchFoldMemOffsetLegacyPass());
-
   TargetPassConfig::addMachineSSAOptimization();
 
   if (TM->getTargetTriple().isLoongArch64()) {
@@ -243,8 +226,6 @@ void LoongArchPassConfig::addPreRegAlloc() {
   addPass(createLoongArchPreRAExpandPseudoLegacyPass());
   if (TM->getOptLevel() != CodeGenOptLevel::None && CLOpts.merge_offset)
     addPass(createLoongArchMergeBaseOffsetLegacyPass());
-  if (TM->getOptLevel() != CodeGenOptLevel::None)
-    addPass(createLoongArchAvoidStoreForwardingBlocksLegacyPass());
 }
 
 bool LoongArchPassConfig::addILPOpts() {

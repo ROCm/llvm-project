@@ -1,4 +1,0 @@
-module Alignment {
-  header "alignment.h"
-  export *
-}

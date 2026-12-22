@@ -936,7 +936,6 @@ Function *CodeExtractor::constructFunctionDeclaration(
       case Attribute::SanitizeConcurrency:
       case Attribute::SanitizeType:
       case Attribute::SanitizeHWAddress:
-      case Attribute::SanitizeRegionEncodedAddress:
       case Attribute::SanitizeMemTag:
       case Attribute::SanitizeRealtime:
       case Attribute::SanitizeRealtimeBlocking:
@@ -1295,7 +1294,6 @@ static void fixupDebugInfoPostExtraction(Function &OldFunc, Function &NewFunc,
       NewVar = DIB.createAutoVariable(
           NewScope, OldVar->getName(), OldVar->getFile(), OldVar->getLine(),
           OldVar->getType(), /*AlwaysPreserve=*/false, DINode::FlagZero,
-          OldVar->getDWARFMemorySpace(),
           OldVar->getAlignInBits());
     }
     return cast<DILocalVariable>(NewVar);

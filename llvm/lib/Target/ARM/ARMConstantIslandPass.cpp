@@ -23,7 +23,6 @@
 #include "Utils/ARMBaseInfo.h"
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/STLExtras.h"
-#include "llvm/ADT/ScopeExit.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/Statistic.h"
 #include "llvm/ADT/StringRef.h"
@@ -40,7 +39,6 @@
 #include "llvm/Config/llvm-config.h"
 #include "llvm/IR/DataLayout.h"
 #include "llvm/IR/DebugLoc.h"
-#include "llvm/IR/DiagnosticInfo.h"
 #include "llvm/MC/MCInstrDesc.h"
 #include "llvm/Pass.h"
 #include "llvm/Support/Compiler.h"
@@ -50,7 +48,6 @@
 #include "llvm/Support/raw_ostream.h"
 #include <algorithm>
 #include <cassert>
-#include <cinttypes>
 #include <cstdint>
 #include <iterator>
 #include <vector>
@@ -237,20 +234,19 @@ namespace {
     void updateForInsertedWaterBlock(MachineBasicBlock *NewBB);
     bool decrementCPEReferenceCount(unsigned CPI, MachineInstr* CPEMI);
     unsigned getCombinedIndex(const MachineInstr *CPEMI);
-    int findInRangeCPEntry(CPUser &U, uint64_t UserOffset);
-    bool findAvailableWater(CPUser &U, uint64_t UserOffset,
+    int findInRangeCPEntry(CPUser& U, unsigned UserOffset);
+    bool findAvailableWater(CPUser&U, unsigned UserOffset,
                             water_iterator &WaterIter, bool CloserWater);
-    void createNewWater(unsigned CPUserIndex, uint64_t UserOffset,
+    void createNewWater(unsigned CPUserIndex, unsigned UserOffset,
                         MachineBasicBlock *&NewMBB);
     bool handleConstantPoolUser(unsigned CPUserIndex, bool CloserWater);
     void removeDeadCPEMI(MachineInstr *CPEMI);
     bool removeUnusedCPEntries();
-    bool isCPEntryInRange(MachineInstr *MI, uint64_t UserOffset,
+    bool isCPEntryInRange(MachineInstr *MI, unsigned UserOffset,
                           MachineInstr *CPEMI, unsigned Disp, bool NegOk,
                           bool DoDump = false);
-    bool isWaterInRange(uint64_t UserOffset, MachineBasicBlock *Water,
-                        CPUser &U, uint64_t &Growth);
-    bool reportOffsetOverflow();
+    bool isWaterInRange(unsigned UserOffset, MachineBasicBlock *Water,
+                        CPUser &U, unsigned &Growth);
     bool fixupImmediateBr(ImmBranch &Br);
     bool fixupConditionalBr(ImmBranch &Br);
     bool fixupUnconditionalBr(ImmBranch &Br);
@@ -265,13 +261,13 @@ namespace {
                                                   MachineBasicBlock *BB,
                                                   MachineBasicBlock *JTBB);
 
-    uint64_t getUserOffset(CPUser &) const;
+    unsigned getUserOffset(CPUser&) const;
     void dumpBBs();
     void verify();
 
-    bool isOffsetInRange(uint64_t UserOffset, uint64_t TrialOffset,
+    bool isOffsetInRange(unsigned UserOffset, unsigned TrialOffset,
                          unsigned Disp, bool NegativeOK, bool IsSoImm = false);
-    bool isOffsetInRange(uint64_t UserOffset, uint64_t TrialOffset,
+    bool isOffsetInRange(unsigned UserOffset, unsigned TrialOffset,
                          const CPUser &U) {
       return isOffsetInRange(UserOffset, TrialOffset,
                              U.getMaxDisp(), U.NegOk, U.IsSoImm);
@@ -293,7 +289,7 @@ void ARMConstantIslands::verify() {
   }));
   LLVM_DEBUG(dbgs() << "Verifying " << CPUsers.size() << " CP users.\n");
   for (CPUser &U : CPUsers) {
-    uint64_t UserOffset = getUserOffset(U);
+    unsigned UserOffset = getUserOffset(U);
     // Verify offset using the real max displacement without the safety
     // adjustment.
     if (isCPEntryInRange(U.MI, UserOffset, U.CPEMI, U.getMaxDisp()+2, U.NegOk,
@@ -334,7 +330,7 @@ static bool AlignBlocks(MachineFunction *MF, const ARMSubtarget *STI) {
     return false;
 
   auto *TLI = STI->getTargetLowering();
-  const Align Alignment = TLI->getPrefLoopAlignment(*MF);
+  const Align Alignment = TLI->getPrefLoopAlignment();
   if (Alignment < 4)
     return false;
 
@@ -369,46 +365,10 @@ static bool AlignBlocks(MachineFunction *MF, const ARMSubtarget *STI) {
   return Changed;
 }
 
-/// Report an error if the function is too large for its layout to be tracked
-/// with 32-bit block offsets. Returns true if it is.
-bool ARMConstantIslands::reportOffsetOverflow() {
-  const std::optional<ARMBasicBlockUtils::LayoutOverflow> &Overflow =
-      BBUtils->getOverflow();
-  if (!Overflow)
-    return false;
-
-  const Function &F = MF->getFunction();
-  F.getContext().diagnose(DiagnosticInfoResourceLimit(
-      F, Overflow->Resource, Overflow->Value, Overflow->Limit, DS_Error));
-  return true;
-}
-
 bool ARMConstantIslands::runOnMachineFunction(MachineFunction &mf) {
   MF = &mf;
   MCP = mf.getConstantPool();
   BBUtils = std::make_unique<ARMBasicBlockUtils>(mf);
-
-  llvm::scope_exit Finish([this]() {
-    // Save the mapping between original and cloned constpool entries. Later
-    // passes look up the clones even if an error was reported.
-    for (unsigned i = 0, e = CPEntries.size(); i != e; ++i) {
-      for (const CPEntry &CPE : CPEntries[i]) {
-        if (CPE.CPEMI && CPE.CPEMI->getOperand(1).isCPI())
-          AFI->recordCPEClone(i, CPE.CPI);
-      }
-    }
-
-    BBUtils->clear();
-    WaterList.clear();
-    NewWaterList.clear();
-    CPUsers.clear();
-    CPEntries.clear();
-    JumpTableEntryIndices.clear();
-    JumpTableUserIndices.clear();
-    ImmBranches.clear();
-    PushPopMIs.clear();
-    T2JumpTables.clear();
-  });
 
   LLVM_DEBUG(dbgs() << "***** ARMConstantIslands: "
                     << MCP->getConstants().size() << " CP entries, aligned to "
@@ -488,9 +448,6 @@ bool ARMConstantIslands::runOnMachineFunction(MachineFunction &mf) {
     }
   }
 
-  if (reportOffsetOverflow())
-    return true;
-
   /// Remove dead constant pool entries.
   MadeChange |= removeUnusedCPEntries();
 
@@ -524,9 +481,6 @@ bool ARMConstantIslands::runOnMachineFunction(MachineFunction &mf) {
       report_fatal_error("Branch Fix Up pass failed to converge!");
     LLVM_DEBUG(dumpBBs());
 
-    if (reportOffsetOverflow())
-      return true;
-
     if (!CPChange && !BRChange)
       break;
     MadeChange = true;
@@ -547,7 +501,26 @@ bool ARMConstantIslands::runOnMachineFunction(MachineFunction &mf) {
   // After a while, this might be made debug-only, but it is not expensive.
   verify();
 
+  // Save the mapping between original and cloned constpool entries.
+  for (unsigned i = 0, e = CPEntries.size(); i != e; ++i) {
+    for (unsigned j = 0, je = CPEntries[i].size(); j != je; ++j) {
+      const CPEntry & CPE = CPEntries[i][j];
+      if (CPE.CPEMI && CPE.CPEMI->getOperand(1).isCPI())
+        AFI->recordCPEClone(i, CPE.CPI);
+    }
+  }
+
   LLVM_DEBUG(dbgs() << '\n'; dumpBBs());
+
+  BBUtils->clear();
+  WaterList.clear();
+  CPUsers.clear();
+  CPEntries.clear();
+  JumpTableEntryIndices.clear();
+  JumpTableUserIndices.clear();
+  ImmBranches.clear();
+  PushPopMIs.clear();
+  T2JumpTables.clear();
 
   return MadeChange;
 }
@@ -778,7 +751,6 @@ initializeFunctionInfo(const std::vector<MachineInstr*> &CPEMIs) {
   // The known bits of the entry block offset are determined by the function
   // alignment.
   BBInfo.front().KnownBits = Log2(MF->getAlignment());
-  BBUtils->noteAlignment(MF->getAlignment());
 
   // Compute block offsets and known bits.
   BBUtils->adjustBBOffsetsAfter(&MF->front());
@@ -1073,8 +1045,8 @@ MachineBasicBlock *ARMConstantIslands::splitBlockBeforeInstr(MachineInstr *MI) {
 /// getUserOffset - Compute the offset of U.MI as seen by the hardware
 /// displacement computation.  Update U.KnownAlignment to match its current
 /// basic block location.
-uint64_t ARMConstantIslands::getUserOffset(CPUser &U) const {
-  uint64_t UserOffset = BBUtils->getOffsetOf(U.MI);
+unsigned ARMConstantIslands::getUserOffset(CPUser &U) const {
+  unsigned UserOffset = BBUtils->getOffsetOf(U.MI);
 
   SmallVectorImpl<BasicBlockInfo> &BBInfo = BBUtils->getBBInfo();
   const BasicBlockInfo &BBI = BBInfo[U.MI->getParent()->getNumber()];
@@ -1091,7 +1063,7 @@ uint64_t ARMConstantIslands::getUserOffset(CPUser &U) const {
   // purposes of the displacement computation; compensate for that here.
   // For unknown alignments, getMaxDisp() constrains the range instead.
   if (isThumb && U.KnownAlignment)
-    UserOffset &= ~uint64_t(3);
+    UserOffset &= ~3u;
 
   return UserOffset;
 }
@@ -1102,8 +1074,8 @@ uint64_t ARMConstantIslands::getUserOffset(CPUser &U) const {
 /// UserOffset is computed by getUserOffset above to include PC adjustments. If
 /// the mod 4 alignment of UserOffset is not known, the uncertainty must be
 /// subtracted from MaxDisp instead. CPUser::getMaxDisp() does that.
-bool ARMConstantIslands::isOffsetInRange(uint64_t UserOffset,
-                                         uint64_t TrialOffset, unsigned MaxDisp,
+bool ARMConstantIslands::isOffsetInRange(unsigned UserOffset,
+                                         unsigned TrialOffset, unsigned MaxDisp,
                                          bool NegativeOK, bool IsSoImm) {
   if (UserOffset <= TrialOffset) {
     // User before the Trial.
@@ -1122,23 +1094,23 @@ bool ARMConstantIslands::isOffsetInRange(uint64_t UserOffset,
 /// Water (a basic block) will be in range for the specific MI.
 ///
 /// Compute how much the function will grow by inserting a CPE after Water.
-bool ARMConstantIslands::isWaterInRange(uint64_t UserOffset,
-                                        MachineBasicBlock *Water, CPUser &U,
-                                        uint64_t &Growth) {
+bool ARMConstantIslands::isWaterInRange(unsigned UserOffset,
+                                        MachineBasicBlock* Water, CPUser &U,
+                                        unsigned &Growth) {
   BBInfoVector &BBInfo = BBUtils->getBBInfo();
   const Align CPEAlign = getCPEAlign(U.CPEMI);
-  const uint64_t CPEOffset = BBInfo[Water->getNumber()].postOffset(CPEAlign);
-  uint64_t NextBlockOffset;
+  const unsigned CPEOffset = BBInfo[Water->getNumber()].postOffset(CPEAlign);
+  unsigned NextBlockOffset;
   Align NextBlockAlignment;
   MachineFunction::const_iterator NextBlock = Water->getIterator();
   if (++NextBlock == MF->end()) {
     NextBlockOffset = BBInfo[Water->getNumber()].postOffset();
   } else {
     NextBlockOffset = BBInfo[NextBlock->getNumber()].Offset;
-    NextBlockAlignment = getEmittedBlockAlignment(*NextBlock);
+    NextBlockAlignment = NextBlock->getAlignment();
   }
   unsigned Size = U.CPEMI->getOperand(2).getImm();
-  uint64_t CPEEnd = CPEOffset + Size;
+  unsigned CPEEnd = CPEOffset + Size;
 
   // The CPE may be able to hide in the alignment padding before the next
   // block. It may also cause more padding to be required if it is more aligned
@@ -1163,10 +1135,10 @@ bool ARMConstantIslands::isWaterInRange(uint64_t UserOffset,
 
 /// isCPEntryInRange - Returns true if the distance between specific MI and
 /// specific ConstPool entry instruction can fit in MI's displacement field.
-bool ARMConstantIslands::isCPEntryInRange(MachineInstr *MI, uint64_t UserOffset,
-                                          MachineInstr *CPEMI, unsigned MaxDisp,
-                                          bool NegOk, bool DoDump) {
-  uint64_t CPEOffset = BBUtils->getOffsetOf(CPEMI);
+bool ARMConstantIslands::isCPEntryInRange(MachineInstr *MI, unsigned UserOffset,
+                                      MachineInstr *CPEMI, unsigned MaxDisp,
+                                      bool NegOk, bool DoDump) {
+  unsigned CPEOffset = BBUtils->getOffsetOf(CPEMI);
 
   if (DoDump) {
     LLVM_DEBUG({
@@ -1175,12 +1147,11 @@ bool ARMConstantIslands::isCPEntryInRange(MachineInstr *MI, uint64_t UserOffset,
       const BasicBlockInfo &BBI = BBInfo[Block];
       dbgs() << "User of CPE#" << CPEMI->getOperand(0).getImm()
              << " max delta=" << MaxDisp
-             << format(" insn address=%#" PRIx64, UserOffset) << " in "
+             << format(" insn address=%#x", UserOffset) << " in "
              << printMBBReference(*MI->getParent()) << ": "
-             << format("%#x-%x\t", BBI.Offset, unsigned(BBI.postOffset()))
-             << *MI
-             << format("CPE address=%#" PRIx64 " offset=%+" PRId64 ": ",
-                       CPEOffset, int64_t(CPEOffset - UserOffset));
+             << format("%#x-%x\t", BBI.Offset, BBI.postOffset()) << *MI
+             << format("CPE address=%#x offset=%+d: ", CPEOffset,
+                       int(CPEOffset - UserOffset));
     });
   }
 
@@ -1235,7 +1206,7 @@ unsigned ARMConstantIslands::getCombinedIndex(const MachineInstr *CPEMI) {
 /// 0 = no existing entry found
 /// 1 = entry found, and there were no code insertions or deletions
 /// 2 = entry found, and there were code insertions or deletions
-int ARMConstantIslands::findInRangeCPEntry(CPUser &U, uint64_t UserOffset) {
+int ARMConstantIslands::findInRangeCPEntry(CPUser& U, unsigned UserOffset) {
   MachineInstr *UserMI = U.MI;
   MachineInstr *CPEMI  = U.CPEMI;
 
@@ -1301,13 +1272,13 @@ static inline unsigned getUnconditionalBrDisp(int Opc) {
 /// terminates, the CPE location for a particular CPUser is only allowed to
 /// move to a lower address, so search backward from the end of the list and
 /// prefer the first water that is in range.
-bool ARMConstantIslands::findAvailableWater(CPUser &U, uint64_t UserOffset,
+bool ARMConstantIslands::findAvailableWater(CPUser &U, unsigned UserOffset,
                                             water_iterator &WaterIter,
                                             bool CloserWater) {
   if (WaterList.empty())
     return false;
 
-  uint64_t BestGrowth = UINT64_MAX;
+  unsigned BestGrowth = ~0u;
   // The nearest water without splitting the UserBB is right after it.
   // If the distance is still large (we have a big BB), then we need to split it
   // if we don't converge after certain iterations. This helps the following
@@ -1321,7 +1292,7 @@ bool ARMConstantIslands::findAvailableWater(CPUser &U, uint64_t UserOffset,
   MachineBasicBlock *UserBB = U.MI->getParent();
   BBInfoVector &BBInfo = BBUtils->getBBInfo();
   const Align CPEAlign = getCPEAlign(U.CPEMI);
-  uint64_t MinNoSplitDisp =
+  unsigned MinNoSplitDisp =
       BBInfo[UserBB->getNumber()].postOffset(CPEAlign) - UserOffset;
   if (CloserWater && MinNoSplitDisp > U.getMaxDisp() / 2)
     return false;
@@ -1338,7 +1309,7 @@ bool ARMConstantIslands::findAvailableWater(CPUser &U, uint64_t UserOffset,
     // we don't insert more branches than necessary.
     // When CloserWater is true, we try to find the lowest address after (or
     // equal to) user MI's BB no matter of padding growth.
-    uint64_t Growth;
+    unsigned Growth;
     if (isWaterInRange(UserOffset, WaterBB, U, Growth) &&
         (WaterBB->getNumber() < U.HighWaterMark->getNumber() ||
          NewWaterList.count(WaterBB) || WaterBB == U.MI->getParent()) &&
@@ -1359,7 +1330,7 @@ bool ARMConstantIslands::findAvailableWater(CPUser &U, uint64_t UserOffset,
     if (IP == B)
       break;
   }
-  return BestGrowth != UINT64_MAX;
+  return BestGrowth != ~0u;
 }
 
 /// createNewWater - No existing WaterList entry will work for
@@ -1370,7 +1341,7 @@ bool ARMConstantIslands::findAvailableWater(CPUser &U, uint64_t UserOffset,
 /// block following which the new island can be inserted (the WaterList
 /// is not adjusted).
 void ARMConstantIslands::createNewWater(unsigned CPUserIndex,
-                                        uint64_t UserOffset,
+                                        unsigned UserOffset,
                                         MachineBasicBlock *&NewMBB) {
   CPUser &U = CPUsers[CPUserIndex];
   MachineInstr *UserMI = U.MI;
@@ -1388,12 +1359,11 @@ void ARMConstantIslands::createNewWater(unsigned CPUserIndex,
     // Size of branch to insert.
     unsigned Delta = isThumb1 ? 2 : 4;
     // Compute the offset where the CPE will begin.
-    uint64_t CPEOffset = UserBBI.postOffset(CPEAlign) + Delta;
+    unsigned CPEOffset = UserBBI.postOffset(CPEAlign) + Delta;
 
     if (isOffsetInRange(UserOffset, CPEOffset, U)) {
-      LLVM_DEBUG(
-          dbgs() << "Split at end of " << printMBBReference(*UserMBB)
-                 << format(", expected CPE offset %#" PRIx64 "\n", CPEOffset));
+      LLVM_DEBUG(dbgs() << "Split at end of " << printMBBReference(*UserMBB)
+                        << format(", expected CPE offset %#x\n", CPEOffset));
       NewMBB = &*++UserMBB->getIterator();
       // Add an unconditional branch from UserMBB to fallthrough block.  Record
       // it for branch lengthening; this new branch will not get out of range,
@@ -1434,9 +1404,9 @@ void ARMConstantIslands::createNewWater(unsigned CPUserIndex,
   const Align Align = MF->getAlignment();
   assert(Align >= CPEAlign && "Over-aligned constant pool entry");
   unsigned KnownBits = UserBBI.internalKnownBits();
-  uint64_t UPad = UnknownPadding(Align, KnownBits);
-  uint64_t BaseInsertOffset = UserOffset + U.getMaxDisp() - UPad;
-  LLVM_DEBUG(dbgs() << format("Split in middle of big block before %#" PRIx64,
+  unsigned UPad = UnknownPadding(Align, KnownBits);
+  unsigned BaseInsertOffset = UserOffset + U.getMaxDisp() - UPad;
+  LLVM_DEBUG(dbgs() << format("Split in middle of big block before %#x",
                               BaseInsertOffset));
 
   // The 4 in the following is for the unconditional branch we'll be inserting
@@ -1444,7 +1414,7 @@ void ARMConstantIslands::createNewWater(unsigned CPUserIndex,
   // inside isOffsetInRange.
   BaseInsertOffset -= 4;
 
-  LLVM_DEBUG(dbgs() << format(", adjusted to %#" PRIx64, BaseInsertOffset)
+  LLVM_DEBUG(dbgs() << format(", adjusted to %#x", BaseInsertOffset)
                     << " la=" << Log2(Align) << " kb=" << KnownBits
                     << " up=" << UPad << '\n');
 
@@ -1473,7 +1443,7 @@ void ARMConstantIslands::createNewWater(unsigned CPUserIndex,
     MachineBasicBlock::iterator I = UserMI;
     ++I;
     Register PredReg;
-    for (uint64_t Offset = UserOffset + TII->getInstSizeInBytes(*UserMI);
+    for (unsigned Offset = UserOffset + TII->getInstSizeInBytes(*UserMI);
          I->getOpcode() != ARM::t2IT &&
          getITInstrPredicate(*I, PredReg) != ARMCC::AL;
          Offset += TII->getInstSizeInBytes(*I), I = std::next(I)) {
@@ -1481,17 +1451,16 @@ void ARMConstantIslands::createNewWater(unsigned CPUserIndex,
           std::max(BaseInsertOffset, Offset + TII->getInstSizeInBytes(*I) + 1);
       assert(I != UserMBB->end() && "Fell off end of block");
     }
-    LLVM_DEBUG(dbgs() << format("Move inside block: %#" PRIx64 "\n",
-                                BaseInsertOffset));
+    LLVM_DEBUG(dbgs() << format("Move inside block: %#x\n", BaseInsertOffset));
   }
-  uint64_t EndInsertOffset =
-      BaseInsertOffset + 4 + UPad + CPEMI->getOperand(2).getImm();
+  unsigned EndInsertOffset = BaseInsertOffset + 4 + UPad +
+    CPEMI->getOperand(2).getImm();
   MachineBasicBlock::iterator MI = UserMI;
   ++MI;
   unsigned CPUIndex = CPUserIndex+1;
   unsigned NumCPUsers = CPUsers.size();
   MachineInstr *LastIT = nullptr;
-  for (uint64_t Offset = UserOffset + TII->getInstSizeInBytes(*UserMI);
+  for (unsigned Offset = UserOffset + TII->getInstSizeInBytes(*UserMI);
        Offset < BaseInsertOffset;
        Offset += TII->getInstSizeInBytes(*MI), MI = std::next(MI)) {
     assert(MI != UserMBB->end() && "Fell off end of block");
@@ -1561,7 +1530,7 @@ bool ARMConstantIslands::handleConstantPoolUser(unsigned CPUserIndex,
   unsigned CPI = getCombinedIndex(CPEMI);
   unsigned Size = CPEMI->getOperand(2).getImm();
   // Compute this only once, it's expensive.
-  uint64_t UserOffset = getUserOffset(U);
+  unsigned UserOffset = getUserOffset(U);
 
   // See if the current entry is within range, or there is a clone of it
   // in range.
@@ -1738,7 +1707,8 @@ ARMConstantIslands::fixupUnconditionalBr(ImmBranch &Br) {
   // Use BL to implement far jump.
   Br.MaxDisp = (1 << 21) * 2;
   MI->setDesc(TII->get(ARM::tBfar));
-  BBUtils->adjustBBSize(MBB, 2);
+  BBInfoVector &BBInfo = BBUtils->getBBInfo();
+  BBInfo[MBB->getNumber()].Size += 2;
   BBUtils->adjustBBOffsetsAfter(MBB);
   ++NumUBrFixed;
 
@@ -1871,7 +1841,7 @@ bool ARMConstantIslands::optimizeThumb2Instructions() {
     if (!NewOpc)
       continue;
 
-    uint64_t UserOffset = getUserOffset(U);
+    unsigned UserOffset = getUserOffset(U);
     unsigned MaxOffs = ((1 << Bits) - 1) * Scale;
 
     // Be conservative with inline asm.
@@ -1960,9 +1930,9 @@ bool ARMConstantIslands::optimizeThumb2Branches() {
 
     // Check if the distance is within 126. Subtract starting offset by 2
     // because the cmp will be eliminated.
-    uint64_t BrOffset = uint64_t(BBUtils->getOffsetOf(Br.MI)) + 4 - 2;
+    unsigned BrOffset = BBUtils->getOffsetOf(Br.MI) + 4 - 2;
     BBInfoVector &BBInfo = BBUtils->getBBInfo();
-    uint64_t DestOffset = BBInfo[DestBB->getNumber()].Offset;
+    unsigned DestOffset = BBInfo[DestBB->getNumber()].Offset;
     if (BrOffset >= DestOffset || (DestOffset - BrOffset) > 126)
       return false;
 
@@ -2251,11 +2221,11 @@ bool ARMConstantIslands::optimizeThumb2JumpTables() {
 
     bool ByteOk = true;
     bool HalfWordOk = true;
-    uint64_t JTOffset = uint64_t(BBUtils->getOffsetOf(MI)) + 4;
+    unsigned JTOffset = BBUtils->getOffsetOf(MI) + 4;
     const std::vector<MachineBasicBlock*> &JTBBs = JT[JTI].MBBs;
     BBInfoVector &BBInfo = BBUtils->getBBInfo();
     for (MachineBasicBlock *MBB : JTBBs) {
-      uint64_t DstOffset = BBInfo[MBB->getNumber()].Offset;
+      unsigned DstOffset = BBInfo[MBB->getNumber()].Offset;
       // Negative offset is not ok. FIXME: We should change BB layout to make
       // sure all the branches are forward.
       if (ByteOk && (DstOffset - JTOffset) > ((1<<8)-1)*2)

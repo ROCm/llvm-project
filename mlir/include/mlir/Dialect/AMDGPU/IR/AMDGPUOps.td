@@ -383,18 +383,12 @@ def AMDGPU_RawBufferLoadOp :
     available on AMD GPUs, including extensions in newer GPUs.
 
     The index into the buffer is computed as for `memref.load` with the additon
-    of `indexOffset` and `sgprOffset`, which contributes to bounds checks on GFX9.
+    of `indexOffset` and `sgprOffset` (which **may or may not** be considered
+    in bounds checks and includes any offset present on the memref type if it's
+    non-zero).
 
     All indices and offsets are in units of the memref's data type and are
     converted to bytes during lowering.
-    The memref's own offset is applied to the buffer resource's base address.
-
-    On GFX9, the raw-buffer address is out of bounds if
-    `zext(voffset) + immoffset >= usub_sat(num_records, soffset)`, where the
-    addition is 33-bit, the comparison is unsigned, and `usub_sat` is 32-bit
-    unsigned subtraction clamped at zero. These are the instruction operands
-    after byte scaling and lowering; `soffset` holds the byte-scaled `sgprOffset`
-    and `num_records` is the buffer size in bytes.
 
     When a load is out of bounds, the instruction returns zero.
     Partially-out of bounds have chipset-dependent behavior: whether reading
@@ -443,8 +437,8 @@ def AMDGPU_RawBufferStoreOp :
 
     The store index is computed as in `memref.store` with the addition of
     `indexOffset` (which is included for uniformity with atomics and may be useful
-    when writing vectorized code) and `sgprOffset`, which contributes to bounds
-    checks on GFX9.
+    when writing vectorized code) and `sgprOffset` (which is added after bounds
+    checks and implicitly includes the offset of the memref type if non-zero).
     All index components are in terms of the elements of the memref, not bytes,
     and are scaled up appropriately.
 
@@ -488,7 +482,8 @@ def AMDGPU_RawBufferAtomicCmpswapOp :
 
     The index into the buffer is computed as for `memref.store` with the addition
     of `indexOffset` (which is used to aid in emitting vectorized code) and,
-    if present `sgprOffset`, which contributes to bounds checks on GFX9.
+    if present `sgprOffset` (which is added after bounds checks and includes
+    any non-zero offset on the memref type).
 
     All indexing components are given in terms of the memref's element size, not
     the byte lengths required by the intrinsic.
@@ -531,7 +526,8 @@ def AMDGPU_RawBufferAtomicFaddOp :
 
     The index into the buffer is computed as for `memref.store` with the addition
     of `indexOffset` (which is used to aid in emitting vectorized code) and,
-    if present `sgprOffset`, which contributes to bounds checks on GFX9.
+    if present `sgprOffset` (which is added after bounds checks and includes
+    any non-zero offset on the memref type).
 
     All indexing components are given in terms of the memref's element size, not
     the byte lengths required by the intrinsic.
@@ -573,7 +569,8 @@ def AMDGPU_RawBufferAtomicFmaxOp :
 
     The index into the buffer is computed as for `memref.store` with the addition
     of `indexOffset` (which is used to aid in emitting vectorized code) and,
-    if present `sgprOffset`, which contributes to bounds checks on GFX9.
+    if present `sgprOffset` (which is added after bounds checks and includes
+    any non-zero offset on the memref type).
 
     All indexing components are given in terms of the memref's element size, not
     the byte lengths required by the intrinsic.
@@ -615,7 +612,8 @@ def AMDGPU_RawBufferAtomicSmaxOp :
 
     The index into the buffer is computed as for `memref.store` with the addition
     of `indexOffset` (which is used to aid in emitting vectorized code) and,
-    if present `sgprOffset`, which contributes to bounds checks on GFX9.
+    if present `sgprOffset` (which is added after bounds checks and includes
+    any non-zero offset on the memref type).
 
     All indexing components are given in terms of the memref's element size, not
     the byte lengths required by the intrinsic.
@@ -657,7 +655,8 @@ def AMDGPU_RawBufferAtomicUminOp :
 
     The index into the buffer is computed as for `memref.store` with the addition
     of `indexOffset` (which is used to aid in emitting vectorized code) and,
-    if present `sgprOffset`, which contributes to bounds checks on GFX9.
+    if present `sgprOffset` (which is added after bounds checks and includes
+    any non-zero offset on the memref type).
 
     All indexing components are given in terms of the memref's element size, not
     the byte lengths required by the intrinsic.
@@ -1522,6 +1521,7 @@ def AMDGPU_GlobalLoadAsyncToLDSOp :
     attr-dict `:` $transferType `,` type($src) `,` type($dst)
   }];
   let hasVerifier = 1;
+  let hasCanonicalizer = 1;
 }
 
 // Promises IndexedAccessOpInterface.

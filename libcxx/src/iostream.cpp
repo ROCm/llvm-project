@@ -79,7 +79,7 @@ void switch_to_unsync_stream(FILE* stdstream,
 #define CHAR_MANGLING_wchar_t "_W"
 #define CHAR_MANGLING(CharT) CHAR_MANGLING_##CharT
 
-#if _LIBCPP_COMPILER_CLANG_BASED
+#ifdef _LIBCPP_COMPILER_CLANG_BASED
 #  define STRING_DATA_CONSTINIT constinit
 #else
 #  define STRING_DATA_CONSTINIT

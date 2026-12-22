@@ -229,12 +229,8 @@ static void scalarizeMaskedLoad(const DataLayout &DL, bool HasBranchDivergence,
 
   // Adjust alignment for the scalar instruction.
   const Align AdjustedAlignVal =
-      commonAlignment(AlignVal, DL.getTypeStoreSize(EltTy).getFixedValue());
+      commonAlignment(AlignVal, EltTy->getPrimitiveSizeInBits() / 8);
   unsigned VectorWidth = cast<FixedVectorType>(VecType)->getNumElements();
-  // Vector elements are bit-packed in memory, so they are a store size apart,
-  // not an alloc size: element 1 of a <2 x i24> starts at byte 3.
-  // FIXME: This is wrong for elements that aren't a whole number of bytes.
-  uint64_t EltSize = DL.getTypeStoreSize(EltTy).getFixedValue();
 
   // The result vector
   Value *VResult = Src0;
@@ -243,11 +239,11 @@ static void scalarizeMaskedLoad(const DataLayout &DL, bool HasBranchDivergence,
     for (unsigned Idx = 0; Idx < VectorWidth; ++Idx) {
       if (cast<Constant>(Mask)->getAggregateElement(Idx)->isNullValue())
         continue;
-      Value *Gep = Builder.CreatePtrAddWithUnsignedOffset(
-          Ptr, Idx * EltSize, "", GEPNoWrapFlags::inBounds());
+      Value *Gep = Builder.CreateConstInBoundsGEP1_32(EltTy, Ptr, Idx);
       LoadInst *Load = Builder.CreateAlignedLoad(EltTy, Gep, AdjustedAlignVal);
-      copyMetadataForScalarizedLoad(*Load, *CI, DL, /*SourcePtrOperand=*/0,
-                                    Idx * EltSize);
+      copyMetadataForScalarizedLoad(
+          *Load, *CI, DL, /*SourcePtrOperand=*/0,
+          Idx * DL.getTypeAllocSize(EltTy).getFixedValue());
       VResult = Builder.CreateInsertElement(VResult, Load, Idx);
     }
     CI->replaceAllUsesWith(VResult);
@@ -336,11 +332,11 @@ static void scalarizeMaskedLoad(const DataLayout &DL, bool HasBranchDivergence,
     CondBlock->setName("cond.load");
 
     Builder.SetInsertPoint(CondBlock->getTerminator());
-    Value *Gep = Builder.CreatePtrAddWithUnsignedOffset(
-        Ptr, Idx * EltSize, "", GEPNoWrapFlags::inBounds());
+    Value *Gep = Builder.CreateConstInBoundsGEP1_32(EltTy, Ptr, Idx);
     LoadInst *Load = Builder.CreateAlignedLoad(EltTy, Gep, AdjustedAlignVal);
-    copyMetadataForScalarizedLoad(*Load, *CI, DL, /*SourcePtrOperand=*/0,
-                                  Idx * EltSize);
+    copyMetadataForScalarizedLoad(
+        *Load, *CI, DL, /*SourcePtrOperand=*/0,
+        Idx * DL.getTypeAllocSize(EltTy).getFixedValue());
     Value *NewVResult = Builder.CreateInsertElement(VResult, Load, Idx);
 
     // Create "else" block, fill it in the next iteration
@@ -418,24 +414,20 @@ static void scalarizeMaskedStore(const DataLayout &DL, bool HasBranchDivergence,
 
   // Adjust alignment for the scalar instruction.
   const Align AdjustedAlignVal =
-      commonAlignment(AlignVal, DL.getTypeStoreSize(EltTy).getFixedValue());
+      commonAlignment(AlignVal, EltTy->getPrimitiveSizeInBits() / 8);
   unsigned VectorWidth = cast<FixedVectorType>(VecType)->getNumElements();
-  // Vector elements are bit-packed in memory, so they are a store size apart,
-  // not an alloc size: element 1 of a <2 x i24> starts at byte 3.
-  // FIXME: This is wrong for elements that aren't a whole number of bytes.
-  uint64_t EltSize = DL.getTypeStoreSize(EltTy).getFixedValue();
 
   if (isConstantIntVector(Mask)) {
     for (unsigned Idx = 0; Idx < VectorWidth; ++Idx) {
       if (cast<Constant>(Mask)->getAggregateElement(Idx)->isNullValue())
         continue;
       Value *OneElt = Builder.CreateExtractElement(Src, Idx);
-      Value *Gep = Builder.CreatePtrAddWithUnsignedOffset(
-          Ptr, Idx * EltSize, "", GEPNoWrapFlags::inBounds());
+      Value *Gep = Builder.CreateConstInBoundsGEP1_32(EltTy, Ptr, Idx);
       StoreInst *Store =
           Builder.CreateAlignedStore(OneElt, Gep, AdjustedAlignVal);
-      copyMetadataForScalarizedStore(*Store, *CI, DL, /*SourcePtrOperand=*/1,
-                                     Idx * EltSize);
+      copyMetadataForScalarizedStore(
+          *Store, *CI, DL, /*SourcePtrOperand=*/1,
+          Idx * DL.getTypeAllocSize(EltTy).getFixedValue());
     }
     CI->eraseFromParent();
     return;
@@ -518,12 +510,12 @@ static void scalarizeMaskedStore(const DataLayout &DL, bool HasBranchDivergence,
 
     Builder.SetInsertPoint(CondBlock->getTerminator());
     Value *OneElt = Builder.CreateExtractElement(Src, Idx);
-    Value *Gep = Builder.CreatePtrAddWithUnsignedOffset(
-        Ptr, Idx * EltSize, "", GEPNoWrapFlags::inBounds());
+    Value *Gep = Builder.CreateConstInBoundsGEP1_32(EltTy, Ptr, Idx);
     StoreInst *Store =
         Builder.CreateAlignedStore(OneElt, Gep, AdjustedAlignVal);
-    copyMetadataForScalarizedStore(*Store, *CI, DL, /*SourcePtrOperand=*/1,
-                                   Idx * EltSize);
+    copyMetadataForScalarizedStore(
+        *Store, *CI, DL, /*SourcePtrOperand=*/1,
+        Idx * DL.getTypeAllocSize(EltTy).getFixedValue());
 
     // Create "else" block, fill it in the next iteration
     BasicBlock *NewIfBlock = ThenTerm->getSuccessor(0);
@@ -828,7 +820,7 @@ static void scalarizeMaskedExpandLoad(const DataLayout &DL,
 
   // Adjust alignment for the scalar instruction.
   const Align AdjustedAlignment =
-      commonAlignment(Alignment, DL.getTypeStoreSize(EltTy).getFixedValue());
+      commonAlignment(Alignment, EltTy->getPrimitiveSizeInBits() / 8);
 
   // Shorten the way if the mask is a vector of constants.
   // Create a build_vector pattern, with loads/poisons as necessary and then
@@ -968,7 +960,7 @@ static void scalarizeMaskedCompressStore(const DataLayout &DL,
 
   // Adjust alignment for the scalar instruction.
   const Align AdjustedAlignment =
-      commonAlignment(Alignment, DL.getTypeStoreSize(EltTy).getFixedValue());
+      commonAlignment(Alignment, EltTy->getPrimitiveSizeInBits() / 8);
 
   unsigned VectorWidth = VecType->getNumElements();
 

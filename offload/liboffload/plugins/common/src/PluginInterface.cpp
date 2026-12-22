@@ -19,8 +19,6 @@
 #include "JIT.h"
 #include "Shared/Utils.h"
 #include "Utils/ELF.h"
-#include "print_tracing.h"
-#include "trace.h"
 
 #include "llvm/Bitcode/BitcodeReader.h"
 #include "llvm/Frontend/OpenMP/OMPConstants.h"
@@ -47,33 +45,12 @@ AsyncInfoWrapperTy::AsyncInfoWrapperTy(GenericDeviceTy &Device,
 void AsyncInfoWrapperTy::finalize(Error &Err) {
   assert(AsyncInfoPtr && "AsyncInfoWrapperTy already finalized");
 
-  // If we used a local async info object we want synchronous behavior. (No need
-  // to check the env-var OMPX_FORCE_SYNC_REGIONS since that was done by
-  // libomptarget.) In that case, and assuming the current status code is
-  // correct, we will synchronize explicitly when the object is deleted. Update
-  // the error with the result of the synchronize operation.
-  if (AsyncInfoPtr == &LocalAsyncInfo && LocalAsyncInfo.Queue && !Err) {
-    ODBG(ODT_Init) << "Synchronizing Operation for LOCAL";
+  // If we used a local async info object we want synchronous behavior. In that
+  // case, and assuming the current status code is correct, we will synchronize
+  // explicitly when the object is deleted. Update the error with the result of
+  // the synchronize operation.
+  if (AsyncInfoPtr == &LocalAsyncInfo && LocalAsyncInfo.Queue && !Err)
     Err = Device.synchronize(&LocalAsyncInfo);
-    // Invalidate the wrapper object.
-  }
-
-  // This case is used to transfer information about OMPT down from libomptarget
-  // to the plugins / other parts of the runtime for asynchronous profiling.
-  // Since we want to maintain the possibility to enforce synchronous mode,
-  // This was introduced.
-  else if (AsyncInfoPtr && !AsyncInfoPtr->ExecAsync && AsyncInfoPtr->Queue &&
-           !Err) {
-    ODBG(ODT_Init) << "Synchronizing Operation for EXECASYNC";
-    Err = Device.synchronize(AsyncInfoPtr);
-  }
-
-  // With the force-synchronization escape hatch enabled, also drain external
-  // async info objects after each operation.
-  else if (shouldForceSync(Device.forceSyncOps(),
-                           AsyncInfoPtr == &LocalAsyncInfo,
-                           AsyncInfoPtr->Queue != nullptr, (bool)Err))
-    Err = Device.synchronize(AsyncInfoPtr, /*ReleaseQueue=*/false);
 
   // With the force-synchronization escape hatch enabled, also drain external
   // async info objects after each operation.
@@ -90,7 +67,6 @@ void AsyncInfoWrapperTy::finalize(Error &Err) {
         &LocalAsyncInfo);
 
   // Invalidate the wrapper object.
-
   AsyncInfoPtr = nullptr;
 }
 
@@ -143,11 +119,6 @@ Error GenericKernelTy::launch(GenericDeviceTy &GenericDevice,
                                     LaunchArgs.UserNumBlocks[1],
                                     LaunchArgs.UserNumBlocks[2]};
 
-  // Get max and achieved occupancy for this kernel.
-  computeMaxOccupancy(GenericDevice);
-  computeAchievedOccupancy(GenericDevice, EffectiveNumThreads[0],
-                           EffectiveNumBlocks[0]);
-
   if (auto Err = printLaunchInfo(GenericDevice, LaunchArgs, EffectiveNumThreads,
                                  EffectiveNumBlocks))
     return Err;
@@ -183,7 +154,6 @@ GenericDeviceTy::GenericDeviceTy(GenericPluginTy &Plugin, int32_t DeviceId,
       // By default, the initial number of streams and events is 1.
       OMPX_InitialNumStreams("LIBOMPTARGET_NUM_INITIAL_STREAMS", 1),
       OMPX_InitialNumEvents("LIBOMPTARGET_NUM_INITIAL_EVENTS", 1),
-      OMPX_KernelDurationTracing("LIBOMPTARGET_KERNEL_EXE_TIME", false),
       DeviceId(DeviceId), GridValues(OMPGridValues),
       PeerAccesses(NumDevices, PeerAccessState::PENDING), PeerAccessesLock(),
       PinnedAllocs(*this), RPCServer(nullptr) {
@@ -252,9 +222,10 @@ Error GenericDeviceTy::deinit(GenericPluginTy &Plugin,
       return Err;
   }
 
-  if (RPCServerTy *Server = RPCServer.exchange(nullptr)) {
-    if (auto Err = Server->deinitDevice(*this))
+  if (RPCServer) {
+    if (auto Err = RPCServer->deinitDevice(*this))
       return Err;
+    RPCServer = nullptr;
   }
 
   for (auto &I : LoadedImages)
@@ -264,7 +235,6 @@ Error GenericDeviceTy::deinit(GenericPluginTy &Plugin,
 
   return deinitImpl();
 }
-
 Expected<DeviceImageTy *>
 GenericDeviceTy::loadBinary(GenericPluginTy &Plugin, StringRef InputTgtImage,
                             PluginContextTy *Context,
@@ -295,17 +265,16 @@ GenericDeviceTy::loadBinary(GenericPluginTy &Plugin, StringRef InputTgtImage,
     Buffer = MemoryBuffer::getMemBufferCopy(InputTgtImage);
   }
 
-  // Load the binary and allocate the image object.
-  auto ImageOrErr = loadBinaryImpl(std::move(Buffer), NextImageId++, Context);
+  // Load the binary and allocate the image object. Use the next available id
+  // for the image id, which is the number of previously loaded images.
+  auto ImageOrErr =
+      loadBinaryImpl(std::move(Buffer), LoadedImages.size(), Context);
   if (!ImageOrErr)
     return ImageOrErr.takeError();
   DeviceImageTy *Image = *ImageOrErr;
 
   // Add the image to list.
-  {
-    std::lock_guard<std::mutex> Lock(LoadedImagesMutex);
-    LoadedImages.push_back(Image);
-  }
+  LoadedImages.push_back(Image);
 
   if (auto Err = setupRPCServer(Plugin, *Image))
     return std::move(Err);
@@ -608,8 +577,10 @@ Error GenericDeviceTy::getDeviceMemorySize(uint64_t &DSize) {
 Expected<void *> GenericDeviceTy::dataAlloc(int64_t Size, ol_alloc_type_t Kind,
                                             size_t Alignment,
                                             GenericProfilerTy *ProfilerPtr) {
-  // Timing is owned by the OpenMP layer, which surrounds this call; see
-  // DeviceTy::allocData.
+  GenericProfilerTy &Profiler = ProfilerPtr ? *ProfilerPtr : getNoOpProfiler();
+
+  auto ProfTimer = Profiler.getScopedDataAllocTimer(this, Size);
+
   void *Alloc = nullptr;
 
   // TODO Check alignment.
@@ -687,8 +658,9 @@ void GenericDeviceTy::recordDeallocation(void *DevicePtr,
 
 Error GenericDeviceTy::dataDelete(void *TgtPtr, ol_alloc_type_t Kind,
                                   GenericProfilerTy *ProfilerPtr) {
-  // Timing is owned by the OpenMP layer, which surrounds this call; see
-  // DeviceTy::deleteData.
+  GenericProfilerTy &Profiler = ProfilerPtr ? *ProfilerPtr : getNoOpProfiler();
+
+  auto ProfTimer = Profiler.getScopedDataDeleteTimer(this, TgtPtr);
 
   if (auto Err = free(TgtPtr, Kind))
     return Err;
@@ -977,17 +949,6 @@ Error GenericDeviceTy::enqueueHostCall(void (*Callback)(void *), void *UserData,
   return Err;
 }
 
-bool GenericDeviceTy::hasAPUDevice() { return hasAPUDeviceImpl(); }
-
-bool GenericDeviceTy::hasGfx90aDevice() { return hasGfx90aDeviceImpl(); }
-
-Error GenericDeviceTy::prepopulatePageTable(void *ptr, int64_t size) {
-  assert(ptr != nullptr);
-  assert(size > 0);
-
-  return prepopulatePageTableImpl(ptr, size);
-}
-
 Expected<InfoTreeNode> GenericDeviceTy::obtainInfo() {
   auto InfoOrErr = obtainInfoImpl();
   if (InfoOrErr)
@@ -1017,15 +978,6 @@ Error GenericDeviceTy::waitEvent(void *EventPtr, __tgt_async_info *AsyncInfo) {
   AsyncInfoWrapperTy AsyncInfoWrapper(*this, AsyncInfo);
 
   auto Err = waitEventImpl(EventPtr, AsyncInfoWrapper);
-  AsyncInfoWrapper.finalize(Err);
-  return Err;
-}
-
-Error GenericDeviceTy::waitEvents(ArrayRef<void *> Events,
-                                  __tgt_async_info *AsyncInfo) {
-  AsyncInfoWrapperTy AsyncInfoWrapper(*this, AsyncInfo);
-
-  auto Err = waitEventsImpl(Events, AsyncInfoWrapper);
   AsyncInfoWrapper.finalize(Err);
   return Err;
 }
@@ -1071,13 +1023,6 @@ Expected<float> GenericDeviceTy::getEventElapsedTime(void *StartEventPtr,
 }
 
 bool GenericDeviceTy::useAutoZeroCopy() { return useAutoZeroCopyImpl(); }
-
-Error GenericDeviceTy::zeroCopySanityChecksAndDiag(bool isUnifiedSharedMemory,
-                                                   bool isAutoZeroCopy,
-                                                   bool isEagerMaps) {
-  return zeroCopySanityChecksAndDiagImpl(isUnifiedSharedMemory, isAutoZeroCopy,
-                                         isEagerMaps);
-}
 
 Expected<bool> GenericDeviceTy::isAccessiblePtr(const void *Ptr, size_t Size) {
   return isAccessiblePtrImpl(Ptr, Size);
@@ -1203,11 +1148,6 @@ Expected<bool> GenericPluginTy::checkBitcodeImage(StringRef Image) const {
 
 int32_t GenericPluginTy::is_initialized() const { return Initialized; }
 
-void GenericPluginTy::check_invalid_image(__tgt_device_image *InvalidImage) {
-  // Check if the image was rejected because of conflicting XNACK modes.
-  checkInvalidImage(InvalidImage);
-}
-
 int32_t GenericPluginTy::isPluginCompatible(StringRef Image) {
   auto HandleError = [&](Error Err) -> bool {
     std::string ErrStr = toString(std::move(Err));
@@ -1260,6 +1200,7 @@ int32_t GenericPluginTy::isDeviceCompatible(int32_t DeviceId, StringRef Image) {
       return HandleError(std::move(Err));
     if (!*MatchOrErr)
       return false;
+
     // Perform plugin-dependent checks for the specific architecture if needed.
     auto CompatibleOrErr = isELFCompatible(DeviceId, Image);
     if (Error Err = CompatibleOrErr.takeError())
@@ -1278,54 +1219,4 @@ int32_t GenericPluginTy::isDeviceCompatible(int32_t DeviceId, StringRef Image) {
       return HandleError(std::move(Err));
     return *MatchOrErr;
   }
-}
-
-bool GenericPluginTy::has_apu_device(int32_t DeviceId) {
-  auto T = logger::log<bool>(__func__, DeviceId);
-  auto R = [&]() { return getDevice(DeviceId).hasAPUDevice(); }();
-  T.res(R);
-  return R;
-}
-
-// Request GPU driver to add all pages underlying memory [ptr,ptr+size[ to the
-// \arg DeviceId page table
-// \arg DeviceId is the ID of the device for which the memory should be switched
-// to coarse grain mode. \arg ptr is the base pointer of the region to be
-// registered as coarse grain \arg size is the size of the memory region to be
-// registered as coarse grain
-int GenericPluginTy::prepopulate_page_table(int32_t DeviceId, void *ptr,
-                                            int64_t size) {
-  auto T = logger::log<int>(__func__, DeviceId, ptr, size);
-  auto R = [&]() {
-    auto Err = getDevice(DeviceId).prepopulatePageTable(ptr, size);
-
-    if (Err) {
-      REPORT() << "Failure prepopulating GPU page table (ptr: " << ptr
-               << "size:" << size;
-      return OFFLOAD_FAIL;
-    }
-    return OFFLOAD_SUCCESS;
-  }();
-  T.res(R);
-  return R;
-}
-
-int32_t GenericPluginTy::zero_copy_sanity_checks_and_diag(
-    int32_t DeviceId, bool isUnifiedSharedMemory, bool isAutoZeroCopy,
-    bool isEagerMaps) {
-  auto T = logger::log<int32_t>(__func__, DeviceId, isUnifiedSharedMemory,
-                                isAutoZeroCopy, isEagerMaps);
-  auto R = [&]() {
-    auto Err = getDevice(DeviceId).zeroCopySanityChecksAndDiag(
-        isUnifiedSharedMemory, isAutoZeroCopy, isEagerMaps);
-
-    if (Err) {
-      REPORT() << "Failure in zero-copy sanity checks";
-      return OFFLOAD_FAIL;
-    }
-
-    return OFFLOAD_SUCCESS;
-  }();
-  T.res(R);
-  return R;
 }

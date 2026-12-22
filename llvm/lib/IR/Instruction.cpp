@@ -11,7 +11,6 @@
 //===----------------------------------------------------------------------===//
 
 #include "llvm/IR/Instruction.h"
-#include "LLVMContextImpl.h"
 #include "llvm/ADT/DenseSet.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/IR/AttributeMask.h"
@@ -59,7 +58,6 @@ Instruction::Instruction(Type *ty, unsigned it, AllocInfo AllocInfo,
 
 Instruction::~Instruction() {
   assert(!getParent() && "Instruction still linked in the program!");
-  assert(!DbgMarkerIndex && "Instruction still has a DbgMarker!");
 
   // Replace any extant metadata uses of this instruction with poison to
   // preserve debug info accuracy. Some alternatives include:
@@ -102,8 +100,10 @@ void Instruction::removeFromParent() {
 }
 
 void Instruction::handleMarkerRemoval() {
-  if (DbgMarker *Marker = getDbgMarker())
-    Marker->removeMarker();
+  if (!DebugMarker)
+    return;
+
+  DebugMarker->removeMarker();
 }
 
 BasicBlock::iterator Instruction::eraseFromParent() {
@@ -142,7 +142,7 @@ BasicBlock::iterator Instruction::insertInto(BasicBlock *ParentBB,
 
 void Instruction::insertBefore(BasicBlock &BB,
                                InstListType::iterator InsertPos) {
-  assert(!DbgMarkerIndex);
+  assert(!DebugMarker);
 
   BB.getInstList().insert(InsertPos, this);
 
@@ -225,7 +225,7 @@ void Instruction::moveBeforeImpl(BasicBlock &BB, InstListType::iterator I,
 
   // If we've been given the "Preserve" flag, then just move the DbgRecords with
   // the instruction, no more special handling needed.
-  if (DbgMarkerIndex && !Preserve) {
+  if (DebugMarker && !Preserve) {
     if (I != this->getIterator() || InsertAtHead) {
       // "this" is definitely moving in the list, or it's moving ahead of its
       // attached DbgVariableRecords. Detach any existing DbgRecords.
@@ -254,12 +254,14 @@ void Instruction::moveBeforeImpl(BasicBlock &BB, InstListType::iterator I,
 iterator_range<DbgRecord::self_iterator> Instruction::cloneDebugInfoFrom(
     const Instruction *From, std::optional<DbgRecord::self_iterator> FromHere,
     bool InsertAtHead) {
-  DbgMarker *FromMarker = From->getDbgMarker();
-  if (!FromMarker)
+  if (!From->DebugMarker)
     return DbgMarker::getEmptyDbgRecordRange();
 
-  return getParent()->createMarker(this)->cloneDebugInfoFrom(
-      FromMarker, FromHere, InsertAtHead);
+  if (!DebugMarker)
+    getParent()->createMarker(this);
+
+  return DebugMarker->cloneDebugInfoFrom(From->DebugMarker, FromHere,
+                                         InsertAtHead);
 }
 
 std::optional<DbgRecord::self_iterator>
@@ -296,10 +298,10 @@ void Instruction::adoptDbgRecords(BasicBlock *BB, BasicBlock::iterator It,
   // If we have DbgMarkers attached to this instruction, we have to honour the
   // ordering of DbgRecords between this and the other marker. Fall back to just
   // absorbing from the source.
-  if (DbgMarkerIndex || It == BB->end()) {
+  if (DebugMarker || It == BB->end()) {
     // Ensure we _do_ have a marker.
-    getParent()->createMarker(this)->absorbDebugValues(*SrcMarker,
-                                                       InsertAtHead);
+    getParent()->createMarker(this);
+    DebugMarker->absorbDebugValues(*SrcMarker, InsertAtHead);
 
     // Having transferred everything out of SrcMarker, we _could_ clean it up
     // and free the marker now. However, that's a lot of heap-accounting for a
@@ -315,30 +317,19 @@ void Instruction::adoptDbgRecords(BasicBlock *BB, BasicBlock::iterator It,
     // Optimisation: we're transferring all the DbgRecords from the source
     // marker onto this empty location: just adopt the other instructions
     // marker.
-    takeDbgMarker(*It);
-    SrcMarker->MarkedInstr = this;
+    DebugMarker = SrcMarker;
+    DebugMarker->MarkedInstr = this;
+    It->DebugMarker = nullptr;
   }
 }
 
 void Instruction::dropDbgRecords() {
-  if (DbgMarker *Marker = getDbgMarker())
-    Marker->dropDbgRecords();
+  if (DebugMarker)
+    DebugMarker->dropDbgRecords();
 }
 
 void Instruction::dropOneDbgRecord(DbgRecord *DVR) {
-  getDbgMarker()->dropOneDbgRecord(DVR);
-}
-
-void Instruction::setDbgMarker(DbgMarker &M) {
-  assert(!DbgMarkerIndex && "instruction already has a marker");
-  LLVMContext &Ctx = getContext();
-  DbgMarkerIndex = Ctx.pImpl->addDbgMarker(Ctx, M);
-}
-
-void Instruction::clearDbgMarker() {
-  assert(DbgMarkerIndex && "instruction has no marker");
-  getContext().pImpl->removeDbgMarker(DbgMarkerIndex);
-  DbgMarkerIndex = 0;
+  DebugMarker->dropOneDbgRecord(DVR);
 }
 
 bool Instruction::comesBefore(const Instruction *Other) const {

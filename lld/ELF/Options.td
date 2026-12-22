@@ -323,7 +323,7 @@ defm merge_exidx_entries: B<"merge-exidx-entries",
     "Disable merging .ARM.exidx entries">;
 
 defm mmap_output_file: BB<"mmap-output-file",
-    "Mmap the output file for writing (default except on macOS hosts)",
+    "Mmap the output file for writing (default)",
     "Do not mmap the output file for writing">;
 
 def nmagic: F<"nmagic">, MetaVarName<"<magic>">,

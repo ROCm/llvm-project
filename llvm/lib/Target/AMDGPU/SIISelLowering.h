@@ -132,10 +132,12 @@ private:
   SDValue lowerToFP8(SDValue Op, bool IsBF8, bool IsE5M3,
                      SelectionDAG &DAG) const;
 
-  // Split the first offset of raw.(t)buffer and struct.(t)buffer intrinsics
-  // between the instruction's voffset and immoffset fields. The intrinsics'
-  // soffset argument goes in the instruction's soffset field. See the
-  // implementation for the GFX9 raw-mode bounds check.
+  // The raw.tbuffer and struct.tbuffer intrinsics have two offset args: offset
+  // (the offset that is included in bounds checking and swizzling, to be split
+  // between the instruction's voffset and immoffset fields) and soffset (the
+  // offset that is excluded from bounds checking and swizzling, to go in the
+  // instruction's soffset field).  This function takes the first kind of
+  // offset and figures out how to split it between voffset and immoffset.
   std::pair<SDValue, SDValue> splitBufferOffsets(SDValue Offset,
                                                  SelectionDAG &DAG) const;
 
@@ -277,9 +279,6 @@ private:
   SDValue performPtrAddCombine(SDNode *N, DAGCombinerInfo &DCI) const;
   SDValue performSubCombine(SDNode *N, DAGCombinerInfo &DCI) const;
   SDValue splitPackedMathWithFAbsSource(SDNode *N, DAGCombinerInfo &DCI) const;
-  SDValue fuseFMulLegacyToFMALegacy(SDNode *N, SDValue Mul, SDValue Add,
-                                    DAGCombinerInfo &DCI, bool NegMul,
-                                    bool NegAcc) const;
   SDValue performFAddCombine(SDNode *N, DAGCombinerInfo &DCI) const;
   SDValue performFSubCombine(SDNode *N, DAGCombinerInfo &DCI) const;
   SDValue performFDivCombine(SDNode *N, DAGCombinerInfo &DCI) const;
@@ -334,12 +333,9 @@ private:
 
   // Analyze a combined offset from an amdgcn_s_buffer_load intrinsic and store
   // the three offsets (voffset, soffset and instoffset) into the SDValue[3]
-  // array pointed to by Offsets. `MaxExtraImm` is largest value that will be
-  // added to the instoffset during splitting. `Alignment` is the required
-  // alignment of each component.
+  // array pointed to by Offsets.
   void setBufferOffsets(SDValue CombinedOffset, SelectionDAG &DAG,
-                        SDValue *Offsets, uint32_t MaxExtraImm = 0,
-                        Align Alignment = Align(4)) const;
+                        SDValue *Offsets, Align Alignment = Align(4)) const;
 
   // Convert the i128 that an addrspace(8) pointer is natively represented as
   // into the v4i32 that all the buffer intrinsics expect to receive. We can't
@@ -664,7 +660,7 @@ public:
   bool requiresUniformRegister(MachineFunction &MF,
                                const Value *V) const override;
   Align
-  getPrefLoopAlignment(const MachineFunction &MF, MachineLoop *ML,
+  getPrefLoopAlignment(MachineLoop *ML,
                        const MachineBasicBlock *BlockToAlign) const override;
   unsigned
   getMaxPermittedBytesForAlignment(MachineBasicBlock *MBB) const override;

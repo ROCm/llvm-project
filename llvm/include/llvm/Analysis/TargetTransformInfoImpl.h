@@ -18,7 +18,6 @@
 #include "llvm/Analysis/TargetTransformInfo.h"
 #include "llvm/Analysis/ValueTracking.h"
 #include "llvm/Analysis/VectorUtils.h"
-#include "llvm/IR/CallTypeIdentifier.h"
 #include "llvm/IR/DataLayout.h"
 #include "llvm/IR/GetElementPtrTypeIterator.h"
 #include "llvm/IR/IntrinsicInst.h"
@@ -557,19 +556,17 @@ public:
 
   virtual bool enableSelectOptimize() const { return true; }
 
-  virtual bool shouldTreatInstructionLikeSelect(const Instruction *I,
-                                                bool IsLeader) const {
+  virtual bool shouldTreatInstructionLikeSelect(const Instruction *I) const {
     // A select with two constant operands will usually be better left as a
     // select.
     using namespace llvm::PatternMatch;
     if (match(I, m_Select(m_Value(), m_Constant(), m_Constant())))
       return false;
     // If the select is a logical-and/logical-or then it is better treated as a
-    // and/or by the backend, unless it joins a group that is converted anyway.
+    // and/or by the backend.
     return isa<SelectInst>(I) &&
-           (!IsLeader ||
-            !match(I, m_CombineOr(m_LogicalAnd(m_Value(), m_Value()),
-                                  m_LogicalOr(m_Value(), m_Value()))));
+           !match(I, m_CombineOr(m_LogicalAnd(m_Value(), m_Value()),
+                                 m_LogicalOr(m_Value(), m_Value())));
   }
 
   virtual bool enableInterleavedAccessVectorization() const { return false; }
@@ -1141,10 +1138,6 @@ public:
             Callee->getFnAttribute("target-cpu")) &&
            (Caller->getFnAttribute("target-features") ==
             Callee->getFnAttribute("target-features"));
-  }
-
-  virtual uint64_t getCallTypeId(FunctionType *FTy, CallingConv::ID CC) const {
-    return getDefaultCallTypeId(FTy, CC);
   }
 
   virtual bool isIndexedLoadLegal(TTI::MemIndexedMode Mode, Type *Ty) const {

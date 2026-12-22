@@ -16,7 +16,6 @@
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/BuiltinTypes.h"
 #include "mlir/Interfaces/DataLayoutInterfaces.h"
-#include "llvm/Support/MathExtras.h"
 
 namespace mlir {
 namespace acc {
@@ -38,9 +37,9 @@ getTypeSizeAndAlignment(Type ty, ModuleOp module, const DataLayout &dl,
         dl.getTypeSize(ty),
         llvm::TypeSize::getFixed(dl.getTypeABIAlignment(ty))};
 
-  // Product of the element's allocation stride and static dimensions. Each
-  // element is padded to its alignment, as elements of an array are in memory,
-  // so the stride is the element size rounded up to its alignment.
+  // Product of element size and static dimensions; no inter-element padding or
+  // array alignment rules are applied. This is acceptable as per API
+  // documentation.
   if (auto memrefTy = dyn_cast<MemRefType>(ty)) {
     if (!memrefTy.hasStaticShape())
       return std::nullopt;
@@ -48,10 +47,8 @@ getTypeSizeAndAlignment(Type ty, ModuleOp module, const DataLayout &dl,
         memrefTy.getElementType(), module, dl, support);
     if (!elemSizeAndAlignment)
       return std::nullopt;
+    int64_t totalSize = elemSizeAndAlignment->first.getFixedValue();
     int64_t alignment = elemSizeAndAlignment->second.getFixedValue();
-    int64_t stride =
-        llvm::alignTo(elemSizeAndAlignment->first.getFixedValue(), alignment);
-    int64_t totalSize = stride;
     for (int64_t dim : memrefTy.getShape())
       totalSize *= dim;
     return TypeSizeAndAlignment{llvm::TypeSize::getFixed(totalSize),

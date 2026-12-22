@@ -1667,7 +1667,7 @@ Value *InstCombinerImpl::SimplifyDemandedUseFPClass(Instruction *I,
             return I;
 
           Known = KnownFPClass::frexp_mant(KnownSrc, Mode);
-          Known.knownNot(~DemandedMask);
+          Known.setKnownFPClasses(Known.getKnownFPClasses() & DemandedMask);
 
           if (Constant *SingleVal =
                   getFPClassConstant(VTy, Known.getKnownFPClasses(),

@@ -122,7 +122,6 @@ ModulePass *createAMDGPULowerIntrinsicsLegacyPass();
 FunctionPass *createSIModeRegisterPass();
 FunctionPass *createAMDGPUPreloadKernArgPrologLegacyPass();
 ModulePass *createAMDGPUPreloadKernelArgumentsLegacyPass(const TargetMachine *);
-FunctionPass *createAMDGPUPreRAHazardRecognizerLegacyPass();
 
 struct AMDGPUSimplifyLibCallsPass
     : OptionalPassInfoMixin<AMDGPUSimplifyLibCallsPass> {
@@ -521,10 +520,6 @@ class SILateBranchLoweringPass
 public:
   PreservedAnalyses run(MachineFunction &MF,
                         MachineFunctionAnalysisManager &MFAM);
-
-  MachineFunctionProperties getRequiredProperties() const {
-    return MachineFunctionProperties().setNoVRegs();
-  }
 };
 
 class SIPreEmitPeepholePass
@@ -580,9 +575,6 @@ extern char &AMDGPURemoveIncompatibleFunctionsID;
 void initializeAMDGPULateCodeGenPrepareLegacyPass(PassRegistry &);
 extern char &AMDGPULateCodeGenPrepareLegacyID;
 
-void initializeAMDGPUPreRAHazardRecognizerLegacyPass(PassRegistry &);
-extern char &AMDGPUPreRAHazardRecognizerLegacyID;
-
 FunctionPass *createAMDGPURewriteUndefForPHILegacyPass();
 void initializeAMDGPURewriteUndefForPHILegacyPass(PassRegistry &);
 extern char &AMDGPURewriteUndefForPHILegacyPassID;
@@ -629,10 +621,6 @@ void initializeSIInsertAsyncBarrierArriveWorkaroundLegacyPass(PassRegistry &);
 
 void initializeSIInsertWaitcntsLegacyPass(PassRegistry &);
 extern char &SIInsertWaitcntsID;
-
-void initializeAMDGPUStaticSimulatorLegacyPass(PassRegistry &);
-FunctionPass *createAMDGPUStaticSimulatorPass();
-extern char &AMDGPUStaticSimulatorLegacyID;
 
 void initializeSIFormMemoryClausesLegacyPass(PassRegistry &);
 extern char &SIFormMemoryClausesID;

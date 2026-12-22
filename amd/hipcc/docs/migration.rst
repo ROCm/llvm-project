@@ -41,9 +41,9 @@ Why migrate?
 Migrating from hipcc to amdclang++
 ===================================
 
-Replace ``hipcc`` with ``amdclang++`` and add the flags that ``hipcc`` was
-adding implicitly. ``amdclang++`` is the AMD-branded HIP-capable compiler
-included in the ROCm installation.
+Replace ``hipcc`` with ``amdclang++`` and add the required flags explicitly.
+``amdclang++`` is the AMD-branded HIP-capable compiler included in the ROCm
+installation.
 
 .. code-block:: bash
 
@@ -51,84 +51,31 @@ included in the ROCm installation.
   hipcc -o my_kernel my_kernel.cpp --offload-arch=gfx1100
 
   # After
-  amdclang++ -x hip --offload-arch=gfx1100 -O3 -o my_kernel my_kernel.cpp
-
-``amdclang++`` locates the HIP headers, the HIP runtime library, and the
-device libraries from its own installation, so no path flags are needed for a
-standard ROCm install. ``--offload-arch=native`` can be used to target the
-GPUs present on the build machine.
-
-.. important::
-  ``hipcc`` defaulted to ``-O3`` when no optimization level was given.
-  ``amdclang++`` defaults to ``-O0``, like any other Clang driver. Add an
-  explicit ``-O`` flag to keep the optimization level you had with ``hipcc``.
-  ``hipcc`` also added ``-O3`` to link commands. This matters with
-  ``-fgpu-rdc``, where device code is generated at link time and only
-  optimized if an ``-O`` flag is passed on the link command line.
-
-When compiling and linking in separate steps, apply ``-x hip`` only to the
-source files and pass ``--hip-link`` when linking, so that the HIP runtime is
-linked in:
-
-.. code-block:: bash
-
-  # Before
-  hipcc --offload-arch=gfx1100 -c a.cpp -o a.o
-  hipcc --offload-arch=gfx1100 -c b.cpp -o b.o
-  hipcc --offload-arch=gfx1100 a.o b.o -o my_app
-
-  # After
-  amdclang++ -x hip --offload-arch=gfx1100 -O3 -c a.cpp -o a.o
-  amdclang++ -x hip --offload-arch=gfx1100 -O3 -c b.cpp -o b.o
-  amdclang++ --hip-link --offload-arch=gfx1100 -O3 a.o b.o -o my_app
+  amdclang++ \
+    --hip-path=${ROCM_PATH} \
+    --hip-device-lib-path=${ROCM_PATH}/lib/llvm/amdgcn/bitcode \
+    -x hip \
+    --offload-arch=gfx1100 \
+    -o my_kernel my_kernel.cpp
 
 .. note::
-  ``-x hip`` applies to every input file that follows it on the command
-  line, including object files and libraries. When mixing sources and
-  objects in one command, put ``-x none`` before the non-source inputs.
+  ``--hip-device-lib-path`` is usually derivable from ``--hip-path`` and is
+  included here for explicitness. ``--offload-arch=native`` can be used to
+  automatically target the GPUs present on the build machine.
 
 .. hint::
   If you are unsure of what options to pass to ``amdclang++`` or ``nvcc``
-  when replacing a ``hipcc`` invocation, set ``HIPCC_VERBOSE=7`` to see
+  when replacing a ``hipcc`` invocation, use ``--hipcc-verbose=7`` to see
   exactly what options ``hipcc`` is currently passing to the underlying
   compiler before you migrate:
 
   .. code-block:: bash
 
-    HIPCC_VERBOSE=7 hipcc [your existing hipcc arguments]
+    hipcc --hipcc-verbose=7 [your existing hipcc arguments]
 
-  Recent versions of ``hipcc`` also accept ``--hipcc-verbose=7`` on the
-  command line. The bitmask ``7`` enables all output: ``0x1`` prints the
-  final compiler command, ``0x2`` prints HIP/ROCm path information, and
-  ``0x4`` prints the arguments passed to ``hipcc``.
-
-Generating code objects
------------------------
-
-``hipcc --genco`` compiles device code only, for loading at runtime with
-``hipModuleLoad``. Use ``--offload-device-only`` with ``amdclang++``:
-
-.. code-block:: bash
-
-  # Before
-  hipcc --genco --offload-arch=gfx1100 --offload-arch=gfx942 kernel.cpp -o kernel.co
-
-  # After
-  amdclang++ -x hip --offload-device-only --offload-arch=gfx1100 --offload-arch=gfx942 \
-    -O3 kernel.cpp -o kernel.co
-
-The output is a Clang offload bundle containing one code object per target,
-the same format ``hipcc --genco`` produced. To get a plain code object
-(ELF) instead of a bundle, add ``--no-gpu-bundle-output`` and specify a
-single ``--offload-arch``.
-
-Overriding detected paths
--------------------------
-
-If the ROCm installation is in a non-standard location, or you need to
-override the detected paths, use ``--rocm-path=<path>`` (ROCm root, including
-device libraries), ``--hip-path=<path>`` (HIP headers and runtime library), or
-``--hip-device-lib-path=<path>`` (device library bitcode directory).
+  The bitmask ``7`` enables all output: ``0x1`` prints the final compiler
+  command, ``0x2`` prints HIP/ROCm path information, and ``0x4`` prints
+  the arguments passed to ``hipcc``.
 
 Flag equivalency table
 ----------------------
@@ -139,38 +86,14 @@ Flag equivalency table
 
   * - hipcc implicit behavior
     - amdclang++ equivalent
-  * - Adds ``-x hip`` before ``.cpp``, ``.cxx``, ``.cc``, ``.C``, ``.cu``,
-      ``.cuh``, and ``.hip`` source files
-    - Pass ``-x hip`` before HIP source files
-  * - Defaults to ``-O3`` when no ``-O`` flag is given, for both compile
-      and link commands
-    - Pass ``-O3`` (or the desired level) explicitly, including on link
-      commands when using ``-fgpu-rdc``
-  * - Detects GPU targets via ``rocm_agent_enumerator`` (or the
-      ``HCC_AMDGPU_TARGET`` environment variable) when no
-      ``--offload-arch`` is given
+  * - Injects ``-I<hip>/include``
+    - ``--hip-path=<path>``
+  * - Injects ``--hip-device-lib-path=<path>``
+    - ``--hip-device-lib-path=<path>``
+  * - Detects GPU targets via ``rocm_agent_enumerator``
     - ``--offload-arch=native`` or explicit ``--offload-arch=gfxNNNN``
-  * - Adds ``--hip-link`` and ``-L<hip>/lib`` when linking
-    - Pass ``--hip-link`` on link-only steps. Not needed when HIP sources
-      are compiled and linked in the same command.
-  * - Adds ``--rtlib=compiler-rt -unwindlib=libgcc`` when linking (Linux)
-    - Pass ``--rtlib=compiler-rt -unwindlib=libgcc`` if your project
-      depends on this runtime configuration
-  * - Translates ``--genco`` to ``--cuda-device-only`` and skips all link
-      flags
-    - ``--offload-device-only`` (``--cuda-device-only`` is an alias). See
-      `Generating code objects`_.
-  * - Translates ``--amdhsa-code-object-version=N``
-    - ``-mcode-object-version=N``
-  * - Appends ``HIPCC_COMPILE_FLAGS_APPEND`` and
-      ``HIPCC_LINK_FLAGS_APPEND`` environment variables
-    - Not supported; add the flags to your build system directly
-  * - HIP include path, HIP runtime library, and device library paths
-    - Detected automatically by ``amdclang++``; override with
-      ``--rocm-path``, ``--hip-path``, or ``--hip-device-lib-path``
-  * - ``__HIP_PLATFORM_AMD__`` macro
-    - Defined by ``hip/hip_runtime.h`` when compiling HIP code with Clang;
-      no flag needed
+  * - Defines ``-D__HIP_PLATFORM_AMD__``
+    - Set automatically when ``-x hip`` is specified
 
 NVIDIA platforms (nvcc)
 -----------------------
@@ -226,12 +149,6 @@ set ``CMAKE_HIP_COMPILER`` instead:
 .. code-block:: cmake
 
   cmake -DCMAKE_HIP_COMPILER=amdclang++ ...
-
-.. note::
-  When ``CMAKE_BUILD_TYPE`` is not set, CMake adds no optimization flag.
-  Builds that relied on the ``-O3`` default from ``hipcc`` will be
-  unoptimized after switching compilers. Set ``CMAKE_BUILD_TYPE`` (for
-  example ``Release``) or add ``-O3`` to the compile and link flags.
 
 Replacing ``HIP_HIPCC_EXECUTABLE``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

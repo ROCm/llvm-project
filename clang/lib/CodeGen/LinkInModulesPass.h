@@ -32,7 +32,7 @@ class LinkInModulesPass : public RequiredPassInfoMixin<LinkInModulesPass> {
 public:
   LinkInModulesPass(clang::BackendConsumer *BC);
 
-  PreservedAnalyses run(Module &M, ModuleAnalysisManager &MAM);
+  PreservedAnalyses run(Module &M, AnalysisManager<Module> &);
 };
 
 } // namespace llvm

@@ -175,7 +175,7 @@ private:
 /// Useful to quickly categorize VMEM instructions without having to fetch all
 /// events.
 HWEvents getSimplifiedVMEMEventsFor(const MachineInstr &Inst,
-                                    const GCNSubtarget &ST);
+                                    const SIInstrInfo &TII);
 
 /// \returns A bitmask of HWEvent triggered by \p Inst
 HWEvents getEventsFor(const MachineInstr &Inst, const GCNSubtarget &ST,

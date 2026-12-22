@@ -175,8 +175,7 @@ bool GenericUniformityAnalysisImpl<MachineSSAContext>::isCustomUniform(
 
 // This ensures explicit instantiation of
 // GenericUniformityAnalysisImpl::ImplDeleter::operator()
-template class LLVM_EXPORT_TEMPLATE
-    llvm::GenericUniformityInfo<MachineSSAContext>;
+template class llvm::GenericUniformityInfo<MachineSSAContext>;
 template struct llvm::GenericUniformityAnalysisImplDeleter<
     llvm::GenericUniformityAnalysisImpl<MachineSSAContext>>;
 

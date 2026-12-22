@@ -1,5 +1,4 @@
 // RUN: %clang_cc1 -E -dM %s -o - | FileCheck %s -strict-whitespace
-// RUN: %clang_cc1 -x assembler-with-cpp -E -dM %s -o - | FileCheck %s -strict-whitespace
 
 // Space at end even without expansion tokens
 // CHECK: #define A(x) 
@@ -37,11 +36,3 @@
 #define I(...) __VA_ARGS__
 // CHECK: J(x...) __VA_ARGS__
 #define J(x ...) __VA_ARGS__
-
-#ifdef __ASSEMBLER__
-# unknown directive in assembler mode
-#else
-@
-#endif
-#define K 1
-// CHECK: #define K 1

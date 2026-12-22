@@ -341,13 +341,9 @@ bool CodeGenAction::beginSourceFileAction() {
       Fortran::frontend::CodeGenOptions::DoConcurrentMappingKind;
   opts.doConcurrentMappingKind =
       ci.getInvocation().getCodeGenOpts().getDoConcurrentMapping();
-  opts.enableOffloadGlobalFiltering =
-      ci.getInvocation().getCodeGenOpts().OffloadGlobalFiltering;
-  opts.deferDescMap =
-      ci.getInvocation().getCodeGenOpts().DeferDescriptorMapping;
 
   if (opts.doConcurrentMappingKind != DoConcurrentMappingKind::DCMK_None &&
-      !isOpenMPEnabled) {
+      (!isOpenMPEnabled || opts.isSimdOnly)) {
     unsigned diagID = ci.getDiagnostics().getCustomDiagID(
         clang::DiagnosticsEngine::Warning,
         "OpenMP is required for lowering `do concurrent` loops to OpenMP."
@@ -367,7 +363,7 @@ bool CodeGenAction::beginSourceFileAction() {
   // WARNING: This pipeline must be run immediately after the lowering to
   // ensure that the FIR is correct with respect to OpenMP operations/
   // attributes.
-  if (isOpenMPEnabled || opts.isSimdOnly)
+  if (isOpenMPEnabled)
     fir::createOpenMPFIRPassPipeline(pm, opts);
 
   pm.enableVerifier(/*verifyPasses=*/true);
@@ -848,11 +844,6 @@ void CodeGenAction::generateLLVMIR() {
     return;
   }
 
-  // Use the input file as the module's source file name instead of the
-  // generic "FIRModule".
-  if (!getCurrentInput().isEmpty())
-    llvmModule->setSourceFileName(getCurrentFile());
-
   // Set PIC/PIE level LLVM module flags.
   if (opts.PICLevel > 0) {
     llvmModule->setPICLevel(static_cast<llvm::PICLevel::Level>(opts.PICLevel));
@@ -863,9 +854,6 @@ void CodeGenAction::generateLLVMIR() {
 
   if (opts.getFramePointer() != llvm::FramePointerKind::None)
     llvmModule->setFramePointer(opts.getFramePointer());
-
-  if (opts.UnwindTables)
-    llvmModule->setUwtable(llvm::UWTableKind(opts.UnwindTables));
 
   const TargetOptions &targetOpts = ci.getInvocation().getTargetOpts();
   const llvm::Triple triple(targetOpts.triple);

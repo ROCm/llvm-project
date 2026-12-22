@@ -276,17 +276,6 @@ public:
 
   void init(s32 ReleaseToOsInterval) NO_THREAD_SAFETY_ANALYSIS {
     DCHECK_EQ(LRUEntries.size(), 0U);
-
-    // Initialize list state before setOption(), which may call
-    // trimResidentBytes().
-    LRUEntries.clear();
-    LRUEntries.init(Entries, sizeof(Entries));
-    OldestPresentEntry = nullptr;
-
-    AvailEntries.clear();
-    AvailEntries.init(Entries, sizeof(Entries));
-    AllocatedEntries = 0;
-
     setOption(Option::MaxCacheEntriesCount,
               static_cast<sptr>(Config::getDefaultMaxEntriesCount()));
     setOption(Option::MaxCacheEntrySize,
@@ -297,6 +286,15 @@ public:
     if (Config::getDefaultReleaseToOsIntervalMs() != INT32_MIN)
       ReleaseToOsInterval = Config::getDefaultReleaseToOsIntervalMs();
     setOption(Option::ReleaseInterval, static_cast<sptr>(ReleaseToOsInterval));
+
+    LRUEntries.clear();
+    LRUEntries.init(Entries, sizeof(Entries));
+    OldestPresentEntry = nullptr;
+
+    AvailEntries.clear();
+    AvailEntries.init(Entries, sizeof(Entries));
+    for (u32 I = 0; I < Config::getEntriesArraySize(); I++)
+      AvailEntries.push_back(&Entries[I]);
   }
 
   void store(const Options &Options, uptr CommitBase, uptr CommitSize,
@@ -327,14 +325,8 @@ public:
                                        MAP_NOACCESS);
       Entry.Flags |= CachedBlock::NoAccess;
     } else if (Zero) {
-      // The memset could take time, so zero the entry outside of the lock.
-      // Only zero from the header to the end of the entry. The rest of the
-      // memory should already be zero or may not have been paged in.
-      uptr HeaderBegin = Entry.BlockBegin - LargeBlock::getHeaderSize();
-      if (allocatorSupportsMemoryTagging<Config>())
-        HeaderBegin = untagPointer(HeaderBegin);
-      memset(reinterpret_cast<void *>(HeaderBegin), 0,
-             Entry.CommitSize - (HeaderBegin - Entry.CommitBase));
+      // Make sure to zero outside of the lock.
+      memset(reinterpret_cast<void *>(Entry.CommitBase), 0, Entry.CommitSize);
       Entry.Flags |= CachedBlock::Zeroed;
     }
 
@@ -546,8 +538,7 @@ public:
         return false;
       atomic_store_relaxed(
           &MaxEntriesCount,
-          static_cast<u32>(Min<uptr>(static_cast<uptr>(Value),
-                                     Config::getEntriesArraySize())));
+          Min<u32>(static_cast<u32>(Value), Config::getEntriesArraySize()));
       return true;
     }
     if (O == Option::MaxCacheEntrySize) {
@@ -618,11 +609,6 @@ public:
     return CurrentResidentBytes;
   }
 
-  u32 getAllocatedEntriesCountTestOnly() {
-    ScopedLock L(Mutex);
-    return AllocatedEntries;
-  }
-
   void unmapTestOnly() { empty(); }
 
   void releaseOlderThanTestOnly(u64 ReleaseTime) {
@@ -632,14 +618,8 @@ public:
 
 private:
   void insert(const CachedBlock &Entry) REQUIRES(Mutex) {
-    CachedBlock *AvailEntry;
-    if (LIKELY(!AvailEntries.empty())) {
-      AvailEntry = AvailEntries.front();
-      AvailEntries.pop_front();
-    } else {
-      DCHECK_LT(AllocatedEntries, Config::getEntriesArraySize());
-      AvailEntry = &Entries[AllocatedEntries++];
-    }
+    CachedBlock *AvailEntry = AvailEntries.front();
+    AvailEntries.pop_front();
 
     *AvailEntry = Entry;
     LRUEntries.push_front(AvailEntry);
@@ -691,8 +671,6 @@ private:
       for (CachedBlock &Entry : LRUEntries)
         MapInfo[N++] = Entry.MemMap;
       LRUEntries.clear();
-      AvailEntries.clear();
-      AllocatedEntries = 0;
       OldestPresentEntry = nullptr;
       CurrentResidentBytes = 0;
     }
@@ -740,7 +718,6 @@ private:
   HybridMutex Mutex;
   u32 QuarantinePos GUARDED_BY(Mutex) = 0;
   atomic_u32 MaxEntriesCount = {};
-  u32 AllocatedEntries GUARDED_BY(Mutex) = 0;
   atomic_uptr MaxEntrySize = {};
   atomic_uptr MaxCacheResidentBytes = {};
   atomic_s32 ReleaseToOsIntervalMs = {};
@@ -1008,9 +985,8 @@ void *MapAllocator<Config>::allocate(const Options &Options, uptr Size,
 
   ReservedMemoryT ReservedMemory;
   const uptr MapSize = RoundedSize + 2 * getGuardPageSize();
-  if (UNLIKELY(!ReservedMemory.create(
-          /*Addr=*/0U, MapSize, SCUDO_FUCHSIA ? "scudo:secondary" : nullptr,
-          MAP_ALLOWNOMEM))) {
+  if (UNLIKELY(!ReservedMemory.create(/*Addr=*/0U, MapSize, nullptr,
+                                      MAP_ALLOWNOMEM))) {
     return nullptr;
   }
 

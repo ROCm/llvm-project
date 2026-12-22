@@ -406,11 +406,7 @@ bool CSKYDAGToDAGISel::SelectInlineAsmMemoryOperand(
   return true;
 }
 
-FunctionPass *llvm::createCSKYISelDagLegacyPass(CSKYTargetMachine &TM,
-                                                CodeGenOptLevel OptLevel) {
+FunctionPass *llvm::createCSKYISelDag(CSKYTargetMachine &TM,
+                                      CodeGenOptLevel OptLevel) {
   return new CSKYDAGToDAGISelLegacy(TM, OptLevel);
 }
-
-CSKYISelDAGToDAGPass::CSKYISelDAGToDAGPass(CSKYTargetMachine &TM,
-                                           CodeGenOptLevel OptLevel)
-    : SelectionDAGISelPass(std::make_unique<CSKYDAGToDAGISel>(TM, OptLevel)) {}

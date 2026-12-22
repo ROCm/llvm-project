@@ -357,8 +357,6 @@ mlir::LogicalResult CIRGenFunction::emitStmt(const Stmt *s,
     return emitOMPTaskDirective(cast<OMPTaskDirective>(*s));
   case Stmt::OMPTaskgroupDirectiveClass:
     return emitOMPTaskgroupDirective(cast<OMPTaskgroupDirective>(*s));
-  case Stmt::OMPTaskgraphDirectiveClass:
-    return emitOMPTaskgraphDirective(cast<OMPTaskgraphDirective>(*s));
   case Stmt::OMPFlushDirectiveClass:
     return emitOMPFlushDirective(cast<OMPFlushDirective>(*s));
   case Stmt::OMPDepobjDirectiveClass:
@@ -786,7 +784,7 @@ mlir::LogicalResult CIRGenFunction::emitGotoStmt(const clang::GotoStmt &s) {
   assert(!cir::MissingFeatures::generateDebugInfo());
 
   cir::GotoOp::create(builder, getLoc(s.getSourceRange()),
-                      getLabelAttr(s.getLabel()));
+                      s.getLabel()->getName());
 
   // A goto marks the end of a block, create a new one for codegen after
   // emitGotoStmt can resume building in that block.
@@ -826,22 +824,6 @@ CIRGenFunction::emitContinueStmt(const clang::ContinueStmt &s) {
   return mlir::success();
 }
 
-cir::LabelAttr
-CIRGenFunction::getLabelAttr(const clang::LabelDecl *label) const {
-  auto [it, inserted] = labelAttrs.try_emplace(label);
-  if (!inserted)
-    return it->second;
-
-  mlir::MLIRContext *ctx = &cgm.getMLIRContext();
-  auto name = mlir::StringAttr::get(ctx, label->getName());
-  // No identifier contains a '.', so a suffixed name never collides.
-  if (unsigned count = labelNameCounts[name]++)
-    name =
-        mlir::StringAttr::get(ctx, name.getValue() + "." + llvm::Twine(count));
-  it->second = cir::LabelAttr::get(ctx, name);
-  return it->second;
-}
-
 mlir::LogicalResult CIRGenFunction::emitLabel(const clang::LabelDecl &d) {
   // Create a new block to tag with a label and add a branch from
   // the current one to it. If the block is empty just call attach it
@@ -858,7 +840,7 @@ mlir::LogicalResult CIRGenFunction::emitLabel(const clang::LabelDecl &d) {
   }
 
   builder.setInsertionPointToEnd(labelBlock);
-  cir::LabelOp::create(builder, getLoc(d.getSourceRange()), getLabelAttr(&d));
+  cir::LabelOp::create(builder, getLoc(d.getSourceRange()), d.getName());
   // In a coroutine, the label makes the end of the body reachable again even
   // after a co_return, so the implicit `co_return;` must not be left out.
   if (curLexScope)

@@ -324,43 +324,59 @@ bool CachingVPExpander::expandPredicationInMemoryIntrinsic(IRBuilder<> &Builder,
                                                            VPIntrinsic &VPI) {
   assert(VPI.canIgnoreVectorLengthParam());
 
+  const auto &DL = VPI.getDataLayout();
+
   Value *MaskParam = VPI.getMaskParam();
   Value *PtrParam = VPI.getMemoryPointerParam();
   Value *DataParam = VPI.getMemoryDataParam();
   bool IsUnmasked = isAllTrueMask(MaskParam);
 
-  Align Alignment = VPI.getPointerAlignment().valueOrOne();
+  MaybeAlign AlignOpt = VPI.getPointerAlignment();
 
   Value *NewMemoryInst = nullptr;
   switch (VPI.getIntrinsicID()) {
   default:
     llvm_unreachable("Not a VP memory intrinsic");
   case Intrinsic::vp_store:
-    if (IsUnmasked)
-      NewMemoryInst = Builder.CreateAlignedStore(DataParam, PtrParam, Alignment,
-                                                 /*IsVolatile*/ false);
-    else
-      NewMemoryInst =
-          Builder.CreateMaskedStore(DataParam, PtrParam, Alignment, MaskParam);
+    if (IsUnmasked) {
+      StoreInst *NewStore =
+          Builder.CreateStore(DataParam, PtrParam, /*IsVolatile*/ false);
+      if (AlignOpt.has_value())
+        NewStore->setAlignment(*AlignOpt);
+      NewMemoryInst = NewStore;
+    } else
+      NewMemoryInst = Builder.CreateMaskedStore(
+          DataParam, PtrParam, AlignOpt.valueOrOne(), MaskParam);
 
     break;
   case Intrinsic::vp_load:
-    if (IsUnmasked)
-      NewMemoryInst = Builder.CreateAlignedLoad(
-          VPI.getType(), PtrParam, Alignment, /*IsVolatile*/ false);
-    else
-      NewMemoryInst = Builder.CreateMaskedLoad(VPI.getType(), PtrParam,
-                                               Alignment, MaskParam);
+    if (IsUnmasked) {
+      LoadInst *NewLoad =
+          Builder.CreateLoad(VPI.getType(), PtrParam, /*IsVolatile*/ false);
+      if (AlignOpt.has_value())
+        NewLoad->setAlignment(*AlignOpt);
+      NewMemoryInst = NewLoad;
+    } else
+      NewMemoryInst = Builder.CreateMaskedLoad(
+          VPI.getType(), PtrParam, AlignOpt.valueOrOne(), MaskParam);
 
     break;
-  case Intrinsic::vp_scatter:
-    NewMemoryInst =
-        Builder.CreateMaskedScatter(DataParam, PtrParam, Alignment, MaskParam);
+  case Intrinsic::vp_scatter: {
+    auto *ElementType =
+        cast<VectorType>(DataParam->getType())->getElementType();
+    NewMemoryInst = Builder.CreateMaskedScatter(
+        DataParam, PtrParam,
+        AlignOpt.value_or(DL.getPrefTypeAlign(ElementType)), MaskParam);
     break;
-  case Intrinsic::vp_gather:
-    NewMemoryInst = Builder.CreateMaskedGather(VPI.getType(), PtrParam,
-                                               Alignment, MaskParam, nullptr);
+  }
+  case Intrinsic::vp_gather: {
+    auto *ElementType = cast<VectorType>(VPI.getType())->getElementType();
+    NewMemoryInst = Builder.CreateMaskedGather(
+        VPI.getType(), PtrParam,
+        AlignOpt.value_or(DL.getPrefTypeAlign(ElementType)), MaskParam,
+        nullptr);
     break;
+  }
   }
 
   assert(NewMemoryInst);

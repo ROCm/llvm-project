@@ -1582,13 +1582,11 @@ bool ModuleList::LoadScriptingResourceInTargetForModule(Module &module,
               // clang-format off
 R"('{0}' contains {1} debug script. To run this script in this debug session:
 
-    settings set target.auto-load-scripts-for-modules {0}=true
+    command script import "{2}"
 
 To run all discovered debug scripts in this session:
 
     settings set target.load-script-from-symbol-file true
-
-The script is {2}.
 )",
               // clang-format on
               module.GetFileSpec().GetFileNameStrippingExtension(),

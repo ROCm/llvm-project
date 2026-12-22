@@ -13,7 +13,6 @@
 #include "flang-rt/runtime/terminator.h"
 #include "flang/Runtime/CUDA/common.h"
 #include "flang/Runtime/CUDA/descriptor.h"
-#include "flang/Runtime/CUDA/graph.h"
 #include "flang/Runtime/CUDA/memmove-function.h"
 #include "flang/Runtime/allocatable.h"
 
@@ -62,11 +61,8 @@ static bool deviceContextTornDown() {
         // primary context active but unusable: later calls all fail, so
         // scope-exit frees would abort an otherwise successful program. A
         // null free is a no-op that surfaces this without creating a context.
-        if (!tornDown) {
-          RelaxedStreamCaptureScope relaxedCapture;
-          if (cudaFree(nullptr) != cudaSuccess) {
-            tornDown = true;
-          }
+        if (!tornDown && cudaFree(nullptr) != cudaSuccess) {
+          tornDown = true;
         }
       }
     }
@@ -122,14 +118,8 @@ int RTDEF(CUFAllocatableAllocateSource)(Descriptor &alloc,
       alloc, stream, pinned, hasStat, errMsg, sourceFile, sourceLine)};
   if (stat == StatOk) {
     Terminator terminator{sourceFile, sourceLine};
-    // Perform source initialization from scalar with memcpy for managed data.
-    if (alloc.rank() > 0 && source.rank() == 0 &&
-        alloc.GetAllocIdx() == kManagedAllocatorPos && !sourceIsDevice) {
-      Fortran::runtime::DoFromSourceAssign(alloc, source, terminator);
-    } else {
-      Fortran::runtime::DoFromSourceAssign(alloc, source, terminator,
-          sourceIsDevice ? &MemmoveDeviceToHost : &MemmoveHostToDevice);
-    }
+    Fortran::runtime::DoFromSourceAssign(alloc, source, terminator,
+        sourceIsDevice ? &MemmoveDeviceToHost : &MemmoveHostToDevice);
   }
   return stat;
 }

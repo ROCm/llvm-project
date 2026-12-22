@@ -29,7 +29,7 @@
 // RUN: cmp %t.miss.bc %t.truncated.bc
 //
 // RUN: %llvm-dis %t.miss.bc -o - | %FileCheck %s
-// CHECK: "target-cpu"="gfx900"
+// CHECK: target triple = "amdgpu9.00-amd-amdhsa"
 
 __attribute__((device))
 void add_value(float* a, float* b, float* res) {

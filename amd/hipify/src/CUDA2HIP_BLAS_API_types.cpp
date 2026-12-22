@@ -25,7 +25,6 @@ THE SOFTWARE.
 using SEC = blas::BLAS_API_SECTIONS;
 
 // Map of all functions
-// clang-format off
 const std::map<llvm::StringRef, hipCounter> CUDA_BLAS_TYPE_NAME_MAP = [] {
   std::map<llvm::StringRef, hipCounter> m;
 
@@ -1166,9 +1165,7 @@ const std::map<llvm::StringRef, hipCounter> CUDA_BLAS_TYPE_NAME_MAP = [] {
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, cudaAPIversions> CUDA_BLAS_TYPE_NAME_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIversions> m;
 
@@ -2240,9 +2237,7 @@ const std::map<llvm::StringRef, cudaAPIversions> CUDA_BLAS_TYPE_NAME_VER_MAP = [
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, hipAPIversions> HIP_BLAS_TYPE_NAME_VER_MAP = [] {
   std::map<llvm::StringRef, hipAPIversions> m;
 
@@ -2473,9 +2468,7 @@ const std::map<llvm::StringRef, hipAPIversions> HIP_BLAS_TYPE_NAME_VER_MAP = [] 
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, cudaAPIChangedVersions> CUDA_BLAS_TYPE_CHANGED_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIChangedVersions> m;
 
@@ -2484,4 +2477,3 @@ const std::map<llvm::StringRef, cudaAPIChangedVersions> CUDA_BLAS_TYPE_CHANGED_V
 
   return m;
 }();
-// clang-format on

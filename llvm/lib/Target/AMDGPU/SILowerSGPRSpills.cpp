@@ -28,14 +28,12 @@
 #include "llvm/CodeGen/MachineFrameInfo.h"
 #include "llvm/CodeGen/RegisterScavenging.h"
 #include "llvm/InitializePasses.h"
-#include "llvm/IR/DebugInfoMetadata.h"
 
 using namespace llvm;
 
 #define DEBUG_TYPE "si-lower-sgpr-spills"
 
 using MBBVector = SmallVector<MachineBasicBlock *, 4>;
-using MIVector  = SmallVector<MachineInstr*>;
 
 namespace {
 
@@ -328,7 +326,7 @@ void SILowerSGPRSpills::updateLaneVGPRDomInstr(
   // depth first order doesn't really help since the machine function can be in
   // the unstructured control flow post-SSA. For each virtual register, hence
   // finding the common dominator to get either the dominating spill or a block
-  // dominating all spills. Is there a better way to handle it?
+  // dominating all spills.
   SIMachineFunctionInfo *FuncInfo =
       MBB->getParent()->getInfo<SIMachineFunctionInfo>();
   ArrayRef<SIRegisterInfo::SpilledReg> VGPRSpills =
@@ -486,16 +484,6 @@ bool SILowerSGPRSpills::run(MachineFunction &MF) {
     // To track the IMPLICIT_DEF insertion point for the lane vgprs.
     DenseMap<Register, LaneVGPRInsertPt> LaneVGPRDomInstr;
 
-    // To gather DBG_VALUE and DBG_VALUE_LIST instructions.
-    MIVector DbgValInsts;
-
-    for (MachineBasicBlock &MBB : MF) {
-      for (MachineInstr &MI : llvm::make_early_inc_range(MBB)) {
-
-        if (MI.isDebugValue())
-          DbgValInsts.push_back(&MI);
-      } 
-    }
     // Defer ordinary spills until physical CSR spills have reserved their
     // lane VGPRs and the WWM allocation pool can be selected.
     SmallVector<MachineInstr *> OrdinarySGPRSpills;
@@ -605,8 +593,8 @@ bool SILowerSGPRSpills::run(MachineFunction &MF) {
     // complement mask for per-thread VGPR allocation.
     assignWWMRegs(MF, WWMRegCandidates, RequiresFullWWMPool);
 
-    for (MachineInstr *DI : DbgValInsts)
-      updateDbgValueForSISpill(MF, *DI, SpillFIs, SISpillKind::SGPRToVGPR);
+    for (MachineBasicBlock &MBB : MF)
+      clearDebugInfoForSpillFIs(MFI, MBB, SpillFIs);
 
     // All those frame indices which are dead by now should be removed from the
     // function frame. Otherwise, there is a side effect such as re-mapping of

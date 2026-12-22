@@ -147,6 +147,8 @@ private:
     uint32_t CurVersion = 0;
   };
 
+  using SPSReoptimizeArgList =
+      shared::SPSArgList<ReOptMaterializationUnitID, uint32_t>;
   using SendErrorFn = unique_function<void(Error)>;
 
   Expected<SymbolMap> emitMUImplSymbols(ReOptMaterializationUnitState &MUState,

@@ -4462,7 +4462,9 @@ void UnwrappedLineParser::parseRecord(bool ParseAsExpr, bool IsJavaRecord) {
                             tok::kw_alignas, tok::l_square) ||
          FormatTok->isAttribute() ||
          ((Style.isJava() || Style.isJavaScript()) &&
-          FormatTok->isOneOf(tok::period, tok::comma))) {
+          FormatTok->isOneOf(tok::period, tok::comma)) ||
+         (Style.isVerilog() &&
+          FormatTok->isOneOf(tok::kw_signed, tok::kw_unsigned))) {
     if (Style.isJavaScript() &&
         FormatTok->isOneOf(Keywords.kw_extends, Keywords.kw_implements)) {
       JSPastExtendsOrImplements = true;
@@ -5402,14 +5404,14 @@ void UnwrappedLineParser::readToken(int LevelDifference) {
       PreviousWasComment = FormatTok->is(tok::comment);
       FirstNonCommentOnLine = IsFirstNonCommentOnLine(
           FirstNonCommentOnLine, *FormatTok, PreviousWasComment);
-      // An include guard must enclose the whole file.
+      // If the #endif of a potential include guard is the last thing in the
+      // file, then we found an include guard.
       if (IsEndIf && PP.IncludeGuard == IG_Defined && PP.BranchLevel == -1 &&
-          getIncludeGuardState(Style.IndentPPDirectives) == IG_Inited) {
-        const bool EndsFile =
-            eof() ||
-            (PreviousWasComment &&
-             Tokens->peekNextToken(/*SkipComment=*/true)->is(tok::eof));
-        PP.IncludeGuard = EndsFile ? IG_Found : IG_Rejected;
+          getIncludeGuardState(Style.IndentPPDirectives) == IG_Inited &&
+          (eof() ||
+           (PreviousWasComment &&
+            Tokens->peekNextToken(/*SkipComment=*/true)->is(tok::eof)))) {
+        PP.IncludeGuard = IG_Found;
       }
     }
 

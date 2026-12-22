@@ -895,16 +895,6 @@ Value *CodeGenFunction::EmitAMDGPUBuiltinExpr(unsigned BuiltinID,
   case AMDGPU::BI__builtin_amdgcn_fmed3h:
     return emitBuiltinWithOneOverloadedType<3>(*this, E,
                                                Intrinsic::amdgcn_fmed3);
-  case AMDGPU::BI__builtin_amdgcn_fdot2c_f32_bf16: {
-    // Same operation as fdot2_f32_bf16
-    llvm::Value *Src0 = EmitScalarExpr(E->getArg(0));
-    llvm::Value *Src1 = EmitScalarExpr(E->getArg(1));
-    llvm::Value *Src2 = EmitScalarExpr(E->getArg(2));
-    bool Clamp =
-        E->getArg(3)->EvaluateKnownConstInt(getContext()).getBoolValue();
-    return Builder.CreateIntrinsic(Intrinsic::amdgcn_fdot2_f32_bf16,
-                                   {Src0, Src1, Src2, Builder.getInt1(Clamp)});
-  }
   case AMDGPU::BI__builtin_amdgcn_ds_append:
   case AMDGPU::BI__builtin_amdgcn_ds_consume: {
     Intrinsic::ID Intrin = BuiltinID == AMDGPU::BI__builtin_amdgcn_ds_append ?
@@ -1128,26 +1118,6 @@ Value *CodeGenFunction::EmitAMDGPUBuiltinExpr(unsigned BuiltinID,
     // argument.
     llvm::Function *F = CGM.getIntrinsic(IID, {Args[0]->getType()});
     return Builder.CreateCall(F, {Args});
-  }
-  case AMDGPU::BI__builtin_amdgcn_global_load_b128:
-  case AMDGPU::BI__builtin_amdgcn_global_store_b128: {
-    const bool IsStore =
-        BuiltinID == AMDGPU::BI__builtin_amdgcn_global_store_b128;
-    LLVMContext &Ctx = CGM.getLLVMContext();
-    SmallVector<Value *, 5> Args = {EmitScalarExpr(E->getArg(0))}; // addr
-    if (IsStore)
-      Args.push_back(EmitScalarExpr(E->getArg(1))); // data
-    const unsigned ScopeIdx = E->getNumArgs() - 1;
-    StringRef ScopeLit =
-        cast<StringLiteral>(E->getArg(ScopeIdx)->IgnoreParenCasts())
-            ->getString();
-    llvm::MDNode *MD =
-        llvm::MDNode::get(Ctx, {llvm::MDString::get(Ctx, ScopeLit)});
-    Args.push_back(llvm::MetadataAsValue::get(Ctx, MD)); // scope
-    llvm::Function *F =
-        CGM.getIntrinsic(IsStore ? Intrinsic::amdgcn_global_store_b128
-                                 : Intrinsic::amdgcn_global_load_b128);
-    return Builder.CreateCall(F, Args);
   }
   case AMDGPU::BI__builtin_amdgcn_av_load_b8:
   case AMDGPU::BI__builtin_amdgcn_av_load_b16:

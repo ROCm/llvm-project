@@ -13,19 +13,8 @@ add_library(omptarget SHARED
   src/API.cpp
   src/InteropAPI.cpp
   src/OMPT/Callback.cpp
-  src/OMPT/OmptTracing.cpp
-  src/OMPT/OmptTracingBuffer.cpp
 
-  ../libompaccsupport/src/AsyncInfo.cpp
-  ../libompaccsupport/src/BackendConfig.cpp
-  ../libompaccsupport/src/device.cpp
-  ../libompaccsupport/src/PluginManager.cpp
-  ../libompaccsupport/src/DeviceImage.cpp
-  ../libompaccsupport/src/Mapping.cpp
-  ../libompaccsupport/src/OmpAccError.cpp
-  ../libompaccsupport/src/Platform.cpp
-  ../libompaccsupport/src/Program.cpp
-  ../libompaccsupport/src/RecordReplay.cpp
+  ${LIBOMPACCSUPPORT_SOURCES}
 
   src/KernelLanguage/API.cpp
 )
@@ -40,9 +29,6 @@ target_include_directories(omptarget PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/include
   ${LIBOMPACCSUPPORT_INCLUDE_DIR}
   ${LIBOMPTARGET_INCLUDE_DIR}
-  # Downstream: GenericProfiler.h for the OMPT profiler.
-  ${CMAKE_CURRENT_SOURCE_DIR}/../liboffload/plugins/common/include
-  ${CMAKE_CURRENT_BINARY_DIR}/../liboffload/plugins/common/include
 )
 
 if(LLVM_HAVE_LINK_VERSION_SCRIPT)
@@ -59,9 +45,6 @@ target_link_libraries(omptarget PRIVATE LLVMOffloadStatic)
 
 target_compile_options(omptarget PRIVATE ${offload_compile_flags})
 target_link_options(omptarget PRIVATE ${offload_link_flags})
-if (OMPT_TARGET_DEFAULT AND LIBOMPTARGET_OMPT_SUPPORT)
-  target_link_libraries(omptarget PRIVATE PluginOmpt)
-endif()
 
 # libomptarget.so needs to be aware of where the plugins live as they
 # are now separated in the build directory.

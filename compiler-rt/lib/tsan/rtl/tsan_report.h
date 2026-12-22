@@ -136,13 +136,9 @@ class ReportDesc {
   void operator = (const ReportDesc&);
 };
 
-// Format and output the report to the console/log, and notify ReportReceiver.
+// Format and output the report to the console/log. No additional logic.
 void PrintReport(const ReportDesc *rep);
 void PrintStack(const ReportStack *stack);
-#if !SANITIZER_GO
-// Short kebab-case name of the report type. Defined in tsan_debugging.cpp.
-const char* ReportTypeDescription(ReportType typ);
-#endif
 
 }  // namespace __tsan
 

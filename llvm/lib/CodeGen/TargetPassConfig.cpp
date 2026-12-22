@@ -655,13 +655,6 @@ void TargetPassConfig::addVerifyPass(const std::string &Banner) {
     PM->add(createMachineVerifierPass(Banner));
 }
 
-void TargetPassConfig::addMIR2VecPrinters() {
-  if (Opts.print_mir2vec_vocab)
-    PM->add(createMIR2VecVocabPrinterLegacyPass(errs()));
-  if (Opts.print_mir2vec)
-    PM->add(createMIR2VecPrinterLegacyPass(errs()));
-}
-
 void TargetPassConfig::addDebugifyPass() {
   PM->add(createDebugifyMachineModulePass());
 }

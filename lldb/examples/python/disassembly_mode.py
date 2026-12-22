@@ -1,5 +1,4 @@
-"""Adds the 'toggle-disassembly' command to switch you into a disassembly only mode"""
-
+""" Adds the 'toggle-disassembly' command to switch you into a disassembly only mode """
 import lldb
 
 

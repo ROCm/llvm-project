@@ -47,8 +47,7 @@ def DeclareTargetAttr : OpenMP_Attr<"DeclareTarget", "declaretarget"> {
       (ins "mlir::omp::DeclareTargetDeviceType":$device_type,
           "mlir::omp::DeclareTargetCaptureClause":$capture_clause,
           DefaultValuedParameter<"bool", "false">:$automap,
-          DefaultValuedParameter<"bool", "false">:$implicit,
-          DefaultValuedParameter<"bool", "false">:$indirect);
+          DefaultValuedParameter<"bool", "false">:$implicit);
 
   let assemblyFormat = "`<` struct(params) `>`";
 }

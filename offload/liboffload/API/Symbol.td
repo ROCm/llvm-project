@@ -13,77 +13,52 @@
 def ol_symbol_kind_t : Enum {
   let desc = "The kind of a symbol";
   let etors =[
-    Etor<"KERNEL", "A kernel.">,
-    Etor<"GLOBAL_VARIABLE", "A global variable.">,
+    Etor<"KERNEL", "a kernel object">,
+    Etor<"GLOBAL_VARIABLE", "a global variable">,
   ];
 }
 
 def olGetSymbol : Function {
-    let desc = "Get a symbol (kernel or global variable) of a program.";
+    let desc = "Get a symbol (kernel or global variable) identified by `Name` in the given program.";
     let details = [
-        "`olGetSymbol` looks up the symbol named `Name` of kind `Kind` in "
-        "`Program` and stores its handle in `Symbol`.",
-        "Repeated calls with the same `Program`, `Name` and `Kind` return the "
-        "same handle. `olIterateSymbols` passes the same handles.",
-        "The symbol is owned by `Program`, must not be released by the caller, "
-        "and is valid only while `Program` exists. If `Program` is destroyed, "
-        "the symbol is left in an undefined state and must not be used.",
-        "`olGetSymbol` is thread safe."
+        "Symbol handles are owned by the program and do not need to be manually destroyed."
     ];
     let params = [
-        Param<"ol_program_handle_t", "Program", "program that contains the symbol", PARAM_IN>,
-        Param<"const char*", "Name", "name of the symbol", PARAM_IN>,
-        Param<"ol_symbol_kind_t", "Kind", "kind of the symbol", PARAM_IN>,
-        Param<"ol_symbol_handle_t*", "Symbol", "receives the handle of the symbol", PARAM_OUT>,
+        Param<"ol_program_handle_t", "Program", "handle of the program", PARAM_IN>,
+        Param<"const char*", "Name", "name of the symbol to look up", PARAM_IN>,
+        Param<"ol_symbol_kind_t", "Kind", "symbol kind to look up", PARAM_IN>,
+        Param<"ol_symbol_handle_t*", "Symbol", "output pointer for the symbol", PARAM_OUT>,
     ];
-    let returns = [
-        Return<"OL_ERRC_INVALID_ENUMERATION", [
-            "`Kind` is not a valid `ol_symbol_kind_t` value"
-        ]>,
-        Return<"OL_ERRC_NOT_FOUND", [
-            "`Program` has no symbol named `Name`"
-        ]>,
-        Return<"OL_ERRC_INVALID_BINARY", [
-            "The program image of `Program` is malformed"
-        ]>
-    ];
+    let returns = [];
 }
 
 def ol_symbol_iterate_cb_t : FptrTypedef {
-  let desc = "User-provided callback that `olIterateSymbols` calls for each symbol.";
+  let desc = "User-provided function to be used with `olIterateSymbols`";
   let params = [
-    Param<"ol_symbol_handle_t", "Symbol", "current symbol", PARAM_IN>,
-    Param<"void*", "UserData", "`UserData` value passed to `olIterateSymbols`", PARAM_IN_OPTIONAL>
+    Param<"ol_symbol_handle_t", "Symbol", "the symbol handle of the current iteration", PARAM_IN>,
+    Param<"void*", "UserData", "optional user data", PARAM_IN_OPTIONAL>
   ];
   let return = "bool";
 }
 
 def olIterateSymbols : Function {
-    let desc = "Iterate over the symbols of a program.";
+    let desc = "Iterates over all symbols of the given kind in the program, calling the callback for each symbol.";
     let details = [
-        "`olIterateSymbols` calls `Callback` once for each symbol of kind "
-        "`Kind` in `Program`.",
-        "If `Callback` returns false, the iteration stops. The call still "
-        "succeeds.",
-        "`Callback` receives the same handles that `olGetSymbol` returns. They "
-        "are owned by `Program`, must not be released by the caller, and are "
-        "valid only while `Program` exists.",
-        "`Callback` must not call `olGetSymbol` or `olIterateSymbols` with "
-        "`Program`.",
-        "`olIterateSymbols` is thread safe."
+        "If the user-provided callback returns `false`, the iteration is stopped.",
+        "Symbol handles are owned by the program and do not need to be manually destroyed."
     ];
     let params = [
-        Param<"ol_program_handle_t", "Program", "program that contains the symbols", PARAM_IN>,
-        Param<"ol_symbol_kind_t", "Kind", "kind of the symbols to iterate over", PARAM_IN>,
-        Param<"ol_symbol_iterate_cb_t", "Callback", "function called for each symbol", PARAM_IN>,
-        Param<"void*", "UserData", "opaque data pointer passed to `Callback` unchanged", PARAM_IN_OPTIONAL>
+        Param<"ol_program_handle_t", "Program", "handle of the program", PARAM_IN>,
+        Param<"ol_symbol_kind_t", "Kind", "symbol kind to iterate over", PARAM_IN>,
+        Param<"ol_symbol_iterate_cb_t", "Callback", "User-provided function called for each symbol", PARAM_IN>,
+        Param<"void*", "UserData", "Optional user data to pass to the callback", PARAM_IN_OPTIONAL>
     ];
     let returns = [
-      Return<"OL_ERRC_INVALID_ENUMERATION", [
-        "`Kind` is not a valid `ol_symbol_kind_t` value"
+      Return<"OL_ERRC_UNSUPPORTED", [
+        "The platform could not enumerate symbols of the given kind."
       ]>,
       Return<"OL_ERRC_INVALID_BINARY", [
-        "The program image of `Program` is malformed"
+        "The program's image could not be parsed to enumerate its symbols."
       ]>
     ];
 }
@@ -92,67 +67,55 @@ def ol_symbol_info_t : Enum {
   let desc = "Supported symbol info.";
   let is_typed = 1;
   let etors = [
-    TaggedEtor<"KIND", "ol_symbol_kind_t", "The kind of the symbol.">,
-    TaggedEtor<"GLOBAL_VARIABLE_ADDRESS", "void *", "The address of the global variable in device memory.">,
-    TaggedEtor<"GLOBAL_VARIABLE_HOST_ADDRESS", "const void *", "The address of the contents of the global variable in the program image. It is NULL if the variable has no contents in the image, such as a zero-initialized variable.">,
-    TaggedEtor<"GLOBAL_VARIABLE_SIZE", "size_t", "The size in bytes of the global variable.">,
-    TaggedEtor<"NAME", "char[]", "The name of the symbol as a NUL-terminated string. The size of the property includes the terminator and is reported by `olGetSymbolInfoSize`.">,
-    TaggedEtor<"KERNEL_STATIC_BLOCK_MEM_SIZE", "uint32_t", "The size in bytes of the static per-block memory used by the kernel.">,
-    TaggedEtor<"KERNEL_MAX_THREADS", "uint32_t", "The maximum number of threads per block the kernel can run with.">,
+    TaggedEtor<"KIND", "ol_symbol_kind_t", "The kind of this symbol.">,
+    TaggedEtor<"GLOBAL_VARIABLE_ADDRESS", "void *", "The address in memory for this global variable.">,
+    TaggedEtor<"GLOBAL_VARIABLE_HOST_ADDRESS", "void *", "The host address of this global variable within the host-side program image.">,
+    TaggedEtor<"GLOBAL_VARIABLE_SIZE", "size_t", "The size in bytes for this global variable.">,
+    TaggedEtor<"NAME", "char[]", "The name of this symbol.">,
+    TaggedEtor<"KERNEL_STATIC_BLOCK_MEM_SIZE", "uint32_t", "The size in bytes of the static per-block memory used by this kernel.">,
+    TaggedEtor<"KERNEL_MAX_THREADS", "uint32_t", "The maximum number of threads per block this kernel may run with.">,
   ];
 }
 
 def olGetSymbolInfo : Function {
-  let desc = "Query a property of a symbol.";
+  let desc = "Queries the given property of the symbol.";
   let details = [
-    "`olGetSymbolInfo` writes the value of the property `PropName` of "
-    "`Symbol` to `PropValue`.",
-    "`PropSize` is the size in bytes of the storage pointed to by "
-    "`PropValue`. It must be at least the number of bytes that "
-    "`olGetSymbolInfo` needs to store the value of `PropName`, which "
-    "`olGetSymbolInfoSize` reports. A larger `PropSize` is accepted.",
-    "`ol_symbol_info_t` describes each property.",
-    "`olGetSymbolInfo` is thread safe."
+    "`olGetSymbolInfoSize` can be used to query the storage size "
+    "required for the given query."
   ];
   let params = [
-    Param<"ol_symbol_handle_t", "Symbol", "symbol to query", PARAM_IN>,
-    Param<"ol_symbol_info_t", "PropName", "property to retrieve", PARAM_IN>,
-    Param<"size_t", "PropSize", "size in bytes of the storage pointed to by `PropValue`", PARAM_IN>,
-    TypeTaggedParam<"void*", "PropValue", "receives the property value", PARAM_OUT,
+    Param<"ol_symbol_handle_t", "Symbol", "handle of the symbol", PARAM_IN>,
+    Param<"ol_symbol_info_t", "PropName", "type of the info to retrieve", PARAM_IN>,
+    Param<"size_t", "PropSize", "the number of bytes pointed to by PropValue.", PARAM_IN>,
+    TypeTaggedParam<"void*", "PropValue", "array of bytes holding the info. "
+      "If PropSize is not equal to or greater to the real number of bytes needed to return the info "
+      "then the OL_ERRC_INVALID_SIZE error is returned and PropValue is not used.", PARAM_OUT,
       TypeInfo<"PropName" , "PropSize">>
   ];
   let returns = [
     Return<"OL_ERRC_INVALID_SIZE", [
       "`PropSize == 0`",
-      "`PropSize` is smaller than the size of the result"
-    ]>,
-    Return<"OL_ERRC_INVALID_ENUMERATION", [
-      "`PropName` is not a valid `ol_symbol_info_t` value"
+      "If `PropSize` is less than the real number of bytes needed to return the info."
     ]>,
     Return<"OL_ERRC_SYMBOL_KIND", [
-      "`PropName` does not apply to the kind of `Symbol`"
-    ]>
+      "If the requested info isn't applicable to the type of symbol."
+    ]>,
+    Return<"OL_ERRC_INVALID_SYMBOL">
   ];
 }
 
 def olGetSymbolInfoSize : Function {
-  let desc = "Query the storage size of a symbol property.";
-  let details = [
-    "`olGetSymbolInfoSize` writes to `PropSizeRet` the number of bytes that "
-    "`olGetSymbolInfo` needs to return the property `PropName` of `Symbol`.",
-    "`olGetSymbolInfoSize` is thread safe."
-  ];
+  let desc = "Returns the storage size of the given symbol query.";
+  let details = [];
   let params = [
-    Param<"ol_symbol_handle_t", "Symbol", "symbol to query", PARAM_IN>,
-    Param<"ol_symbol_info_t", "PropName", "property to query", PARAM_IN>,
-    Param<"size_t*", "PropSizeRet", "receives the required size in bytes", PARAM_OUT>
+    Param<"ol_symbol_handle_t", "Symbol", "handle of the symbol", PARAM_IN>,
+    Param<"ol_symbol_info_t", "PropName", "type of the info to query", PARAM_IN>,
+    Param<"size_t*", "PropSizeRet", "pointer to the number of bytes required to store the query", PARAM_OUT>
   ];
   let returns = [
-    Return<"OL_ERRC_INVALID_ENUMERATION", [
-      "`PropName` is not a valid `ol_symbol_info_t` value"
-    ]>,
+    Return<"OL_ERRC_INVALID_SYMBOL">,
     Return<"OL_ERRC_SYMBOL_KIND", [
-      "`PropName` does not apply to the kind of `Symbol`"
-    ]>
+      "If the requested info isn't applicable to the type of symbol."
+    ]>,
   ];
 }

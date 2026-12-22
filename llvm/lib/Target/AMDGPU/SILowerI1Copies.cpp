@@ -23,14 +23,12 @@
 
 #include "SILowerI1Copies.h"
 #include "AMDGPU.h"
-#include "llvm/CodeGen/GlobalISel/MIPatternMatch.h"
 #include "llvm/CodeGen/MachineIDFSSAUpdater.h"
 #include "llvm/InitializePasses.h"
 
 #define DEBUG_TYPE "si-i1-copies"
 
 using namespace llvm;
-using namespace MIPatternMatch;
 
 static Register
 insertUndefLaneMask(MachineBasicBlock *MBB, MachineRegisterInfo *MRI,
@@ -55,6 +53,10 @@ public:
       SmallVectorImpl<AMDGPU::Incoming> &Incomings) const override;
   void replaceDstReg(Register NewReg, Register OldReg,
                      MachineBasicBlock *MBB) override;
+  void buildMergeLaneMasks(MachineBasicBlock &MBB,
+                           MachineBasicBlock::iterator I, const DebugLoc &DL,
+                           Register DstReg, Register PrevReg,
+                           Register CurReg) override;
   void constrainAsLaneMask(AMDGPU::Incoming &In) override;
 
   bool lowerCopiesFromI1();
@@ -706,36 +708,29 @@ bool Vreg1LoweringHelper::lowerCopiesToI1() {
 
 bool AMDGPU::PhiLoweringHelper::isConstantLaneMask(Register Reg,
                                                    bool &Val) const {
-  const MachineInstr *MI = nullptr;
+  const MachineInstr *MI;
   for (;;) {
     MI = MRI->getVRegDef(Reg);
-    if (!MI)
-      return false;
+    if (MI->getOpcode() == AMDGPU::IMPLICIT_DEF)
+      return true;
 
-    if (!MI->isCopy())
+    if (MI->getOpcode() != AMDGPU::COPY)
       break;
 
-    const MachineOperand &Src = MI->getOperand(1);
-    if (!Src.isReg() || Src.getSubReg() || !Src.getReg().isVirtual())
+    Reg = MI->getOperand(1).getReg();
+    if (!Reg.isVirtual())
       return false;
-    Reg = Src.getReg();
-  }
-
-  // Undef is 0: inactive bits in a merge are don't-care.
-  if (mi_match(Reg, *MRI, m_GImplicitDef()) ||
-      MI->getOpcode() == TargetOpcode::IMPLICIT_DEF) {
-    Val = false;
-    return true;
-  }
-
-  // i1 true sexts to -1, i.e. a full lane mask, not integer 1.
-  int64_t Imm;
-  if (!mi_match(Reg, *MRI, m_ICst(Imm))) {
-    if (MI->getOpcode() != LMC->MovOpc || !MI->getOperand(1).isImm())
+    if (!isLaneMaskReg(Reg))
       return false;
-    Imm = MI->getOperand(1).getImm();
   }
 
+  if (MI->getOpcode() != LMC->MovOpc)
+    return false;
+
+  if (!MI->getOperand(1).isImm())
+    return false;
+
+  int64_t Imm = MI->getOperand(1).getImm();
   if (Imm == 0) {
     Val = false;
     return true;
@@ -834,26 +829,11 @@ void Vreg1LoweringHelper::replaceDstReg(Register NewReg, Register OldReg,
   MRI->replaceRegWith(NewReg, OldReg);
 }
 
-Register AMDGPU::PhiLoweringHelper::constrainOrCopyToLaneMask(Register Reg) {
-  // Physregs (like VCC) and SDAG vreg_1 (no LLT) need no extra COPY.
-  if (!Reg.isVirtual() || !MRI->getType(Reg).isValid())
-    return Reg;
-  // Already constrained to a wave-sized SGPR.
-  if (MRI->getRegClassOrNull(Reg) && isLaneMaskReg(Reg))
-    return Reg;
-
-  Register LaneMask = AMDGPU::createLaneMaskReg(MRI, LaneMaskRegAttrs);
-  MachineInstr *Def = MRI->getVRegDef(Reg);
-  MachineBasicBlock *MBB = Def->getParent();
-  BuildMI(*MBB, MBB->SkipPHIsAndLabels(std::next(Def->getIterator())),
-          Def->getDebugLoc(), TII->get(AMDGPU::COPY), LaneMask)
-      .addReg(Reg);
-  return LaneMask;
-}
-
-void AMDGPU::PhiLoweringHelper::buildMergeLaneMasks(
-    MachineBasicBlock &MBB, MachineBasicBlock::iterator I, const DebugLoc &DL,
-    Register DstReg, Register PrevReg, Register CurReg) {
+void Vreg1LoweringHelper::buildMergeLaneMasks(MachineBasicBlock &MBB,
+                                              MachineBasicBlock::iterator I,
+                                              const DebugLoc &DL,
+                                              Register DstReg, Register PrevReg,
+                                              Register CurReg) {
   bool PrevVal = false;
   bool PrevConstant = isConstantLaneMask(PrevReg, PrevVal);
   bool CurVal = false;
@@ -861,20 +841,9 @@ void AMDGPU::PhiLoweringHelper::buildMergeLaneMasks(
 
   if (PrevConstant && CurConstant) {
     if (PrevVal == CurVal) {
-      // G_CONSTANT i1 true is a 1-bit 1; materialize a wave-sized mask.
-      if (MRI->getRegClassOrNull(CurReg)) {
-        BuildMI(MBB, I, DL, TII->get(AMDGPU::COPY), DstReg).addReg(CurReg);
-      } else {
-        BuildMI(MBB, I, DL, TII->get(LMC->MovOpc), DstReg)
-            .addImm(CurVal ? -1 : 0);
-      }
+      BuildMI(MBB, I, DL, TII->get(AMDGPU::COPY), DstReg).addReg(CurReg);
     } else if (CurVal) {
-      // COPY of EXEC coalesces on the SDAG path. GISel cannot select COPY from
-      // a physreg into a generic s1, so materialize with S_MOV there.
-      unsigned Opc = MRI->getType(DstReg).isValid()
-                         ? LMC->MovOpc
-                         : static_cast<unsigned>(AMDGPU::COPY);
-      BuildMI(MBB, I, DL, TII->get(Opc), DstReg).addReg(LMC->ExecReg);
+      BuildMI(MBB, I, DL, TII->get(AMDGPU::COPY), DstReg).addReg(LMC->ExecReg);
     } else {
       BuildMI(MBB, I, DL, TII->get(LMC->XorOpc), DstReg)
           .addReg(LMC->ExecReg)
@@ -883,11 +852,6 @@ void AMDGPU::PhiLoweringHelper::buildMergeLaneMasks(
     }
     return;
   }
-
-  if (!PrevConstant)
-    PrevReg = constrainOrCopyToLaneMask(PrevReg);
-  if (!CurConstant)
-    CurReg = constrainOrCopyToLaneMask(CurReg);
 
   Register PrevMaskedReg;
   Register CurMaskedReg;

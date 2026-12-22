@@ -1123,8 +1123,7 @@ const CGFunctionInfo &CodeGenTypes::arrangeLLVMFunctionInfo(
     FunctionType::ExtInfo info,
     ArrayRef<FunctionProtoType::ExtParameterInfo> paramInfos,
     RequiredArgs required, const FunctionDecl *ABIInfoFD) {
-  if (!getContext().getLangOpts().OpenMP)
-    assert(llvm::all_of(argTypes,
+  assert(llvm::all_of(argTypes,
                       [](CanQualType T) { return T.isCanonicalAsParam(); }));
 
   // Lookup or create unique function info.
@@ -2443,21 +2442,17 @@ static void addZeroCallUsedRegsAttr(const CodeGenOptions &CodeGenOpts,
   }
 }
 
-static void addOptimizeForSizeAttrs(const CodeGenOptions &CodeGenOpts,
-                                    llvm::AttrBuilder &FuncAttrs) {
-  if (CodeGenOpts.OptimizeSize)
-    FuncAttrs.addAttribute(llvm::Attribute::OptimizeForSize);
-  if (CodeGenOpts.OptimizeSize == 2)
-    FuncAttrs.addAttribute(llvm::Attribute::MinSize);
-}
-
 static void getTrivialDefaultFunctionAttributes(
     StringRef Name, bool HasOptnone, const CodeGenOptions &CodeGenOpts,
     const LangOptions &LangOpts, bool AttrOnCallSite,
     llvm::AttrBuilder &FuncAttrs) {
   // OptimizeNoneAttr takes precedence over -Os or -Oz. No warning needed.
-  if (AttrOnCallSite && !HasOptnone)
-    addOptimizeForSizeAttrs(CodeGenOpts, FuncAttrs);
+  if (!HasOptnone) {
+    if (CodeGenOpts.OptimizeSize)
+      FuncAttrs.addAttribute(llvm::Attribute::OptimizeForSize);
+    if (CodeGenOpts.OptimizeSize == 2)
+      FuncAttrs.addAttribute(llvm::Attribute::MinSize);
+  }
 
   if (CodeGenOpts.DisableRedZone)
     FuncAttrs.addAttribute(llvm::Attribute::NoRedZone);
@@ -2512,11 +2507,6 @@ static void getTrivialDefaultFunctionAttributes(
         CodeGenOpts.PreferVectorWidth != "none")
       FuncAttrs.addAttribute("prefer-vector-width",
                              CodeGenOpts.PreferVectorWidth);
-
-    if (CodeGenOpts.LoopAlignment) {
-      FuncAttrs.addAttribute("align-loops",
-                             llvm::utostr(CodeGenOpts.LoopAlignment));
-    }
 
     if (CodeGenOpts.StackRealignment)
       FuncAttrs.addAttribute("stackrealign");
@@ -2613,8 +2603,6 @@ void CodeGen::mergeDefaultFunctionDefinitionAttributes(
   ::getTrivialDefaultFunctionAttributes(F.getName(), F.hasOptNone(),
                                         CodeGenOpts, LangOpts,
                                         /*AttrOnCallSite=*/false, FuncAttrs);
-  if (!F.hasOptNone())
-    addOptimizeForSizeAttrs(CodeGenOpts, FuncAttrs);
   addZeroCallUsedRegsAttr(CodeGenOpts, FuncAttrs);
 
   if (!WillInternalize && F.isInterposable()) {
@@ -2672,15 +2660,10 @@ void CodeGenModule::getDefaultFunctionAttributes(StringRef Name,
     addMergableDefaultFunctionAttributes(CodeGenOpts, FuncAttrs);
 }
 
-void CodeGenModule::addOptimizeForSizeAttrs(llvm::AttrBuilder &Attrs) const {
-  ::addOptimizeForSizeAttrs(CodeGenOpts, Attrs);
-}
-
 void CodeGenModule::addDefaultFunctionDefinitionAttributes(
     llvm::AttrBuilder &attrs) {
   getDefaultFunctionAttributes(/*function name*/ "", /*optnone*/ false,
                                /*for call*/ false, attrs);
-  addOptimizeForSizeAttrs(attrs);
   addZeroCallUsedRegsAttr(CodeGenOpts, attrs);
   GetCPUAndFeaturesAttributes(GlobalDecl(), attrs);
 }
@@ -2910,9 +2893,7 @@ void CodeGenModule::ConstructAttributeList(StringRef Name,
     }
 
     // 'const', 'pure' and 'noalias' attributed functions are also nounwind.
-    if (TargetDecl->hasAttr<ConstAttr>() &&
-        (AttrOnCallSite ||
-         !CodeGenUtils::isConstOnlyWithoutErrno(TargetDecl, getLangOpts()))) {
+    if (TargetDecl->hasAttr<ConstAttr>()) {
       FuncAttrs.addMemoryAttr(llvm::MemoryEffects::none());
       FuncAttrs.addAttribute(llvm::Attribute::NoUnwind);
       // gcc specifies that 'const' functions have greater restrictions than
@@ -3663,9 +3644,6 @@ void CodeGenFunction::EmitFunctionProlog(const CGFunctionInfo &FI,
       if (ArgI.getInAllocaIndirect())
         V = Address(Builder.CreateLoad(V), ConvertTypeForMem(Ty),
                     getContext().getTypeAlignInChars(Ty));
-      // FIXME: It seems like we would want to represent inalloca via
-      // ParamValue more directly, so the debug information can reflect it
-      // directly.
       ArgVals.push_back(ParamValue::forIndirect(V));
       break;
     }
@@ -3871,7 +3849,6 @@ void CodeGenFunction::EmitFunctionProlog(const CGFunctionInfo &FI,
 
       llvm::StructType *STy =
           dyn_cast<llvm::StructType>(ArgI.getCoerceToType());
-      RawAddress DebugAddr = Address::invalid();
       Address Alloca = CreateMemTempWithoutCast(
           Ty, getContext().getDeclAlign(Arg), Arg->getName());
 
@@ -3955,14 +3932,13 @@ void CodeGenFunction::EmitFunctionProlog(const CGFunctionInfo &FI,
           V = emitArgumentDemotion(*this, Arg, V);
         ArgVals.push_back(ParamValue::forDirect(V));
       } else {
-        ArgVals.push_back(ParamValue::forIndirect(Alloca, DebugAddr));
+        ArgVals.push_back(ParamValue::forIndirect(Alloca));
       }
       break;
     }
 
     case ABIArgInfo::CoerceAndExpand: {
       // Reconstruct into a temporary.
-      RawAddress DebugAddr = Address::invalid();
       Address alloca =
           CreateMemTempWithoutCast(Ty, getContext().getDeclAlign(Arg));
       ArgVals.push_back(ParamValue::forIndirect(alloca));
@@ -4005,11 +3981,10 @@ void CodeGenFunction::EmitFunctionProlog(const CGFunctionInfo &FI,
       // If this structure was expanded into multiple arguments then
       // we need to create a temporary and reconstruct it from the
       // arguments.
-      RawAddress DebugAddr = Address::invalid();
       Address Alloca =
           CreateMemTempWithoutCast(Ty, getContext().getDeclAlign(Arg));
       LValue LV = MakeAddrLValue(Alloca, Ty);
-      ArgVals.push_back(ParamValue::forIndirect(Alloca, DebugAddr));
+      ArgVals.push_back(ParamValue::forIndirect(Alloca));
 
       auto FnArgIter = Fn->arg_begin() + FirstIRArg;
       ExpandTypeFromArgs(Ty, LV, FnArgIter);
@@ -6728,13 +6703,8 @@ RValue CodeGenFunction::EmitCall(const CGFunctionInfo &CallInfo,
       if (IsMIPS) {
         if (HasMips16)
           CGM.getDiags().Report(Loc, diag::err_mips_impossible_musttail) << 0;
-        else if (const auto *FD = dyn_cast_or_null<FunctionDecl>(TargetDecl)) {
-          // The N32 and N64 ABIs make $gp callee-saved, so PIC code can only
-          // tail call functions that bind locally. O32 has no such limit.
-          if (CGM.getCodeGenOpts().RelocationModel == llvm::Reloc::PIC_ &&
-              getTarget().getABI() != "o32")
-            CGM.addUndefinedGlobalForTailCall({FD, Loc});
-        }
+        else if (const auto *FD = dyn_cast_or_null<FunctionDecl>(TargetDecl))
+          CGM.addUndefinedGlobalForTailCall({FD, Loc});
       }
       Call->setTailCallKind(llvm::CallInst::TCK_MustTail);
     }

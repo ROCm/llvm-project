@@ -5,10 +5,8 @@
 //   CHECK-NOT: linalg.fill
 //   CHECK-NOT: memref.copy
 //       CHECK: %[[ALLOC:.*]] = memref.alloc
-//       CHECK: %[[DIM:.*]] = memref.dim %[[ARG0]], %{{.*}} : memref<?xf32>
-//       CHECK: %[[MASK:.*]] = vector.create_mask %[[DIM]] : vector<32xi1>
-//       CHECK: vector.mask %[[MASK]] { vector.transfer_read %[[ARG0]]
-//  CHECK-SAME: in_bounds = [true]
+//       CHECK: vector.transfer_read %[[ARG0]]
+//   CHECK-NOT: in_bounds
 func.func @testAllocRead(%in: memref<? x f32>) -> vector<32 x f32> {
   %c0 = arith.constant 0: index
   %f0 = arith.constant 0.0: f32
@@ -25,10 +23,8 @@ func.func @testAllocRead(%in: memref<? x f32>) -> vector<32 x f32> {
 //   CHECK-NOT: linalg.fill
 //   CHECK-NOT: memref.copy
 //       CHECK: %[[ALLOC:.*]] = memref.alloc
-//       CHECK: %[[DIM:.*]] = memref.dim %[[ARG0]], %{{.*}} : memref<?xf32>
-//       CHECK: %[[MASK:.*]] = vector.create_mask %[[DIM]] : vector<32xi1>
-//       CHECK: vector.mask %[[MASK]] { vector.transfer_read %[[ARG0]]
-//  CHECK-SAME: in_bounds = [true]
+//       CHECK: vector.transfer_read %[[ARG0]]
+//   CHECK-NOT: in_bounds
 func.func @testAllocFillRead(%in: memref<? x f32>) -> vector<32 x f32> {
   %c0 = arith.constant 0: index
   %f0 = arith.constant 0.0: f32
@@ -46,10 +42,8 @@ func.func @testAllocFillRead(%in: memref<? x f32>) -> vector<32 x f32> {
 //   CHECK-NOT: linalg.fill
 //   CHECK-NOT: memref.copy
 //       CHECK: %[[ALLOC:.*]] = memref.alloc
-//       CHECK: %[[DIM:.*]] = memref.dim %[[ARG0]], %{{.*}} : memref<?xf32>
-//       CHECK: %[[MASK:.*]] = vector.create_mask %[[DIM]] : vector<32xi1>
-//       CHECK: vector.mask %[[MASK]] { vector.transfer_read %[[ARG0]]
-//  CHECK-SAME: in_bounds = [true]
+//       CHECK: vector.transfer_read %[[ARG0]]
+//   CHECK-NOT: in_bounds
 func.func @testViewRead(%in: memref<? x f32>) -> vector<32 x f32> {
   %c0 = arith.constant 0: index
   %f0 = arith.constant 0.0: f32
@@ -67,10 +61,8 @@ func.func @testViewRead(%in: memref<? x f32>) -> vector<32 x f32> {
 //   CHECK-NOT: linalg.fill
 //   CHECK-NOT: memref.copy
 //       CHECK: %[[ALLOC:.*]] = memref.alloc
-//       CHECK: %[[DIM:.*]] = memref.dim %[[ARG0]], %{{.*}} : memref<?xf32>
-//       CHECK: %[[MASK:.*]] = vector.create_mask %[[DIM]] : vector<32xi1>
-//       CHECK: vector.mask %[[MASK]] { vector.transfer_read %[[ARG0]]
-//  CHECK-SAME: in_bounds = [true]
+//       CHECK: vector.transfer_read %[[ARG0]]
+//   CHECK-NOT: in_bounds
 func.func @testViewFillRead(%in: memref<? x f32>) -> vector<32 x f32> {
   %c0 = arith.constant 0: index
   %f0 = arith.constant 0.0: f32
@@ -90,6 +82,7 @@ func.func @testViewFillRead(%in: memref<? x f32>) -> vector<32 x f32> {
 //   CHECK-NOT: memref.copy
 //       CHECK: %[[ALLOC:.*]] = memref.alloc
 //       CHECK: vector.transfer_write %[[ARG0]], %[[ARG1]]
+//   CHECK-NOT: in_bounds
 func.func @testAllocWrite(%vec: vector<32 x f32>, %out: memref<? x f32>) {
   %c0 = arith.constant 0: index
   %f0 = arith.constant 0.0: f32
@@ -107,6 +100,7 @@ func.func @testAllocWrite(%vec: vector<32 x f32>, %out: memref<? x f32>) {
 //   CHECK-NOT: memref.copy
 //       CHECK: %[[ALLOC:.*]] = memref.alloc
 //       CHECK: vector.transfer_write %[[ARG0]], %[[ARG1]]
+//   CHECK-NOT: in_bounds
 func.func @testViewWrite(%vec: vector<32 x f32>, %out: memref<? x f32>) {
   %c0 = arith.constant 0: index
   %f0 = arith.constant 0.0: f32

@@ -118,12 +118,9 @@ DLWRAP(cuMemGetAllocationGranularity, 3)
 
 DLWRAP_FINALIZE()
 
-// Prefer the versioned name. Some systems do not ship the libcuda.so symlink.
-static constexpr const char *CudaLibs[] = {
-#ifdef DYNAMIC_CUDA_PATH
-    DYNAMIC_CUDA_PATH,
+#ifndef DYNAMIC_CUDA_PATH
+#define DYNAMIC_CUDA_PATH "libcuda.so"
 #endif
-    "libcuda.so.1", "libcuda.so"};
 
 #ifndef TARGET_NAME
 #define TARGET_NAME CUDA
@@ -186,19 +183,17 @@ static bool checkForCUDA() {
   if (resolveSymbols(Process, "<process>"))
     return true;
 
-  for (const char *CudaLib : CudaLibs) {
-    ODBG(OLDT_Init) << "Trying to load library '" << CudaLib << "'...";
-    std::string ErrMsg;
-    auto DynlibHandle = std::make_unique<llvm::sys::DynamicLibrary>(
-        llvm::sys::DynamicLibrary::getPermanentLibrary(CudaLib, &ErrMsg));
-    if (!DynlibHandle->isValid()) {
-      ODBG(OLDT_Init) << "Unable to load library '" << CudaLib
-                      << "': " << ErrMsg << "!";
-      continue;
-    }
-    return resolveSymbols(Process, CudaLib);
+  const char *CudaLib = DYNAMIC_CUDA_PATH;
+  std::string ErrMsg;
+  auto DynlibHandle = std::make_unique<llvm::sys::DynamicLibrary>(
+      llvm::sys::DynamicLibrary::getPermanentLibrary(CudaLib, &ErrMsg));
+  if (!DynlibHandle->isValid()) {
+    ODBG(OLDT_Init) << "Unable to load library ' " << CudaLib << "': " << ErrMsg
+                    << "!";
+    return false;
   }
-  return false;
+
+  return resolveSymbols(Process, CudaLib);
 }
 
 CUresult cuInit(unsigned X) {

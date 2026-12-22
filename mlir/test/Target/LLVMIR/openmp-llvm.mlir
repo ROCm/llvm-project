@@ -3267,7 +3267,7 @@ llvm.func @omp_sections(%arg0 : i32, %arg1 : i32, %arg2 : !llvm.ptr) -> () {
       // CHECK: [[SECTION3]]:
       // CHECK:   br label %[[REGION3:[^ ,]*]]
       // CHECK: [[REGION3]]:
-      // CHECK:   %10 = add i32 %{{.*}}, %{{.*}}
+      // CHECK:   %11 = add i32 %{{.*}}, %{{.*}}
       %add = llvm.add %arg0, %arg1 : i32
       // CHECK:   store i32 %{{.*}}, ptr %{{.*}}, align 4
       // CHECK:   br label %{{.*}}
@@ -4293,7 +4293,7 @@ llvm.func @nested_task_with_deps() {
 // CHECK:         ret void
 // CHECK:       }
 
-llvm.func @task_affinity_plain(%arr: !llvm.ptr {llvm.captures = #llvm.captures<none>}) {
+llvm.func @task_affinity_plain(%arr: !llvm.ptr {llvm.nocapture}) {
   %len = llvm.mlir.constant(4 : i64) : i64
 
   omp.parallel {

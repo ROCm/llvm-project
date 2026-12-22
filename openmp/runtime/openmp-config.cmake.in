@@ -20,11 +20,11 @@ set_property(TARGET OpenMP::omp APPEND PROPERTY
     INTERFACE_LINK_OPTIONS "-fopenmp"
 )
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND libomp_install_rpath)
-  set_property(TARGET OpenMP::omp APPEND PROPERTY
-      INTERFACE_LINK_OPTIONS "-fno-openmp-implicit-rpath"
-  )
-endif()
+#if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND libomp_install_rpath)
+#  set_property(TARGET OpenMP::omp APPEND PROPERTY
+#      INTERFACE_LINK_OPTIONS "-fno-openmp-implicit-rpath"
+#  )
+#endif()
 
 foreach(lang IN ITEMS C CXX Fortran)
   if(NOT TARGET OpenMP::OpenMP_${lang})

@@ -51,10 +51,9 @@ private:
 
 Session::ControllerAccess::~ControllerAccess() = default;
 
-Session::Session(ExecutorProcessInfo EPI,
-                 std::unique_ptr<TaskDispatcher> Dispatcher,
+Session::Session(ExecutorProcessInfo EPI, DispatchFn Dispatch,
                  ErrorReporterFn ReportError) noexcept
-    : EPI(std::move(EPI)), Dispatcher(std::move(Dispatcher)),
+    : EPI(std::move(EPI)), Dispatch(std::move(Dispatch)),
       ReportError(std::move(ReportError)),
       Notifiers(createService<NotificationService>()) {
   ORC_RT_LOG(Info, Session, "Session %p constructed", this);
@@ -63,23 +62,12 @@ Session::Session(ExecutorProcessInfo EPI,
 Session::~Session() {
   ORC_RT_LOG(Info, Session, "Session %p destructor called", this);
   shutdown();
-
-  {
-    ORC_RT_LOG(Info, Session,
-               "Session %p destructor waiting for shutdown state...", this);
-    std::unique_lock<std::mutex> Lock(M);
-    CV.wait(Lock, [&]() {
-      return CurrentState == State::Shutdown && TargetState == State::None;
-    });
-    Lock.unlock();
-  }
-
-  // Shut down the dispatcher here rather than in completeShutdown: the latter
-  // may run on one of the dispatcher's own threads (e.g. when the last
-  // keepalive is released by a dispatched task), where a dispatcher that waits
-  // for its tasks to complete would deadlock.
-  ORC_RT_LOG(Info, Session, "Session %p shutting down dispatcher", this);
-  Dispatcher->shutdown();
+  ORC_RT_LOG(Info, Session,
+             "Session %p destructor waiting for shutdown state...", this);
+  std::unique_lock<std::mutex> Lock(M);
+  CV.wait(Lock, [&]() {
+    return CurrentState == State::Shutdown && TargetState == State::None;
+  });
   ORC_RT_LOG(Info, Session, "Session %p destructor complete", this);
 }
 

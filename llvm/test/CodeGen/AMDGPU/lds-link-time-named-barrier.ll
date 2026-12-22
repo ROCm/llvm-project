@@ -15,7 +15,7 @@ $comdat_bar = comdat any
 
 ; Internal named barrier becomes external with a module-unique hash suffix.
 ; CHECK: @[[BAR:__amdgpu_named_barrier\.bar\.[a-f0-9]+]] = external dso_local addrspace(15) global target("amdgcn.named.barrier", 0)
-; CHECK: @__amdgpu_named_barrier.comdat_bar = external {{(dso_local )?}}addrspace(15) global target("amdgcn.named.barrier", 0)
+; CHECK: @__amdgpu_named_barrier.comdat_bar = external addrspace(15) global target("amdgcn.named.barrier", 0){{$}}
 ; CHECK-NOT: !absolute_symbol
 ; Regular LDS is packed into the per-function struct (external, for linker).
 ; CHECK: @__amdgpu_lds.kernel = external dso_local addrspace(3) global %__amdgpu_lds.kernel.t, align 16

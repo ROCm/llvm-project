@@ -8,13 +8,11 @@ define amdgpu_ps half @fsub_s16_uniform(half inreg %a, half inreg %b) {
 ; GFX11-FAKE16-LABEL: fsub_s16_uniform:
 ; GFX11-FAKE16:       ; %bb.0:
 ; GFX11-FAKE16-NEXT:    v_sub_f16_e64 v0, s0, s1
-; GFX11-FAKE16-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-FAKE16-NEXT:    ; return to shader part epilog
 ;
 ; GFX11-TRUE16-LABEL: fsub_s16_uniform:
 ; GFX11-TRUE16:       ; %bb.0:
 ; GFX11-TRUE16-NEXT:    v_sub_f16_e64 v0.l, s0, s1
-; GFX11-TRUE16-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-TRUE16-NEXT:    ; return to shader part epilog
 ;
 ; GFX12-LABEL: fsub_s16_uniform:
@@ -31,13 +29,11 @@ define amdgpu_ps half @fsub_s16_div(half %a, half %b) {
 ; GFX11-FAKE16-LABEL: fsub_s16_div:
 ; GFX11-FAKE16:       ; %bb.0:
 ; GFX11-FAKE16-NEXT:    v_sub_f16_e32 v0, v0, v1
-; GFX11-FAKE16-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-FAKE16-NEXT:    ; return to shader part epilog
 ;
 ; GFX11-TRUE16-LABEL: fsub_s16_div:
 ; GFX11-TRUE16:       ; %bb.0:
 ; GFX11-TRUE16-NEXT:    v_sub_f16_e32 v0.l, v0.l, v1.l
-; GFX11-TRUE16-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-TRUE16-NEXT:    ; return to shader part epilog
 ;
 ; GFX12-FAKE16-LABEL: fsub_s16_div:
@@ -57,7 +53,6 @@ define amdgpu_ps float @fsub_s32_uniform(float inreg %a, float inreg %b) {
 ; GFX11-LABEL: fsub_s32_uniform:
 ; GFX11:       ; %bb.0:
 ; GFX11-NEXT:    v_sub_f32_e64 v0, s0, s1
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-NEXT:    ; return to shader part epilog
 ;
 ; GFX12-LABEL: fsub_s32_uniform:
@@ -71,16 +66,10 @@ define amdgpu_ps float @fsub_s32_uniform(float inreg %a, float inreg %b) {
 }
 
 define amdgpu_ps float @fsub_s32_div(float %a, float %b) {
-; GFX11-LABEL: fsub_s32_div:
-; GFX11:       ; %bb.0:
-; GFX11-NEXT:    v_sub_f32_e32 v0, v0, v1
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
-; GFX11-NEXT:    ; return to shader part epilog
-;
-; GFX12-LABEL: fsub_s32_div:
-; GFX12:       ; %bb.0:
-; GFX12-NEXT:    v_sub_f32_e32 v0, v0, v1
-; GFX12-NEXT:    ; return to shader part epilog
+; GCN-LABEL: fsub_s32_div:
+; GCN:       ; %bb.0:
+; GCN-NEXT:    v_sub_f32_e32 v0, v0, v1
+; GCN-NEXT:    ; return to shader part epilog
   %fsub = fsub float %a, %b
   ret float %fsub
 }
@@ -120,31 +109,19 @@ define amdgpu_ps void @fsub_s64_div(double %a, double %b, ptr addrspace(1) %ptr)
 }
 
 define amdgpu_ps <2 x half> @fsub_v2s16_uniform(<2 x half> inreg %a, <2 x half> inreg %b) {
-; GFX11-LABEL: fsub_v2s16_uniform:
-; GFX11:       ; %bb.0:
-; GFX11-NEXT:    v_pk_add_f16 v0, s0, s1 neg_lo:[0,1] neg_hi:[0,1]
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
-; GFX11-NEXT:    ; return to shader part epilog
-;
-; GFX12-LABEL: fsub_v2s16_uniform:
-; GFX12:       ; %bb.0:
-; GFX12-NEXT:    v_pk_add_f16 v0, s0, s1 neg_lo:[0,1] neg_hi:[0,1]
-; GFX12-NEXT:    ; return to shader part epilog
+; GCN-LABEL: fsub_v2s16_uniform:
+; GCN:       ; %bb.0:
+; GCN-NEXT:    v_pk_add_f16 v0, s0, s1 neg_lo:[0,1] neg_hi:[0,1]
+; GCN-NEXT:    ; return to shader part epilog
   %fsub = fsub <2 x half> %a, %b
   ret <2 x half> %fsub
 }
 
 define amdgpu_ps <2 x half> @fsub_v2s16_div(<2 x half> %a, <2 x half> %b) {
-; GFX11-LABEL: fsub_v2s16_div:
-; GFX11:       ; %bb.0:
-; GFX11-NEXT:    v_pk_add_f16 v0, v0, v1 neg_lo:[0,1] neg_hi:[0,1]
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
-; GFX11-NEXT:    ; return to shader part epilog
-;
-; GFX12-LABEL: fsub_v2s16_div:
-; GFX12:       ; %bb.0:
-; GFX12-NEXT:    v_pk_add_f16 v0, v0, v1 neg_lo:[0,1] neg_hi:[0,1]
-; GFX12-NEXT:    ; return to shader part epilog
+; GCN-LABEL: fsub_v2s16_div:
+; GCN:       ; %bb.0:
+; GCN-NEXT:    v_pk_add_f16 v0, v0, v1 neg_lo:[0,1] neg_hi:[0,1]
+; GCN-NEXT:    ; return to shader part epilog
   %fsub = fsub <2 x half> %a, %b
   ret <2 x half> %fsub
 }
@@ -154,7 +131,6 @@ define amdgpu_ps <2 x float> @fsub_v2s32_uniform(<2 x float> inreg %a, <2 x floa
 ; GFX11:       ; %bb.0:
 ; GFX11-NEXT:    v_sub_f32_e64 v0, s0, s2
 ; GFX11-NEXT:    v_sub_f32_e64 v1, s1, s3
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
 ; GFX11-NEXT:    ; return to shader part epilog
 ;
 ; GFX12-LABEL: fsub_v2s32_uniform:
@@ -169,95 +145,59 @@ define amdgpu_ps <2 x float> @fsub_v2s32_uniform(<2 x float> inreg %a, <2 x floa
 }
 
 define amdgpu_ps <2 x float> @fsub_v2s32_div(<2 x float> %a, <2 x float> %b) {
-; GFX11-LABEL: fsub_v2s32_div:
-; GFX11:       ; %bb.0:
-; GFX11-NEXT:    v_dual_sub_f32 v0, v0, v2 :: v_dual_sub_f32 v1, v1, v3
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
-; GFX11-NEXT:    ; return to shader part epilog
-;
-; GFX12-LABEL: fsub_v2s32_div:
-; GFX12:       ; %bb.0:
-; GFX12-NEXT:    v_dual_sub_f32 v0, v0, v2 :: v_dual_sub_f32 v1, v1, v3
-; GFX12-NEXT:    ; return to shader part epilog
+; GCN-LABEL: fsub_v2s32_div:
+; GCN:       ; %bb.0:
+; GCN-NEXT:    v_dual_sub_f32 v0, v0, v2 :: v_dual_sub_f32 v1, v1, v3
+; GCN-NEXT:    ; return to shader part epilog
   %fsub = fsub <2 x float> %a, %b
   ret <2 x float> %fsub
 }
 
 define amdgpu_ps float @fsub_fneg_s32(float %a, float %b) {
-; GFX11-LABEL: fsub_fneg_s32:
-; GFX11:       ; %bb.0:
-; GFX11-NEXT:    v_add_f32_e32 v0, v0, v1
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
-; GFX11-NEXT:    ; return to shader part epilog
-;
-; GFX12-LABEL: fsub_fneg_s32:
-; GFX12:       ; %bb.0:
-; GFX12-NEXT:    v_add_f32_e32 v0, v0, v1
-; GFX12-NEXT:    ; return to shader part epilog
+; GCN-LABEL: fsub_fneg_s32:
+; GCN:       ; %bb.0:
+; GCN-NEXT:    v_add_f32_e32 v0, v0, v1
+; GCN-NEXT:    ; return to shader part epilog
   %neg = fneg float %b
   %result = fsub float %a, %neg
   ret float %result
 }
 
 define amdgpu_ps float @fneg_fsub_s32(float %a, float %b) {
-; GFX11-LABEL: fneg_fsub_s32:
-; GFX11:       ; %bb.0:
-; GFX11-NEXT:    v_sub_f32_e64 v0, -v0, v1
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
-; GFX11-NEXT:    ; return to shader part epilog
-;
-; GFX12-LABEL: fneg_fsub_s32:
-; GFX12:       ; %bb.0:
-; GFX12-NEXT:    v_sub_f32_e64 v0, -v0, v1
-; GFX12-NEXT:    ; return to shader part epilog
+; GCN-LABEL: fneg_fsub_s32:
+; GCN:       ; %bb.0:
+; GCN-NEXT:    v_sub_f32_e64 v0, -v0, v1
+; GCN-NEXT:    ; return to shader part epilog
   %neg = fneg float %a
   %result = fsub float %neg, %b
   ret float %result
 }
 
 define amdgpu_ps float @fsub_fabs_s32(float %a, float %b) {
-; GFX11-LABEL: fsub_fabs_s32:
-; GFX11:       ; %bb.0:
-; GFX11-NEXT:    v_sub_f32_e64 v0, v0, |v1|
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
-; GFX11-NEXT:    ; return to shader part epilog
-;
-; GFX12-LABEL: fsub_fabs_s32:
-; GFX12:       ; %bb.0:
-; GFX12-NEXT:    v_sub_f32_e64 v0, v0, |v1|
-; GFX12-NEXT:    ; return to shader part epilog
+; GCN-LABEL: fsub_fabs_s32:
+; GCN:       ; %bb.0:
+; GCN-NEXT:    v_sub_f32_e64 v0, v0, |v1|
+; GCN-NEXT:    ; return to shader part epilog
   %abs = call float @llvm.fabs.f32(float %b)
   %result = fsub float %a, %abs
   ret float %result
 }
 
 define amdgpu_ps float @fabs_fsub_s32(float %a, float %b) {
-; GFX11-LABEL: fabs_fsub_s32:
-; GFX11:       ; %bb.0:
-; GFX11-NEXT:    v_sub_f32_e64 v0, |v0|, v1
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
-; GFX11-NEXT:    ; return to shader part epilog
-;
-; GFX12-LABEL: fabs_fsub_s32:
-; GFX12:       ; %bb.0:
-; GFX12-NEXT:    v_sub_f32_e64 v0, |v0|, v1
-; GFX12-NEXT:    ; return to shader part epilog
+; GCN-LABEL: fabs_fsub_s32:
+; GCN:       ; %bb.0:
+; GCN-NEXT:    v_sub_f32_e64 v0, |v0|, v1
+; GCN-NEXT:    ; return to shader part epilog
   %abs = call float @llvm.fabs.f32(float %a)
   %result = fsub float %abs, %b
   ret float %result
 }
 
 define amdgpu_ps float @fsub_fneg_fabs_s32(float %a, float %b) {
-; GFX11-LABEL: fsub_fneg_fabs_s32:
-; GFX11:       ; %bb.0:
-; GFX11-NEXT:    v_add_f32_e64 v0, v0, |v1|
-; GFX11-NEXT:    s_waitcnt_depctr depctr_va_vdst(0)
-; GFX11-NEXT:    ; return to shader part epilog
-;
-; GFX12-LABEL: fsub_fneg_fabs_s32:
-; GFX12:       ; %bb.0:
-; GFX12-NEXT:    v_add_f32_e64 v0, v0, |v1|
-; GFX12-NEXT:    ; return to shader part epilog
+; GCN-LABEL: fsub_fneg_fabs_s32:
+; GCN:       ; %bb.0:
+; GCN-NEXT:    v_add_f32_e64 v0, v0, |v1|
+; GCN-NEXT:    ; return to shader part epilog
   %abs = call float @llvm.fabs.f32(float %b)
   %neg = fneg float %abs
   %result = fsub float %a, %neg
@@ -265,5 +205,3 @@ define amdgpu_ps float @fsub_fneg_fabs_s32(float %a, float %b) {
 }
 
 declare float @llvm.fabs.f32(float)
-;; NOTE: These prefixes are unused and the list is autogenerated. Do not add tests below this line:
-; GCN: {{.*}}

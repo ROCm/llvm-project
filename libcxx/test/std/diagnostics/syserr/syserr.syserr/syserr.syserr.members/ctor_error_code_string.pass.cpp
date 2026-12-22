@@ -12,6 +12,8 @@
 
 // system_error(error_code ec, const string& what_arg);
 
+// Test is slightly non-portable
+
 #include <system_error>
 #include <string>
 #include <cassert>
@@ -26,7 +28,7 @@ int main(int, char**) {
     std::string what_message(se.what());
     assert(what_message.find(what_arg) != std::string::npos);
     assert(what_message.find(what_arg.c_str()) != std::string::npos);
-    LIBCPP_ASSERT(what_message.find("Not a directory") != std::string::npos);
+    assert(what_message.find("Not a directory") != std::string::npos);
   }
 
   {
@@ -36,7 +38,7 @@ int main(int, char**) {
     std::string what_message(se.what());
     assert(what_message.find(what_arg) != std::string::npos);
     assert(what_message.find(what_arg.c_str()) != std::string::npos);
-    LIBCPP_ASSERT(what_message.find("Not a directory") != std::string::npos);
+    assert(what_message.find("Not a directory") != std::string::npos);
   }
 
   return 0;

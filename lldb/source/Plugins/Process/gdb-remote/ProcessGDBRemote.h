@@ -281,11 +281,6 @@ protected:
 
   virtual std::shared_ptr<ThreadGDBRemote> CreateThread(lldb::tid_t tid);
 
-  /// Get the address that names \a process_addr in a packet that has no field
-  /// for an address space. Fails for an address such a packet cannot name.
-  virtual llvm::Expected<lldb::addr_t>
-  GetWireAddress(const ProcessAddress &process_addr);
-
   bool SupportsMemoryTagging() override;
 
   /// Broadcaster event bits definitions.
@@ -435,10 +430,6 @@ protected:
                             lldb::pid_t pid, int signo, int exit_status);
 
   lldb::StateType SetThreadStopInfo(StringExtractor &stop_packet);
-
-  void AddStopReplyMemoryToCache(llvm::StringRef value);
-
-  void AddStopReplyMemoryToCache(StringExtractor &stop_packet);
 
   bool GetThreadStopInfoFromJSON(ThreadGDBRemote *thread,
                                  const ThreadInfosSP &thread_infos_sp);

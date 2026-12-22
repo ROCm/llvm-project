@@ -16,17 +16,8 @@
 
 using namespace llvm::omp::target::debug;
 
-// Downstream: helper from liboffload, see AsyncInfoTy::operator
-// __tgt_async_info *().
-namespace llvm::offload::tmp {
-__tgt_async_info *__ol_tgt_GetAsyncInfoFromQueue(ol_queue_handle_t Queue);
-} // namespace llvm::offload::tmp
-
 AsyncInfoTy::AsyncInfoTy(DeviceTy &Device, SyncTy SyncType)
-    : Device(Device), SyncType(SyncType) {}
-
-void AsyncInfoTy::createQueue() {
-  assert(!Queue && "Queue already created");
+    : Device(Device), SyncType(SyncType) {
   if (auto Res = olCreateQueue(Device.Context, Device.DeviceHandle, &Queue)) {
     REPORT() << "Failed to create queue for device " << Device.DeviceID << ": "
              << Res->Details;
@@ -36,14 +27,10 @@ void AsyncInfoTy::createQueue() {
 
 AsyncInfoTy::~AsyncInfoTy() {
   (void)synchronize();
-  if (ol_queue_handle_t Q = getQueueIfCreated()) {
-    if (auto Res = olDestroyQueue(Q))
-      REPORT() << "Failed to destroy queue " << Q << ": " << Res->Details;
+  if (Queue) {
+    if (auto Res = olDestroyQueue(Queue))
+      REPORT() << "Failed to destroy queue " << Queue << ": " << Res->Details;
   }
-}
-
-AsyncInfoTy::operator __tgt_async_info *() {
-  return llvm::offload::tmp::__ol_tgt_GetAsyncInfoFromQueue(getQueue());
 }
 
 int AsyncInfoTy::synchronize() {
@@ -94,13 +81,11 @@ int32_t AsyncInfoTy::runPostProcessing() {
 }
 
 bool AsyncInfoTy::isQueueEmpty() const {
-  // Do not create a queue just to find out that it is empty.
-  ol_queue_handle_t Q = getQueueIfCreated();
-  if (!Q)
+  if (!Queue)
     return true;
   bool IsComplete;
-  if (auto Res = olQueryQueue(Q, &IsComplete)) {
-    REPORT() << "Failed to query queue " << Q << ": " << Res->Details;
+  if (auto Res = olQueryQueue(Queue, &IsComplete)) {
+    REPORT() << "Failed to query queue " << Queue << ": " << Res->Details;
     return false;
   }
   return IsComplete;

@@ -715,13 +715,14 @@ void Preprocessor::HandlePragmaIncludeAlias(Token &Tok) {
     return;
 
   StringRef SourceFileName;
-  SmallString<128> SourceBuffer;
+  SmallString<128> FileNameBuffer;
   if (SourceFilenameTok.is(tok::header_name)) {
-    SourceFileName = getSpelling(SourceFilenameTok, SourceBuffer);
+    SourceFileName = getSpelling(SourceFilenameTok, FileNameBuffer);
   } else {
     Diag(Tok, diag::warn_pragma_include_alias_expected_filename);
     return;
   }
+  FileNameBuffer.clear();
 
   // Now we expect a comma, followed by another include name
   Lex(Tok);
@@ -735,9 +736,8 @@ void Preprocessor::HandlePragmaIncludeAlias(Token &Tok) {
     return;
 
   StringRef ReplaceFileName;
-  SmallString<128> ReplaceBuffer;
   if (ReplaceFilenameTok.is(tok::header_name)) {
-    ReplaceFileName = getSpelling(ReplaceFilenameTok, ReplaceBuffer);
+    ReplaceFileName = getSpelling(ReplaceFilenameTok, FileNameBuffer);
   } else {
     Diag(Tok, diag::warn_pragma_include_alias_expected_filename);
     return;
@@ -1815,7 +1815,7 @@ struct PragmaModuleBeginHandler : public PragmaHandler {
     // be loaded or implicitly loadable.
     auto &HSI = PP.getHeaderSearchInfo();
     auto &MM = HSI.getModuleMap();
-    Module *M = HSI.lookupModule(Current);
+    Module *M = HSI.lookupModule(Current, ModuleName.front().getLoc());
     if (!M) {
       PP.Diag(ModuleName.front().getLoc(),
               diag::err_pp_module_begin_no_module_map)

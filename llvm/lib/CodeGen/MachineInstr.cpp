@@ -313,32 +313,6 @@ void MachineInstr::removeOperand(unsigned OpNo) {
   --NumOperands;
 }
 
-void MachineInstr::swapOperands(unsigned OpIdx1, unsigned OpIdx2,
-                                MachineRegisterInfo *MRI) {
-  assert(OpIdx1 < getNumOperands() && OpIdx2 < getNumOperands() &&
-         "Invalid operand number");
-  assert(OpIdx1 != OpIdx2 && "Noop swapOperands");
-  MachineOperand &A = Operands[OpIdx1];
-  MachineOperand &B = Operands[OpIdx2];
-  if (MRI)
-    return MRI->swapOperands(&A, &B);
-
-  // There are no use-def lists to update.
-  assert((!A.isReg() || !A.isOnRegUseList()) &&
-         (!B.isReg() || !B.isOnRegUseList()) &&
-         "Need MachineRegisterInfo to update use-def lists");
-  MachineRegisterInfo::assertSwappableOperands(A, B);
-  unsigned TiedA = A.isReg() ? A.TiedTo : 0;
-  unsigned TiedB = B.isReg() ? B.TiedTo : 0;
-
-  // Tied-operand status stays with the operand position.
-  std::swap(A, B);
-  if (A.isReg())
-    A.TiedTo = TiedA;
-  if (B.isReg())
-    B.TiedTo = TiedB;
-}
-
 void MachineInstr::setExtraInfo(MachineFunction &MF,
                                 ArrayRef<MachineMemOperand *> MMOs,
                                 MCSymbol *PreInstrSymbol,
@@ -797,10 +771,6 @@ bool MachineInstr::isIdenticalTo(const MachineInstr &Other,
 }
 
 bool MachineInstr::isEquivalentDbgInstr(const MachineInstr &Other) const {
-  // FIXME: Actually consider expression equality
-  if (getDebugExpression()->holdsNewElements() ||
-      Other.getDebugExpression()->holdsNewElements())
-    return false;
   if (!isDebugValueLike() || !Other.isDebugValueLike())
     return false;
   if (getDebugLoc() != Other.getDebugLoc())
@@ -2573,22 +2543,20 @@ static const DIExpression *computeExprForSpill(
          "Expected inlined-at fields to agree");
 
   const DIExpression *Expr = MI.getDebugExpression();
-  if (Expr->holdsOldElements() && MI.isNonListDebugValue()) {
-    if (!MI.isIndirectDebugValue()) {
-      if (!Expr->isComplex() || Expr->isImplicit())
-        return Expr;
-    } else {
-      assert(MI.getDebugOffset().getImm() == 0 &&
-             "DBG_VALUE with nonzero offset");
+  if (MI.isIndirectDebugValue()) {
+    assert(MI.getDebugOffset().getImm() == 0 &&
+           "DBG_VALUE with nonzero offset");
+    Expr = DIExpression::prepend(Expr, DIExpression::DerefBefore);
+  } else if (MI.isDebugValueList()) {
+    // We will replace the spilled register with a frame index, so
+    // immediately deref all references to the spilled register.
+    std::array<uint64_t, 1> Ops{{dwarf::DW_OP_deref}};
+    for (const MachineOperand *Op : SpilledOperands) {
+      unsigned OpIdx = MI.getDebugOperandIndex(Op);
+      Expr = DIExpression::appendOpsToArg(Expr, Ops, OpIdx);
     }
   }
-
-  SmallBitVector SpilledOpIndexes(MI.getNumDebugOperands());
-  for (const MachineOperand *Op : SpilledOperands)
-    SpilledOpIndexes.set(MI.getDebugOperandIndex(Op));
-  unsigned SpillAddrSpace = MI.getMF()->getDataLayout().getAllocaAddrSpace();
-
-  return DIExpression::spillArgs(Expr, SpilledOpIndexes, SpillAddrSpace);
+  return Expr;
 }
 static const DIExpression *computeExprForSpill(const MachineInstr &MI,
                                                Register SpillReg) {
@@ -2883,33 +2851,13 @@ bool MachineInstr::mayFoldInlineAsmRegOp(unsigned OpId) const {
   if (!getOperand(OpId).isReg())
     return false;
 
-  if (isRegTiedToDefOperand(OpId))
-    return false;
-
   const MachineOperand &MD = getOperand(OpId - 1);
   if (!MD.isImm())
     return false;
 
-  // A memory operand replaces exactly one register, so one register of a
-  // multi-register operand (e.g. an i128 in two GR64s) can't be folded.
   InlineAsm::Flag F(MD.getImm());
-  if (F.getNumOperandRegisters() != 1)
-    return false;
-
-  // A memory operand refers to the start of the stack slot, which holds the
-  // whole register. A subregister is found there only if it's at bit offset 0
-  // on a little-endian target; e.g. x86's sub_8bit_hi is at byte 1. (The use
-  // tied to a def, which is folded along with it, has the def's subregister.)
-  if (unsigned SubReg = getOperand(OpId).getSubReg()) {
-    const MachineFunction &MF = *getMF();
-    if (!MF.getDataLayout().isLittleEndian() ||
-        MF.getSubtarget().getRegisterInfo()->getSubRegIdxOffset(SubReg) != 0)
-      return false;
-  }
-
   if (F.isRegUseKind() || F.isRegDefKind() || F.isRegDefEarlyClobberKind())
     return F.getRegMayBeFolded();
-
   return false;
 }
 

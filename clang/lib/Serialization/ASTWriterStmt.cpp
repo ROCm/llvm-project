@@ -517,15 +517,6 @@ addConstraintSatisfaction(ASTRecordWriter &Record,
         Record.AddString(Diag->second);
         continue;
       }
-      if (auto *PD = dyn_cast<const PartialDiagnosticAt *>(DetailRecord)) {
-        SmallString<128> DiagBuf;
-        PD->second.EmitToString(Record.getASTContext().getDiagnostics(),
-                                DiagBuf);
-        Record.push_back(/*Kind=*/0);
-        Record.AddSourceLocation(PD->first);
-        Record.AddString(DiagBuf);
-        continue;
-      }
       if (auto *E = dyn_cast<const Expr *>(DetailRecord)) {
         Record.push_back(/*Kind=*/1);
         Record.AddStmt(const_cast<Expr *>(E));
@@ -542,11 +533,9 @@ static void
 addSubstitutionDiagnostic(
     ASTRecordWriter &Record,
     const concepts::Requirement::SubstitutionDiagnostic *D) {
-  SmallString<128> DiagBuf;
   Record.AddString(D->SubstitutedEntity);
-  Record.AddSourceLocation(D->getDiagLoc());
-  Record.AddString(
-      D->formatDiagMessage(Record.getASTContext().getDiagnostics(), DiagBuf));
+  Record.AddSourceLocation(D->DiagLoc);
+  Record.AddString(D->DiagMessage);
 }
 
 void ASTStmtWriter::VisitConceptSpecializationExpr(
@@ -841,7 +830,7 @@ void ASTStmtWriter::VisitStringLiteral(StringLiteral *E) {
   // Store the trailing array of char holding the string data.
   StringRef StrData = E->getBytes();
   for (unsigned I = 0, N = E->getByteLength(); I != N; ++I)
-    Record.push_back(static_cast<unsigned char>(StrData[I]));
+    Record.push_back(StrData[I]);
 
   Code = serialization::EXPR_STRING_LITERAL;
 }
@@ -2627,14 +2616,10 @@ void ASTStmtWriter::VisitOMPLoopDirective(OMPLoopDirective *D) {
 void ASTStmtWriter::VisitOMPMetaDirective(OMPMetaDirective *D) {
   VisitStmt(D);
   Record.push_back(D->getNumVariants());
-  Record.push_back(D->constructTraits().size());
-  Record.push_back(D->getSharedStmt() != nullptr);
   VisitOMPExecutableDirective(D);
   Record.writeBool(D->hasImplicitOtherwise());
   for (const OMPTraitInfo *TI : D->traitInfos())
     Record.writeOMPTraitInfo(TI);
-  for (llvm::omp::TraitProperty Trait : D->constructTraits())
-    Record.writeEnum(Trait);
   Code = serialization::STMT_OMP_META_DIRECTIVE;
 }
 
@@ -2867,12 +2852,6 @@ void ASTStmtWriter::VisitOMPAssumeDirective(OMPAssumeDirective *D) {
   VisitStmt(D);
   VisitOMPExecutableDirective(D);
   Code = serialization::STMT_OMP_ASSUME_DIRECTIVE;
-}
-
-void ASTStmtWriter::VisitOMPTaskgraphDirective(OMPTaskgraphDirective *D) {
-  VisitStmt(D);
-  VisitOMPExecutableDirective(D);
-  Code = serialization::STMT_OMP_TASKGRAPH_DIRECTIVE;
 }
 
 void ASTStmtWriter::VisitOMPErrorDirective(OMPErrorDirective *D) {

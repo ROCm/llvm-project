@@ -122,9 +122,9 @@ struct LoopUnrollOptions {
   bool PrepareForLTO = false;
 
   LoopUnrollOptions(int OptLevel = 2, bool OnlyWhenForced = false,
-                    bool ForgetSCEV = false, bool PrepareForLTO = false)
+                    bool ForgetSCEV = false)
       : OptLevel(OptLevel), OnlyWhenForced(OnlyWhenForced),
-        ForgetSCEV(ForgetSCEV), PrepareForLTO(PrepareForLTO) {}
+        ForgetSCEV(ForgetSCEV) {}
 
   /// Enables or disables partial unrolling. When disabled only full unrolling
   /// is allowed.

@@ -651,11 +651,7 @@ NamedDecl *Parser::ParseTypeParameter(unsigned Depth, unsigned Position) {
   // Grab the ellipsis (if given).
   SourceLocation EllipsisLoc;
   if (TryConsumeToken(tok::ellipsis, EllipsisLoc)) {
-    if (getLangOpts().HLSL &&
-        getLangOpts().getHLSLVersion() < LangOptions::HLSL_202x)
-      Diag(EllipsisLoc, diag::ext_hlsl_variadic_templates);
-    else
-      DiagCompat(EllipsisLoc, diag_compat::variadic_templates);
+    DiagCompat(EllipsisLoc, diag_compat::variadic_templates);
   }
 
   // Grab the template parameter name (if given)
@@ -796,13 +792,8 @@ NamedDecl *Parser::ParseTemplateTemplateParameter(unsigned Depth,
   }
 
   // Parse the ellipsis, if given.
-  if (TryConsumeToken(tok::ellipsis, EllipsisLoc)) {
-    if (getLangOpts().HLSL &&
-        getLangOpts().getHLSLVersion() < LangOptions::HLSL_202x)
-      Diag(EllipsisLoc, diag::ext_hlsl_variadic_templates);
-    else
-      DiagCompat(EllipsisLoc, diag_compat::variadic_templates);
-  }
+  if (TryConsumeToken(tok::ellipsis, EllipsisLoc))
+    DiagCompat(EllipsisLoc, diag_compat::variadic_templates);
 
   // Get the identifier, if given.
   NameLoc = Tok.getLocation();

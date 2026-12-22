@@ -102,7 +102,7 @@ public:
   DumpValueObjectOptions &
   SetSummary(lldb::TypeSummaryImplSP summary = lldb::TypeSummaryImplSP());
 
-  DumpValueObjectOptions &SetRootValueObjectName(std::string name = {});
+  DumpValueObjectOptions &SetRootValueObjectName(const char *name = nullptr);
 
   DumpValueObjectOptions &SetHideRootType(bool hide_root_type = false);
 

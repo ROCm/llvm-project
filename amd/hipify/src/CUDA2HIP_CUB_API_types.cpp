@@ -25,7 +25,6 @@ THE SOFTWARE.
 using SEC = cub::CUB_API_SECTIONS;
 
 // Maps the names of CUDA CUB API types to the corresponding HIP types
-// clang-format off
 const std::map<llvm::StringRef, hipCounter> CUDA_CUB_NAMESPACE_MAP = [] {
   std::map<llvm::StringRef, hipCounter> m;
 
@@ -33,10 +32,8 @@ const std::map<llvm::StringRef, hipCounter> CUDA_CUB_NAMESPACE_MAP = [] {
 
   return m;
 }();
-// clang-format on
 
 // Maps the names of CUDA CUB API types to the corresponding HIP types
-// clang-format off
 const std::map<llvm::StringRef, hipCounter> CUDA_CUB_TYPE_NAME_MAP = [] {
   std::map<llvm::StringRef, hipCounter> m;
 
@@ -116,16 +113,12 @@ const std::map<llvm::StringRef, hipCounter> CUDA_CUB_TYPE_NAME_MAP = [] {
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, cudaAPIversions> CUDA_CUB_TYPE_NAME_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIversions> m;
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, hipAPIversions> HIP_CUB_TYPE_NAME_VER_MAP = [] {
   std::map<llvm::StringRef, hipAPIversions> m;
 
@@ -143,9 +136,7 @@ const std::map<llvm::StringRef, hipAPIversions> HIP_CUB_TYPE_NAME_VER_MAP = [] {
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<unsigned int, llvm::StringRef> CUDA_CUB_API_SECTION_MAP = [] {
   std::map<unsigned int, llvm::StringRef> m;
 
@@ -153,4 +144,3 @@ const std::map<unsigned int, llvm::StringRef> CUDA_CUB_API_SECTION_MAP = [] {
 
   return m;
 }();
-// clang-format on

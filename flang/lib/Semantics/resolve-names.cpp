@@ -43,9 +43,7 @@
 #include "flang/Support/Fortran.h"
 #include "flang/Support/default-kinds.h"
 #include "llvm/ADT/ArrayRef.h"
-#include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/SmallVector.h"
-#include "llvm/ADT/StringRef.h"
 #include "llvm/Support/MathExtras.h"
 #include "llvm/Support/raw_ostream.h"
 #include <list>
@@ -141,35 +139,20 @@ private:
 };
 
 // Inheritance graph for the parse tree visitation classes that follow:
-//
-//                         BaseVisitor
-//                        ╱           ╲
-//                       ╱             ╲
-//             AttrsVisitor         ArraySpecVisitor
-//                  │                      │
-//          DeclTypeSpecVisitor            │
-//                  │                      │
-//         ImplicitRulesVisitor            │
-//                  │                      │
-//             ScopeHandler                │
-//              ╱        ╲                 │
-//             ╱          ╲                │
-//    ModuleVisitor    GenericHandler      │
-//         │            ╱        ╲         │
-//         │           ╱          ╲        │
-//         │  InterfaceVisitor     ╲       │
-//         │          │             ╲      │
-//         │          │              ╲     │
-//         │  SubprogramVisitor   DeclarationVisitor
-//         │          │             ╱     │    ╲
-//         │          │            ╱      │     ╲
-//         │          │  ConstructVisitor │   AccVisitor
-//         │          │        │     OmpVisitor    │
-//         │          │        │          │        │
-//         └──────────┴────────┼──────────┴────────┘
-//                             │
-//                    ResolveNamesVisitor
-//
+//   BaseVisitor
+//   + AttrsVisitor
+//   | + DeclTypeSpecVisitor
+//   |   + ImplicitRulesVisitor
+//   |     + ScopeHandler ------------------+
+//   |       + ModuleVisitor -------------+ |
+//   |       + GenericHandler -------+    | |
+//   |       | + InterfaceVisitor    |    | |
+//   |       +-+ SubprogramVisitor ==|==+ | |
+//   + ArraySpecVisitor              |  | | |
+//     + DeclarationVisitor <--------+  | | |
+//       + ConstructVisitor             | | |
+//         + ResolveNamesVisitor <------+-+-+
+
 class BaseVisitor {
 public:
   BaseVisitor() { DIE("BaseVisitor: default-constructed"); }
@@ -927,9 +910,7 @@ private:
   // The scope of the module during a UseStmt
   Scope *useModuleScope_{nullptr};
   // Names that have appeared in a rename clause of USE statements
-  using NameMap = llvm::DenseMap<llvm::StringRef, llvm::StringRef>;
-  // map: module-name -> (map: remote-name -> local-name)
-  llvm::DenseMap<llvm::StringRef, NameMap> useRenames_;
+  std::set<std::pair<SourceName, SourceName>> useRenames_;
   // Intrinsic and non-intrinsic (explicit or not) module names that
   // have appeared in USE statements; used for C1406 warnings.
   std::set<SourceName> intrinsicUses_;
@@ -950,19 +931,13 @@ private:
       SourceName, SourceName, Symbol &localSymbol, const Symbol &useSymbol);
   void AddUse(const GenericSpecInfo &);
   // Record a name appearing as the target of a USE rename clause
-  void AddUseRename(
-      SourceName local, SourceName remote, SourceName moduleName) {
-    NameMap &rename{useRenames_[moduleName]};
-    rename.insert(std::make_pair(remote, local));
+  void AddUseRename(SourceName name, SourceName moduleName) {
+    useRenames_.emplace(std::make_pair(name, moduleName));
   }
   bool IsUseRenamed(const SourceName &name) const {
-    if (useModuleScope_) {
-      if (auto *moduleSym = useModuleScope_->symbol()) {
-        auto f = useRenames_.find(moduleSym->name());
-        return f != useRenames_.end() && f->second.contains(name);
-      }
-    }
-    return false;
+    return useModuleScope_ && useModuleScope_->symbol() &&
+        useRenames_.find({name, useModuleScope_->symbol()->name()}) !=
+        useRenames_.end();
   }
   Scope *FindModule(const parser::Name &, std::optional<bool> isIntrinsic,
       Scope *ancestor = nullptr);
@@ -2294,10 +2269,15 @@ void OmpVisitor::ProcessReductionSpecifier(
   Walk(std::get<std::optional<parser::OmpCombinerExpression>>(spec.t));
   Walk(clauses);
 
-  // This relies on the call to Walk(combiner-expression) above to create
-  // DeclTypeSpec instances for the types.
   if (!ignore) {
-    reductionDetails->AddDecl(ompDecl);
+    reductionDetails->AddDecl(declaratives_.back());
+
+    for (auto &type : std::get<parser::OmpTypeNameList>(spec.t).v) {
+      // The declTypeSpec can be null if there is some semantic error.
+      if (type.declTypeSpec) {
+        reductionDetails->AddType(*type.declTypeSpec);
+      }
+    }
   }
 
   if (ignore || !symbol) {
@@ -3992,8 +3972,7 @@ bool ModuleVisitor::Pre(const parser::Only &x) {
 void ModuleVisitor::CollectUseRenames(const parser::UseStmt &useStmt) {
   auto doRename{[&](const parser::Rename &rename) {
     if (const auto *names{std::get_if<parser::Rename::Names>(&rename.u)}) {
-      auto [local, remote] = names->t;
-      AddUseRename(local.source, remote.source, useStmt.moduleName.source);
+      AddUseRename(std::get<1>(names->t).source, useStmt.moduleName.source);
     }
   }};
   common::visit(
@@ -4037,11 +4016,6 @@ bool ModuleVisitor::Pre(const parser::Rename::Operators &x) {
     SymbolRename rename{AddUse(localInfo.symbolName(), useInfo.symbolName())};
     useInfo.Resolve(rename.use);
     localInfo.Resolve(rename.local);
-    if (useModuleScope_) {
-      if (auto *moduleSym = useModuleScope_->symbol()) {
-        AddUseRename(local.v.source, use.v.source, moduleSym->name());
-      }
-    }
   }
   return false;
 }
@@ -4093,12 +4067,20 @@ void ModuleVisitor::Post(const parser::UseStmt &x) {
 void ModuleVisitor::AddUseForPublicSymbols(
     SourceName location, const std::set<SourceName> &useNames) {
   for (const auto &[name, symbol] : *useModuleScope_) {
-    // Default USE imports public names, excluding intrinsic-only and
-    // miscellaneous details.
+    // Default USE imports public names, excluding intrinsic-only and most
+    // miscellaneous details. Allow OpenMP mapper identifiers represented
+    // as MapperDetails, and also legacy MiscDetails::ConstructName.
+    bool isMapper{symbol->has<MapperDetails>()};
+    if (!isMapper) {
+      if (const auto *misc{symbol->detailsIf<MiscDetails>()}) {
+        isMapper = misc->kind() == MiscDetails::Kind::ConstructName;
+      }
+    }
     if (symbol->attrs().test(Attr::PUBLIC) && !IsUseRenamed(symbol->name()) &&
         (!symbol->implicitAttrs().test(Attr::INTRINSIC) ||
             symbol->has<UseDetails>()) &&
-        !symbol->has<MiscDetails>() && useNames.count(name) == 0) {
+        (!symbol->has<MiscDetails>() || isMapper) &&
+        useNames.count(name) == 0) {
       if (auto *localSymbol{FindInScope(name)}) {
         DoAddUse(location, localSymbol->name(), *localSymbol, *symbol);
       } else {
@@ -7962,18 +7944,15 @@ void DeclarationVisitor::Post(
     const parser::Name &procedureName{optName ? *optName : bindingName};
     Symbol *procedure{FindSymbol(procedureName)};
     if (!procedure) {
-      // The target can be declared later (a module procedure, or an external
-      // procedure with an explicit interface).  Don't resolve it to a specific
-      // intrinsic function of the same name (e.g., INDEX), which is never a
-      // valid binding target (C774).
-      procedure = &MakeSymbol(InclusiveScope(), procedureName.source, Attrs{});
-      Resolve(procedureName, *procedure);
+      procedure = NoteInterfaceName(procedureName);
     }
-    const Symbol &bindTo{BypassGeneric(*procedure)};
-    if (auto *s{MakeTypeSymbol(bindingName, ProcBindingDetails{bindTo})}) {
-      SetPassNameOn(*s);
-      if (GetAttrs().test(Attr::DEFERRED)) {
-        context().SetError(*s);
+    if (procedure) {
+      const Symbol &bindTo{BypassGeneric(*procedure)};
+      if (auto *s{MakeTypeSymbol(bindingName, ProcBindingDetails{bindTo})}) {
+        SetPassNameOn(*s);
+        if (GetAttrs().test(Attr::DEFERRED)) {
+          context().SetError(*s);
+        }
       }
     }
   }
@@ -8852,8 +8831,8 @@ std::optional<DerivedTypeSpec> DeclarationVisitor::ResolveExtendsType(
 }
 
 Symbol *DeclarationVisitor::NoteInterfaceName(const parser::Name &name) {
-  // The symbol is checked later by CheckExplicitInterface().  It can be a
-  // forward reference.
+  // The symbol is checked later by CheckExplicitInterface() and
+  // CheckBindings().  It can be a forward reference.
   if (!NameIsKnownOrIntrinsic(name)) {
     Symbol &symbol{MakeSymbol(InclusiveScope(), name.source, Attrs{})};
     Resolve(name, symbol);

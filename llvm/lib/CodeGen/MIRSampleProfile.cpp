@@ -142,11 +142,12 @@ class MIRProfileLoader final
     : public SampleProfileLoaderBaseImpl<MachineFunction> {
 public:
   void setInitVals(MachineDominatorTree *MDT, MachinePostDominatorTree *MPDT,
-                   MachineLoopInfo *MLI,
+                   MachineLoopInfo *MLI, MachineBlockFrequencyInfo *MBFI,
                    MachineOptimizationRemarkEmitter *MORE) {
     DT = MDT;
     PDT = MPDT;
     LI = MLI;
+    BFI = MBFI;
     ORE = MORE;
   }
   void setFSPass(FSDiscriminatorPass Pass) {
@@ -168,6 +169,9 @@ public:
 
 protected:
   friend class SampleCoverageTracker;
+
+  /// Hold the information of the basic block frequency.
+  MachineBlockFrequencyInfo *BFI;
 
   /// PassNum is the sequence number this pass is called, start from 1.
   FSDiscriminatorPass P;
@@ -364,7 +368,7 @@ bool MIRProfileLoaderPass::runOnMachineFunction(MachineFunction &MF) {
   MF.RenumberBlocks();
 
   MIRSampleLoader->setInitVals(
-      MDT, MPDT, &getAnalysis<MachineLoopInfoWrapperPass>().getLI(),
+      MDT, MPDT, &getAnalysis<MachineLoopInfoWrapperPass>().getLI(), MBFI,
       &getAnalysis<MachineOptimizationRemarkEmitterPass>().getORE());
 
   StringRef ViewFuncName =

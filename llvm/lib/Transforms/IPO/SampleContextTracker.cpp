@@ -18,7 +18,6 @@
 #include "llvm/ProfileData/SampleProf.h"
 #include <map>
 #include <queue>
-#include <utility>
 #include <vector>
 
 using namespace llvm;
@@ -73,7 +72,7 @@ SampleContextTracker::moveContextSamples(ContextTrieNode &ToNodeParent,
       ToNodeParent.getAllChildContext();
   assert(!AllChildContext.count(Hash) && "Node to remove must exist");
   ContextTrieNode &NewNode = AllChildContext[Hash];
-  NewNode = std::move(NodeToMove);
+  NewNode = NodeToMove;
   NewNode.setCallSiteLoc(CallSite);
 
   // Walk through nodes in the moved the subtree, and update

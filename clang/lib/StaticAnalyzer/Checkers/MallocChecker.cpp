@@ -1983,8 +1983,10 @@ ProgramStateRef MallocChecker::MallocBindRetVal(CheckerContext &C,
   unsigned Count = C.blockCount();
   SValBuilder &SVB = C.getSValBuilder();
   const StackFrame *SF = C.getPredecessor()->getStackFrame();
-  DefinedSVal RetVal = isAlloca ? SVB.getAllocaRegionVal(CE, SF, Count)
-                                : SVB.getConjuredHeapSymbolVal(CE->getType());
+  DefinedSVal RetVal =
+      isAlloca ? SVB.getAllocaRegionVal(CE, SF, Count)
+               : SVB.getConjuredHeapSymbolVal(Call.getCFGElementRef(), SF,
+                                              CE->getType(), Count);
   return State->BindExpr(CE, C.getStackFrame(), RetVal);
 }
 
@@ -2148,19 +2150,11 @@ ProgramStateRef MallocChecker::FreeMemAttr(CheckerContext &C,
 
   bool IsKnownToBeAllocated = false;
 
-  const bool Hold = Att->getOwnKind() == OwnershipAttr::Holds;
   for (const auto &Arg : Att->args()) {
-    ProgramStateRef StateI;
-    if (Arg.isThis()) {
-      // The implicit object is not among the call arguments.
-      const auto &IC = cast<CXXInstanceCall>(Call);
-      StateI = FreeMemAux(C, IC.getCXXThisExpr(), Call, State, Hold,
-                          IsKnownToBeAllocated, Family,
-                          /*ReturnsNullOnFailure=*/false, IC.getCXXThisVal());
-    } else {
-      StateI = FreeMemAux(C, Call, State, Arg.getASTIndex(), Hold,
-                          IsKnownToBeAllocated, Family);
-    }
+    ProgramStateRef StateI =
+        FreeMemAux(C, Call, State, Arg.getASTIndex(),
+                   Att->getOwnKind() == OwnershipAttr::Holds,
+                   IsKnownToBeAllocated, Family);
     if (StateI)
       State = StateI;
   }
@@ -2480,7 +2474,8 @@ MallocChecker::FreeMemAux(CheckerContext &C, const Expr *ArgExpr,
   // Assume that after memory is freed, it contains unknown values. This
   // conforts languages standards, since reading from freed memory is considered
   // UB and may result in arbitrary value.
-  State = State->invalidateRegions({location}, C.getStackFrame(),
+  State = State->invalidateRegions({location}, Call.getCFGElementRef(),
+                                   C.blockCount(), C.getStackFrame(),
                                    /*CausesPointerEscape=*/false,
                                    /*InvalidatedSymbols=*/nullptr);
 

@@ -19,7 +19,6 @@
 #include "HexagonRegisterInfo.h"
 #include "HexagonSubtarget.h"
 #include "HexagonVLIWPacketizer.h"
-#include "llvm/ADT/BoolOrDefault.h"
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/SmallSet.h"
 #include "llvm/ADT/Statistic.h"
@@ -42,6 +41,7 @@
 #include "llvm/CodeGen/TargetSchedule.h"
 #include "llvm/InitializePasses.h"
 #include "llvm/MC/MCInstrItineraries.h"
+#include "llvm/Support/CommandLine.h"
 #include "llvm/Support/Compiler.h"
 #include "llvm/Support/Debug.h"
 #include "llvm/Target/TargetMachine.h"
@@ -56,6 +56,83 @@ using namespace llvm;
 
 STATISTIC(HexagonNumPullUps, "Number of instructions pull-ups");
 STATISTIC(HexagonNumDualJumps, "Number of dual jumps formed");
+
+static cl::opt<bool> DisablePullUp("disable-pull-up", cl::Hidden,
+                                   cl::desc("Disable Hexagon pull-up pass"));
+
+static cl::opt<bool> EnableSpeculativePullUp(
+    "enable-speculative-pull-up", cl::Hidden,
+    cl::desc("Enable speculation during Hexagon pull-up pass"));
+
+static cl::opt<bool> EnableLocalPullUp(
+    "enable-local-pull-up", cl::Hidden, cl::init(true),
+    cl::desc("Enable same BB pull during Hexagon pull-up pass"));
+
+static cl::opt<bool> AllowSpeculateLoads(
+    "speculate-loads-on-pull-up", cl::Hidden, cl::init(true),
+    cl::desc("Allow speculative loads during Hexagon pull-up pass"));
+
+static cl::opt<bool> AllowCmpBranchLoads(
+    "cmp-branch-loads-pull-up", cl::Hidden, cl::init(true),
+    cl::desc("Allow compare-branch loads during Hexagon pull-up pass"));
+
+static cl::opt<bool> AllowUnlikelyPath("unlikely-path-pull-up", cl::Hidden,
+                                       cl::init(true),
+                                       cl::desc("Allow unlikely path pull up"));
+
+static cl::opt<bool>
+    PerformDualJumps("dual-jump-in-pull-up", cl::Hidden, cl::init(true),
+                     cl::desc("Perform dual jump formation during pull up"));
+
+static cl::opt<bool> AllowDependentPullUp(
+    "enable-dependent-pull-up", cl::Hidden, cl::init(true),
+    cl::desc("Perform dual jump formation during pull up"));
+
+static cl::opt<bool>
+    AllowBBPeelPullUp("enable-bb-peel-pull-up", cl::Hidden, cl::init(true),
+                      cl::desc("Peel a reg copy out of a BBloop"));
+
+static cl::opt<bool> PreventCompoundSeparation(
+    "prevent-compound-separation", cl::Hidden,
+    cl::desc("Do not destroy existing compounds during pull up"));
+
+static cl::opt<bool> PreventDuplexSeparation(
+    "prevent-duplex-separation", cl::Hidden, cl::init(true),
+    cl::desc("Do not destroy existing duplexes during pull up"));
+
+static cl::opt<unsigned> MainCandidateQueueSize("pull-up-main-queue-size",
+                                                cl::Hidden, cl::init(8));
+
+static cl::opt<unsigned> SecondaryCandidateQueueSize("pull-up-sec-queue-size",
+                                                     cl::Hidden, cl::init(2));
+
+static cl::opt<bool> PostPullUpOpt(
+    "post-pull-up-opt", cl::Hidden, cl::init(true),
+    cl::desc("Enable opt. exposed by pull-up e.g., remove redundant jumps"));
+
+static cl::opt<bool> SpeculateNonPredInsn(
+    "speculate-non-pred-insn", cl::Hidden, cl::init(true),
+    cl::desc("Speculate non-predicable instructions in parent BB"));
+
+static cl::opt<bool>
+    DisableCheckBundles("disable-hexagon-check-bundles", cl::Hidden,
+                        cl::init(true),
+                        cl::desc("Disable Hexagon check bundles pass"));
+
+static cl::opt<bool>
+    WarnOnBundleSize("warn-on-bundle-size", cl::Hidden,
+                     cl::desc("Hexagon check bundles and warn on size"));
+
+static cl::opt<bool>
+    ForceNoopHazards("force-noop-hazards", cl::Hidden, cl::init(false),
+                     cl::desc("Force noop hazards in scheduler"));
+cl::opt<bool> EnableDefUseSamePacket(
+    "enable-def-use-same-packet", cl::Hidden, cl::init(true),
+    cl::desc(
+        "Allow moving an instruction out of a packet that redefines one of "
+        "its source registers"));
+extern cl::opt<bool> OneFloatPerPacket;
+extern cl::opt<bool> OneComplexPerPacket;
 
 namespace llvm {
 FunctionPass *createHexagonGlobalScheduler();
@@ -250,8 +327,6 @@ class HexagonGlobalSchedulerImpl : public HexagonPacketizerList {
   MachineInstrBuilder Nop;
   const unsigned PacketSize;
   TargetSchedModel TSchedModel;
-  const HexagonOptions &CLOpts;
-  bool PreventCompoundSeparation;
 
 public:
   // Ctor.
@@ -512,15 +587,11 @@ HexagonGlobalSchedulerImpl::HexagonGlobalSchedulerImpl(
     : HexagonPacketizerList(MF, MLI, AA, nullptr, false), PullUpRegions(0),
       CurrentState((const HexagonInstrInfo *)TII), AA(AA), MBPI(MBPI),
       MBFI(MBFI), MRI(MRI), MFI(MFI), QRI(QRI), MLI(MLI), MDT(MDT),
-      PacketSize(MF.getSubtarget().getSchedModel().IssueWidth),
-      CLOpts(MF.getSubtarget<HexagonSubtarget>().getCLOpts()) {
+      PacketSize(MF.getSubtarget().getSchedModel().IssueWidth) {
   QII = (const HexagonInstrInfo *)TII;
   Ext = BuildMI(MF, DebugLoc(), QII->get(Hexagon::A4_ext));
   Nop = BuildMI(MF, DebugLoc(), QII->get(Hexagon::A2_nop));
   TSchedModel.init(&MF.getSubtarget());
-  // Preserve compounds if Opt Size.
-  PreventCompoundSeparation = llvm::valueOr(CLOpts.prevent_compound_separation,
-                                            MF.getFunction().hasOptSize());
 }
 
 // Return bundle size without debug instructions.
@@ -539,8 +610,7 @@ static unsigned nonDbgBundleSize(MachineBasicBlock::iterator &TargetPacket) {
 /// The pass main entry point.
 bool HexagonGlobalScheduler::runOnMachineFunction(MachineFunction &Fn) {
   auto &HST = Fn.getSubtarget<HexagonSubtarget>();
-  if (HST.getCLOpts().enable_pull_up == llvm::BoolOrDefault::False ||
-      !HST.usePackets() || skipFunction(Fn.getFunction()))
+  if (DisablePullUp || !HST.usePackets() || skipFunction(Fn.getFunction()))
     return false;
 
   const MachineRegisterInfo *MRI = &Fn.getRegInfo();
@@ -555,6 +625,11 @@ bool HexagonGlobalScheduler::runOnMachineFunction(MachineFunction &Fn) {
       &getAnalysis<MachineBlockFrequencyInfoWrapperPass>().getMBFI();
   AliasAnalysis *AA = &getAnalysis<AAResultsWrapperPass>().getAAResults();
 
+  // Preserve comounds if Opt Size.
+  const Function &F = Fn.getFunction();
+  if (F.hasOptSize() && PreventCompoundSeparation.getNumOccurrences() == 0)
+    PreventCompoundSeparation = true;
+
   // Instantiate the Scheduler.
   HexagonGlobalSchedulerImpl GlobalSchedulerState(Fn, MLI, MDT, AA, MBPI, MBFI,
                                                   MRI, MFI, QRI);
@@ -568,8 +643,7 @@ bool HexagonGlobalScheduler::runOnMachineFunction(MachineFunction &Fn) {
   GlobalSchedulerState.checkBundleCounts(Fn);
 
   // Pullup does not handle hazards yet.
-  if (HST.getCLOpts().enable_pull_up != llvm::BoolOrDefault::True &&
-      HST.getCLOpts().force_noop_hazards)
+  if (!DisablePullUp.getPosition() && ForceNoopHazards)
     return true;
 
   LLVM_DEBUG(GlobalSchedulerState.countCompounds(Fn));
@@ -577,7 +651,7 @@ bool HexagonGlobalScheduler::runOnMachineFunction(MachineFunction &Fn) {
   GlobalSchedulerState.formPullUpRegions(Fn);
   GlobalSchedulerState.performPullUp();
   GlobalSchedulerState.performPullUpCFG(Fn);
-  if (HST.getCLOpts().post_pull_up_opt) {
+  if (PostPullUpOpt) {
     GlobalSchedulerState.formPullUpRegions(Fn);
     GlobalSchedulerState.performExposedOptimizations(Fn);
   }
@@ -686,7 +760,7 @@ bool HexagonGlobalSchedulerImpl::IsNotDualJumpFirstCandidate(MachineInstr *MI) {
 /// These four functions clearly belong in HexagonInstrInfo.cpp.
 /// Is this MI could be first dual jump instruction?
 bool HexagonGlobalSchedulerImpl::IsDualJumpFirstCandidate(MachineInstr *MI) {
-  if (!CLOpts.dual_jump_in_pull_up)
+  if (!PerformDualJumps)
     return false;
   if (MI->isBranch() && QII->isPredicated(*MI) && !QII->isNewValueJump(*MI) &&
       !MI->isIndirectBranch() && !QII->isEndLoopN(MI->getOpcode()))
@@ -698,7 +772,7 @@ bool HexagonGlobalSchedulerImpl::IsDualJumpFirstCandidate(MachineInstr *MI) {
 /// This version covers the whole packet.
 bool HexagonGlobalSchedulerImpl::IsDualJumpFirstCandidate(
     MachineBasicBlock::iterator &TargetPacket) {
-  if (!CLOpts.dual_jump_in_pull_up)
+  if (!PerformDualJumps)
     return false;
   MachineInstr *MI = &*TargetPacket;
 
@@ -726,7 +800,7 @@ bool HexagonGlobalSchedulerImpl::IsDualJumpFirstCandidate(
 /// into it. Negative proof.
 bool HexagonGlobalSchedulerImpl::IsDualJumpFirstCandidate(
     MachineBasicBlock *MBB) {
-  if (!CLOpts.dual_jump_in_pull_up)
+  if (!PerformDualJumps)
     return false;
 
   for (MachineBasicBlock::instr_iterator MII = MBB->instr_begin(),
@@ -743,7 +817,7 @@ bool HexagonGlobalSchedulerImpl::IsDualJumpFirstCandidate(
 
 /// Is this MI could be second dual jump instruction?
 bool HexagonGlobalSchedulerImpl::IsDualJumpSecondCandidate(MachineInstr *MI) {
-  if (!CLOpts.dual_jump_in_pull_up)
+  if (!PerformDualJumps)
     return false;
   if ((MI->isBranch() && !QII->isNewValueJump(*MI) && !MI->isIndirectBranch() &&
        !QII->isEndLoopN(MI->getOpcode())) ||
@@ -1174,12 +1248,12 @@ bool HexagonGlobalSchedulerImpl::canAddMIToThisPacket(
     MachineInstr *Inst1 = *BI;
     MachineInstr *Inst2 = MI;
 
-    if (Inst1->getParent() && CLOpts.single_float_packet &&
-        QII->isFloat(*Inst1) && QII->isFloat(*Inst2))
+    if (Inst1->getParent() && OneFloatPerPacket && QII->isFloat(*Inst1) &&
+        QII->isFloat(*Inst2))
       return false;
 
-    if (Inst1->getParent() && CLOpts.single_complex_packet &&
-        QII->isComplex(*Inst1) && QII->isComplex(*Inst2))
+    if (Inst1->getParent() && OneComplexPerPacket && QII->isComplex(*Inst1) &&
+        QII->isComplex(*Inst2))
       return false;
 
     if (PreventCompoundSeparation)
@@ -1196,7 +1270,7 @@ bool HexagonGlobalSchedulerImpl::canAddMIToThisPacket(
           }
         }
       }
-    if (CLOpts.prevent_duplex_separation)
+    if (PreventDuplexSeparation)
       if (QII->getDuplexCandidateGroup(**BI)) {
         if (!FirstDuplex)
           FirstDuplex = *BI;
@@ -1428,7 +1502,7 @@ DepKind HexagonGlobalSchedulerImpl::analyzeDependence(MachineInstr *MIa,
       // MIa defines a register that MIb reads. In one packet MIb reads the old
       // value, so moving MIb out of the packet may be safe.
       if (AliasingRegs(*IDA, *IUB)) {
-        if (sameBundle && CLOpts.def_use_same_packet) {
+        if (sameBundle && EnableDefUseSamePacket) {
           int DefIdx = MIa->findRegisterDefOperandIdx(*IDA, QRI);
           int UseIdx = MIb->findRegisterUseOperandIdx(*IUB, QRI);
           // DefIdx < 0 means *IDA has no explicit def operand: parseOperands
@@ -1589,7 +1663,7 @@ static inline bool MIShouldNotBePulledUp(MachineInstr *MI) {
 // It is a branch, and we move it to last packet of the target location.
 bool HexagonGlobalSchedulerImpl::MIisDualJumpCandidate(
     MachineInstr *MI, MachineBasicBlock::iterator &WorkPoint) {
-  if (!CLOpts.dual_jump_in_pull_up || !IsDualJumpSecondCandidate(MI) ||
+  if (!PerformDualJumps || !IsDualJumpSecondCandidate(MI) ||
       MIMustNotBePulledUp(MI) || ignoreInstruction(MI))
     return false;
 
@@ -1749,7 +1823,7 @@ bool HexagonGlobalSchedulerImpl::canThisMIBeMoved(
     }
   }
   // Same thing for duplex candidates.
-  if (CLOpts.prevent_duplex_separation && MI->isBundled()) {
+  if (PreventDuplexSeparation && MI->isBundled()) {
     if (QII->getDuplexCandidateGroup(*MI) != HexagonII::HSIG_None) {
       // Check internal dependencies in the bundle.
       // First, find the bundle header.
@@ -1846,7 +1920,7 @@ bool HexagonGlobalSchedulerImpl::canThisMIBeMoved(
         LLVM_DEBUG(dbgs() << "\t\t[canThisMIBeMoved] WAR_SameBundle, allow.\n");
         continue;
       }
-      if (!CLOpts.dependent_pull_up) {
+      if (!AllowDependentPullUp) {
         LLVM_DEBUG(dbgs() << "\t\tDependent.\n");
         return false;
       } else {
@@ -3250,7 +3324,7 @@ bool HexagonGlobalSchedulerImpl::canMIBeSpeculated(
     std::vector<MachineInstr *> &backtrack) {
   // For now disallow memory accesses from speculation.
   // Generally we can check if they potentially may trap/cause an exception.
-  if (!CLOpts.speculative_pull_up || !MI || MI->mayStore())
+  if (!EnableSpeculativePullUp || !MI || MI->mayStore())
     return false;
 
   LLVM_DEBUG(dbgs() << "\t[canMIBeSpeculated] From BB(" << FromBB->getNumber()
@@ -3268,7 +3342,7 @@ bool HexagonGlobalSchedulerImpl::canMIBeSpeculated(
   // do not pull-in to a loop exit BB, but there are implications for
   // non-natural loops (not recognized by LLVM as loops) and multi-threaded
   // code.
-  if (CLOpts.speculate_loads_on_pull_up && MI->mayLoad()) {
+  if (AllowSpeculateLoads && MI->mayLoad()) {
     // Invariant loads should always be safe.
     if (!MI->isDereferenceableInvariantLoad())
       return false;
@@ -3433,15 +3507,15 @@ bool HexagonGlobalSchedulerImpl::MoveMItoBundle(
   // We do not allow to move instructions in the same BB.
   if (HomeBB == OriginBB) {
     LLVM_DEBUG(dbgs() << "\t\tSame BB pull-up.\n");
-    if (!CLOpts.local_pull_up)
+    if (!EnableLocalPullUp)
       return false;
   }
 
-  if (CLOpts.single_float_packet && QII->isFloat(*TargetPacket) &&
+  if (OneFloatPerPacket && QII->isFloat(*TargetPacket) &&
       QII->isFloat(*InstrToMove))
     return false;
 
-  if (CLOpts.single_complex_packet && QII->isComplex(*TargetPacket) &&
+  if (OneComplexPerPacket && QII->isComplex(*TargetPacket) &&
       QII->isComplex(*InstrToMove))
     return false;
 
@@ -3693,7 +3767,7 @@ bool HexagonGlobalSchedulerImpl::MoveMItoBundle(
             LLVM_DEBUG(dbgs() << "\tNon predicable insn!\t";
                        InstrToMove->dump());
             // TODO: Speculate ins. when pulled from unlikely path.
-            if (!CLOpts.speculate_non_pred_insn || !PathInRegion ||
+            if (!SpeculateNonPredInsn || !PathInRegion ||
                 InstrToMove->mayLoad() || InstrToMove->mayStore() ||
                 InstrToMove->hasUnmodeledSideEffects() ||
                 !canMIBeSpeculated(&*InstrToMove, CurrentBB, PreviousBB,
@@ -4047,7 +4121,7 @@ MachineInstr *HexagonGlobalSchedulerImpl::findBundleAndBranch(
 // again in the last bundle of the loop.
 bool HexagonGlobalSchedulerImpl::pullUpPeelBBLoop(MachineBasicBlock *PredBB,
                                                   MachineBasicBlock *LoopBB) {
-  if (!CLOpts.bb_peel_pull_up)
+  if (!AllowBBPeelPullUp)
     return false;
   if (!LoopBB || !PredBB)
     return false;
@@ -4902,7 +4976,7 @@ bool HexagonGlobalSchedulerImpl::performPullUp() {
     LLVM_DEBUG(dbgs() << "\n\nRegion with(" << (*CurrentRegion)->size()
                       << ")BBs\n");
 
-    if (!CLOpts.local_pull_up && (*CurrentRegion)->size() < 2)
+    if (!EnableLocalPullUp && (*CurrentRegion)->size() < 2)
       continue;
 
     // For all MBB in the region... except the last one.
@@ -4911,7 +4985,7 @@ bool HexagonGlobalSchedulerImpl::performPullUp() {
               LastBBInRegion = (*CurrentRegion)->getLastMBB();
          ToThisBB != LastBBInRegion; ++ToThisBB) {
       // If we do not want to allow same BB pull-up, take an early exit.
-      if (!CLOpts.local_pull_up && (std::next(ToThisBB) == LastBBInRegion))
+      if (!EnableLocalPullUp && (std::next(ToThisBB) == LastBBInRegion))
         break;
       if (multipleBranchesFromToBB(*ToThisBB))
         break;
@@ -4946,7 +5020,7 @@ bool HexagonGlobalSchedulerImpl::performPullUp() {
           // We also do not process last block in the region,
           // so it is safe to always begin with the next BB in the region.
           // Start from "next" BB in the region.
-          if (CLOpts.local_pull_up) {
+          if (EnableLocalPullUp) {
             FromThisBB = ToThisBB;
             FromHere = WorkPoint;
             ++FromHere;
@@ -4999,7 +5073,7 @@ bool HexagonGlobalSchedulerImpl::performPullUp() {
             // This is a step Home.
             backtrack.push_back(&*FromHere);
             if (!findPullUpCandidates(WorkPoint, FromHere, backtrack,
-                                      CLOpts.pull_up_main_queue_size))
+                                      MainCandidateQueueSize))
               break;
             ++FromHere;
           }
@@ -5012,9 +5086,9 @@ bool HexagonGlobalSchedulerImpl::performPullUp() {
       // Refresh LastBBInRegion after potential CFG modifications.
       LastBBInRegion = (*CurrentRegion)->getLastMBB();
     }
-    // CLOpts.unlikely_path_pull_up is on by default,
+    // AllowUnlikelyPath is on by default,
     // if we wish to disable it, we can do so here.
-    if (!CLOpts.unlikely_path_pull_up)
+    if (!AllowUnlikelyPath)
       continue;
 
     // We have parsed the likely path through the region.
@@ -5085,7 +5159,7 @@ bool HexagonGlobalSchedulerImpl::performPullUp() {
             // This is a step Home.
             backtrack.push_back(&*FromHere);
             if (!findPullUpCandidates(WorkPoint, FromHere, backtrack,
-                                      CLOpts.pull_up_sec_queue_size))
+                                      SecondaryCandidateQueueSize))
               break;
             ++FromHere;
           }
@@ -5136,7 +5210,7 @@ bool HexagonGlobalSchedulerImpl::incrementalAddToPacket(MachineInstr &MI) {
 }
 
 void HexagonGlobalSchedulerImpl::checkBundleCounts(MachineFunction &Fn) {
-  if (!CLOpts.enable_check_bundles)
+  if (DisableCheckBundles)
     return;
 
   unsigned BundleLimit = 4;
@@ -5164,7 +5238,7 @@ void HexagonGlobalSchedulerImpl::checkBundleCounts(MachineFunction &Fn) {
           }
         }
         if (InstrCount > BundleLimit) {
-          if (CLOpts.warn_on_bundle_size) {
+          if (WarnOnBundleSize) {
             LLVM_DEBUG(dbgs() << "Warning bundle size exceeded " << *MI);
           } else {
             assert(0 && "Bundle size exceeded");

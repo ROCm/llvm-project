@@ -42,66 +42,50 @@ void LiveRegUnits::addRegsInMask(const uint32_t *RegMask) {
   }
 }
 
-template <typename RangeT>
-static void stepBackwardImpl(LiveRegUnits &LRU, RangeT &&Ops) {
+void LiveRegUnits::stepBackward(const MachineInstr &MI) {
+  assert(!MI.isDebugInstr() &&
+         "Debug instructions must not affect liveness calculation");
+
   // Remove defined registers and regmask kills from the set.
-  for (const MachineOperand &MOP : Ops) {
+  for (const MachineOperand &MOP : MI.operands()) {
     if (MOP.isReg()) {
-      if (MOP.isDef() && !MOP.isDebug() && MOP.getReg().isPhysical())
-        LRU.removeReg(MOP.getReg());
+      if (MOP.isDef() && MOP.getReg().isPhysical())
+        removeReg(MOP.getReg());
       continue;
     }
 
     if (MOP.isRegMask()) {
-      LRU.removeRegsNotPreserved(MOP.getRegMask());
+      removeRegsNotPreserved(MOP.getRegMask());
       continue;
     }
   }
 
   // Add uses to the set.
-  for (const MachineOperand &MOP : Ops) {
-    if (!MOP.isReg() || !MOP.readsReg() || MOP.isDebug())
+  for (const MachineOperand &MOP : MI.operands()) {
+    if (!MOP.isReg() || !MOP.readsReg())
       continue;
 
     if (MOP.getReg().isPhysical())
-      LRU.addReg(MOP.getReg());
-  }
-}
-
-void LiveRegUnits::stepBackward(const MachineInstr &MI) {
-  assert(!MI.isDebugInstr() &&
-         "Debug instructions must not affect liveness calculation");
-
-  if (MI.isBundled())
-    stepBackwardImpl(*this, const_mi_bundle_ops(MI));
-  else
-    stepBackwardImpl(*this, MI.operands());
-}
-
-template <typename RangeT>
-static void accumulateImpl(LiveRegUnits &LRU, RangeT &&Ops) {
-  // Add defs, uses and regmask clobbers to the set.
-  for (const MachineOperand &MOP : Ops) {
-    if (MOP.isReg()) {
-      if (MOP.isDebug() || !MOP.getReg().isPhysical())
-        continue;
-      if (MOP.isDef() || MOP.readsReg())
-        LRU.addReg(MOP.getReg());
-      continue;
-    }
-
-    if (MOP.isRegMask()) {
-      LRU.addRegsInMask(MOP.getRegMask());
-      continue;
-    }
+      addReg(MOP.getReg());
   }
 }
 
 void LiveRegUnits::accumulate(const MachineInstr &MI) {
-  if (MI.isBundled())
-    accumulateImpl(*this, const_mi_bundle_ops(MI));
-  else
-    accumulateImpl(*this, MI.operands());
+  // Add defs, uses and regmask clobbers to the set.
+  for (const MachineOperand &MOP : MI.operands()) {
+    if (MOP.isReg()) {
+      if (!MOP.getReg().isPhysical())
+        continue;
+      if (MOP.isDef() || MOP.readsReg())
+        addReg(MOP.getReg());
+      continue;
+    }
+
+    if (MOP.isRegMask()) {
+      addRegsInMask(MOP.getRegMask());
+      continue;
+    }
+  }
 }
 
 /// Add live-in registers of basic block \p MBB to \p LiveUnits.

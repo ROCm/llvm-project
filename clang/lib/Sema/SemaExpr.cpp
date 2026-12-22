@@ -28,7 +28,6 @@
 #include "clang/AST/Expr.h"
 #include "clang/AST/ExprCXX.h"
 #include "clang/AST/ExprObjC.h"
-#include "clang/AST/HLSLResource.h"
 #include "clang/AST/MangleNumberingContext.h"
 #include "clang/AST/OperationKinds.h"
 #include "clang/AST/StmtVisitor.h"
@@ -670,11 +669,6 @@ ExprResult Sema::DefaultLvalueConversion(Expr *E) {
   // pointers (i.e. function or array types).
   if (T->canDecayToPointerType())
     return E;
-
-  if (getLangOpts().HLSL && T.getAddressSpace() == LangAS::hlsl_constant &&
-      hlsl::isStructOrArrayOfWithResources(T) &&
-      !HLSL().CheckResourceArrayAccess(E))
-    return ExprError();
 
   // We don't want to throw lvalue-to-rvalue casts on top of
   // expressions of certain types in C++.
@@ -19430,8 +19424,7 @@ void Sema::PopExpressionEvaluationContext() {
         Rec.ForRangeLifetimeExtendTemps);
   }
 
-  if (!Rec.PossibleDerefs.empty())
-    WarnOnPendingNoDerefs(Rec);
+  WarnOnPendingNoDerefs(Rec);
   HandleImmediateInvocations(*this, Rec);
 
   // Warn on any volatile-qualified simple-assignments that are not discarded-
@@ -19450,16 +19443,14 @@ void Sema::PopExpressionEvaluationContext() {
                              ExprCleanupObjects.end());
     Cleanup = Rec.ParentCleanup;
     CleanupVarDeclMarking();
-    if (!MaybeODRUseExprs.empty() || !Rec.SavedMaybeODRUseExprs.empty())
-      std::swap(MaybeODRUseExprs, Rec.SavedMaybeODRUseExprs);
-    // Otherwise, merge the contexts together.
+    std::swap(MaybeODRUseExprs, Rec.SavedMaybeODRUseExprs);
+  // Otherwise, merge the contexts together.
   } else {
     Cleanup.mergeFrom(Rec.ParentCleanup);
     MaybeODRUseExprs.insert_range(Rec.SavedMaybeODRUseExprs);
   }
 
-  if (!Rec.MisalignedMembers.empty())
-    DiagnoseMisalignedMembers();
+  DiagnoseMisalignedMembers();
 
   // Pop the current expression evaluation context off the stack.
   ExprEvalContexts.pop_back();
@@ -21299,9 +21290,6 @@ ExprResult Sema::ActOnArrayBound(ExprResult Bound) {
 }
 
 void Sema::CleanupVarDeclMarking() {
-  if (MaybeODRUseExprs.empty())
-    return;
-
   // Iterate through a local copy in case MarkVarDeclODRUsed makes a recursive
   // call.
   MaybeODRUseExprSet LocalMaybeODRUseExprs;

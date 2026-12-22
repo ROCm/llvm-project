@@ -25,7 +25,7 @@ subroutine threadprivate_between(n, a)
   real, save :: p
   !Invalid: metadirective with an executable variant in a specification part
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}: do) &
+  !$omp & when(implementation={vendor(llvm)}: do) &
   !$omp & otherwise(nothing)
   !$omp threadprivate(p)  ! Must be in specification part
   do i = 1, n
@@ -38,7 +38,7 @@ subroutine requires_between()
   integer :: a(10), i
   !Invalid: metadirective with an executable variant in a specification part
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}: do) &
+  !$omp & when(implementation={vendor(llvm)}: do) &
   !$omp & otherwise(nothing)
   !$omp requires unified_address  ! Must be in specification part
   do i = 1, 10

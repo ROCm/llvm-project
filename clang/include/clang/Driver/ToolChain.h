@@ -15,7 +15,6 @@
 #include "clang/Basic/Sanitizers.h"
 #include "clang/Driver/Action.h"
 #include "clang/Driver/Multilib.h"
-#include "clang/Driver/Tool.h"
 #include "clang/Driver/Types.h"
 #include "llvm/ADT/APFloat.h"
 #include "llvm/ADT/ArrayRef.h"
@@ -53,10 +52,10 @@ class ObjCRuntime;
 
 namespace driver {
 
-class Compilation;
 class Driver;
 class InputInfo;
 class SanitizerArgs;
+class Tool;
 class XRayArgs;
 
 enum LTOKind : int;
@@ -207,8 +206,6 @@ private:
   mutable std::optional<CStdlibType> cStdlibType;
 
 protected:
-  // OpenMP creates a toolchain for each target arch. eg - gfx908
-  std::string TargetID;
   MultilibSet Multilibs;
   llvm::SmallVector<Multilib> SelectedMultilibs;
   SmallVector<std::string> MultilibMacroDefines;
@@ -271,13 +268,6 @@ protected:
                             const Twine &C = "", const Twine &D = "");
   ///@}
 
-  /// Runs the tool given by --offload-arch-tool=, or else \p DefaultTool, with
-  /// \p ToolArgs, and returns the GPU names it prints, one per line, e.g.
-  /// "gfx90a". Returns an error that names \p Vendor if it prints none.
-  Expected<SmallVector<std::string>>
-  runGPUArchTool(const llvm::opt::ArgList &Args, const char *DefaultTool,
-                 ArrayRef<StringRef> ToolArgs, StringRef Vendor) const;
-
 public:
   static void addSystemInclude(const llvm::opt::ArgList &DriverArgs,
                                llvm::opt::ArgStringList &CC1Args,
@@ -322,8 +312,6 @@ public:
   bool hasEffectiveTriple() const {
     return !EffectiveTriple.getTriple().empty();
   }
-
-  StringRef getTargetID() const { return TargetID; }
 
   path_list &getLibraryPaths() { return LibraryPaths; }
   const path_list &getLibraryPaths() const { return LibraryPaths; }
@@ -765,13 +753,6 @@ public:
   addClangTargetOptions(const llvm::opt::ArgList &DriverArgs,
                         llvm::opt::ArgStringList &CC1Args, BoundArch BA,
                         Action::OffloadKind DeviceOffloadKind) const;
-
-  /// Add -fimplicit-modules-validation-key options for state of this target
-  /// that implicitly built modules should be invalidated on, such as the
-  /// version of the SDK. Only called when implicit modules are enabled.
-  virtual void
-  addImplicitModulesValidationKeys(const llvm::opt::ArgList &DriverArgs,
-                                   llvm::opt::ArgStringList &CC1Args) const;
 
   /// Add options that need to be passed to cc1as for this target.
   virtual void

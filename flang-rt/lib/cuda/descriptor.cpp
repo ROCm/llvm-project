@@ -11,7 +11,6 @@
 #include "flang-rt/runtime/terminator.h"
 #include "flang/Runtime/CUDA/allocator.h"
 #include "flang/Runtime/CUDA/common.h"
-#include "flang/Runtime/CUDA/graph.h"
 
 #include "cuda_runtime.h"
 
@@ -21,15 +20,13 @@ RT_EXT_API_GROUP_BEGIN
 
 Descriptor *RTDEF(CUFAllocDescriptor)(
     std::size_t sizeInBytes, const char *sourceFile, int sourceLine) {
-  RelaxedStreamCaptureScope relaxedCapture;
   return reinterpret_cast<Descriptor *>(
       CUFAllocManaged(sizeInBytes, /*alignment=*/0, /*asyncObject=*/nullptr));
 }
 
 void RTDEF(CUFFreeDescriptor)(
     Descriptor *desc, const char *sourceFile, int sourceLine) {
-  // Kernel launches captured into a graph still read the descriptor.
-  (void)CUFFreeOrKeepForCapturedGraphs(desc, &CUFFreeManaged);
+  CUFFreeManaged(reinterpret_cast<void *>(desc));
 }
 
 void *RTDEF(CUFGetDeviceAddress)(

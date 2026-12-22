@@ -2,6 +2,7 @@
 Tests that C++ member and static variables have correct layout and scope.
 """
 
+
 import lldb
 from lldbsuite.test.decorators import *
 from lldbsuite.test.lldbtest import *

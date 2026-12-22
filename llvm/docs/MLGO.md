@@ -455,8 +455,7 @@ The core components are:
     vector representations. This is managed by `IR2VecVocabAnalysis`. The
     vocabulary (.json file) contains three sections -- Opcodes, Types, and
     Arguments, each containing the representations of the corresponding
-    entities. Arguments may also hold entries keyed by intrinsic base name.
-    Intrinsic callees without one use `Function`.
+    entities.
 
     :::{note}
     It is mandatory to have these three sections present in the vocabulary file

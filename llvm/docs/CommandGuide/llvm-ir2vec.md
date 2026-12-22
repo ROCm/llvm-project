@@ -58,9 +58,7 @@ embedding training (see
 for details).
 
 See `llvm/utils/mlgo-utils/IR2Vec/generateTriplets.py` for more details on how
-these two modes are used to generate the triplets and entity mappings. For LLVM
-IR, the script drops intrinsics that no triplet references and renumbers the
-remaining entities.
+these two modes are used to generate the triplets and entity mappings.
 
 ### Triplet Generation
 
@@ -88,7 +86,7 @@ With the `entities` subcommand, {program}`llvm-ir2vec` generates the entity mapp
 supported by IR2Vec or MIR2Vec in the standard format used for knowledge graph embedding
 training. This subcommand outputs all supported entities with their corresponding numeric IDs.
 
-For LLVM IR, entities include opcodes, types, operands, and intrinsics. For Machine IR, entities include
+For LLVM IR, entities include opcodes, types, and operands. For Machine IR, entities include
 machine opcodes, common operands, and register classes (both physical and virtual).
 
 Usage for LLVM IR:
@@ -318,7 +316,7 @@ The first line contains the total number of entities, followed by one entity
 mapping per line with tab-separated entity string and numeric ID.
 
 For LLVM IR, entities include instruction opcodes (e.g., "Add", "Ret"), types
-(e.g., "INT", "PTR"), operand kinds, and intrinsic base names.
+(e.g., "INT", "PTR"), and operand kinds.
 
 For Machine IR, entities include machine opcodes (e.g., "COPY", "ADD"),
 common operands (e.g., "Immediate", "FrameIndex"), physical register classes

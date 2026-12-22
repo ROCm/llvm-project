@@ -236,10 +236,10 @@ class StackNode {
   bool Processed = false;
 
 public:
-  StackNode(ScopedHashTable<const SCEV *, LoadValue> &AvailableValues,
+  StackNode(ScopedHashTable<const SCEV *, LoadValue> &AvailableLoads,
             unsigned cg, DomTreeNode *N, DomTreeNode::const_iterator Child,
             DomTreeNode::const_iterator End)
-      : LoadScope(AvailableValues), CurrentGeneration(cg), ChildGeneration(cg),
+      : LoadScope(AvailableLoads), CurrentGeneration(cg), ChildGeneration(cg),
         Node(N), ChildIter(Child), EndIter(End) {}
   // Accessors.
   unsigned currentGeneration() const { return CurrentGeneration; }
@@ -264,15 +264,8 @@ Value *getMatchingValue(LoadValue LV, LoadInst *LI, unsigned CurrentGeneration,
                         function_ref<MemorySSA *()> GetMSSA) {
   if (!LV.DefI)
     return nullptr;
-
-  Value *DefV = LV.DefI;
-  if (auto *Store = dyn_cast<StoreInst>(DefV))
-    DefV = Store->getValueOperand();
-  Type *DefTy = DefV->getType();
-
-  if (DefTy != LI->getType())
+  if (LV.DefI->getType() != LI->getType())
     return nullptr;
-
   if (LV.Generation != CurrentGeneration) {
     MemorySSA *MSSA = GetMSSA();
     if (!MSSA)
@@ -283,16 +276,15 @@ Value *getMatchingValue(LoadValue LV, LoadInst *LI, unsigned CurrentGeneration,
     if (!MSSA->dominates(LaterDef, EarlierMA))
       return nullptr;
   }
-
-  return DefV;
+  return LV.DefI;
 }
 
 void loadCSE(Loop *L, DominatorTree &DT, ScalarEvolution &SE, LoopInfo &LI,
              BatchAAResults &BAA, function_ref<MemorySSA *()> GetMSSA) {
-  ScopedHashTable<const SCEV *, LoadValue> AvailableValues;
+  ScopedHashTable<const SCEV *, LoadValue> AvailableLoads;
   SmallVector<std::unique_ptr<StackNode>> NodesToProcess;
   DomTreeNode *HeaderD = DT.getNode(L->getHeader());
-  NodesToProcess.emplace_back(new StackNode(AvailableValues, 0, HeaderD,
+  NodesToProcess.emplace_back(new StackNode(AvailableLoads, 0, HeaderD,
                                             HeaderD->begin(), HeaderD->end()));
 
   unsigned CurrentGeneration = 0;
@@ -315,13 +307,6 @@ void loadCSE(Loop *L, DominatorTree &DT, ScalarEvolution &SE, LoopInfo &LI,
         ++CurrentGeneration;
       for (auto &I : make_early_inc_range(*NodeToProcess->node()->getBlock())) {
 
-        if (auto *Store = dyn_cast<StoreInst>(&I)) {
-          CurrentGeneration++;
-          const SCEV *PtrSCEV = SE.getSCEV(Store->getPointerOperand());
-          AvailableValues.insert(PtrSCEV, LoadValue(Store, CurrentGeneration));
-          continue;
-        }
-
         auto *Load = dyn_cast<LoadInst>(&I);
         if (!Load || !Load->isSimple()) {
           if (I.mayWriteToMemory())
@@ -330,18 +315,17 @@ void loadCSE(Loop *L, DominatorTree &DT, ScalarEvolution &SE, LoopInfo &LI,
         }
 
         const SCEV *PtrSCEV = SE.getSCEV(Load->getPointerOperand());
-        LoadValue LV = AvailableValues.lookup(PtrSCEV);
+        LoadValue LV = AvailableLoads.lookup(PtrSCEV);
         if (Value *M =
                 getMatchingValue(LV, Load, CurrentGeneration, BAA, GetMSSA)) {
           if (LI.replacementPreservesLCSSAForm(Load, M)) {
-            if (auto *LoadM = dyn_cast<LoadInst>(LV.DefI))
-              combineMetadataForCSE(LoadM, Load,
-                                    /*DoesKMove=*/false);
+            combineMetadataForCSE(cast<Instruction>(M), Load,
+                                  /*DoesKMove=*/false);
             Load->replaceAllUsesWith(M);
             Load->eraseFromParent();
           }
         } else {
-          AvailableValues.insert(PtrSCEV, LoadValue(Load, CurrentGeneration));
+          AvailableLoads.insert(PtrSCEV, LoadValue(Load, CurrentGeneration));
         }
       }
       NodeToProcess->childGeneration(CurrentGeneration);
@@ -352,8 +336,8 @@ void loadCSE(Loop *L, DominatorTree &DT, ScalarEvolution &SE, LoopInfo &LI,
       if (!L->contains(Child->getBlock()))
         continue;
       NodesToProcess.emplace_back(
-          new StackNode(AvailableValues, NodeToProcess->childGeneration(),
-                        Child, Child->begin(), Child->end()));
+          new StackNode(AvailableLoads, NodeToProcess->childGeneration(), Child,
+                        Child->begin(), Child->end()));
     } else {
       // It has been processed, and there are no more children to process,
       // so delete it and pop it off the stack.

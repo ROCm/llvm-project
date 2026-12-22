@@ -33,9 +33,18 @@ using namespace llvm;
 
 namespace {
 
-class PISAVerifierImpl : public InstVisitor<PISAVerifierImpl> {
+class PISAVerifier : public ModulePass, public InstVisitor<PISAVerifier> {
 public:
-  void run(Module &M);
+  static char ID;
+  PISAVerifier() : ModulePass(ID) {}
+
+  StringRef getPassName() const override { return DEBUG_NAME; }
+
+  void getAnalysisUsage(AnalysisUsage &AU) const override {
+    AU.setPreservesAll();
+  }
+
+  bool runOnModule(Module &M) override;
 
   void visitIntrinsicInst(IntrinsicInst &I);
   void visitStoreInst(StoreInst &I);
@@ -60,29 +69,12 @@ private:
   LLVMContext *Ctx = nullptr;
 };
 
-class PISAVerifierLegacy : public ModulePass {
-public:
-  static char ID;
-  PISAVerifierLegacy() : ModulePass(ID) {}
-
-  StringRef getPassName() const override { return DEBUG_NAME; }
-
-  void getAnalysisUsage(AnalysisUsage &AU) const override {
-    AU.setPreservesAll();
-  }
-
-  bool runOnModule(Module &M) override {
-    PISAVerifierImpl().run(M);
-    return false;
-  }
-};
-
 } // namespace
 
-char PISAVerifierLegacy::ID = 0;
-INITIALIZE_PASS(PISAVerifierLegacy, DEBUG_TYPE, DEBUG_NAME, false, false)
+char PISAVerifier::ID = 0;
+INITIALIZE_PASS(PISAVerifier, DEBUG_TYPE, DEBUG_NAME, false, false)
 
-void PISAVerifierImpl::verifyKernelArg(Argument &Arg) {
+void PISAVerifier::verifyKernelArg(Argument &Arg) {
   // According to PISA spec:
   // - Kernel arguments are modeled as being flattened out and stored in
   // abstract location pointed to by corresponding kernel argument with actual
@@ -110,8 +102,7 @@ void PISAVerifierImpl::verifyKernelArg(Argument &Arg) {
             "\nArg no: " + Twine(Arg.getArgNo()));
 }
 
-void PISAVerifierImpl::verifyRoundingMode(IntrinsicInst &I,
-                                          bool HasSaturation) {
+void PISAVerifier::verifyRoundingMode(IntrinsicInst &I, bool HasSaturation) {
   const llvm::Function *F = I.getCalledFunction();
   unsigned RndOpndIdx =
       HasSaturation ? I.getNumOperands() - 3 : I.getNumOperands() - 2;
@@ -132,8 +123,8 @@ void PISAVerifierImpl::verifyRoundingMode(IntrinsicInst &I,
   }
 }
 
-void PISAVerifierImpl::verifyEnumArg(IntrinsicInst &I, unsigned ArgIdx,
-                                     unsigned MaxVal, StringRef ArgName) {
+void PISAVerifier::verifyEnumArg(IntrinsicInst &I, unsigned ArgIdx,
+                                 unsigned MaxVal, StringRef ArgName) {
   const llvm::Function *F = I.getCalledFunction();
   uint64_t Val = cast<ConstantInt>(I.getArgOperand(ArgIdx))->getZExtValue();
   if (Val > MaxVal)
@@ -141,7 +132,7 @@ void PISAVerifierImpl::verifyEnumArg(IntrinsicInst &I, unsigned ArgIdx,
             " value " + std::to_string(Val));
 }
 
-void PISAVerifierImpl::visitIntrinsicInst(IntrinsicInst &I) {
+void PISAVerifier::visitIntrinsicInst(IntrinsicInst &I) {
   Intrinsic::ID IID = I.getIntrinsicID();
   switch (IID) {
   case Intrinsic::log:
@@ -208,19 +199,19 @@ void PISAVerifierImpl::visitIntrinsicInst(IntrinsicInst &I) {
   }
 }
 
-void PISAVerifierImpl::visitStoreInst(StoreInst &I) {
+void PISAVerifier::visitStoreInst(StoreInst &I) {
   if (I.getPointerAddressSpace() ==
       static_cast<unsigned>(PISAAS::AddressSpace::CONSTANT))
     illegal("Store to constant memory is not allowed");
 }
 
-void PISAVerifierImpl::visitAtomicRMWInst(AtomicRMWInst &I) {
+void PISAVerifier::visitAtomicRMWInst(AtomicRMWInst &I) {
   if (I.getPointerAddressSpace() ==
       static_cast<unsigned>(PISAAS::AddressSpace::CONSTANT))
     illegal("AtomicRMW on constant memory is not allowed");
 }
 
-void PISAVerifierImpl::verifyFunction(Function &F) {
+void PISAVerifier::verifyFunction(Function &F) {
   if (F.getCallingConv() == CallingConv::PISA_KERNEL)
     for (Argument &Arg : F.args())
       verifyKernelArg(Arg);
@@ -233,8 +224,8 @@ void PISAVerifierImpl::verifyFunction(Function &F) {
 // host access mode (a 32-bit integer in the range [0, 3]) and the host-visible
 // name (a string). The backend lowers it to the ".host_access" variable
 // directive documented in the PISA spec (intel.github.io/pisa/variables.html).
-void PISAVerifierImpl::verifyHostAccessMetadata(const GlobalVariable &GV,
-                                                ArrayRef<const MDNode *> MDs) {
+void PISAVerifier::verifyHostAccessMetadata(const GlobalVariable &GV,
+                                            ArrayRef<const MDNode *> MDs) {
   if (MDs.size() != 1) {
     illegal("!intel_host_access metadata attached more than once to global '" +
             GV.getName() + "'");
@@ -268,26 +259,20 @@ void PISAVerifierImpl::verifyHostAccessMetadata(const GlobalVariable &GV,
             "' is specified for more than one global variable");
 }
 
-void PISAVerifierImpl::verifyGlobalVariable(GlobalVariable &GV) {
+void PISAVerifier::verifyGlobalVariable(GlobalVariable &GV) {
   SmallVector<MDNode *, 1> MDs;
   const unsigned HostAccessKindId = Ctx->getMDKindID("intel_host_access");
   if (GV.getMetadata(HostAccessKindId, MDs); !MDs.empty())
     verifyHostAccessMetadata(GV, MDs);
 }
 
-void PISAVerifierImpl::run(Module &M) {
+bool PISAVerifier::runOnModule(Module &M) {
   Ctx = &M.getContext();
   for (Function &F : M)
     verifyFunction(F);
   for (GlobalVariable &GV : M.globals())
     verifyGlobalVariable(GV);
+  return false;
 }
 
-ModulePass *llvm::createPISAVerifierLegacyPass() {
-  return new PISAVerifierLegacy();
-}
-
-PreservedAnalyses PISAVerifierPass::run(Module &M, ModuleAnalysisManager &) {
-  PISAVerifierImpl().run(M);
-  return PreservedAnalyses::all();
-}
+ModulePass *llvm::createPISAVerifierPass() { return new PISAVerifier(); }

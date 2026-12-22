@@ -308,10 +308,6 @@ class GCNScheduleDAGMILive final : public ScheduleDAGMILive {
 
   SIMachineFunctionInfo &MFI;
 
-  // Cap using the final static LDS size, which can include allocations made
-  // during instruction selection after MFI computed the max waves per EU.
-  const unsigned MaxOccupancy;
-
   // Occupancy target at the beginning of function scheduling cycle.
   unsigned StartingOccupancy;
 
@@ -368,10 +364,7 @@ class GCNScheduleDAGMILive final : public ScheduleDAGMILive {
   // Compute and cache live-ins and pressure for all regions in block.
   void computeBlockPressure(unsigned RegionIdx, const MachineBasicBlock *MBB);
 
-  unsigned getMaxOccupancy() const { return MaxOccupancy; }
-
-  /// Makes the scheduler try to achieve an occupancy of \p TargetOccupancy,
-  /// clamped to getMaxOccupancy().
+  /// Makes the scheduler try to achieve an occupancy of \p TargetOccupancy.
   void setTargetOccupancy(unsigned TargetOccupancy);
 
   void runSchedStages();
@@ -576,14 +569,9 @@ private:
   /// Returns the occupancy the stage is trying to achieve.
   unsigned getStageTargetOccupancy() const;
 
-  /// Returns the occupancy that the register pressure of all regions allows,
-  /// capped by GCNScheduleDAGMILive::getMaxOccupancy().
-  unsigned computeAchievedOccupancy() const;
-
   /// If remat alone did not increase occupancy to the target one, rollbacks all
   /// rematerializations and resets live-ins/RP in all regions impacted by the
-  /// stage to their pre-stage values. When reducing spilling, records the
-  /// occupancy of the final schedule.
+  /// stage to their pre-stage values.
   void finalizeGCNSchedStage() override;
 
 public:
@@ -644,7 +632,7 @@ private:
 public:
   void schedule() override;
 
-  void exitRegion() override;
+  void finalizeSchedule() override;
 
   GCNPostScheduleDAGMILive(MachineSchedContext *C,
                            std::unique_ptr<MachineSchedStrategy> S,

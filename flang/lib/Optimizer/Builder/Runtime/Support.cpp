@@ -36,11 +36,12 @@ void fir::runtime::genCopyAndUpdateDescriptor(fir::FirOpBuilder &builder,
   auto args =
       fir::runtime::createArguments(builder, loc, fTy, to, from, newDynamicType,
                                     newAttribute, newLowerBounds);
-  auto noCapture = mlir::LLVM::CapturesAttr::get(func.getContext(),
-                                                 llvm::CaptureInfo::none());
-  llvm::StringRef captures = mlir::LLVM::LLVMDialect::getCapturesAttrName();
-  func.setArgAttr(0, captures, noCapture);
-  func.setArgAttr(1, captures, noCapture);
+  llvm::StringRef noCapture = mlir::LLVM::LLVMDialect::getNoCaptureAttrName();
+  if (!func.getArgAttr(0, noCapture)) {
+    mlir::UnitAttr unitAttr = mlir::UnitAttr::get(func.getContext());
+    func.setArgAttr(0, noCapture, unitAttr);
+    func.setArgAttr(1, noCapture, unitAttr);
+  }
   fir::CallOp::create(builder, loc, func, args);
 }
 

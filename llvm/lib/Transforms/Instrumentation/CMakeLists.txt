@@ -11,7 +11,6 @@ add_llvm_component_library(LLVMInstrumentation
   ControlHeightReduction.cpp
   CopyProf.cpp
   DataFlowSanitizer.cpp
-  RegionEncodedAddressSanitizer.cpp
   GCOVProfiling.cpp
   BlockCoverageInference.cpp
   MemProfInstrumentation.cpp

@@ -298,7 +298,7 @@ void SymbolContext::GetDescription(
       break;
     }
 
-    s->Format("name = \"{0}\"\n", variable->GetName());
+    s->Printf("name = \"%s\"\n", variable->GetName().GetCString());
   }
 }
 
