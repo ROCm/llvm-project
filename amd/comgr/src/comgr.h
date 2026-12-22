@@ -10,6 +10,7 @@
 #define COMGR_DATA_H_
 
 #include "amd_comgr.h"
+#include "comgr-env.h"
 #include "comgr-symbol.h"
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/SetVector.h"
@@ -18,6 +19,7 @@
 #include "llvm/ADT/StringRef.h"
 #include "llvm/BinaryFormat/MsgPackDocument.h"
 #include "llvm/Object/ObjectFile.h"
+#include "llvm/Support/Error.h"
 #include <memory>
 #include <mutex>
 
@@ -35,6 +37,16 @@ struct MetaDocument;
 /// @p Src may contain null bytes.
 amd_comgr_status_t setCStr(char *&Dest, llvm::StringRef Src,
                            size_t *Size = nullptr);
+
+/// Consume the failure @p E and log it at @p Severity as
+/// "<Context>: <message>". Use where Comgr continues after the failure.
+void logError(llvm::Error E, const llvm::Twine &Context,
+              env::LogLevel Severity = env::LogLevel::Error);
+
+/// Consume and log the failure @p E as logError() does, and return @p Status.
+/// Use where an LLVM Error or Expected failure becomes a Comgr status.
+amd_comgr_status_t reportError(llvm::Error E, const llvm::Twine &Context,
+                               amd_comgr_status_t Status);
 
 /// Components of a "Code Object Target Identification" string.
 ///

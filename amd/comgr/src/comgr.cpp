@@ -79,6 +79,17 @@ private:
 };
 } // namespace
 
+void COMGR::logError(Error E, const Twine &Context, LogLevel Severity) {
+  assert(E && "logError called with a success value");
+  getLogger().emit(Severity, Context + ": " + toString(std::move(E)));
+}
+
+amd_comgr_status_t COMGR::reportError(Error E, const Twine &Context,
+                                      amd_comgr_status_t Status) {
+  logError(std::move(E), Context);
+  return Status;
+}
+
 static bool isLanguageValid(amd_comgr_language_t Language) {
   return Language >= AMD_COMGR_LANGUAGE_NONE &&
          Language <= AMD_COMGR_LANGUAGE_LAST;
@@ -1725,8 +1736,8 @@ amd_comgr_populate_mangled_names(amd_comgr_data_t Data, size_t *Count) {
 
     auto BcModVecOrErr = getBitcodeModuleList(BcMemBufRef);
     if (!BcModVecOrErr) {
-      llvm::logAllUnhandledErrors(BcModVecOrErr.takeError(), llvm::errs(),
-                                  "Bitcode Contents error: ");
+      logError(BcModVecOrErr.takeError(),
+               Twine(__func__) + ": failed to read bitcode module");
       return AMD_COMGR_STATUS_ERROR;
     }
 
@@ -1736,8 +1747,8 @@ amd_comgr_populate_mangled_names(amd_comgr_data_t Data, size_t *Count) {
       Expected<std::unique_ptr<Module>> ModOrError =
           BcMod.getLazyModule(Context, true, true);
       if (!ModOrError) {
-        llvm::logAllUnhandledErrors(ModOrError.takeError(), llvm::errs(),
-                                    "Bitcode Contents error: ");
+        logError(ModOrError.takeError(),
+                 Twine(__func__) + ": failed to read bitcode module");
         return AMD_COMGR_STATUS_ERROR;
       }
 
@@ -1823,8 +1834,8 @@ amd_comgr_populate_name_expression_map(amd_comgr_data_t Data, size_t *Count) {
 
     auto BcModVecOrErr = getBitcodeModuleList(BcMemBufRef);
     if (!BcModVecOrErr) {
-      llvm::logAllUnhandledErrors(BcModVecOrErr.takeError(), llvm::errs(),
-                                  "Bitcode Contents error: ");
+      logError(BcModVecOrErr.takeError(),
+               Twine(__func__) + ": failed to read bitcode module");
       return AMD_COMGR_STATUS_ERROR;
     }
 
@@ -1834,8 +1845,8 @@ amd_comgr_populate_name_expression_map(amd_comgr_data_t Data, size_t *Count) {
       Expected<std::unique_ptr<Module>> ModOrError =
           BcMod.getLazyModule(Context, true, true);
       if (!ModOrError) {
-        llvm::logAllUnhandledErrors(ModOrError.takeError(), llvm::errs(),
-                                    "Bitcode Contents error: ");
+        logError(ModOrError.takeError(),
+                 Twine(__func__) + ": failed to read bitcode module");
         return AMD_COMGR_STATUS_ERROR;
       }
 
@@ -1888,8 +1899,8 @@ amd_comgr_populate_name_expression_map(amd_comgr_data_t Data, size_t *Count) {
     auto ELFFileOrError =
         llvm::object::ELF64LEFile::create(StringRef(DataP->Data, DataP->Size));
     if (!ELFFileOrError) {
-      llvm::logAllUnhandledErrors(ELFFileOrError.takeError(), llvm::errs(),
-                                  "ELFObj creation error: ");
+      logError(ELFFileOrError.takeError(),
+               Twine(__func__) + ": failed to parse ELF file");
       return AMD_COMGR_STATUS_ERROR;
     }
     auto ELFFile = std::move(ELFFileOrError.get());
@@ -1900,8 +1911,8 @@ amd_comgr_populate_name_expression_map(amd_comgr_data_t Data, size_t *Count) {
     // Collect references for .dynsym, .rela.dyn, and .rodata sections
     auto SectionsOrError = ELFFile.sections();
     if (!SectionsOrError) {
-      llvm::logAllUnhandledErrors(SectionsOrError.takeError(), llvm::errs(),
-                                  "Sections creation error: ");
+      logError(SectionsOrError.takeError(),
+               Twine(__func__) + ": failed to read ELF section headers");
       return AMD_COMGR_STATUS_ERROR;
     }
     auto Sections = std::move(SectionsOrError.get());
@@ -1924,8 +1935,8 @@ amd_comgr_populate_name_expression_map(amd_comgr_data_t Data, size_t *Count) {
 
         Expected<StringRef> SecNameOrError = ELFFile.getSectionName(Shdr);
         if (!SecNameOrError) {
-          llvm::logAllUnhandledErrors(SecNameOrError.takeError(), llvm::errs(),
-                                      "ELFObj creation error: ");
+          logError(SecNameOrError.takeError(),
+                   Twine(__func__) + ": failed to read ELF section name");
           return AMD_COMGR_STATUS_ERROR;
         }
         StringRef SecName = std::move(SecNameOrError.get());
@@ -1940,8 +1951,8 @@ amd_comgr_populate_name_expression_map(amd_comgr_data_t Data, size_t *Count) {
     Expected<StringRef> StrTabOrError =
         ELFFile.getStringTableForSymtab(DynsymShdr);
     if (!StrTabOrError) {
-      llvm::logAllUnhandledErrors(StrTabOrError.takeError(), llvm::errs(),
-                                  "StrTab creation error: ");
+      logError(StrTabOrError.takeError(),
+               Twine(__func__) + ": failed to read .dynsym string table");
       return AMD_COMGR_STATUS_ERROR;
     }
     StringRef StrTab = std::move(StrTabOrError.get());
@@ -1952,8 +1963,8 @@ amd_comgr_populate_name_expression_map(amd_comgr_data_t Data, size_t *Count) {
       // Get symbol from entry
       auto SymbolOrError = ELFFile.getSymbol(&DynsymShdr, I);
       if (!SymbolOrError) {
-        llvm::logAllUnhandledErrors(SymbolOrError.takeError(), llvm::errs(),
-                                    "Symbol creation error: ");
+        logError(SymbolOrError.takeError(),
+                 Twine(__func__) + ": failed to read .dynsym entry");
         return AMD_COMGR_STATUS_ERROR;
       }
       const auto *Symbol = std::move(SymbolOrError.get());
@@ -1961,8 +1972,8 @@ amd_comgr_populate_name_expression_map(amd_comgr_data_t Data, size_t *Count) {
       // Get symbol name from symbol
       Expected<StringRef> SymbolNameOrError = Symbol->getName(StrTab);
       if (!SymbolNameOrError) {
-        llvm::logAllUnhandledErrors(SymbolNameOrError.takeError(), llvm::errs(),
-                                    "SymbolName creation error: ");
+        logError(SymbolNameOrError.takeError(),
+                 Twine(__func__) + ": failed to read .dynsym symbol name");
         return AMD_COMGR_STATUS_ERROR;
       }
       StringRef SymbolName = std::move(SymbolNameOrError.get());
@@ -1986,8 +1997,8 @@ amd_comgr_populate_name_expression_map(amd_comgr_data_t Data, size_t *Count) {
     //      - needed to get mangled name from .dynsym
     auto RelaRangeOrError = ELFFile.relas(RelaShdr);
     if (!RelaRangeOrError) {
-      llvm::logAllUnhandledErrors(RelaRangeOrError.takeError(), llvm::errs(),
-                                  "RelaRange creation error: ");
+      logError(RelaRangeOrError.takeError(),
+               Twine(__func__) + ": failed to read .rela.dyn relocations");
       for (auto *Ptr : NameExpDataVec)
         delete Ptr;
       return AMD_COMGR_STATUS_ERROR;
@@ -2008,8 +2019,8 @@ amd_comgr_populate_name_expression_map(amd_comgr_data_t Data, size_t *Count) {
     // offset to collect unmangled strings
     auto RodataOrError = ELFFile.getSectionContents(RodataShdr);
     if (!RodataOrError) {
-      llvm::logAllUnhandledErrors(RodataOrError.takeError(), llvm::errs(),
-                                  "Rodata creation error: ");
+      logError(RodataOrError.takeError(),
+               Twine(__func__) + ": failed to read .rodata contents");
       for (auto *Ptr : NameExpDataVec)
         delete Ptr;
       return AMD_COMGR_STATUS_ERROR;
@@ -2140,8 +2151,8 @@ amd_comgr_map_elf_virtual_address_to_code_object_offset(
   auto ELFFileOrError =
       llvm::object::ELF64LEFile::create(StringRef(DataP->Data, DataP->Size));
   if (!ELFFileOrError) {
-    llvm::logAllUnhandledErrors(ELFFileOrError.takeError(), llvm::errs(),
-                                "ELFObj creation error: ");
+    logError(ELFFileOrError.takeError(),
+             Twine(__func__) + ": failed to parse ELF file");
     return AMD_COMGR_STATUS_ERROR;
   }
   auto ELFFile = std::move(ELFFileOrError.get());
@@ -2170,8 +2181,8 @@ amd_comgr_map_elf_virtual_address_to_code_object_offset(
   // Access program headers
   auto ProgHeadersOrError = ELFFile.program_headers();
   if (!ProgHeadersOrError) {
-    llvm::logAllUnhandledErrors(ProgHeadersOrError.takeError(), llvm::errs(),
-                                "ProgHeaders creation error: ");
+    logError(ProgHeadersOrError.takeError(),
+             Twine(__func__) + ": failed to read ELF program headers");
     return AMD_COMGR_STATUS_ERROR;
   }
   auto ProgHeaders = std::move(ProgHeadersOrError.get());
