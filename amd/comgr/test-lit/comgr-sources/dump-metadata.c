@@ -70,7 +70,11 @@ int main(int argc, char *argv[]) {
   char *Buf;
   size_t Size = setBuf(argv[1], &Buf);
   amd_comgr_data_t Data;
-  amd_comgr_(create_data(AMD_COMGR_DATA_KIND_RELOCATABLE, &Data));
+  const char *Ext = strrchr(argv[1], '.');
+  amd_comgr_data_kind_t DataKind =
+      (Ext && strcmp(Ext, ".so") == 0) ? AMD_COMGR_DATA_KIND_EXECUTABLE
+                                       : AMD_COMGR_DATA_KIND_RELOCATABLE;
+  amd_comgr_(create_data(DataKind, &Data));
   amd_comgr_(set_data(Data, Size, Buf));
   free(Buf);
 
