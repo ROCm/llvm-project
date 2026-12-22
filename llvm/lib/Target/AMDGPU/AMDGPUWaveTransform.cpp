@@ -1766,7 +1766,7 @@ private:
   // Nearest common dominator of Blocks, hoisted out of its outermost cycle so
   // the result is loop-invariant with respect to every block in Blocks.
   MachineBasicBlock *
-  getLoopInvariantDomMBB(ArrayRef<MachineBasicBlock *> Blocks) const;
+  getLoopInvariantDomBB(ArrayRef<MachineBasicBlock *> Blocks) const;
   void insertLaneMaskInstrs();
   Register freshTemp();
   MachineInstrBuilder emit(MachineBasicBlock &Block,
@@ -2051,7 +2051,7 @@ MachineBasicBlock *ControlFlowRewriter::getCycleDomBB(CycleRef C) const {
   return EntryBB;
 }
 
-MachineBasicBlock *ControlFlowRewriter::getLoopInvariantDomMBB(
+MachineBasicBlock *ControlFlowRewriter::getLoopInvariantDomBB(
     ArrayRef<MachineBasicBlock *> Blocks) const {
   assert(!Blocks.empty());
   MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
@@ -2116,7 +2116,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
            LaneTargetInfo.OriginBranch)
         InitBlocks.push_back(OB.getPointer()->Block);
 
-      PrimAccInitBB = getLoopInvariantDomMBB(InitBlocks);
+      PrimAccInitBB = getLoopInvariantDomBB(InitBlocks);
       assert(PrimAccInitBB);
 
       Upd.addDomBB(PrimAccInitBB);
@@ -2224,7 +2224,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
       for (WaveNode *Pred : DivPreds)
         InitBlocks.push_back(Pred->Block);
 
-      RejoinAccInitBB = getLoopInvariantDomMBB(InitBlocks);
+      RejoinAccInitBB = getLoopInvariantDomBB(InitBlocks);
       assert(RejoinAccInitBB);
 
       Upd.addDomBB(RejoinAccInitBB);
@@ -2785,7 +2785,7 @@ void ControlFlowRewriter::fixMissingDominatingDefs() {
     }
   }
 
-  SmallPtrSet<MachineBasicBlock *, 8> DefBlocks;
+  SmallVector<MachineBasicBlock *, 16> Blocks;
   SmallVector<MachineBasicBlock *, 16> Worklist;
   SmallPtrSet<MachineBasicBlock *, 16> Visited;
   for (unsigned I = 0, E = MRI.getNumVirtRegs(); I != E; ++I) {
@@ -2795,55 +2795,35 @@ void ControlFlowRewriter::fixMissingDominatingDefs() {
       continue;
     ArrayRef<MachineBasicBlock *> ReadBlocks = It->second;
 
-    DefBlocks.clear();
+    // The defs have to be included: an IMPLICIT_DEF that dominates only the
+    // reads could be placed below a def and clobber its value.
+    Blocks.assign(ReadBlocks.begin(), ReadBlocks.end());
     for (MachineInstr &DefMI : MRI.def_instructions(Reg))
       if (DomTree.isReachableFromEntry(DefMI.getParent()))
-        DefBlocks.insert(DefMI.getParent());
-    if (DefBlocks.empty())
-      continue;
+        Blocks.push_back(DefMI.getParent());
 
-    // Fast path: every read is dominated by a single def block.
-    if (all_of(ReadBlocks, [&](MachineBasicBlock *ReadBB) {
-          return any_of(DefBlocks, [&](MachineBasicBlock *DefBB) {
-            return DomTree.properlyDominates(DefBB, ReadBB);
-          });
-        }))
-      continue;
+    // No def can reach DomMBB: DomMBB dominates every def, so the two would
+    // share a cycle, and DomMBB is outside of any cycle containing a def.
+    MachineBasicBlock *DomMBB = getLoopInvariantDomBB(Blocks);
 
-    SmallVector<MachineBasicBlock *, 16> Blocks(DefBlocks.begin(),
-                                                DefBlocks.end());
-    Blocks.append(ReadBlocks.begin(), ReadBlocks.end());
-    MachineBasicBlock *DomMBB = getLoopInvariantDomMBB(Blocks);
-
-    // DomMBB dominates all defs and lies outside every cycle, so walking
-    // predecessors from it cannot reach a def. A path from entry to a use
-    // therefore misses every def iff a predecessor-walk from a block that
-    // reads the incoming value of Reg (a use before any local def of Reg)
-    // reaches DomMBB without crossing a def block.
-    bool DomMBBReads = is_contained(ReadBlocks, DomMBB);
-    bool NeedsDef = DomMBBReads;
-    Worklist.assign(ReadBlocks.begin(), ReadBlocks.end());
+    // If DomMBB is a def block, that def dominates all the reads.
     Visited.clear();
-    Visited.insert_range(ReadBlocks);
-    while (!NeedsDef && !Worklist.empty()) {
-      for (MachineBasicBlock *Pred : Worklist.pop_back_val()->predecessors()) {
-        if (DefBlocks.contains(Pred) || !Visited.insert(Pred).second)
-          continue;
-        if ((NeedsDef = Pred == DomMBB))
-          break;
-        Worklist.push_back(Pred);
-      }
-    }
-    if (!NeedsDef)
+    Visited.insert_range(Blocks);
+    if (Visited.contains(DomMBB))
       continue;
 
-    // If DomMBB itself reads the incoming value, the IMPLICIT_DEF must
-    // dominate that read, so insert after PHIs, labels, and the BB prologue.
-    // Otherwise DomMBB neither reads nor defines Reg; insert before the
-    // terminator.
-    MachineBasicBlock::iterator InsertPt =
-        DomMBBReads ? DomMBB->SkipPHIsAndLabels(DomMBB->begin())
-                    : DomMBB->getFirstTerminator();
+    // Otherwise, some path from the entry to a read misses every def iff a
+    // predecessor walk from the reads that stops at def blocks gets to DomMBB.
+    Worklist.assign(ReadBlocks.begin(), ReadBlocks.end());
+    while (!Worklist.empty() && !Visited.contains(DomMBB)) {
+      for (MachineBasicBlock *Pred : Worklist.pop_back_val()->predecessors())
+        if (Visited.insert(Pred).second)
+          Worklist.push_back(Pred);
+    }
+    if (!Visited.contains(DomMBB))
+      continue;
+
+    MachineBasicBlock::iterator InsertPt = DomMBB->getFirstTerminator();
     BuildMI(*DomMBB, InsertPt, DomMBB->findDebugLoc(InsertPt),
             TII.get(TargetOpcode::IMPLICIT_DEF), Reg);
   }
