@@ -3,6 +3,25 @@
 Documentation for HIPIFY is available at
 [https://rocmdocs.amd.com/projects/HIPIFY/en/latest/](https://rocmdocs.amd.com/projects/HIPIFY/en/latest/).
 
+## HIPIFY for TheRock 10.3.0
+
+### Added
+
+* Partial support for CUDA 13.4.0
+* cuDNN 9.26.0 support
+* cuFile 1.19.1 support
+* cuSparseLt 0.5.1 support
+* LLVM 23.1.5 support
+* HIP mappings for the remaining ROCm 7.14.0 APIs, and partial HIP mappings for ROCm 10.0.0 and 10.1.0 APIs (the ROCm 10.1.0 ones need `--experimental`)
+
+### Changed
+
+* HIP APIs from ROCm 7.13.0 are no longer experimental, so they're hipified without `--experimental`
+
+### Resolved issues
+
+* [#2769](https://github.com/ROCm/HIPIFY/pull/2769) Incorrect input argument data type in `cuGreenCtxGetId` hipification on Linux
+
 ## HIPIFY for TheRock 10.2.0
 
 ### Added
