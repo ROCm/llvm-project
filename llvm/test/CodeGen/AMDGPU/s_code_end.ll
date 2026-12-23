@@ -49,7 +49,7 @@ define amdgpu_kernel void @a_kernel2() #0 {
 ; GFX90AEND-ASM:          .p2alignl 6, 3212836864
 ; GFX10END-ASM-NEXT:      .fill 48, 4, 3214868480
 ; GFX11END-ASM-NEXT:      .fill 96, 4, 3214868480
-; GFX1260END-ASM-NEXT:    .fill 96, 4, 3214868480
+; GFX1260END-ASM-NEXT:    .fill 112, 4, 3214868480
 ; GFX90AEND-ASM-NEXT:     .fill 256, 4, 3212836864
 ; GFX10NOEND-NOT:         .fill
 ; GFX11NOEND-NOT:         .fill
@@ -66,7 +66,7 @@ define amdgpu_kernel void @a_kernel2() #0 {
 ; GFX11END-OBJ:           s_code_end // {{[0-9A-F]+}}:
 ; GFX11END-OBJ-COUNT-47:  s_code_end
 ; GFX1260END-OBJ:          s_code_end // {{[0-9A-F]+[08]0}}:
-; GFX1260END-OBJ-COUNT-95: s_code_end
+; GFX1260END-OBJ-COUNT-111: s_code_end
 ; GFX90AEND-OBJ:           s_nop 0 // {{[0-9A-F]+}}:
 ; GFX90AEND-OBJ-COUNT-255: s_nop 0
 

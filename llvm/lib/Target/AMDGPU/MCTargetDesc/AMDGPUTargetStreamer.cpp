@@ -295,6 +295,10 @@ bool AMDGPUTargetAsmStreamer::EmitCodeEnd(const MCSubtargetInfo &STI) {
   if (AMDGPU::isGFX90A(STI)) {
     Encoded_pad = Encoded_s_nop;
     FillSize = 16 * CacheLineSize;
+  } else if (STI.hasFeature(AMDGPU::FeatureGFX1260Insts)) {
+    // In long instruction prefetch mode, prefetch can reach up to 448 bytes
+    // past the end of the cache line holding the last instruction.
+    FillSize = 448;
   }
 
   OS << "\t.p2alignl " << Log2CacheLineSize << ", " << Encoded_pad << '\n';
@@ -1035,6 +1039,10 @@ bool AMDGPUTargetELFStreamer::EmitCodeEnd(const MCSubtargetInfo &STI) {
   if (AMDGPU::isGFX90A(STI)) {
     Encoded_pad = Encoded_s_nop;
     FillSize = 16 * CacheLineSize;
+  } else if (STI.hasFeature(AMDGPU::FeatureGFX1260Insts)) {
+    // In long instruction prefetch mode, prefetch can reach up to 448 bytes
+    // past the end of the cache line holding the last instruction.
+    FillSize = 448;
   }
 
   MCStreamer &OS = getStreamer();
