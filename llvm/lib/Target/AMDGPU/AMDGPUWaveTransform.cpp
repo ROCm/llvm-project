@@ -2757,62 +2757,71 @@ void ControlFlowRewriter::rewrite() {
 /// path from the entry to it crosses at least one of them. Flow blocks can add
 /// paths that bypass all defs; for such registers insert an IMPLICIT_DEF in
 /// the loop-invariant dominator of the defs and the uses.
+///
+/// Accumulators are skipped: insertLaneMaskInstrs already places their defs on
+/// the final CFG.
 void ControlFlowRewriter::fixMissingDominatingDefs() {
   MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
 
-  // Blocks reading the value of a register that flows in from their
-  // predecessors, i.e. before any def of the register in the block.
-  DenseMap<Register, SmallVector<MachineBasicBlock *, 4>> LiveInReads;
-  SmallDenseSet<Register, 32> DefinedInBlock;
-  for (MachineBasicBlock &MBB : Function) {
-    if (!DomTree.isReachableFromEntry(&MBB))
-      continue;
-    DefinedInBlock.clear();
-    for (MachineInstr &MI : MBB.instrs()) {
-      if (MI.isDebugInstr())
-        continue;
-      for (const MachineOperand &MO : MI.operands()) {
-        if (!MO.isReg() || !MO.getReg().isVirtual() || !MO.readsReg() ||
-            DefinedInBlock.contains(MO.getReg()))
-          continue;
-        SmallVectorImpl<MachineBasicBlock *> &Blocks = LiveInReads[MO.getReg()];
-        if (Blocks.empty() || Blocks.back() != &MBB)
-          Blocks.push_back(&MBB);
-      }
-      for (const MachineOperand &MO : MI.all_defs())
-        if (MO.getReg().isVirtual())
-          DefinedInBlock.insert(MO.getReg());
-    }
-  }
-
-  SmallVector<MachineBasicBlock *, 16> Blocks;
+  SmallPtrSet<MachineBasicBlock *, 8> DefBlocks;
+  SmallPtrSet<MachineBasicBlock *, 8> ReadBlocks;
   SmallVector<MachineBasicBlock *, 16> Worklist;
   SmallPtrSet<MachineBasicBlock *, 16> Visited;
   for (unsigned I = 0, E = MRI.getNumVirtRegs(); I != E; ++I) {
     Register Reg = Register::index2VirtReg(I);
-    auto It = LiveInReads.find(Reg);
-    if (It == LiveInReads.end())
+    if (AccumulatorRegs.contains(Reg))
       continue;
-    ArrayRef<MachineBasicBlock *> ReadBlocks = It->second;
+
+    // Visit all operands rather than only the uses: a partial def reads Reg.
+    DefBlocks.clear();
+    ReadBlocks.clear();
+    for (MachineOperand &MO : MRI.reg_nodbg_operands(Reg)) {
+      MachineBasicBlock *MBB = MO.getParent()->getParent();
+      if (!DomTree.isReachableFromEntry(MBB))
+        continue;
+      if (MO.isDef())
+        DefBlocks.insert(MBB);
+      if (MO.readsReg())
+        ReadBlocks.insert(MBB);
+    }
+
+    // Only reads of an incoming value matter. In a sole def block, the def must
+    // precede any read, or the read would be undefined on entry.
+    if (DefBlocks.size() == 1)
+      ReadBlocks.erase(*DefBlocks.begin());
+    if (ReadBlocks.empty())
+      continue;
 
     // The defs have to be included: an IMPLICIT_DEF that dominates only the
     // reads could be placed below a def and clobber its value.
-    Blocks.assign(ReadBlocks.begin(), ReadBlocks.end());
-    for (MachineInstr &DefMI : MRI.def_instructions(Reg))
-      if (DomTree.isReachableFromEntry(DefMI.getParent()))
-        Blocks.push_back(DefMI.getParent());
+    Visited.clear();
+    Visited.insert_range(DefBlocks);
+    Visited.insert_range(ReadBlocks);
 
     // No def can reach DomMBB: DomMBB dominates every def, so the two would
     // share a cycle, and DomMBB is outside of any cycle containing a def.
-    MachineBasicBlock *DomMBB = getLoopInvariantDomBB(Blocks);
+    MachineBasicBlock *DomMBB = getLoopInvariantDomBB(
+        SmallVector<MachineBasicBlock *, 16>(Visited.begin(), Visited.end()));
 
     // If DomMBB is a def block, that def dominates all the reads.
-    Visited.clear();
-    Visited.insert_range(Blocks);
     if (Visited.contains(DomMBB))
       continue;
 
-    // Otherwise, some path from the entry to a read misses every def iff a
+    // With several def blocks, a read may precede the def in its block (e.g. a
+    // loop-carried value). Drop the blocks where the def comes first.
+    ReadBlocks.remove_if([&](MachineBasicBlock *MBB) {
+      if (!DefBlocks.contains(MBB))
+        return false;
+      for (MachineInstr &MI :
+           instructionsWithoutDebug(MBB->begin(), MBB->end())) {
+        auto [Reads, Writes] = MI.readsWritesVirtualRegister(Reg);
+        if (Reads || Writes)
+          return !Reads;
+      }
+      llvm_unreachable("def block without a def");
+    });
+
+    // Some path from the entry to a remaining read misses every def iff a
     // predecessor walk from the reads that stops at def blocks gets to DomMBB.
     Worklist.assign(ReadBlocks.begin(), ReadBlocks.end());
     while (!Worklist.empty() && !Visited.contains(DomMBB)) {
