@@ -52,7 +52,7 @@ class AMDGPUDAGToDAGISel : public SelectionDAGISel {
   // make the right decision when generating code for different targets.
   const GCNSubtarget *Subtarget;
 
-  bool EnableLateWaveTransform;
+  bool EnableWaveTransform;
 
   // Instructions that will be lowered with a final instruction that zeros the
   // high result bits.

@@ -4,13 +4,13 @@
 ; scenario from issue #196671 no longer reproduces and the skip message is no
 ; longer emitted. Needs a fresh reproducer (separate fix).
 ; XFAIL: *
-; RUN: llc -amdgpu-late-wave-transform=0 -O3 -mtriple=amdgpu9.50-amd-amdhsa \
+; RUN: llc -amdgpu-enable-wave-transform=0 -O3 -mtriple=amdgpu9.50-amd-amdhsa \
 ; RUN:   -stop-after=amdgpu-rewrite-agpr-copy-mfma \
 ; RUN:   -debug-only=amdgpu-rewrite-agpr-copy-mfma -filetype=null %s 2>&1 \
 ; RUN:   | FileCheck %s
 
-; TODO-WAVETRANSFORM: With LWT=1, register allocation changes such that the
-; non-jointly-dominated spill reload scenario does not manifest. Force LWT=0
+; TODO-WAVETRANSFORM: With WT=1, register allocation changes such that the
+; non-jointly-dominated spill reload scenario does not manifest. Force WT=0
 ; to preserve the test's original intention. Should revisit this test later.
 
 ; Regression test from https://github.com/llvm/llvm-project/issues/196671

@@ -1,5 +1,5 @@
 ; RUN: llc -mtriple=amdgpu9.0a < %s | FileCheck -check-prefixes=GFX90A,SDAG %s
-; RUN: llc -amdgpu-late-wave-transform=1 -global-isel -mtriple=amdgpu9.0a < %s | FileCheck -check-prefixes=GFX90A,GISEL %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -global-isel -mtriple=amdgpu9.0a < %s | FileCheck -check-prefixes=GFX90A,GISEL %s
 
 ; GFX90A-LABEL: {{^}}sample_1d:
 ; GFX90A-NOT: s_wqm_b64

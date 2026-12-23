@@ -46,12 +46,11 @@ public:
   static char ID;
 
 private:
-  bool EnableLateWaveTransform;
+  bool EnableWaveTransform;
 
 public:
-  AMDGPUGlobalISelDivergenceLoweringLegacy(bool EnableLateWaveTransform = false)
-      : MachineFunctionPass(ID),
-        EnableLateWaveTransform(EnableLateWaveTransform) {}
+  AMDGPUGlobalISelDivergenceLoweringLegacy(bool EnableWaveTransform = false)
+      : MachineFunctionPass(ID), EnableWaveTransform(EnableWaveTransform) {}
 
   bool runOnMachineFunction(MachineFunction &MF) override;
 
@@ -514,9 +513,9 @@ bool DivergenceS1WideningHelper::lowerDivergentBrcond() {
 static bool runDivergenceLowering(MachineFunction &MF, MachineDominatorTree &DT,
                                   MachinePostDominatorTree &PDT,
                                   MachineUniformityInfo &MUI,
-                                  bool EnableLateWaveTransform) {
+                                  bool EnableWaveTransform) {
   bool Changed = false;
-  if (EnableLateWaveTransform) {
+  if (EnableWaveTransform) {
     MF.getInfo<SIMachineFunctionInfo>()->setWaveCFG(false);
     DivergenceS1WideningHelper Helper(MF, DT, PDT, &MUI);
     // Widen divergent s1 phis (s1->s32), then lower divergent G_BRCOND.
@@ -539,7 +538,7 @@ static bool runDivergenceLowering(MachineFunction &MF, MachineDominatorTree &DT,
     // Temporal divergence lowering of divergent i1 phi used outside of the cycle
     // could also be handled by lowerPhis but we do it in lowerTempDivergenceI1
     // since in some case lowerPhis does unnecessary lane mask merging.
-    Changed |= Helper.lowerPhis();  
+    Changed |= Helper.lowerPhis();
   }
   return Changed;
 }
@@ -559,9 +558,9 @@ char AMDGPUGlobalISelDivergenceLoweringLegacy::ID = 0;
 char &llvm::AMDGPUGlobalISelDivergenceLoweringLegacyID =
     AMDGPUGlobalISelDivergenceLoweringLegacy::ID;
 
-FunctionPass *llvm::createAMDGPUGlobalISelDivergenceLoweringPass(
-    bool EnableLateWaveTransform) {
-  return new AMDGPUGlobalISelDivergenceLoweringLegacy(EnableLateWaveTransform);
+FunctionPass *
+llvm::createAMDGPUGlobalISelDivergenceLoweringPass(bool EnableWaveTransform) {
+  return new AMDGPUGlobalISelDivergenceLoweringLegacy(EnableWaveTransform);
 }
 
 bool AMDGPUGlobalISelDivergenceLoweringLegacy::runOnMachineFunction(
@@ -573,7 +572,7 @@ bool AMDGPUGlobalISelDivergenceLoweringLegacy::runOnMachineFunction(
   MachineUniformityInfo &MUI =
       getAnalysis<MachineUniformityAnalysisPass>().getUniformityInfo();
 
-  return runDivergenceLowering(MF, DT, PDT, MUI, EnableLateWaveTransform);
+  return runDivergenceLowering(MF, DT, PDT, MUI, EnableWaveTransform);
 }
 
 PreservedAnalyses AMDGPUGlobalISelDivergenceLoweringPass::run(
@@ -583,7 +582,7 @@ PreservedAnalyses AMDGPUGlobalISelDivergenceLoweringPass::run(
       MFAM.getResult<MachinePostDominatorTreeAnalysis>(MF);
   MachineUniformityInfo &MUI = MFAM.getResult<MachineUniformityAnalysis>(MF);
 
-  if (!runDivergenceLowering(MF, DT, PDT, MUI, EnableLateWaveTransform))
+  if (!runDivergenceLowering(MF, DT, PDT, MUI, EnableWaveTransform))
     return PreservedAnalyses::all();
 
   return getMachineFunctionPassPreservedAnalyses().preserveSet<CFGAnalyses>();

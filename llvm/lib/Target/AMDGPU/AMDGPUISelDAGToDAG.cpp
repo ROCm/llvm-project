@@ -184,16 +184,16 @@ FunctionPass *llvm::createAMDGPUISelDag(TargetMachine &TM,
 AMDGPUDAGToDAGISel::AMDGPUDAGToDAGISel(TargetMachine &TM,
                                        CodeGenOptLevel OptLevel)
     : SelectionDAGISel(TM, OptLevel) {
-  EnableLateWaveTransform = AMDGPUTargetMachine::EnableLateWaveTransform;
+  EnableWaveTransform = AMDGPUTargetMachine::EnableWaveTransform;
 }
 
 bool AMDGPUDAGToDAGISel::runOnMachineFunction(MachineFunction &MF) {
   Subtarget = &MF.getSubtarget<GCNSubtarget>();
   Subtarget->checkSubtargetFeatures(MF.getFunction());
 
-  // When the late wave transform is enabled, set the following state initially
+  // When the wave transform is enabled, set the following state initially
   // to false before ISel, then set it to true after the wave transform is done.
-  if (EnableLateWaveTransform)
+  if (EnableWaveTransform)
     MF.getInfo<SIMachineFunctionInfo>()->setWaveCFG(false);
   return SelectionDAGISel::runOnMachineFunction(MF);
 }
@@ -3023,7 +3023,7 @@ void AMDGPUDAGToDAGISel::SelectBRCOND(SDNode *N) {
     return;
   }
 
-  if (EnableLateWaveTransform && Cond->isDivergent()) {
+  if (EnableWaveTransform && Cond->isDivergent()) {
     CurDAG->SelectNodeTo(N, AMDGPU::SI_BRCOND, MVT::Other,
                          N->getOperand(2),  // true basic block
                          Cond,              // condition

@@ -59,16 +59,16 @@ public:
   PreservedAnalyses run(MachineFunction &MF,
                         MachineFunctionAnalysisManager &MFAM);
 };
-FunctionPass *createAMDGPUGlobalISelDivergenceLoweringPass(
-    bool EnableLateWaveTransform = false);
+FunctionPass *
+createAMDGPUGlobalISelDivergenceLoweringPass(bool EnableWaveTransform = false);
 
 class AMDGPUGlobalISelDivergenceLoweringPass
     : public RequiredPassInfoMixin<AMDGPUGlobalISelDivergenceLoweringPass> {
-  bool EnableLateWaveTransform;
+  bool EnableWaveTransform;
 
 public:
-  AMDGPUGlobalISelDivergenceLoweringPass(bool EnableLateWaveTransform = false)
-      : EnableLateWaveTransform(EnableLateWaveTransform) {}
+  AMDGPUGlobalISelDivergenceLoweringPass(bool EnableWaveTransform = false)
+      : EnableWaveTransform(EnableWaveTransform) {}
 
   PreservedAnalyses run(MachineFunction &MF,
                         MachineFunctionAnalysisManager &MFAM);

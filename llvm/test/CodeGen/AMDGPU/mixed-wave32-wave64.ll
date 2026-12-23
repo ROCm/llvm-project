@@ -1,4 +1,4 @@
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu10.10--amdpal < %s | FileCheck --check-prefix=GCN %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu10.10--amdpal < %s | FileCheck --check-prefix=GCN %s
 
 ; GCN-LABEL: _amdgpu_hs_main:
 

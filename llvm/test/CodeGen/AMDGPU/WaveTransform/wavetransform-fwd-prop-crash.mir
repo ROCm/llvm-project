@@ -1,4 +1,4 @@
-# RUN: llc -march=amdgcn -mcpu=gfx1010 -amdgpu-late-wave-transform=1 -run-pass=amdgpu-wave-transform -o /dev/null %s
+# RUN: llc -march=amdgcn -mcpu=gfx1010 -amdgpu-enable-wave-transform=1 -run-pass=amdgpu-wave-transform -o /dev/null %s
 
 # Regression test for iterator invalidation in ForwardPropSimplifier::mergeIncoming.
 #
