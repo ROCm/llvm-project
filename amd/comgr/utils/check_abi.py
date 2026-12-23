@@ -26,7 +26,11 @@ def dump_abi(library: Path, output: Path) -> None:
     }
     if not exports:
         raise ValueError(f"{library} has no exported Comgr APIs")
-    declarations = {fn.attrib["name"] for fn in corpus.iter("function-decl")}
+    declarations = {
+        fn.attrib["name"]
+        for fn in corpus.iter("function-decl")
+        if "elf-symbol-id" in fn.attrib
+    }
     missing = exports - declarations
     if missing:
         raise ValueError(
