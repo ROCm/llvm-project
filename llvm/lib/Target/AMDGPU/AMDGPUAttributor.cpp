@@ -1295,6 +1295,7 @@ struct AAAMDGPUMinAGPRAlloc
 
   ChangeStatus updateImpl(Attributor &A) override {
     DecIntegerState<> Maximum;
+    unsigned UnplacedAGPRs = 0;
 
     // Check for cases which require allocation of AGPRs. The only cases where
     // AGPRs are required are if there are direct references to AGPRs, so inline
@@ -1325,6 +1326,21 @@ struct AAAMDGPUMinAGPRAlloc
         if (Kind == 'a')
           Maximum.takeAssumedMaximum(std::min(RegIdx + NumRegs, 256u));
 
+        return true;
+      }
+      case Intrinsic::amdgcn_sched_agpr: {
+        // sched.agpr(value, regnum, strict) keeps the value in the AGPR file,
+        // strict or not. With regnum -1 it names no register, so count its
+        // width and sum those below: each such value may sit in registers of
+        // its own.
+        unsigned NumRegs =
+            divideCeil(CB.getType()->getPrimitiveSizeInBits(), 32);
+        int64_t RegNum = cast<ConstantInt>(CB.getArgOperand(1))->getSExtValue();
+        if (RegNum < 0)
+          UnplacedAGPRs += NumRegs;
+        else
+          Maximum.takeAssumedMaximum(
+              std::min<uint64_t>(RegNum + NumRegs, 256));
         return true;
       }
       // Trap-like intrinsics such as llvm.trap and llvm.debugtrap do not have
@@ -1374,6 +1390,7 @@ struct AAAMDGPUMinAGPRAlloc
                                            UsedAssumedInformation))
       return indicatePessimisticFixpoint();
 
+    Maximum.takeAssumedMaximum(std::min(UnplacedAGPRs, 256u));
     return clampStateAndIndicateChange(getState(), Maximum);
   }
 

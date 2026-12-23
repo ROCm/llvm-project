@@ -75,6 +75,14 @@ static bool isExtractHiElt(SDValue In, SDValue &Out) {
   return false;
 }
 
+static bool isLoEltExtractHi(SDValue BV) {
+  SDValue Lo = stripBitcast(BV.getOperand(0));
+  if (Lo.getOpcode() == ISD::FNEG)
+    Lo = stripBitcast(Lo.getOperand(0));
+  SDValue Unused;
+  return isExtractHiElt(Lo, Unused);
+}
+
 static SDValue createVOP3PSrc32FromLo16(SDValue Lo, SDValue Src,
                                         llvm::SelectionDAG *CurDAG,
                                         const GCNSubtarget *Subtarget) {
@@ -3354,6 +3362,88 @@ void AMDGPUDAGToDAGISel::SelectINTRINSIC_WO_CHAIN(SDNode *N) {
   case Intrinsic::amdgcn_interp_p1_f16:
     SelectInterpP1F16(N);
     return;
+  case Intrinsic::amdgcn_sched_bank: {
+    SDValue Src = N->getOperand(1);
+    auto *BankC = dyn_cast<ConstantSDNode>(N->getOperand(2));
+    // Bank must be a constant; fall back (and error) otherwise.
+    if (!BankC) {
+      SelectCode(N);
+      return;
+    }
+    unsigned PseudoOpc;
+    switch (N->getValueType(0).getSizeInBits()) {
+    case 32:  PseudoOpc = AMDGPU::V_SCHEDULE_BANK_B32;  break;
+    case 64:  PseudoOpc = AMDGPU::V_SCHEDULE_BANK_B64;  break;
+    case 128: PseudoOpc = AMDGPU::V_SCHEDULE_BANK_B128; break;
+    case 256: PseudoOpc = AMDGPU::V_SCHEDULE_BANK_B256; break;
+    default:
+      // Unsupported width: drop the hint, forward the value unchanged.
+      ReplaceUses(SDValue(N, 0), Src);
+      CurDAG->RemoveDeadNode(N);
+      return;
+    }
+    SDValue BankImm = CurDAG->getTargetConstant(BankC->getZExtValue(), SDLoc(N),
+                                                MVT::i32);
+    CurDAG->SelectNodeTo(N, PseudoOpc, N->getVTList(), {Src, BankImm});
+    return;
+  }
+  case Intrinsic::amdgcn_sched_vgpr:
+  case Intrinsic::amdgcn_sched_sgpr:
+  case Intrinsic::amdgcn_sched_agpr: {
+    SDValue Src = N->getOperand(1);
+    auto *RegNumC = dyn_cast<ConstantSDNode>(N->getOperand(2));
+    auto *StrictC = dyn_cast<ConstantSDNode>(N->getOperand(3));
+    if (!RegNumC || !StrictC) {
+      SelectCode(N);
+      return;
+    }
+    unsigned Bits = N->getValueType(0).getSizeInBits();
+    unsigned PseudoOpc;
+    if (IntrID == Intrinsic::amdgcn_sched_vgpr) {
+      switch (Bits) {
+      case 32:  PseudoOpc = AMDGPU::V_SCHEDULE_VGPR_B32;  break;
+      case 64:  PseudoOpc = AMDGPU::V_SCHEDULE_VGPR_B64;  break;
+      case 128: PseudoOpc = AMDGPU::V_SCHEDULE_VGPR_B128; break;
+      case 256: PseudoOpc = AMDGPU::V_SCHEDULE_VGPR_B256; break;
+      case 512: PseudoOpc = AMDGPU::V_SCHEDULE_VGPR_B512; break;
+      default:
+        ReplaceUses(SDValue(N, 0), Src);
+        CurDAG->RemoveDeadNode(N);
+        return;
+      }
+    } else if (IntrID == Intrinsic::amdgcn_sched_sgpr) {
+      switch (Bits) {
+      case 32:  PseudoOpc = AMDGPU::S_SCHEDULE_SGPR_B32;  break;
+      case 64:  PseudoOpc = AMDGPU::S_SCHEDULE_SGPR_B64;  break;
+      case 128: PseudoOpc = AMDGPU::S_SCHEDULE_SGPR_B128; break;
+      case 256: PseudoOpc = AMDGPU::S_SCHEDULE_SGPR_B256; break;
+      case 512: PseudoOpc = AMDGPU::S_SCHEDULE_SGPR_B512; break;
+      default:
+        ReplaceUses(SDValue(N, 0), Src);
+        CurDAG->RemoveDeadNode(N);
+        return;
+      }
+    } else {
+      switch (Bits) {
+      case 32:  PseudoOpc = AMDGPU::A_SCHEDULE_AGPR_B32;  break;
+      case 64:  PseudoOpc = AMDGPU::A_SCHEDULE_AGPR_B64;  break;
+      case 128: PseudoOpc = AMDGPU::A_SCHEDULE_AGPR_B128; break;
+      case 256: PseudoOpc = AMDGPU::A_SCHEDULE_AGPR_B256; break;
+      case 512: PseudoOpc = AMDGPU::A_SCHEDULE_AGPR_B512; break;
+      default:
+        ReplaceUses(SDValue(N, 0), Src);
+        CurDAG->RemoveDeadNode(N);
+        return;
+      }
+    }
+    SDValue RegNumImm = CurDAG->getTargetConstant(RegNumC->getZExtValue(),
+                                                   SDLoc(N), MVT::i32);
+    SDValue StrictImm = CurDAG->getTargetConstant(StrictC->getZExtValue(),
+                                                   SDLoc(N), MVT::i32);
+    CurDAG->SelectNodeTo(N, PseudoOpc, N->getVTList(),
+                         {Src, RegNumImm, StrictImm});
+    return;
+  }
   case Intrinsic::amdgcn_permlane16_swap:
   case Intrinsic::amdgcn_permlane32_swap: {
     if ((IntrID == Intrinsic::amdgcn_permlane16_swap &&
@@ -3697,8 +3787,27 @@ bool AMDGPUDAGToDAGISel::SelectVOP3OMods(SDValue In, SDValue &Src,
   return true;
 }
 
+bool AMDGPUDAGToDAGISel::SelectVOP3PModsPkFmaOpSel0(SDValue In, SDValue &Src,
+                                                    SDValue &SrcMods) const {
+  return SelectVOP3PMods(In, Src, SrcMods, false,
+                         Subtarget->hasPkF32InvalidOpSel() &&
+                             In.getValueType() == MVT::v2f32);
+}
+
+bool AMDGPUDAGToDAGISel::SelectVOP3PModsPkAddMulOpSel0(SDValue In, SDValue &Src,
+                                                       SDValue &SrcMods) const {
+  if (!SelectVOP3PMods(In, Src, SrcMods))
+    return false;
+
+  return !Subtarget->hasPkF32InvalidOpSel() ||
+         In.getValueType() != MVT::v2f32 ||
+         (cast<ConstantSDNode>(SrcMods)->getZExtValue() &
+          SISrcMods::OP_SEL_0) == 0;
+}
+
 bool AMDGPUDAGToDAGISel::SelectVOP3PMods(SDValue In, SDValue &Src,
-                                         SDValue &SrcMods, bool IsDOT) const {
+                                         SDValue &SrcMods, bool IsDOT,
+                                         bool NoOpSel0) const {
   unsigned Mods = SISrcMods::NONE;
   Src = In;
 
@@ -3712,7 +3821,8 @@ bool AMDGPUDAGToDAGISel::SelectVOP3PMods(SDValue In, SDValue &Src,
   bool HasOpSel = Src.getValueSizeInBits() != 128;
 
   if (Src.getOpcode() == ISD::BUILD_VECTOR && Src.getNumOperands() == 2 &&
-      (!IsDOT || !Subtarget->hasDOTOpSelHazard())) {
+      (!IsDOT || !Subtarget->hasDOTOpSelHazard()) &&
+      (!NoOpSel0 || !isLoEltExtractHi(Src))) {
     unsigned VecMods = Mods;
 
     SDValue Lo = stripBitcast(Src.getOperand(0));
@@ -3821,7 +3931,7 @@ bool AMDGPUDAGToDAGISel::SelectVOP3PMods(SDValue In, SDValue &Src,
     auto *SVN = cast<ShuffleVectorSDNode>(Src);
     ArrayRef<int> Mask = SVN->getMask();
 
-    if (Mask[0] < 2 && Mask[1] < 2) {
+    if (Mask[0] < 2 && Mask[1] < 2 && (!NoOpSel0 || Mask[0] != 1)) {
       // src1 should be undef.
       SDValue ShuffleSrc = SVN->getOperand(0);
 
@@ -4800,6 +4910,44 @@ SDValue AMDGPUDAGToDAGISel::getHi16Elt(SDValue In) const {
     return Src;
 
   return SDValue();
+}
+
+/// Return true if \p N is a strict llvm.amdgcn.sched.agpr, either still as the
+/// intrinsic or already selected to A_SCHEDULE_AGPR_B*.
+static bool isStrictSchedAGPR(const SDNode *N) {
+  if (N->isMachineOpcode()) {
+    switch (N->getMachineOpcode()) {
+    case AMDGPU::A_SCHEDULE_AGPR_B32:
+    case AMDGPU::A_SCHEDULE_AGPR_B64:
+    case AMDGPU::A_SCHEDULE_AGPR_B128:
+    case AMDGPU::A_SCHEDULE_AGPR_B256:
+    case AMDGPU::A_SCHEDULE_AGPR_B512:
+      // Operands: src, regnum, strict.
+      return N->getConstantOperandVal(2) != 0;
+    default:
+      return false;
+    }
+  }
+  if (N->getOpcode() != ISD::INTRINSIC_WO_CHAIN ||
+      N->getConstantOperandVal(0) != Intrinsic::amdgcn_sched_agpr)
+    return false;
+  // Operands: intrinsic id, src, regnum, strict.
+  auto *StrictC = dyn_cast<ConstantSDNode>(N->getOperand(3));
+  return StrictC && !StrictC->isZero();
+}
+
+/// An MFMA whose src2 or result is strictly pinned to AGPRs gains nothing from
+/// the VGPR form: selecting it would only add AGPR<->VGPR copies around the
+/// MFMA for AMDGPURewriteAGPRCopyMFMA to undo after RA, and that rewrite may
+/// leave src2 in a different AGPR than dst.
+bool AMDGPUDAGToDAGISel::isStrictAGPRPinnedMFMA(const SDNode *N) const {
+  // MFMA intrinsic operands: intrinsic id, src0, src1, src2, ...
+  if (N->getNumOperands() > 3 && isStrictSchedAGPR(N->getOperand(3).getNode()))
+    return true;
+  for (const SDNode *U : N->users())
+    if (isStrictSchedAGPR(U))
+      return true;
+  return false;
 }
 
 bool AMDGPUDAGToDAGISel::isVGPRImm(const SDNode * N) const {
