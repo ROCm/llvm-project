@@ -19,10 +19,9 @@ MachineBasicBlock *AMDGPU::getCycleDomBB(const MachineCycleInfo &MCI,
   // If the insertion point lands on a cycle entry, move it to a block that
   // dominates all entries.
   if (MCI.isReducible(C)) {
-    if (auto *IDom = MDT.getNode(MCI.getHeader(C))->getIDom())
-      return IDom->getBlock();
-    llvm_unreachable("Expected cycle to have an IDom.");
-    return nullptr;
+    MachineDomTreeNode *IDom = MDT.getNode(MCI.getHeader(C))->getIDom();
+    assert(IDom && "Expected cycle to have an IDom.");
+    return IDom->getBlock();
   }
 
   ArrayRef<MachineBasicBlock *> Entries = MCI.getEntries(C);
