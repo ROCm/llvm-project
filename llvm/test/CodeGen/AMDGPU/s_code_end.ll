@@ -7,6 +7,9 @@
 ; RUN: llc -mtriple=amdgpu11.00-amd-amdhsa -asm-verbose=0 < %s | FileCheck -check-prefixes=GCN,GCN-ASM,GFX11END-ASM %s
 ; RUN: llc -mtriple=amdgpu11.00-amd-amdhsa -filetype=obj < %s | llvm-objdump --triple=amdgpu11.00 -d - | FileCheck --check-prefixes=GCN,GCN-OBJ,GFX11END-OBJ %s
 
+; RUN: llc -mtriple=amdgpu12.60-amd-amdhsa -asm-verbose=0 < %s | FileCheck -check-prefixes=GCN,GCN-ASM,GFX1260END-ASM %s
+; RUN: llc -mtriple=amdgpu12.60-amd-amdhsa -filetype=obj < %s | llvm-objdump --triple=amdgpu12.60 -d - | FileCheck --check-prefixes=GCN,GCN-OBJ,GFX1260END-OBJ %s
+
 ; RUN: llc -mtriple=amdgpu9.0a-amd-amdhsa -asm-verbose=0 < %s | FileCheck -check-prefixes=GCN,GCN-ASM,GFX90AEND-ASM %s
 ; RUN: llc -mtriple=amdgpu9.0a-amd-amdhsa -filetype=obj < %s | llvm-objdump --triple=amdgpu9.0a --disassemble - | FileCheck -check-prefixes=GCN,GCN-OBJ,GFX90AEND-OBJ %s
 
@@ -37,14 +40,16 @@ define amdgpu_kernel void @a_kernel2() #0 {
 ; GCN-ASM-NEXT:           .type   a_function,@function
 
 ; GCN-NEXT:       a_function{{>?}}:
-; GCN:                    s_setpc_b64
+; GCN:                    {{s_setpc_b64|s_set_pc_i64}}
 ; GCN-ASM-NEXT:   [[END_LABEL3:\.Lfunc_end.*]]:
 ; GCN-ASM-NEXT:           .size   a_function, [[END_LABEL3]]-a_function
 ; GFX10END-ASM:           .p2alignl 6, 3214868480
 ; GFX11END-ASM:           .p2alignl 7, 3214868480
+; GFX1260END-ASM:         .p2alignl 7, 3214868480
 ; GFX90AEND-ASM:          .p2alignl 6, 3212836864
 ; GFX10END-ASM-NEXT:      .fill 48, 4, 3214868480
 ; GFX11END-ASM-NEXT:      .fill 96, 4, 3214868480
+; GFX1260END-ASM-NEXT:    .fill 96, 4, 3214868480
 ; GFX90AEND-ASM-NEXT:     .fill 256, 4, 3212836864
 ; GFX10NOEND-NOT:         .fill
 ; GFX11NOEND-NOT:         .fill
@@ -53,12 +58,15 @@ define amdgpu_kernel void @a_kernel2() #0 {
 ; GFX10END-OBJ-NEXT:      s_code_end
 ; GFX11NOEND-OBJ-NOT:     s_code_end
 ; GFX11END-OBJ-NEXT:      s_code_end
+; GFX1260END-OBJ-NEXT:    s_code_end
 ; GFX90AEND-OBJ-NEXT:     s_nop 0
 
 ; GFX10END-OBJ:           s_code_end // {{[0-9A-F]+}}:
 ; GFX10END-OBJ-COUNT-47:  s_code_end
 ; GFX11END-OBJ:           s_code_end // {{[0-9A-F]+}}:
 ; GFX11END-OBJ-COUNT-47:  s_code_end
+; GFX1260END-OBJ:          s_code_end // {{[0-9A-F]+[08]0}}:
+; GFX1260END-OBJ-COUNT-95: s_code_end
 ; GFX90AEND-OBJ:           s_nop 0 // {{[0-9A-F]+}}:
 ; GFX90AEND-OBJ-COUNT-255: s_nop 0
 
