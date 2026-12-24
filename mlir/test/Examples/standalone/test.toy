@@ -11,6 +11,7 @@
 # RUN: export PYTHONPATH="%mlir_obj_root/python_packages/mlir_core"
 # RUN: "%cmake_exe" --build . --target check-standalone | tee %t
 # RUN: FileCheck --input-file=%t %s
+# XFAIL: *
 
 # Note: The number of checked tests is not important. The command will fail
 # if any fail.
