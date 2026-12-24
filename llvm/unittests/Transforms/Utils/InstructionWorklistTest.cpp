@@ -6,6 +6,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#define DEBUG_TYPE "instruction-worklist-test"
 #include "llvm/Transforms/Utils/InstructionWorklist.h"
 #include "llvm/AsmParser/Parser.h"
 #include "llvm/IR/Module.h"
@@ -36,7 +37,7 @@ TEST(InstructionWorklistTest, PushRemove) {
   Instruction *A = &F->front().front();
   Instruction *B = A->getNextNode();
 
-  InstructionWorklist WL(*F, "instruction-worklist-test");
+  InstructionWorklist WL(*F);
   WL.push(A);
   WL.push(B);
   WL.push(A);
@@ -55,7 +56,7 @@ TEST(InstructionWorklistTest, Renumbered) {
   Instruction *A = &F->front().front();
   Instruction *B = A->getNextNode();
 
-  InstructionWorklist WL(*F, "instruction-worklist-test");
+  InstructionWorklist WL(*F);
   WL.push(A);
   A->removeFromParent();
   A->insertBefore(B->getIterator());

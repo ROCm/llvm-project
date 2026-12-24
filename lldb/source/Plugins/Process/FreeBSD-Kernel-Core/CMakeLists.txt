@@ -27,7 +27,7 @@ if (CMAKE_SYSTEM_NAME MATCHES "FreeBSD")
       lldbCore
       lldbHost
       lldbTarget
-      lldbPluginDynamicLoaderFreeBSDKernel
+      lldbPluginObjectFileELF
       lldbPluginRegisterCore
       kvm
     )

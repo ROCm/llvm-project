@@ -55,8 +55,9 @@ RISCVMachineFunctionInfo::RISCVMachineFunctionInfo(const Function &F,
   else if (const auto *PS = dyn_cast_or_null<MDString>(
                F.getParent()->getModuleFlag("probe-stack")))
     ProbeKind = PS->getString();
-  if (ProbeKind == "inline-asm")
+  if (ProbeKind.size()) {
     StackProbeSize = ProbeSize;
+  }
 }
 
 RISCVMachineFunctionInfo::InterruptStackKind

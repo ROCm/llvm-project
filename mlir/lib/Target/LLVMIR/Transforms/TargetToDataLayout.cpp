@@ -46,7 +46,7 @@ struct TargetToDataLayoutPass
     }
 
     DataLayoutSpecInterface dataLayoutSpec =
-        mlir::importDataLayout(dataLayout.value(), &getContext());
+        mlir::translateDataLayout(dataLayout.value(), &getContext());
 
     if (auto existingDlSpec =
             op->getDiscardableAttrOfType<DataLayoutSpecInterface>(

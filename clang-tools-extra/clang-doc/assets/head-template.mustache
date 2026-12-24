@@ -1,7 +1,6 @@
 <head>
     <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title>{{#Name}}{{Name}}{{/Name}}{{^Name}}{{#ProjectName}}{{ProjectName}}{{/ProjectName}}{{^ProjectName}}Documentation{{/ProjectName}}{{/Name}}</title>
+    <title>{{Name}}</title>
     <script data-cfasync="false">
       (function() {
         const root = document.documentElement;
@@ -11,15 +10,6 @@
         window.__clangDocTheme = theme;
       })();
     </script>
-    <noscript>
-        <style>
-            #themeToggle, .mobile-header { display: none !important; }
-            @media (max-width: 768px) {
-                .layout { flex-direction: column; }
-                .sidebar { display: flex !important; position: static !important; width: 100% !important; max-height: none !important; border-right: none !important; border-bottom: 1px solid var(--border); }
-            }
-        </style>
-    </noscript>
     {{#Stylesheets}}
         <link rel="stylesheet" type="text/css" href="{{.}}"/>
     {{/Stylesheets}}
@@ -35,7 +25,6 @@
       const hlDark = document.getElementById("hljs-dark-theme");
 
       function changeHighlightJS(theme) {
-        if (!hlLight || !hlDark) return;
         if (theme === "dark") {
           hlDark.disabled = false;
           hlLight.disabled = true;
@@ -60,6 +49,7 @@
         changeHighlightJS(theme);
       });
     </script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=routine" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/cpp.min.js"></script>
 </head>

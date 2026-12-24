@@ -74,8 +74,7 @@ public:
                          const OperandsMapper &OpdMapper, int RSrcIdx) const;
   unsigned setBufferOffsets(MachineIRBuilder &B, Register CombinedOffset,
                             Register &VOffsetReg, Register &SOffsetReg,
-                            int64_t &InstOffsetVal, unsigned MaxExtraImm,
-                            Align Alignment) const;
+                            int64_t &InstOffsetVal, Align Alignment) const;
   bool applyMappingSBufferLoad(MachineIRBuilder &B,
                                const OperandsMapper &OpdMapper) const;
 

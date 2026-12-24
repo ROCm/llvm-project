@@ -67,9 +67,6 @@ static const char *LinkerExecutable;
 /// Save intermediary results.
 static bool SaveTemps = false;
 
-/// Flavor of the host linker, from '--linker-flavor='.
-static clang::LinkerFlavor HostLinkerFlavor = clang::LinkerFlavor::GNU;
-
 /// Print arguments without executing.
 static bool DryRun = false;
 
@@ -168,10 +165,10 @@ void printCommands(ArrayRef<StringRef> CmdArgs) {
   exit(EXIT_FAILURE);
 }
 
-/// Return the linker flavor named by the last '--linker-flavor=' (default
-/// 'gnu'). The flavor decides which options are parsed, so it must be known
-/// before parsing; read it from the raw arguments.
-static clang::LinkerFlavor getLinkerFlavor(ArrayRef<const char *> ArgStrings) {
+/// Return the option visibility for the last '--linker-flavor=' (default
+/// 'gnu'), so that only options valid for that linker flavor are parsed. The
+/// flavor must be known before parsing, so read it from the raw arguments.
+static unsigned getFlavorVisibility(ArrayRef<const char *> ArgStrings) {
   StringRef Name = clang::getLinkerFlavorName(clang::LinkerFlavor::GNU);
   for (StringRef Arg : ArgStrings)
     if (Arg.consume_front("--linker-flavor="))
@@ -184,12 +181,8 @@ static clang::LinkerFlavor getLinkerFlavor(ArrayRef<const char *> ArgStrings) {
         "invalid linker flavor '" + Name.str() + "'; expected '" +
         clang::getLinkerFlavorName(clang::LinkerFlavor::GNU) + "' or '" +
         clang::getLinkerFlavorName(clang::LinkerFlavor::MSVC) + "'"));
-  return *Flavor;
-}
 
-/// Return the option visibility of \p Flavor.
-static unsigned getFlavorVisibility(clang::LinkerFlavor Flavor) {
-  switch (Flavor) {
+  switch (*Flavor) {
   case clang::LinkerFlavor::GNU:
     return GNUFlavor;
   case clang::LinkerFlavor::MSVC:
@@ -199,27 +192,26 @@ static unsigned getFlavorVisibility(clang::LinkerFlavor Flavor) {
 }
 
 /// Return the visibility mask to parse with: shared options plus the options
-/// of \p Flavor.
-Visibility getWrapperVisibility(clang::LinkerFlavor Flavor) {
-  return Visibility(DefaultVis | getFlavorVisibility(Flavor));
+/// of the linker flavor.
+Visibility getWrapperVisibility(ArrayRef<const char *> ArgStrings) {
+  return Visibility(DefaultVis | getFlavorVisibility(ArgStrings));
 }
 
 /// Parse the wrapper's command line. Expanded response file strings are owned
-/// by \p Saver, which must outlive the returned list. If \p FlavorOut is set,
-/// it receives the linker flavor used for parsing.
+/// by \p Saver, which must outlive the returned list. If \p VisibilityOut is
+/// set, it receives the visibility mask used for parsing.
 InputArgList parseWrapperArgs(int Argc, char **Argv, StringSaver &Saver,
-                              clang::LinkerFlavor *FlavorOut = nullptr) {
+                              Visibility *VisibilityOut = nullptr) {
   SmallVector<const char *, 0> ArgStrings;
   cl::expandResponseFiles(Argc, Argv, /*EnvVar=*/nullptr, Saver, ArgStrings);
 
-  clang::LinkerFlavor Flavor = getLinkerFlavor(ArgStrings);
-  if (FlavorOut)
-    *FlavorOut = Flavor;
+  Visibility VisibilityMask = getWrapperVisibility(ArgStrings);
+  if (VisibilityOut)
+    *VisibilityOut = VisibilityMask;
 
   unsigned MissingArgIndex, MissingArgCount;
-  InputArgList Args =
-      getOptTable().ParseArgs(ArgStrings, MissingArgIndex, MissingArgCount,
-                              getWrapperVisibility(Flavor));
+  InputArgList Args = getOptTable().ParseArgs(ArgStrings, MissingArgIndex,
+                                              MissingArgCount, VisibilityMask);
   if (MissingArgCount)
     reportError(createStringError(Twine(Args.getArgString(MissingArgIndex)) +
                                   ": missing argument"));
@@ -251,19 +243,10 @@ Expected<StringRef> createOutputFile(const Twine &Prefix, StringRef Extension) {
   return TempFiles.back();
 }
 
-/// How a tool splits a response file into arguments.
-enum class RspQuoting {
-  POSIX,
-  Windows,
-};
-
 /// Execute the command \p ExecutablePath with the arguments \p Args.
 /// If \p Proc is set, launch without waiting and store the process handle.
-/// If the arguments are too long for the command line, they are passed in a
-/// response file written with \p Quoting.
 Error executeCommands(StringRef ExecutablePath, ArrayRef<StringRef> Args,
-                      sys::ProcessInfo *Proc = nullptr,
-                      RspQuoting Quoting = RspQuoting::POSIX) {
+                      sys::ProcessInfo *Proc = nullptr) {
   if (Verbose || DryRun)
     printCommands(Args);
 
@@ -298,10 +281,7 @@ Error executeCommands(StringRef ExecutablePath, ArrayRef<StringRef> Args,
   SmallString<256> Contents;
   raw_svector_ostream OS(Contents);
   for (StringRef Arg : llvm::drop_begin(Args)) {
-    if (Quoting == RspQuoting::Windows)
-      sys::printWindowsArg(OS, Arg);
-    else
-      sys::printArg(OS, Arg, /*Quote=*/true);
+    sys::printArg(OS, Arg, /*Quote=*/true);
     OS << " ";
   }
 
@@ -419,12 +399,7 @@ Error runLinker(ArrayRef<StringRef> Files, const ArgList &Args) {
   SmallVector<StringRef> LinkerArgs({LinkerPath});
   for (StringRef Arg : NewLinkerArgs)
     LinkerArgs.push_back(Arg);
-  // MSVC-style linkers read response files with Windows quoting rules.
-  RspQuoting Quoting = HostLinkerFlavor == clang::LinkerFlavor::MSVC
-                           ? RspQuoting::Windows
-                           : RspQuoting::POSIX;
-  if (Error Err =
-          executeCommands(LinkerPath, LinkerArgs, /*Proc=*/nullptr, Quoting))
+  if (Error Err = executeCommands(LinkerPath, LinkerArgs))
     return Err;
 
   if (Args.hasArg(OPT_relocatable))
@@ -895,12 +870,15 @@ wrapDeviceImages(ArrayRef<std::unique_ptr<MemoryBuffer>> Buffers,
             M, BuffersToWrap.front(), offloading::getOffloadEntryArray(M)))
       return std::move(Err);
     break;
-  case OFK_SYCL:
+  case OFK_SYCL: {
+    // TODO: fill these options once the Driver supports them.
+    offloading::SYCLJITOptions Options;
     if (Error Err = offloading::wrapSYCLBinaries(
-            M, BuffersToWrap.front(),
+            M, BuffersToWrap.front(), Options,
             /*IsFinalizedImage=*/Args.hasArg(OPT_relocatable)))
       return std::move(Err);
     break;
+  }
   default:
     return createStringError(getOffloadKindName(Kind) +
                              " wrapping is not supported");
@@ -1121,27 +1099,6 @@ bundleLinkedOutput(ArrayRef<OffloadingImage> Images, const ArgList &Args,
   }
 }
 
-/// Returns an error if a device image in \p Input has an "embed-virtual-arch"
-/// entry other than "0" or "1", e.g. "embed-virtual-arch=2" or
-/// "embed-virtual-arch=".
-static Error checkEmbedVirtualArch(ArrayRef<OffloadFile> Input) {
-  for (const OffloadFile &File : Input) {
-    const OffloadBinary &Image = *File.getBinary();
-    if (!Image.hasString("embed-virtual-arch"))
-      continue;
-    StringRef Embed = Image.getString("embed-virtual-arch");
-    if (Embed == "0" || Embed == "1")
-      continue;
-    std::string Msg = ("invalid 'embed-virtual-arch' value '" + Embed +
-                       "' in a device image for '" + Image.getArch() + "'")
-                          .str();
-    if (StringRef Code = Image.getString("code"); !Code.empty())
-      Msg += (" with code '" + Code + "'").str();
-    return createStringError(Msg);
-  }
-  return Error::success();
-}
-
 /// Returns a new ArgList containing arguments used for the device linking
 /// phase.
 DerivedArgList getLinkerArgs(ArrayRef<OffloadFile> Input,
@@ -1175,10 +1132,10 @@ DerivedArgList getLinkerArgs(ArrayRef<OffloadFile> Input,
     if (Image.getArch() == "generic")
       continue;
     ++NumNonGenericImages;
+    StringRef Embed = Image.getString("embed-virtual-arch");
     bool KeepsVirtualArch =
-        Image.hasString("embed-virtual-arch")
-            ? Image.getString("embed-virtual-arch") != "0"
-            : embedsVirtualArchByDefault(Image.getOffloadKind());
+        Embed.empty() ? embedsVirtualArchByDefault(Image.getOffloadKind())
+                      : Embed != "0";
     if (!KeepsVirtualArch)
       ++NumNonGenericAskingToDrop;
   }
@@ -1278,14 +1235,9 @@ Error handleOverrideImages(
 /// output directly without wrapping or host linking.
 Expected<SmallVector<StringRef>>
 linkAndWrapDeviceFiles(ArrayRef<SmallVector<OffloadFile>> LinkerInputFiles,
-                       InputArgList &Args, char **Argv, int Argc,
+                       const InputArgList &Args, char **Argv, int Argc,
                        bool NeedsWrapping) {
   llvm::TimeTraceScope TimeScope("Handle all device input");
-
-  // Check every device image before starting any device link.
-  for (ArrayRef<OffloadFile> Input : LinkerInputFiles)
-    if (Error Err = checkEmbedVirtualArch(Input))
-      return std::move(Err);
 
   std::mutex ImageMtx;
   MapVector<OffloadKind, SmallVector<OffloadingImage, 0>> Images;
@@ -1294,9 +1246,6 @@ linkAndWrapDeviceFiles(ArrayRef<SmallVector<OffloadFile>> LinkerInputFiles,
   if (Args.hasArg(OPT_override_image))
     if (Error Err = handleOverrideImages(Args, Images))
       return std::move(Err);
-
-  bool ExcludeNVPTX = Args.hasArg(OPT_no_nvptx_whole_archive);
-  bool ExcludeAMDGPU = Args.hasArg(OPT_no_amdgpu_whole_archive);
 
   auto Err = parallelForEachError(LinkerInputFiles, [&](auto &Input) -> Error {
     llvm::TimeTraceScope TimeScope("Link device input");
@@ -1307,13 +1256,6 @@ linkAndWrapDeviceFiles(ArrayRef<SmallVector<OffloadFile>> LinkerInputFiles,
     StringSaver Saver(Alloc);
     auto BaseArgs = parseWrapperArgs(Argc, Argv, Saver);
     auto LinkerArgs = getLinkerArgs(Input, BaseArgs);
-
-    const llvm::Triple Triple(LinkerArgs.getLastArgValue(OPT_triple_EQ));
-    if (Triple.isNVPTX() && ExcludeNVPTX)
-      return Error::success();
-
-    if (Triple.isAMDGPU() && ExcludeAMDGPU)
-      return Error::success();
 
     uint16_t ActiveOffloadKindMask = 0u;
     for (const auto &File : Input)
@@ -1380,13 +1322,6 @@ linkAndWrapDeviceFiles(ArrayRef<SmallVector<OffloadFile>> LinkerInputFiles,
   });
   if (Err)
     return std::move(Err);
-
-  // This option is specific to this link phase and the preceding link tools
-  // do not understand this option so we remove it now that we're done with it.
-  if (ExcludeNVPTX)
-    Args.eraseArg(OPT_no_nvptx_whole_archive);
-  if (ExcludeAMDGPU)
-    Args.eraseArg(OPT_no_amdgpu_whole_archive);
 
   // Create a binary image of each offloading image and either embed it into a
   // new object file, or if all inputs were direct offload binaries, emit the
@@ -1752,7 +1687,8 @@ int main(int Argc, char **Argv) {
   const OptTable &Tbl = getOptTable();
   BumpPtrAllocator Alloc;
   StringSaver Saver(Alloc);
-  auto Args = parseWrapperArgs(Argc, Argv, Saver, &HostLinkerFlavor);
+  Visibility VisibilityMask;
+  auto Args = parseWrapperArgs(Argc, Argv, Saver, &VisibilityMask);
 
   if (Args.hasArg(OPT_help) || Args.hasArg(OPT_help_hidden)) {
     Tbl.printHelp(
@@ -1763,7 +1699,7 @@ int main(int Argc, char **Argv) {
         "It will then transparently pass all arguments and input to the\n"
         "specified host linker to create the final binary.\n",
         Args.hasArg(OPT_help_hidden), Args.hasArg(OPT_help_hidden),
-        Visibility(getWrapperVisibility(HostLinkerFlavor) | LLVMOption));
+        Visibility(VisibilityMask | LLVMOption));
     return EXIT_SUCCESS;
   }
   if (Args.hasArg(OPT_version)) {

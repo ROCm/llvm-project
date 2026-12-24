@@ -236,6 +236,7 @@ bool CallLowering::lowerCall(MachineIRBuilder &MIRBuilder, const CallBase &CB,
   }
 
   Info.CB = &CB;
+  Info.KnownCallees = CB.getMetadata(LLVMContext::MD_callees);
   Info.CallConv = CallConv;
   Info.SwiftErrorVReg = SwiftErrorVReg;
   Info.PAI = PAI;
@@ -455,7 +456,7 @@ void CallLowering::buildCopyFromRegs(MachineIRBuilder &B,
     // Sometimes pointers are passed zero extended.
     LLT OrigTy = MRI.getType(OrigRegs[0]);
     if (OrigTy.isPointer()) {
-      LLT IntPtrTy = LLT::integer(OrigTy.getSizeInBits());
+      LLT IntPtrTy = LLT::scalar(OrigTy.getSizeInBits());
       B.buildIntToPtr(OrigRegs[0], B.buildTrunc(IntPtrTy, SrcReg));
       return;
     }
@@ -1396,7 +1397,7 @@ Register CallLowering::ValueHandler::extendRegister(Register ValReg,
   if (ValRegTy.isPointer()) {
     // The x32 ABI wants to zero extend 32-bit pointers to 64-bit registers, so
     // we have to cast to do the extension.
-    LLT IntPtrTy = LLT::integer(ValRegTy.getSizeInBits());
+    LLT IntPtrTy = LLT::scalar(ValRegTy.getSizeInBits());
     ValReg = MIRBuilder.buildPtrToInt(IntPtrTy, ValReg).getReg(0);
   }
 

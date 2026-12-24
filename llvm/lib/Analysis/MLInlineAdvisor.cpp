@@ -46,7 +46,7 @@ using CompiledModelType = NoopSavedModelImpl;
 #endif
 
 #include "llvm/Analysis/EmitCModelRunner.h"
-#include "llvm/Analysis/InlinerModels.inc"
+#include "llvm/Analysis/InlinerModels.h"
 
 enum class EmitCModelChoice {
   Default,
@@ -147,7 +147,7 @@ MLInlineAdvisor::MLInlineAdvisor(
       FeatureMap(getInitialFeatureMap()),
       CG(MAM.getResult<LazyCallGraphAnalysis>(M)),
       UseIR2Vec(MAM.getCachedResult<IR2VecVocabAnalysis>(M) != nullptr),
-      InitialIRSize(getModuleIRSize()),
+      InitialIRSize(getModuleIRSize()), CurrentIRSize(InitialIRSize),
       PSI(MAM.getResult<ProfileSummaryAnalysis>(M)) {
   // Extract the 'call site height' feature - the position of a call site
   // relative to the farthest statically reachable SCC node. We don't mutate
@@ -185,8 +185,6 @@ MLInlineAdvisor::MLInlineAdvisor(
   for (auto KVP : FunctionLevels) {
     AllNodes.insert(KVP.first);
     EdgeCount += getLocalCalls(KVP.first->getFunction());
-    // Only count known nodes here. Others are added by onPassEntry when found.
-    updateIRSize(*KVP.first);
   }
   NodeCount = AllNodes.size();
 
@@ -218,13 +216,6 @@ unsigned MLInlineAdvisor::getInitialFunctionLevel(const Function &F) const {
   return CG.lookup(F) ? FunctionLevels.at(CG.lookup(F)) : 0;
 }
 
-void MLInlineAdvisor::updateIRSize(const LazyCallGraph::Node &N) {
-  int64_t &LastIRSize = NodeIRSizes[&N];
-  const int64_t IRSize = getIRSize(N.getFunction());
-  CurrentIRSize += IRSize - LastIRSize;
-  LastIRSize = IRSize;
-}
-
 void MLInlineAdvisor::onPassEntry(LazyCallGraph::SCC *CurSCC) {
   if (!CurSCC || ForceStop)
     return;
@@ -251,7 +242,6 @@ void MLInlineAdvisor::onPassEntry(LazyCallGraph::SCC *CurSCC) {
     assert(!N->isDead());
     NodesInLastSCC.erase(N);
     EdgeCount += getLocalCalls(N->getFunction());
-    updateIRSize(*N);
     const auto NLevel = FunctionLevels.at(N);
     for (const auto &E : *(*N)) {
       const auto *AdjNode = &E.getNode();
@@ -272,12 +262,8 @@ void MLInlineAdvisor::onPassEntry(LazyCallGraph::SCC *CurSCC) {
   // (Re)use NodesInLastSCC to remember the nodes in the SCC right now,
   // in case the SCC is split before onPassExit and some nodes are split out
   assert(NodesInLastSCC.empty());
-  for (const auto &N : *CurSCC) {
+  for (const auto &N : *CurSCC)
     NodesInLastSCC.insert(&N);
-    // Passes such as ArgumentPromotion also change callers in SCCs that were
-    // not visited yet.
-    updateIRSize(N);
-  }
 }
 
 void MLInlineAdvisor::onPassExit(LazyCallGraph::SCC *CurSCC) {
@@ -291,16 +277,18 @@ void MLInlineAdvisor::onPassExit(LazyCallGraph::SCC *CurSCC) {
   // survived.
   EdgesOfLastSeenNodes = 0;
 
-  // Check on nodes that may have got added to SCC
-  for (const auto &N : *CurSCC)
-    if (NodesInLastSCC.insert(&N).second)
-      updateIRSize(N);
-
+  // Check on nodes that were in SCC onPassEntry
   for (const LazyCallGraph::Node *N : NodesInLastSCC) {
     assert(!N->isDead());
     EdgesOfLastSeenNodes += getLocalCalls(N->getFunction());
-    // onSuccessfulInlining already updated CurrentIRSize.
-    NodeIRSizes[N] = getIRSize(N->getFunction());
+  }
+
+  // Check on nodes that may have got added to SCC
+  for (const auto &N : *CurSCC) {
+    assert(!N.isDead());
+    auto I = NodesInLastSCC.insert(&N);
+    if (I.second)
+      EdgesOfLastSeenNodes += getLocalCalls(N.getFunction());
   }
   assert(NodeCount >= NodesInLastSCC.size());
   assert(EdgeCount >= EdgesOfLastSeenNodes);
@@ -446,14 +434,14 @@ std::unique_ptr<InlineAdvice> MLInlineAdvisor::getAdviceImpl(CallBase &CB) {
     CostEstimate = *IsCallSiteInlinable;
   }
 
-  if (Mandatory)
-    return getMandatoryAdvice(CB, true);
-
   const auto CostFeatures =
       llvm::getInliningCostFeatures(CB, TIR, GetAssumptionCache);
   if (!CostFeatures) {
     return std::make_unique<InlineAdvice>(this, CB, ORE, false);
   }
+
+  if (Mandatory)
+    return getMandatoryAdvice(CB, true);
 
   auto NumCtantParams = 0;
   for (auto I = CB.arg_begin(), E = CB.arg_end(); I != E; ++I) {
@@ -593,13 +581,9 @@ void MLInlineAdvice::reportContextForRemark(
     DiagnosticInfoOptimizationBase &OR) {
   using namespace ore;
   OR << NV("Callee", Callee->getName());
-  const std::vector<TensorSpec> &Features = getAdvisor()->getFeatureMap();
-  for (size_t I = 0; I < Features.size(); ++I)
-    OR << NV(Features[I].name(),
-             tensorValueToString(
-                 static_cast<const char *>(
-                     getAdvisor()->getModelRunner().getTensorUntyped(I)),
-                 Features[I]));
+  for (size_t I = 0; I < getAdvisor()->getFeatureMap().size(); ++I)
+    OR << NV(getAdvisor()->getFeatureMap()[I].name(),
+             *getAdvisor()->getModelRunner().getTensor<int64_t>(I));
   OR << NV("ShouldInline", isInliningRecommended());
 }
 

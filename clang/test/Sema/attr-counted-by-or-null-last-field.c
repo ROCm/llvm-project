@@ -1,7 +1,5 @@
-// RUN: %clang_cc1 -fsyntax-only -Wpointer-arith -verify=expected,immediate,gnu %s
-// RUN: %clang_cc1 -fsyntax-only -Wpointer-arith -fexperimental-late-parse-attributes -verify=expected,late,gnu %s
-// RUN: %clang_cc1 -fsyntax-only -Wpointer-arith -fexperimental-bounds-safety -verify=expected,immediate,bounds %s
-// RUN: %clang_cc1 -fsyntax-only -Wpointer-arith -fexperimental-bounds-safety -fexperimental-late-parse-attributes -verify=expected,late,bounds %s
+// RUN: %clang_cc1 -fsyntax-only -Wpointer-arith -verify=expected,immediate %s
+// RUN: %clang_cc1 -fsyntax-only -Wpointer-arith -fexperimental-late-parse-attributes -verify=expected,late %s
 
 #define __counted_by_or_null(f)  __attribute__((counted_by_or_null(f)))
 
@@ -130,9 +128,8 @@ struct on_member_ptr_incomplete_const_ty_ty_pos {
 
 struct on_member_ptr_void_ty_ty_pos {
   int count;
-  // gnu-warning@+3{{'counted_by_or_null' on a pointer to void is a GNU extension, treated as 'sized_by_or_null'}}
-  // gnu-note@+2{{use '__sized_by_or_null' to suppress this warning}}
-  // bounds-error@+1{{'counted_by_or_null' cannot be applied to a pointer with pointee of unknown size because 'void' is an incomplete type}}
+  // expected-warning@+2{{'counted_by_or_null' on a pointer to void is a GNU extension, treated as 'sized_by_or_null'}}
+  // expected-note@+1{{use '__sized_by_or_null' to suppress this warning}}
   void * ptr __counted_by_or_null(count);
 };
 

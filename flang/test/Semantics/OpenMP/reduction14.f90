@@ -23,7 +23,7 @@ program omp_reduction
   !$omp end parallel
 
   ! - is deprecated for all types
-  ! ERROR: The minus reduction operator is deprecated since OpenMP v5.2
+  ! ERROR: The minus operator is not supported as a reduction operator
   ! ERROR: Invalid reduction operator in REDUCTION clause
   !$omp parallel reduction(-:i,r,c,z,l)
   !$omp end parallel

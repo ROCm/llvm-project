@@ -43,7 +43,6 @@ The major indexing objects are:
 Most object information is exposed using properties, when the underlying API
 call is efficient.
 """
-
 from __future__ import annotations
 
 # TODO
@@ -125,9 +124,11 @@ if TYPE_CHECKING:
     TSeq = TypeVar("TSeq", covariant=True)
 
     class NoSliceSequence(Protocol[TSeq]):
-        def __len__(self) -> int: ...
+        def __len__(self) -> int:
+            ...
 
-        def __getitem__(self, key: int) -> TSeq: ...
+        def __getitem__(self, key: int) -> TSeq:
+            ...
 
 
 # Python 3 strings are unicode, translate them to/from utf8 for C-interop.
@@ -650,6 +651,7 @@ class BaseEnumeration(Enum):
     """
     Common base class for named enumerations held in sync with Index.h values.
     """
+
 
     def from_param(self):
         return self.value
@@ -1476,9 +1478,6 @@ class CursorKind(BaseEnumeration):
     # OpenMP target loop directive.
     OMP_TARGET_GENERIC_LOOP_DIRECTIVE = 315
 
-    # OpenMP taskgraph directive.
-    OMP_TASKGRAPH_DIRECTIVE = 316
-
     # OpenACC Compute Construct.
     OPEN_ACC_COMPUTE_DIRECTIVE = 320
 
@@ -1605,7 +1604,6 @@ class CursorKind(BaseEnumeration):
     # A code completion overload candidate.
     OVERLOAD_CANDIDATE = 700
 
-
 ### Template Argument Kinds ###
 class TemplateArgumentKind(BaseEnumeration):
     """
@@ -1624,7 +1622,6 @@ class TemplateArgumentKind(BaseEnumeration):
     PACK = 8
     INVALID = 9
 
-
 ### Exception Specification Kinds ###
 class ExceptionSpecificationKind(BaseEnumeration):
     """
@@ -1642,7 +1639,6 @@ class ExceptionSpecificationKind(BaseEnumeration):
     UNINSTANTIATED = 7
     UNPARSED = 8
     NOTHROW = 9
-
 
 ### Cursors ###
 
@@ -2548,7 +2544,6 @@ class StorageClass(BaseEnumeration):
     AUTO = 6
     REGISTER = 7
 
-
 ### Availability Kinds ###
 
 
@@ -2562,7 +2557,6 @@ class AvailabilityKind(BaseEnumeration):
     NOT_AVAILABLE = 2
     NOT_ACCESSIBLE = 3
 
-
 ### C++ access specifiers ###
 
 
@@ -2575,7 +2569,6 @@ class AccessSpecifier(BaseEnumeration):
     PUBLIC = 1
     PROTECTED = 2
     PRIVATE = 3
-
 
 ### Type Kinds ###
 
@@ -2720,7 +2713,6 @@ class TypeKind(BaseEnumeration):
     HLSLATTRIBUTEDRESOURCE = 180
     HLSLINLINESPIRV = 181
     PREDEFINEDSUGAR = 182
-
 
 class RefQualifierKind(BaseEnumeration):
     """Describes a specific ref-qualifier of a type."""
@@ -3073,7 +3065,6 @@ class Type(Structure):
 
 
 ## Opaque Clang Objects ##
-
 
 ### Completion Chunk Kinds ###
 class CompletionChunkKind(BaseEnumeration):
@@ -4057,6 +4048,7 @@ class Rewriter(OpaqueClangObject):
 
 
 class PrintingPolicyProperty(BaseEnumeration):
+
     """
     A PrintingPolicyProperty identifies a property of a PrintingPolicy.
     """
@@ -4536,7 +4528,6 @@ class Config:
         Returns the libclang version string used by the bindings
         """
         return _CXString.from_result(self.lib.clang_getClangVersion())
-
 
 conf = Config()
 

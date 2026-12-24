@@ -14,7 +14,6 @@
 #ifndef MLIR_DIALECT_XEGPU_UARCH_UARCHBASE_H
 #define MLIR_DIALECT_XEGPU_UARCH_UARCHBASE_H
 
-#include <array>
 #include <cassert>
 #include <optional>
 #include <tuple>
@@ -23,7 +22,6 @@
 #include "mlir/IR/BuiltinTypes.h"
 #include "mlir/IR/TypeUtilities.h"
 #include "mlir/IR/Types.h"
-#include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallVector.h"
@@ -35,6 +33,7 @@
 namespace mlir {
 namespace xegpu {
 namespace uArch {
+
 // An enum class to represent the scope of an instruction
 enum class InstructionScope { Lane, Subgroup, Workgroup, Cluster };
 enum class InstructionKind {
@@ -48,7 +47,6 @@ enum class InstructionKind {
   Subgroup2DBlockPrefetch, // Subgroup-level 2D block prefetch instruction
   StoreScatter,            // Lane-level store (scalar, vector)
   LoadGather,              // Lane-level load (scalar, vector)
-  NumInstructionKinds,     // Number of instruction kinds, must be last
 };
 
 // A struct to represent basic information about an instruction.
@@ -80,8 +78,6 @@ struct Instruction {
       return "store";
     case InstructionKind::LoadGather:
       return "load";
-    case InstructionKind::NumInstructionKinds:
-      break;
     }
     llvm_unreachable("Unknown InstructionKind");
   }
@@ -100,7 +96,8 @@ protected:
 //
 // Unlike the supported block shapes, none of these limits are common across
 // architectures, so only the layout is defined here; the values are supplied by
-// the concrete uArch. All quantities are in bytes.
+// the concrete uArch, see IntelGpuXe2.h and IntelGpuXe3p.h. All quantities are
+// in bytes.
 struct BlockIOMemoryRestrictions {
   // Required alignment of the base address of the 2D region.
   int32_t baseAddressAlignmentBytes;
@@ -117,57 +114,50 @@ struct BlockIOMemoryRestrictions {
   int32_t basePitchAlignmentBytes;
 };
 
-struct uArch final {
-  /// Construct a target microarchitecture description from fixed hardware
-  /// parameters and supported instructions.
-  uArch(llvm::StringRef chipName, int subgroupSize,
-        unsigned generalPackedFormatBitSize,
-        BlockIOMemoryRestrictions blockIORestrictions,
-        llvm::ArrayRef<const Instruction *> instructions)
-      : chipName(chipName), subgroupSize(subgroupSize),
-        generalPackedFormatBitSize(generalPackedFormatBitSize),
-        blockIORestrictions(blockIORestrictions) {
-    for (const auto *inst : instructions) {
-      size_t index = static_cast<size_t>(inst->getInstructionKind());
-      assert(index < kNumInstructionKinds && "Invalid instruction kind");
-      instructionRegistry[index] = inst;
-    }
+struct uArch {
+  enum class Kind {
+    // Xe2 family
+    Xe2_First,
+    PVC = Xe2_First,
+    BMG,
+    Xe2_Last = BMG,
+    // Xe3p family
+    Xe3p_First,
+    CRI = Xe3p_First,
+    Xe3p_Last = CRI
+  };
+
+  // Constructor
+  uArch(Kind kind, llvm::ArrayRef<const Instruction *> instructionRegistry)
+      : kind(kind) {
+    for (const Instruction *instr : instructionRegistry)
+      this->instructionRegistry[instr->getInstructionKind()] = instr;
   }
+  virtual ~uArch() = default;
+  Kind getKind() const { return kind; }
 
-  /// Canonical `ocloc -device` product name, e.g. "bmg-g21".
-  llvm::StringRef getChipName() const { return chipName; }
+  virtual int getSubgroupSize() const = 0;
+  virtual unsigned getGeneralPackedFormatBitSize() const = 0;
+  // Restrictions on the base address / width / pitch of the 2D memory region
+  // accessed by the subgroup 2D block instructions.
+  virtual const BlockIOMemoryRestrictions &
+  getBlockIOMemoryRestrictions() const = 0;
 
-  /// Subgroup width in lanes.
-  int getSubgroupSize() const { return subgroupSize; }
-
-  /// General packed format size in bits.
-  unsigned getGeneralPackedFormatBitSize() const {
-    return generalPackedFormatBitSize;
-  }
-
-  /// Memory alignment and size restrictions for 2D block IO operations.
-  const BlockIOMemoryRestrictions &getBlockIOMemoryRestrictions() const {
-    return blockIORestrictions;
-  }
-
-  /// Returns the descriptor for `instKind`, or nullptr if unsupported.
   const Instruction *getInstruction(InstructionKind instKind) const {
-    return instructionRegistry[static_cast<size_t>(instKind)];
+    auto it = instructionRegistry.find(instKind);
+    assert(it != instructionRegistry.end() &&
+           "Instruction not found in registry");
+    return it->second;
   }
 
-  /// Returns true if `instKind` is supported by this uArch.
-  bool isSupportedInstruction(InstructionKind instKind) const {
-    return getInstruction(instKind) != nullptr;
+  bool isSupportedInstruction(InstructionKind instr) const {
+    return instructionRegistry.contains(instr);
   }
 
-private:
-  llvm::StringRef chipName;
-  int subgroupSize;
-  unsigned generalPackedFormatBitSize;
-  BlockIOMemoryRestrictions blockIORestrictions;
-  static constexpr size_t kNumInstructionKinds =
-      static_cast<size_t>(InstructionKind::NumInstructionKinds);
-  std::array<const Instruction *, kNumInstructionKinds> instructionRegistry{};
+protected:
+  Kind kind;
+  llvm::SmallDenseMap<InstructionKind, const Instruction *, 32>
+      instructionRegistry;
 };
 
 //===----------------------------------------------------------------------===//
@@ -177,7 +167,7 @@ enum class MMAOpndKind { MatrixA, MatrixB, MatrixC, MatrixD };
 struct MMAInstructionInterface {
   // Get supported Matrix shapes
   virtual llvm::SmallVector<std::pair<uint32_t, uint32_t>, 16>
-  getSupportedShapes(Type dataType, MMAOpndKind matrixType) const = 0;
+  getSupportedShapes(Type dataType, MMAOpndKind matrixType) = 0;
   // @TODO: This method takes an context object as a parameter, this is to
   // create the Type objects from the same context. Since type objects are
   // uniqued in a specific context, to do things like "aType == bType" (where
@@ -192,7 +182,7 @@ struct MMAInstructionInterface {
   // Untill we have a better solution, we stick to passing context object to
   // this method.
   virtual llvm::SmallVector<Type, 8>
-  getSupportedTypes(MLIRContext &context, MMAOpndKind matrixType) const = 0;
+  getSupportedTypes(MLIRContext &context, MMAOpndKind matrixType) = 0;
 
   virtual llvm::SmallVector<uint32_t, 8> getSupportedM(Type type) const = 0;
   virtual llvm::SmallVector<uint32_t, 8> getSupportedK(Type type) const = 0;
@@ -431,10 +421,9 @@ struct SubgroupMatrixMultiplyAcc : public Instruction,
   // https://registry.khronos.org/OpenCL/extensions/intel/cl_intel_subgroup_matrix_multiply_accumulate.html
 
   llvm::SmallVector<std::pair<uint32_t, uint32_t>, 16>
-  getSupportedShapes(Type dataType, MMAOpndKind matrixType) const override;
-  llvm::SmallVector<Type, 8>
-  getSupportedTypes(MLIRContext &context,
-                    MMAOpndKind matrixType) const override;
+  getSupportedShapes(Type dataType, MMAOpndKind matrixType) override;
+  llvm::SmallVector<Type, 8> getSupportedTypes(MLIRContext &context,
+                                               MMAOpndKind matrixType) override;
 
   llvm::SmallVector<uint32_t, 8> getSupportedM(Type type) const override;
   llvm::SmallVector<uint32_t, 8> getSupportedK(Type type) const override;
@@ -452,11 +441,11 @@ protected:
 struct SubgroupScaledMatrixMultiplyAcc : public Instruction,
                                          public MMAInstructionInterface {
   SubgroupScaledMatrixMultiplyAcc(unsigned packedFormatBitSizeA,
-                                  unsigned packedFormatBitSizeB, bool fp4)
+                                  unsigned packedFormatBitSizeB)
       : Instruction(InstructionKind::SubgroupScaledMatrixMultiplyAcc,
                     InstructionScope::Subgroup),
         packedFormatBitSizeA(packedFormatBitSizeA),
-        packedFormatBitSizeB(packedFormatBitSizeB), fp4(fp4) {}
+        packedFormatBitSizeB(packedFormatBitSizeB) {}
   static bool classof(const Instruction *B) {
     return B->getInstructionKind() ==
            InstructionKind::SubgroupScaledMatrixMultiplyAcc;
@@ -465,10 +454,9 @@ struct SubgroupScaledMatrixMultiplyAcc : public Instruction,
   // https://github.com/intel/llvm/blob/sycl/sycl/doc/design/spirv-extensions/SPV_INTEL_subgroup_scaled_matrix_multiply_accumulate.asciidoc
 
   llvm::SmallVector<std::pair<uint32_t, uint32_t>, 16>
-  getSupportedShapes(Type dataType, MMAOpndKind matrixType) const override;
-  llvm::SmallVector<Type, 8>
-  getSupportedTypes(MLIRContext &context,
-                    MMAOpndKind matrixType) const override;
+  getSupportedShapes(Type dataType, MMAOpndKind matrixType) override;
+  llvm::SmallVector<Type, 8> getSupportedTypes(MLIRContext &context,
+                                               MMAOpndKind matrixType) override;
 
   llvm::SmallVector<uint32_t, 8> getSupportedM(Type type) const override;
   llvm::SmallVector<uint32_t, 8> getSupportedK(Type type) const override;
@@ -481,8 +469,6 @@ struct SubgroupScaledMatrixMultiplyAcc : public Instruction,
 protected:
   const unsigned packedFormatBitSizeA;
   const unsigned packedFormatBitSizeB;
-  // Controls whether A/B accept 4-bit f4E2M1FN operands in addition to FP8.
-  const bool fp4;
 };
 
 //===----------------------------------------------------------------------===//
@@ -503,7 +489,7 @@ crossProduct(const llvm::SmallVector<uint32_t, 8> &a,
 
 inline llvm::SmallVector<std::pair<uint32_t, uint32_t>, 16>
 SubgroupMatrixMultiplyAcc::getSupportedShapes(Type dataType,
-                                              MMAOpndKind matrixType) const {
+                                              MMAOpndKind matrixType) {
   auto M = getSupportedM(dataType);
   auto K = getSupportedK(dataType);
   auto N = getSupportedN(dataType);
@@ -521,7 +507,7 @@ SubgroupMatrixMultiplyAcc::getSupportedShapes(Type dataType,
 
 inline llvm::SmallVector<Type, 8>
 SubgroupMatrixMultiplyAcc::getSupportedTypes(MLIRContext &context,
-                                             MMAOpndKind matrixType) const {
+                                             MMAOpndKind matrixType) {
   Type bf16Type = BFloat16Type::get(&context);
   Type f16Type = Float16Type::get(&context);
   Type tf32Type = FloatTF32Type::get(&context);
@@ -573,8 +559,8 @@ SubgroupMatrixMultiplyAcc::getSupportedN(Type type) const {
 }
 
 inline llvm::SmallVector<std::pair<uint32_t, uint32_t>, 16>
-SubgroupScaledMatrixMultiplyAcc::getSupportedShapes(
-    Type dataType, MMAOpndKind matrixType) const {
+SubgroupScaledMatrixMultiplyAcc::getSupportedShapes(Type dataType,
+                                                    MMAOpndKind matrixType) {
   // Avoid calling getSupportedK for C/D types (which are f32/bf16
   // and not valid for the K-dimension bit-width calculation).
   switch (matrixType) {
@@ -590,21 +576,18 @@ SubgroupScaledMatrixMultiplyAcc::getSupportedShapes(
 }
 
 inline llvm::SmallVector<Type, 8>
-SubgroupScaledMatrixMultiplyAcc::getSupportedTypes(
-    MLIRContext &context, MMAOpndKind matrixType) const {
+SubgroupScaledMatrixMultiplyAcc::getSupportedTypes(MLIRContext &context,
+                                                   MMAOpndKind matrixType) {
   Type f8E4M3FNType = Float8E4M3FNType::get(&context);
   Type f8E5M2Type = Float8E5M2Type::get(&context);
+  Type f4E2M1FNType = Float4E2M1FNType::get(&context);
   Type bf16Type = BFloat16Type::get(&context);
   Type f32Type = Float32Type::get(&context);
 
   switch (matrixType) {
   case MMAOpndKind::MatrixA:
-  case MMAOpndKind::MatrixB: {
-    llvm::SmallVector<Type, 8> types{f8E4M3FNType, f8E5M2Type};
-    if (fp4)
-      types.push_back(Float4E2M1FNType::get(&context));
-    return types;
-  }
+  case MMAOpndKind::MatrixB:
+    return {f8E4M3FNType, f8E5M2Type, f4E2M1FNType};
   case MMAOpndKind::MatrixC:
   case MMAOpndKind::MatrixD:
     return {bf16Type, f32Type};
@@ -623,8 +606,6 @@ SubgroupScaledMatrixMultiplyAcc::getSupportedK(Type type) const {
   auto bitWidth = type.getIntOrFloatBitWidth();
   switch (bitWidth) {
   case 4:
-    if (!fp4)
-      return {};
     return {64}; // FP4: scale K by 4 (base 16-bit K=16 -> 64)
   case 8:
     return {32}; // FP8: scale K by 2 (base 16-bit K=16 -> 32)
@@ -640,6 +621,7 @@ inline llvm::SmallVector<uint32_t, 8>
 SubgroupScaledMatrixMultiplyAcc::getSupportedN(Type type) const {
   return {16};
 }
+
 } // namespace uArch
 } // namespace xegpu
 } // namespace mlir

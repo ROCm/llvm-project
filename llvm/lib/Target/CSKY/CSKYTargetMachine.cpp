@@ -23,7 +23,6 @@
 #include "llvm/CodeGen/TargetSubtargetInfo.h"
 #include "llvm/IR/Module.h"
 #include "llvm/MC/TargetRegistry.h"
-#include "llvm/PassRegistry.h"
 #include <optional>
 
 using namespace llvm;
@@ -32,7 +31,7 @@ extern "C" LLVM_EXTERNAL_VISIBILITY void LLVMInitializeCSKYTarget() {
   RegisterTargetMachine<CSKYTargetMachine> X(getTheCSKYTarget());
 
   PassRegistry *Registry = PassRegistry::getPassRegistry();
-  initializeCSKYConstantIslandLegacyPass(*Registry);
+  initializeCSKYConstantIslandsPass(*Registry);
   initializeCSKYDAGToDAGISelLegacyPass(*Registry);
 }
 
@@ -43,7 +42,7 @@ CSKYTargetMachine::CSKYTargetMachine(const Target &T, const Triple &TT,
                                      std::optional<CodeModel::Model> CM,
                                      CodeGenOptLevel OL, bool JIT)
     : CodeGenTargetMachineImpl(T, TT, CPU, FS, Options,
-                               RM ? *RM : TT.getDefaultRelocModel(),
+                               RM.value_or(Reloc::Static),
                                getEffectiveCodeModel(CM, CodeModel::Small), OL),
       TLOF(std::make_unique<CSKYELFTargetObjectFile>()) {
   initAsmInfo();
@@ -121,11 +120,11 @@ void CSKYPassConfig::addIRPasses() {
 }
 
 bool CSKYPassConfig::addInstSelector() {
-  addPass(createCSKYISelDagLegacyPass(getCSKYTargetMachine(), getOptLevel()));
+  addPass(createCSKYISelDag(getCSKYTargetMachine(), getOptLevel()));
 
   return false;
 }
 
 void CSKYPassConfig::addPreEmitPass() {
-  addPass(createCSKYConstantIslandLegacyPass());
+  addPass(createCSKYConstantIslandPass());
 }

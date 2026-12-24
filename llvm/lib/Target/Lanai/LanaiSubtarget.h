@@ -51,8 +51,6 @@ public:
 
   bool enableMachineScheduler() const override { return true; }
 
-  bool useAA() const override { return true; }
-
   const LanaiInstrInfo *getInstrInfo() const override { return &InstrInfo; }
 
   const TargetFrameLowering *getFrameLowering() const override {

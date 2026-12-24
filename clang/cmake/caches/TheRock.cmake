@@ -59,7 +59,8 @@ set_property(CACHE LLVM_compiler_DISTRIBUTION_COMPONENTS APPEND PROPERTY VALUE
 set_property(CACHE LLVM_dev_DISTRIBUTION_COMPONENTS APPEND PROPERTY VALUE
   spirv-llvm-translator)
 set_property(CACHE LLVM_tools_DISTRIBUTION_COMPONENTS APPEND PROPERTY VALUE
-  amd-llvm-spirv)
+  amd-llvm-spirv
+  llvm-spirv)
 
 if(NOT CMAKE_HOST_WIN32)
   # CIR installs MLIR aggregate objects and exports them from the Clang

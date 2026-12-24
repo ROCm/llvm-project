@@ -14,7 +14,6 @@
 #define OMPTARGET_PLUGIN_MANAGER_H
 
 #include "OffloadAPI.h"
-#include "OpenMP/OMPT/OmptTracingBuffer.h"
 
 #include "APITypes.h"
 #include "DeviceImage.h"
@@ -50,7 +49,7 @@ struct PluginManager {
   /// Exclusive accessor type for the device container.
   using ExclusiveDevicesAccessorTy = Accessor<DeviceContainerTy>;
 
-  PluginManager() : TraceRecordManager(nullptr) {}
+  PluginManager() {}
 
   void init();
 
@@ -144,13 +143,6 @@ struct PluginManager {
   /// Returns the number of plugins that are active.
   int getNumActivePlugins() const;
 
-  auto getTraceRecordManager() const {
-    // Must be called after runtime is initialized. Since the runtime init
-    // allocates TraceRecordManager, we assert below.
-    assert(TraceRecordManager && "Trace record manager not initialized");
-    return TraceRecordManager;
-  }
-
   /// Get the UID for the host device.
   static constexpr const char *getHostDeviceUid() { return "HOST"; }
 
@@ -181,8 +173,6 @@ private:
 
   /// Devices associated with plugins, accesses to the container are exclusive.
   ProtectedObj<DeviceContainerTy> Devices;
-
-  OmptTracingBufferMgr *TraceRecordManager;
 
   /// References to upgraded legacy offloading entries.
   std::list<llvm::SmallVector<llvm::offloading::EntryTy, 0>> LegacyEntries;

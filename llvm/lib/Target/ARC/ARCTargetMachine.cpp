@@ -23,9 +23,8 @@
 
 using namespace llvm;
 
-static Reloc::Model getRelocModel(const Triple &TT,
-                                  std::optional<Reloc::Model> RM) {
-  return RM ? *RM : TT.getDefaultRelocModel();
+static Reloc::Model getRelocModel(std::optional<Reloc::Model> RM) {
+  return RM.value_or(Reloc::Static);
 }
 
 /// ARCTargetMachine ctor - Create an ILP32 architecture model
@@ -35,7 +34,7 @@ ARCTargetMachine::ARCTargetMachine(const Target &T, const Triple &TT,
                                    std::optional<Reloc::Model> RM,
                                    std::optional<CodeModel::Model> CM,
                                    CodeGenOptLevel OL, bool JIT)
-    : CodeGenTargetMachineImpl(T, TT, CPU, FS, Options, getRelocModel(TT, RM),
+    : CodeGenTargetMachineImpl(T, TT, CPU, FS, Options, getRelocModel(RM),
                                getEffectiveCodeModel(CM, CodeModel::Small), OL),
       CLOpts(cl::LibraryOptionsContext::get<ARCOptions>(
           Options.MCOptions.LibraryOptions)),
@@ -77,7 +76,7 @@ void ARCPassConfig::addIRPasses() {
 }
 
 bool ARCPassConfig::addInstSelector() {
-  addPass(createARCISelDagLegacyPass(getARCTargetMachine(), getOptLevel()));
+  addPass(createARCISelDag(getARCTargetMachine(), getOptLevel()));
   return false;
 }
 

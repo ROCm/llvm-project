@@ -101,12 +101,9 @@ void DataSharingProcessor::processStep1(
     collectIndirectReferences();
   }
 
-  if (privatizationDone)
-    return;
-
   privatize(clauseOps, dir);
+
   insertBarrier(clauseOps);
-  privatizationDone = true;
 }
 
 void DataSharingProcessor::processStep2(mlir::Operation *op, bool isLoop) {

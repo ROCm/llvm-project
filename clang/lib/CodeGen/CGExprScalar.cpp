@@ -2019,11 +2019,13 @@ Value *ScalarExprEmitter::VisitShuffleVectorExpr(ShuffleVectorExpr *E) {
   // Vector Mask Case
   if (E->getNumSubExprs() == 2) {
     Value *LHS = CGF.EmitScalarExpr(E->getExpr(0));
-    Value *Mask = CGF.EmitScalarExpr(E->getExpr(1));
+    Value *RHS = CGF.EmitScalarExpr(E->getExpr(1));
+    Value *Mask;
 
-    // TODO: Allow scalable vectors (they are supported by vector.shuffle).
     auto *LTy = cast<llvm::FixedVectorType>(LHS->getType());
     unsigned LHSElts = LTy->getNumElements();
+
+    Mask = RHS;
 
     auto *MTy = cast<llvm::FixedVectorType>(Mask->getType());
 
@@ -2032,8 +2034,23 @@ Value *ScalarExprEmitter::VisitShuffleVectorExpr(ShuffleVectorExpr *E) {
         llvm::ConstantInt::get(MTy, llvm::NextPowerOf2(LHSElts - 1) - 1);
     Mask = Builder.CreateAnd(Mask, MaskBits, "mask");
 
-    return Builder.CreateIntrinsic(llvm::Intrinsic::vector_shuffle, {LTy, MTy},
-                                   {LHS, Mask});
+    // newv = undef
+    // mask = mask & maskbits
+    // for each elt
+    //   n = extract mask i
+    //   x = extract val n
+    //   newv = insert newv, x, i
+    auto *RTy = llvm::FixedVectorType::get(LTy->getElementType(),
+                                           MTy->getNumElements());
+    Value* NewV = llvm::PoisonValue::get(RTy);
+    for (unsigned i = 0, e = MTy->getNumElements(); i != e; ++i) {
+      Value *IIndx = llvm::ConstantInt::get(CGF.SizeTy, i);
+      Value *Indx = Builder.CreateExtractElement(Mask, IIndx, "shuf_idx");
+
+      Value *VExt = Builder.CreateExtractElement(LHS, Indx, "shuf_elt");
+      NewV = Builder.CreateInsertElement(NewV, VExt, IIndx, "shuf_ins");
+    }
+    return NewV;
   }
 
   Value* V1 = CGF.EmitScalarExpr(E->getExpr(0));

@@ -13,5 +13,4 @@ mlir_target_link_libraries(MLIRXeGPUTestPasses PUBLIC
   MLIRTransforms
   MLIRGPUDialect
   MLIRXeGPUTransforms
-  MLIRXeGPUuArch
 )

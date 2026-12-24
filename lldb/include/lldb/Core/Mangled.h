@@ -247,8 +247,7 @@ public:
                          ManglingSchemeMatcher matches = nullptr);
 
   /// Stop recognizing the names of \p scheme, a scheme returned by
-  /// RegisterManglingScheme(). Lookups that are already running may still
-  /// return \p scheme or call its matcher.
+  /// RegisterManglingScheme().
   static void UnregisterManglingScheme(ManglingScheme scheme);
 
   /// Returns the language that registered \p scheme, or eLanguageTypeUnknown

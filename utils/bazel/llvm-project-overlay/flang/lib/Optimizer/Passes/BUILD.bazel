@@ -49,7 +49,6 @@ cc_library(
         "//mlir:LLVMIRTransforms",
         "//mlir:MathToFuncs",
         "//mlir:MathToLLVM",
-        "//mlir:OpenACCToLLVM",
         "//mlir:OpenMPTransforms",
         "//mlir:Pass",
         "//mlir:ReconcileUnrealizedCasts",

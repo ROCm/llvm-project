@@ -1,5 +1,4 @@
 // RUN: fir-opt --boxed-procedure %s | FileCheck %s
-// RUN: fir-opt --boxed-procedure="use-safe-trampoline=true" %s | FileCheck %s
 // Test the boxed procedure pass with OpenMP declaration operations.
 // Check minimally, only arguments, yields and the private types.
 

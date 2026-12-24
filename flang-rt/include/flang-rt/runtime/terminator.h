@@ -16,12 +16,6 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
-// <csignal> is not available for device compilation or a native GPU build.
-// FLANG_RT_HAVE_CSIGNAL marks the host builds where std::signal is declared.
-#if !defined(RT_DEVICE_COMPILATION) && !RT_GPU_TARGET
-#include <csignal>
-#define FLANG_RT_HAVE_CSIGNAL 1
-#endif
 
 namespace Fortran::runtime {
 
@@ -75,8 +69,7 @@ public:
   template <typename... Args>
   RT_API_ATTRS void PrintCrashArgs(const char *message, Args... args) const {
 #if defined(RT_DEVICE_COMPILATION)
-    // commenting out temporarily to avoid "error: cannot compile this non-scalar arg in GPU vargs function yet"
-    // std::printf(message, args...);
+    std::printf(message, args...);
 #else
     std::fprintf(stderr, message, args...);
 #endif
@@ -126,22 +119,6 @@ void SetErrorCallback(void (*callback)(int));
 
 [[noreturn]] void NormalExit(int exitCode);
 [[noreturn]] void ErrorExit(int exitCode);
-
-#ifdef FLANG_RT_HAVE_CSIGNAL
-// Host only. Device and native GPU builds do not include <csignal>.
-// Print a stack trace when -fbacktrace is enabled and backtrace(3) is
-// available. heading may be null. Does nothing when backtrace(3) is not
-// available.
-void PrintFatalBacktrace(const char *heading);
-// Install handlers for fatal signals whose action is still the default.
-// An existing handler or SIG_IGN is left in place. Does nothing when
-// backtrace(3) is not available.
-void InstallFatalBacktraceHandlers();
-// Restore the default SIGABRT action if the current handler is the one that
-// InstallFatalBacktraceHandlers() installed. A handler installed by the
-// program is left in place.
-void RemoveAbortBacktraceHandler();
-#endif
 
 RT_API_ATTRS void SynchronizeImagesOfNormalEnd(int);
 RT_API_ATTRS void NotifyOtherImagesOfFailImageStatement();

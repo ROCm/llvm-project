@@ -109,6 +109,7 @@ struct AtomicFloatingBuiltin {
 struct GroupUniformBuiltin {
   StringTable::Offset Name;
   uint32_t Opcode;
+  bool IsLogical;
 };
 
 #define GET_GroupUniformBuiltins_DECL
@@ -1750,8 +1751,7 @@ static bool generateKernelClockInst(const SPIRV::IncomingCall *Call,
 //  Then, if the index is constant < 3, we generate:
 //    %res = OpCompositeExtract %SizeT %loadedVec idx
 //  If the index is dynamic, we generate:
-//    %clamped = OpExtInst %IdxT %ext u_min %idx %const_2
-//    %tmp = OpVectorExtractDynamic %SizeT %loadedVec %clamped
+//    %tmp = OpVectorExtractDynamic %SizeT %loadedVec %idx
 //    %cmp = OpULessThan %bool %idx %const_3
 //    %res = OpSelect %SizeT %cmp %tmp %const_<DefaultValue>
 //
@@ -1894,13 +1894,8 @@ static bool generateAtomicInst(const SPIRV::IncomingCall *Call,
     return buildAtomicLoadInst(Call, MIRBuilder, GR);
   case SPIRV::OpAtomicStore:
     return buildAtomicStoreInst(Call, MIRBuilder, GR);
-  case SPIRV::OpAtomicCompareExchangeWeak:
-    // Missing after SPIR-V 1.3.
-    if (MIRBuilder.getMF().getSubtarget<SPIRVSubtarget>().isAtLeastSPIRVVer(
-            VersionTuple(1, 4)))
-      Opcode = SPIRV::OpAtomicCompareExchange;
-    [[fallthrough]];
   case SPIRV::OpAtomicCompareExchange:
+  case SPIRV::OpAtomicCompareExchangeWeak:
     return buildAtomicCompareExchangeInst(Call, Builtin, Opcode, MIRBuilder,
                                           GR);
   case SPIRV::OpAtomicIAdd:

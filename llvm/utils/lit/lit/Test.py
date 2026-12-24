@@ -1,24 +1,10 @@
-from __future__ import annotations
-
 import abc
 import itertools
 import os
-from collections.abc import Iterable
 from json import JSONEncoder
-from typing import TYPE_CHECKING
 
 from lit.BooleanExpression import BooleanExpression
 from lit.TestTimes import read_test_times
-
-if TYPE_CHECKING:
-    # Only needed for annotations. Importing them at runtime would create a
-    # circular import.
-    import lit.LitConfig
-    import lit.TestingConfig
-
-    # Values that can be written to the JSON output.
-    JSONScalar = None | bool | int | float | str
-    JSONValue = JSONScalar | list["JSONValue"] | dict[str, "JSONValue"]
 
 # Test result codes.
 
@@ -27,32 +13,32 @@ class ResultCode:
     """Test result codes."""
 
     # All result codes (including user-defined ones) in declaration order
-    _all_codes: list[ResultCode] = []
+    _all_codes = []
 
     @staticmethod
-    def all_codes() -> list[ResultCode]:
+    def all_codes():
         return ResultCode._all_codes
 
     # We override __new__ and __getnewargs__ to ensure that pickling still
     # provides unique ResultCode objects in any particular instance.
-    _instances: dict[str, ResultCode] = {}
+    _instances = {}
 
-    def __new__(cls, name: str, label: str, isFailure: bool) -> ResultCode:
+    def __new__(cls, name, label, isFailure):
         res = cls._instances.get(name)
         if res is None:
             cls._instances[name] = res = super().__new__(cls)
         return res
 
-    def __getnewargs__(self) -> tuple[str, str, bool]:
+    def __getnewargs__(self):
         return (self.name, self.label, self.isFailure)
 
-    def __init__(self, name: str, label: str, isFailure: bool) -> None:
+    def __init__(self, name, label, isFailure):
         self.name = name
         self.label = label
         self.isFailure = isFailure
         ResultCode._all_codes.append(self)
 
-    def __repr__(self) -> str:
+    def __repr__(self):
         return "%s%r" % (self.__class__.__name__, (self.name, self.isFailure))
 
 
@@ -76,7 +62,7 @@ XPASS = ResultCode("XPASS", "Unexpectedly Passed", True)
 
 class MetricValue(abc.ABC):
     @abc.abstractmethod
-    def format(self) -> str:
+    def format(self):
         """
         format() -> str
 
@@ -85,7 +71,7 @@ class MetricValue(abc.ABC):
         """
 
     @abc.abstractmethod
-    def todata(self) -> JSONValue:
+    def todata(self):
         """
         todata() -> json-serializable data
 
@@ -95,24 +81,24 @@ class MetricValue(abc.ABC):
 
 
 class IntMetricValue(MetricValue):
-    def __init__(self, value: int) -> None:
+    def __init__(self, value):
         self.value = value
 
-    def format(self) -> str:
+    def format(self):
         return str(self.value)
 
-    def todata(self) -> int:
+    def todata(self):
         return self.value
 
 
 class RealMetricValue(MetricValue):
-    def __init__(self, value: float) -> None:
+    def __init__(self, value):
         self.value = value
 
-    def format(self) -> str:
+    def format(self):
         return "%.4f" % self.value
 
-    def todata(self) -> float:
+    def todata(self):
         return self.value
 
 
@@ -122,7 +108,7 @@ class JSONMetricValue(MetricValue):
     but that are otherwise uninterpreted.
     """
 
-    def __init__(self, value: JSONValue) -> None:
+    def __init__(self, value):
         # Ensure the value is a serializable by trying to encode it.
         # WARNING: The value may change before it is encoded again, and may
         #          not be encodable after the change.
@@ -133,15 +119,15 @@ class JSONMetricValue(MetricValue):
             raise
         self.value = value
 
-    def format(self) -> str:
+    def format(self):
         e = JSONEncoder(indent=2, sort_keys=True)
         return e.encode(self.value)
 
-    def todata(self) -> JSONValue:
+    def todata(self):
         return self.value
 
 
-def toMetricValue(value: MetricValue | JSONValue) -> MetricValue:
+def toMetricValue(value):
     if isinstance(value, MetricValue):
         return value
     elif isinstance(value, int):
@@ -169,35 +155,33 @@ class Result:
 
     def __init__(
         self,
-        code: ResultCode,
-        output: str = "",
-        elapsed: float | None = None,
-        attempts: int = 1,
-        max_allowed_attempts: int | None = None,
-        test_updater_outputs: list[str | None] | None = None,
-    ) -> None:
+        code,
+        output="",
+        elapsed=None,
+        attempts=1,
+        max_allowed_attempts=None,
+        test_updater_outputs=[],
+    ):
         # The result code.
         self.code = code
         # The test output.
         self.output = output
         # The wall timing to execute the test, if timing.
         self.elapsed = elapsed
-        self.start: float | None = None
-        self.pid: int | None = None
+        self.start = None
+        self.pid = None
         # The metrics reported by this test.
-        self.metrics: dict[str, MetricValue] = {}
+        self.metrics = {}
         # The micro-test results reported by this test.
-        self.microResults: dict[str, Result] = {}
+        self.microResults = {}
         # How often was the test run?
         self.attempts = attempts
         # How many attempts were allowed for this test
         self.max_allowed_attempts = max_allowed_attempts
         # Outputs from test updaters. One entry per attempt, or empty if disabled.
-        self.test_updater_outputs = (
-            [] if test_updater_outputs is None else test_updater_outputs
-        )
+        self.test_updater_outputs = test_updater_outputs
 
-    def addMetric(self, name: str, value: MetricValue) -> None:
+    def addMetric(self, name, value):
         """
         addMetric(name, value)
 
@@ -213,7 +197,7 @@ class Result:
             raise TypeError("unexpected metric value: %r" % (value,))
         self.metrics[name] = value
 
-    def addMicroResult(self, name: str, microResult: Result) -> None:
+    def addMicroResult(self, name, microResult):
         """
         addMicroResult(microResult)
 
@@ -239,26 +223,19 @@ class TestSuite:
     A test suite groups together a set of logically related tests.
     """
 
-    def __init__(
-        self,
-        name: str,
-        source_root: str,
-        exec_root: str,
-        config: lit.TestingConfig.TestingConfig,
-        lit_config: lit.LitConfig.LitConfig | None = None,
-    ) -> None:
+    def __init__(self, name, source_root, exec_root, config, lit_config=None):
         self.name = name
         self.source_root = source_root
         self.exec_root = exec_root
         # The test suite configuration.
         self.config = config
 
-        self.test_times: dict[str, float] | None = read_test_times(self, lit_config)
+        self.test_times = read_test_times(self, lit_config)
 
-    def getSourcePath(self, components: Iterable[str]) -> str:
+    def getSourcePath(self, components):
         return os.path.join(self.source_root, *components)
 
-    def getExecPath(self, components: Iterable[str]) -> str:
+    def getExecPath(self, components):
         return os.path.join(self.exec_root, *components)
 
 
@@ -266,13 +243,8 @@ class Test:
     """Test - Information on a single test instance."""
 
     def __init__(
-        self,
-        suite: TestSuite,
-        path_in_suite: tuple[str, ...],
-        config: lit.TestingConfig.TestingConfig,
-        file_path: str | None = None,
-        gtest_json_file: str | None = None,
-    ) -> None:
+        self, suite, path_in_suite, config, file_path=None, gtest_json_file=None
+    ):
         self.suite = suite
         self.path_in_suite = path_in_suite
         self.config = config
@@ -283,7 +255,7 @@ class Test:
         # Each condition is a boolean expression of features, or '*'.
         # These can optionally be provided by test format handlers,
         # and will be honored when the test result is supplied.
-        self.xfails: list[str] = []
+        self.xfails = []
 
         # Exclude this test if it's xfail.
         self.exclude_xfail = False
@@ -297,19 +269,19 @@ class Test:
         # A list of conditions that must be satisfied before running the test.
         # Each condition is a boolean expression of features. All of them
         # must be True for the test to run.
-        self.requires: list[str] = []
+        self.requires = []
 
         # A list of conditions that prevent execution of the test.
         # Each condition is a boolean expression of features. All of them
         # must be False for the test to run.
-        self.unsupported: list[str] = []
+        self.unsupported = []
 
         # An optional number of retries allowed before the test finally succeeds.
         # The test is run at most once plus the number of retries specified here.
         self.allowed_retries = getattr(config, "test_retry_attempts", 0)
 
         # The test result, once complete.
-        self.result: Result | None = None
+        self.result = None
 
         # The previous test failure state, if applicable.
         self.previous_failure = False
@@ -322,7 +294,7 @@ class Test:
             self.previous_elapsed = abs(time)
             self.previous_failure = time < 0
 
-    def setResult(self, result: Result) -> None:
+    def setResult(self, result):
         assert self.result is None, "result already set"
         assert isinstance(result, Result), "unexpected result type"
         try:
@@ -341,30 +313,30 @@ class Test:
                     result.code = XFAIL
         self.result = result
 
-    def isFailure(self) -> bool:
+    def isFailure(self):
         assert self.result
         return self.result.code.isFailure
 
-    def getFullName(self) -> str:
+    def getFullName(self):
         return self.suite.config.name + " :: " + "/".join(self.path_in_suite)
 
-    def getSummaryName(self, printPathRelativeCWD: bool) -> str:
+    def getSummaryName(self, printPathRelativeCWD):
         if printPathRelativeCWD:
             return os.path.relpath(self.getFilePath())
         return self.getFullName()
 
-    def getFilePath(self) -> str:
+    def getFilePath(self):
         if self.file_path:
             return self.file_path
         return self.getSourcePath()
 
-    def getSourcePath(self) -> str:
+    def getSourcePath(self):
         return self.suite.getSourcePath(self.path_in_suite)
 
-    def getExecPath(self) -> str:
+    def getExecPath(self):
         return self.suite.getExecPath(self.path_in_suite)
 
-    def isExpectedToFail(self) -> bool:
+    def isExpectedToFail(self):
         """
         isExpectedToFail() -> bool
 
@@ -395,7 +367,7 @@ class Test:
 
         return False
 
-    def isWithinFeatureLimits(self) -> bool:
+    def isWithinFeatureLimits(self):
         """
         isWithinFeatureLimits() -> bool
 
@@ -425,7 +397,7 @@ class Test:
 
         return True
 
-    def getMissingRequiredFeaturesFromList(self, features: Iterable[str]) -> list[str]:
+    def getMissingRequiredFeaturesFromList(self, features):
         try:
             return [
                 item
@@ -435,7 +407,7 @@ class Test:
         except ValueError as e:
             raise ValueError("Error in REQUIRES list:\n%s" % str(e))
 
-    def getMissingRequiredFeatures(self) -> list[str]:
+    def getMissingRequiredFeatures(self):
         """
         getMissingRequiredFeatures() -> list of strings
 
@@ -446,7 +418,7 @@ class Test:
         features = self.config.available_features
         return self.getMissingRequiredFeaturesFromList(features)
 
-    def getUnsupportedFeatures(self) -> list[str]:
+    def getUnsupportedFeatures(self):
         """
         getUnsupportedFeatures() -> list of strings
 
@@ -469,7 +441,7 @@ class Test:
         except ValueError as e:
             raise ValueError("Error in UNSUPPORTED list:\n%s" % str(e))
 
-    def getUsedFeatures(self) -> set[str]:
+    def getUsedFeatures(self):
         """
         getUsedFeatures() -> list of strings
 

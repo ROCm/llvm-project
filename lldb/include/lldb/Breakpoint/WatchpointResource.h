@@ -10,7 +10,6 @@
 #define LLDB_BREAKPOINT_WATCHPOINTRESOURCE_H
 
 #include "lldb/Utility/Iterable.h"
-#include "lldb/Utility/ProcessAddress.h"
 #include "lldb/lldb-public.h"
 
 #include <mutex>
@@ -30,9 +29,6 @@ public:
   typedef lldb::watch_id_t ConstituentID;
 
   lldb::addr_t GetLoadAddress() const;
-
-  /// A watchpoint resource watches memory in the default address space.
-  ProcessAddress GetProcessAddress() const { return GetLoadAddress(); }
 
   size_t GetByteSize() const;
 

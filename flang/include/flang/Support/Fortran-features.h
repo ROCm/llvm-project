@@ -55,7 +55,6 @@ ENUM_CLASS(LanguageFeature, BackslashEscapes, OldDebugLines,
     SavedLocalInSpecExpr, PrintNamelist, AssumedRankPassedToNonAssumedRank,
     IgnoreIrrelevantAttributes, Unsigned, ContiguousOkForSeqAssociation,
     ForwardRefExplicitTypeDummy, InaccessibleDeferredOverride,
-    OpenMPDefaultAllocator,
     CudaWarpMatchFunction, DoConcurrentOffload, TransferBOZ, Coarray,
     PointerPassObject, MultipleIdenticalDATA,
     DefaultStructConstructorNullPointer, AssumedRankIoItem,
@@ -84,17 +83,16 @@ ENUM_CLASS(UsageWarning, Portability, PointerToUndefinable,
     IndexVarRedefinition, IncompatibleImplicitInterfaces,
     VectorSubscriptFinalization, UndefinedFunctionResult, UselessIomsg,
     MismatchingDummyProcedure, SubscriptedEmptyArray, UnsignedLiteralTruncation,
-    CompatibleDeclarationsFromDistinctModules, ModuleFileMismatch,
-    ConstantIsContiguous, NullActualForDefaultIntentAllocatable,
-    UseAssociationIntoSameNameSubprogram, HostAssociatedIntentOutInSpecExpr,
-    NonVolatilePointerToVolatile, RealConstantWidening,
-    VolatileOrAsynchronousTemporary, UnusedVariable, UsedUndefinedVariable,
-    BadValueInDeadCode, AssumedTypeSizeDummy, MisplacedIgnoreTKR,
-    NamelistParameter, ImpureFinalInPure, IgnoredNoReallocateLHS,
-    ExperimentalOption, IoImpliedDoIndexConflict, BOZLiteralTruncation,
-    IntentInActualForDefaultIntent, BindCArrayDescriptor,
+    CompatibleDeclarationsFromDistinctModules, ConstantIsContiguous,
+    NullActualForDefaultIntentAllocatable, UseAssociationIntoSameNameSubprogram,
+    HostAssociatedIntentOutInSpecExpr, NonVolatilePointerToVolatile,
+    RealConstantWidening, VolatileOrAsynchronousTemporary, UnusedVariable,
+    UsedUndefinedVariable, BadValueInDeadCode, AssumedTypeSizeDummy,
+    MisplacedIgnoreTKR, NamelistParameter, ImpureFinalInPure,
+    IgnoredNoReallocateLHS, ExperimentalOption, IoImpliedDoIndexConflict,
+    BOZLiteralTruncation, IntentInActualForDefaultIntent, BindCArrayDescriptor,
     OpenMPDeprecated, OpenMPFuture, OpenMPMapSaveWithoutAlways, StatKind,
-    UndelimitedNamelistCharacter, DefaultInitNullPointer, SystemClockStrict)
+    UndelimitedNamelistCharacter, DefaultInitNullPointer)
 
 using LanguageFeatures = EnumSet<LanguageFeature, LanguageFeature_enumSize>;
 using UsageWarnings = EnumSet<UsageWarning, UsageWarning_enumSize>;
@@ -122,13 +120,23 @@ public:
     }
   }
   void WarnOnAllNonstandard(bool yes = true);
+  bool IsWarnOnAllNonstandard() const { return warnAllLanguage_; }
   void WarnOnAllUsage(bool yes = true);
-  void DisableAllNonstandardWarnings() { warnLanguage_.clear(); }
-  void DisableAllUsageWarnings() { warnUsage_.clear(); }
+  bool IsWarnOnAllUsage() const { return warnAllUsage_; }
+  void DisableAllNonstandardWarnings() {
+    warnAllLanguage_ = false;
+    warnLanguage_.clear();
+  }
+  void DisableAllUsageWarnings() {
+    warnAllUsage_ = false;
+    warnUsage_.clear();
+  }
   void DisableAllWarnings() {
+    disableAllWarnings_ = true;
     DisableAllNonstandardWarnings();
     DisableAllUsageWarnings();
   }
+  bool AreWarningsDisabled() const { return disableAllWarnings_; }
   bool IsEnabled(LanguageFeature f) const { return !disable_.test(f); }
   bool ShouldWarn(LanguageFeature f) const { return warnLanguage_.test(f); }
   bool ShouldWarn(UsageWarning w) const { return warnUsage_.test(w); }
@@ -188,7 +196,10 @@ private:
       usageWarningCliCanonicalSpelling_;
   LanguageFeatures disable_;
   LanguageFeatures warnLanguage_;
+  bool warnAllLanguage_{false};
   UsageWarnings warnUsage_;
+  bool warnAllUsage_{false};
+  bool disableAllWarnings_{false};
 };
 } // namespace Fortran::common
 #endif // FORTRAN_SUPPORT_FORTRAN_FEATURES_H_

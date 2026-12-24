@@ -27,7 +27,6 @@
 #include "src/__support/CPP/utility.h"
 #include "src/__support/File/file_io_result.h"
 #include "src/__support/File/file_mode.h"
-#include "src/__support/File/file_mutex.h"
 #include "src/__support/error_or.h"
 #include "src/__support/libc_assert.h"
 #include "src/__support/macros/attributes.h"
@@ -166,7 +165,7 @@ private:
 
   internal::mbstate mbstate;
 
-  LIBC_NO_UNIQUE_ADDRESS FileMutex mutex;
+  LIBC_NO_UNIQUE_ADDRESS Mutex mutex;
 
   // Used to handle the File's mode
   FileMode mode;
@@ -204,10 +203,11 @@ private:
                                  bool owned, FileMode mode, bool owned_file)
       : buf(buffer), bufsize(clamp_buffer_size(buffer_size)), pos(0),
         read_limit(0), ungetc_buf{}, prev(nullptr), next(nullptr), mbstate(),
-        mutex(), mode(mode), bufmode(init_bufmode(buffer_mode)),
-        prev_op(FileOp::NONE), orientation(Orientation::UNORIENTED),
-        own_buf(owned), own_file(owned_file), eof(false), err(false),
-        kind(dispatch_kind) {
+        mutex(/*timed=*/false, /*recursive=*/true,
+              /*robust=*/false, /*pshared=*/false),
+        mode(mode), bufmode(init_bufmode(buffer_mode)), prev_op(FileOp::NONE),
+        orientation(Orientation::UNORIENTED), own_buf(owned),
+        own_file(owned_file), eof(false), err(false), kind(dispatch_kind) {
     adjust_buf();
   }
 
@@ -320,9 +320,8 @@ public:
     return set_pos_unlocked(fpos);
   }
 
-  // Flushes any buffered data: writes pending buffered output, and for read
-  // buffers rewinds unread buffered input on seekable streams (ignoring seek
-  // errors on non-seekable streams) and clears the buffer.
+  // If buffer has data written to it, flush it out. Does nothing if the
+  // buffer is currently being used as a read buffer.
   LIBC_INLINE int flush() {
     FileLock lock(this);
     return flush_unlocked();
@@ -362,19 +361,14 @@ public:
   // Closes the file stream and frees up all resources owned by it.
   int close();
 
-  // Flushes any buffered data (writing pending output and rewinding unread
-  // input via seek) and sets the internal buffer to |buffer| with buffering
-  // mode |buffer_mode|. |size| is the size of |buffer|. If |size| is non-zero
-  // and |buffer| is nullptr, a buffer owned by this file will be allocated;
-  // otherwise |buffer| is caller-owned and its usable size is clamped to
-  // MAX_BUFFER_SIZE.
+  // Sets the internal buffer to |buffer| with buffering mode |buffer_mode|.
+  // |size| is the size of |buffer|. If |size| is non-zero and |buffer| is
+  // nullptr, a buffer owned by this file will be allocated; otherwise |buffer|
+  // is caller-owned and its usable size is clamped to MAX_BUFFER_SIZE.
   //
   // Returns 0 on success, EINVAL if |buffer| is non-null with zero |size| or
-  // |buffer_mode| is not one of _IOLBF, _IOFBF, or _IONBF, ENOMEM if an
-  // allocation is required and |size| exceeds MAX_BUFFER_SIZE or fails, or the
-  // write/seek error if flushing buffered output or rewinding unread buffered
-  // input fails (e.g., ESPIPE on a non-seekable stream with unread buffered
-  // bytes), leaving the existing buffer and buffered data intact.
+  // |buffer_mode| is not one of _IOLBF, _IOFBF, or _IONBF, or ENOMEM if an
+  // allocation is required and |size| exceeds MAX_BUFFER_SIZE or fails.
   int set_buffer(void *buffer, size_t size, int buffer_mode);
 
   LIBC_INLINE void lock() { mutex.lock(); }

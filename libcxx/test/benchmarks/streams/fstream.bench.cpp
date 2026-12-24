@@ -8,7 +8,6 @@
 
 // UNSUPPORTED: c++03
 
-#include <cassert>
 #include <fstream>
 #include <vector>
 
@@ -30,11 +29,8 @@ static TEST_ALIGN_BENCHMARK void bm_ifstream_read(benchmark::State& state) {
   std::vector<char> buffer;
   buffer.resize(16384);
 
-  // Make sure the file is fully written to disk before we start benchmarking.
-  {
-    std::ofstream gen_testfile("testfile");
-    gen_testfile.write(buffer.data(), buffer.size());
-  }
+  std::ofstream gen_testfile("testfile");
+  gen_testfile.write(buffer.data(), buffer.size());
 
   std::ifstream stream("testfile");
   assert(stream);

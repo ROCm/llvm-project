@@ -28,7 +28,6 @@ using namespace llvm;
 using namespace llvm::object;
 using namespace llvm::support;
 using namespace COMGR;
-using COMGR::env::LogLevel;
 
 amd_comgr_status_t COMGR::setCStr(char *&Dest, StringRef Src, size_t *Size) {
   free(Dest);
@@ -87,7 +86,7 @@ ObjectFile *SymbolHelper::getCachedObjectFile(DataObject *DataP) {
     Expected<std::unique_ptr<Binary>> BinOrErr =
         llvm::object::createBinary(MBRef);
     if (!BinOrErr) {
-      logError(BinOrErr.takeError(), "failed to parse code object");
+      consumeError(BinOrErr.takeError());
       return nullptr;
     }
     DataP->CachedBinary = std::move(*BinOrErr);
@@ -115,21 +114,18 @@ const StringMap<SymbolInfo> *SymbolHelper::getSymbolIndex(DataObject *DataP) {
     auto Add = [&](const ELFSymbolRef &Sym) {
       Expected<StringRef> NameOrErr = Sym.getName();
       if (!NameOrErr) {
-        logError(NameOrErr.takeError(), "skipping symbol with unreadable name",
-                 LogLevel::Warning);
+        consumeError(NameOrErr.takeError());
         return;
       }
       Expected<uint64_t> ValueOrErr = Sym.getValue();
       if (!ValueOrErr) {
-        logError(ValueOrErr.takeError(),
-                 "skipping symbol with unreadable value", LogLevel::Warning);
+        consumeError(ValueOrErr.takeError());
         return;
       }
       Expected<uint32_t> FlagsOrErr =
           Sym.getObject()->getSymbolFlags(Sym.getRawDataRefImpl());
       if (!FlagsOrErr) {
-        logError(FlagsOrErr.takeError(),
-                 "skipping symbol with unreadable flags", LogLevel::Warning);
+        consumeError(FlagsOrErr.takeError());
         return;
       }
 
@@ -219,24 +215,27 @@ amd_comgr_status_t SymbolHelper::iterateTable(
     }
 
     Expected<StringRef> SymNameOrErr = Symbol.getName();
-    if (!SymNameOrErr)
-      return reportError(SymNameOrErr.takeError(), "failed to read symbol name",
-                         AMD_COMGR_STATUS_ERROR);
+    if (!SymNameOrErr) {
+      consumeError(SymNameOrErr.takeError());
+      return AMD_COMGR_STATUS_ERROR;
+    }
     if (Ctxp->setName(*SymNameOrErr) != AMD_COMGR_STATUS_SUCCESS) {
       return AMD_COMGR_STATUS_ERROR_OUT_OF_RESOURCES;
     }
 
     Expected<uint64_t> ValueOrErr = Symbol.getValue();
-    if (!ValueOrErr)
-      return reportError(ValueOrErr.takeError(), "failed to read symbol value",
-                         AMD_COMGR_STATUS_ERROR);
+    if (!ValueOrErr) {
+      consumeError(ValueOrErr.takeError());
+      return AMD_COMGR_STATUS_ERROR;
+    }
     Ctxp->Value = *ValueOrErr;
 
     Expected<uint32_t> FlagsOrErr =
         Symbol.getObject()->getSymbolFlags(Symbol.getRawDataRefImpl());
-    if (!FlagsOrErr)
-      return reportError(FlagsOrErr.takeError(), "failed to read symbol flags",
-                         AMD_COMGR_STATUS_ERROR);
+    if (!FlagsOrErr) {
+      consumeError(FlagsOrErr.takeError());
+      return AMD_COMGR_STATUS_ERROR;
+    }
 
     Ctxp->Size = Symbol.getSize();
     Ctxp->Type = mapToComgrSymbolType(Symbol.getELFType());

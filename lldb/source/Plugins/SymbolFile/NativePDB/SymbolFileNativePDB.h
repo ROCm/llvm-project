@@ -210,8 +210,7 @@ private:
   void BuildParentMap();
 
   static void MarkPrologueAndEpilogue(LineSet &line_set, lldb::addr_t func_addr,
-                                      const llvm::codeview::ProcSym &proc,
-                                      bool is_arm64);
+                                      const llvm::codeview::ProcSym &proc);
 
   uint32_t CalculateNumCompileUnits() override;
 
@@ -327,14 +326,6 @@ private:
 
   std::string MakeFunctionCallLabel(PdbSymUid uid, llvm::StringRef lookup_name);
 
-  /// Index the S_INLINESITE records of all compile units by the name of the
-  /// function they inline.
-  void CacheInlineSiteNames();
-
-  /// Append the inlined function at the S_INLINESITE \p inline_site_id.
-  void AppendInlineSite(PdbCompilandSymId inline_site_id,
-                        SymbolContextList &sc_list);
-
   /// Append the function referenced by the S_PROCREF/S_LPROCREF \p global.
   void AppendFunctionForProcRef(PdbGlobalSymId global,
                                 SymbolContextList &sc_list);
@@ -392,13 +383,6 @@ private:
   lldb_private::UniqueCStringMap<uint32_t> m_func_base_names;
   /// method basename -> Global ID(s)
   lldb_private::UniqueCStringMap<uint32_t> m_func_method_names;
-
-  /// inlined function basename/full name/method basename -> UID(s) of its
-  /// S_INLINESITEs
-  bool m_cached_inline_site_names = false;
-  lldb_private::UniqueCStringMap<uint64_t> m_inline_site_base_names;
-  lldb_private::UniqueCStringMap<uint64_t> m_inline_site_full_names;
-  lldb_private::UniqueCStringMap<uint64_t> m_inline_site_method_names;
 
   /// global variable basename -> Global ID(s)
   lldb_private::UniqueCStringMap<uint32_t> m_global_variable_base_names;

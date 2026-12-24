@@ -15,9 +15,6 @@
 #ifndef LLVM_LIB_TARGET_M68K_M68K_H
 #define LLVM_LIB_TARGET_M68K_M68K_H
 
-#include "llvm/CodeGen/MachinePassManager.h"
-#include "llvm/CodeGen/SelectionDAGISel.h"
-
 namespace llvm {
 
 class FunctionPass;
@@ -29,51 +26,21 @@ class PassRegistry;
 
 /// This pass converts a legalized DAG into a M68k-specific DAG, ready for
 /// instruction scheduling.
-class M68kISelDAGToDAGPass : public SelectionDAGISelPass {
-public:
-  M68kISelDAGToDAGPass(M68kTargetMachine &TM);
-};
-
-FunctionPass *createM68kISelDagLegacyPass(M68kTargetMachine &TM);
+FunctionPass *createM68kISelDag(M68kTargetMachine &TM);
 
 /// Return a Machine IR pass that expands M68k-specific pseudo
 /// instructions into a sequence of actual instructions. This pass
 /// must run after prologue/epilogue insertion and before lowering
 /// the MachineInstr to MC.
-class M68kExpandPseudoPass
-    : public RequiredPassInfoMixin<M68kExpandPseudoPass> {
-public:
-  PreservedAnalyses run(MachineFunction &MF,
-                        MachineFunctionAnalysisManager &MFAM);
-
-  MachineFunctionProperties getRequiredProperties() const {
-    return MachineFunctionProperties().setNoVRegs();
-  }
-};
-
-FunctionPass *createM68kExpandPseudoLegacyPass();
+FunctionPass *createM68kExpandPseudoPass();
 
 /// This pass initializes a global base register for PIC on M68k.
-class M68kGlobalBaseRegPass
-    : public RequiredPassInfoMixin<M68kGlobalBaseRegPass> {
-public:
-  PreservedAnalyses run(MachineFunction &MF,
-                        MachineFunctionAnalysisManager &MFAM);
-};
-
-FunctionPass *createM68kGlobalBaseRegLegacyPass();
+FunctionPass *createM68kGlobalBaseRegPass();
 
 /// Finds sequential MOVEM instruction and collapse them into a single one. This
 /// pass has to be run after all pseudo expansions and prologue/epilogue
 /// emission so that all possible MOVEM are already in place.
-class M68kCollapseMOVEMPass
-    : public RequiredPassInfoMixin<M68kCollapseMOVEMPass> {
-public:
-  PreservedAnalyses run(MachineFunction &MF,
-                        MachineFunctionAnalysisManager &MFAM);
-};
-
-FunctionPass *createM68kCollapseMOVEMLegacyPass();
+FunctionPass *createM68kCollapseMOVEMPass();
 
 InstructionSelector *
 createM68kInstructionSelector(const M68kTargetMachine &, const M68kSubtarget &,
@@ -81,9 +48,9 @@ createM68kInstructionSelector(const M68kTargetMachine &, const M68kSubtarget &,
 
 void initializeM68kAsmPrinterPass(PassRegistry &);
 void initializeM68kDAGToDAGISelLegacyPass(PassRegistry &);
-void initializeM68kExpandPseudoLegacyPass(PassRegistry &);
-void initializeM68kGlobalBaseRegLegacyPass(PassRegistry &);
-void initializeM68kCollapseMOVEMLegacyPass(PassRegistry &);
+void initializeM68kExpandPseudoPass(PassRegistry &);
+void initializeM68kGlobalBaseRegPass(PassRegistry &);
+void initializeM68kCollapseMOVEMPass(PassRegistry &);
 
 } // namespace llvm
 

@@ -76,7 +76,6 @@
 #include "llvm/IR/ConstantRangeList.h"
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/ConvergenceVerifier.h"
-#include "llvm/IR/CoroInstr.h"
 #include "llvm/IR/DataLayout.h"
 #include "llvm/IR/DebugInfo.h"
 #include "llvm/IR/DebugInfoMetadata.h"
@@ -133,6 +132,7 @@
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/TargetParser/RISCVTargetParser.h"
 #include "llvm/TargetParser/Triple.h"
+#include "llvm/Transforms/Coroutines/CoroInstr.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
@@ -589,11 +589,7 @@ static void forEachUser(const Value *User,
 
 void Verifier::visitGlobalValue(const GlobalValue &GV) {
   Check(!GV.isDeclaration() || GV.hasValidDeclarationLinkage(),
-        "Global declaration has '" +
-            GlobalValue::getLinkageName(GV.getLinkage()) +
-            "' linkage. A declaration must have 'external' or 'extern_weak' "
-            "linkage.",
-        &GV);
+        "Global is external, but doesn't have external or weak linkage!", &GV);
 
   if (const auto *GO = dyn_cast<GlobalObject>(&GV)) {
     if (const MDNode *Associated =
@@ -834,14 +830,6 @@ void Verifier::visitGlobalVariable(const GlobalVariable &GV) {
   SmallVector<MDNode *, 1> MDs;
   GV.getMetadata(LLVMContext::MD_dbg, MDs);
   for (MDNode *MD : MDs) {
-    if (auto *GVE = dyn_cast<DIGlobalVariableExpression>(MD)) {
-      if (auto *E = dyn_cast_or_null<DIExpression>(GVE->getRawExpression())) {
-        SmallVector<const Value *> Arguments{&GV};
-        DIExpressionEnv Env{GVE->getVariable(), Arguments, DL};
-        CheckDI(E->isValid(Env, dbgs()),
-                "invalid DIExpression in DIGlobalVariableExpression", &GV);
-      }
-    }
     if (auto *GVE = dyn_cast<DIGlobalVariableExpression>(MD))
       visitDIGlobalVariableExpression(*GVE);
     else
@@ -1544,14 +1532,6 @@ void Verifier::visitDIDerivedType(const DIDerivedType &N) {
   CheckDI(!Size || isa<ConstantAsMetadata>(Size) || isa<DIVariable>(Size) ||
               isa<DIExpression>(Size),
           "SizeInBits must be a constant or DIVariable or DIExpression");
-
-  if (N.getDWARFMemorySpace() != dwarf::DW_MSPACE_LLVM_none) {
-    CheckDI(N.getTag() == dwarf::DW_TAG_pointer_type ||
-                N.getTag() == dwarf::DW_TAG_reference_type ||
-                N.getTag() == dwarf::DW_TAG_rvalue_reference_type,
-            "DWARF memory space only applies to pointer or reference types",
-            &N);
-  }
 }
 
 /// Detect mutually exclusive flags.
@@ -2915,19 +2895,6 @@ void Verifier::verifyFunctionAttrs(FunctionType *FT, AttributeList Attrs,
       CheckFailed("invalid value for 'frame-pointer' attribute: " + FP, V);
   }
 
-  if (Attribute A = Attrs.getFnAttr("align-loops"); A.isValid()) {
-    StringRef S = A.getValueAsString();
-    uint64_t N;
-    if (S.getAsInteger(10, N) || !isPowerOf2_64(N)) {
-      CheckFailed("\"align-loops\" must be a power of two: " + S, V);
-    } else if (N > Value::MaximumAlignment) {
-      CheckFailed("\"align-loops\" is larger than the implementation defined "
-                  "limit: " +
-                      S,
-                  V);
-    }
-  }
-
   checkUnsignedBaseTenFuncAttr(Attrs, "tail-pad-to-size", V);
   checkUnsignedBaseTenFuncAttr(Attrs, "tail-pad-value", V);
   checkUnsignedBaseTenFuncAttr(Attrs, "patchable-function-prefix", V);
@@ -3675,21 +3642,8 @@ void Verifier::visitFunction(const Function &F) {
 
   if (F.isMaterializable()) {
     // Function has a body somewhere we can't see.
-    // Except for !kcfi_type: the bitcode writer stores it for definitions as
-    // a module-level attachment (see writeModuleMetadata), so a lazily loaded
-    // module has it before the function body is materialized.
-    unsigned NumKCFIAttachments = 0;
-    for (const auto &I : MDs) {
-      Check(I.first == LLVMContext::MD_kcfi_type,
-            "unmaterialized function cannot have metadata", &F, I.second);
-      if (I.first == LLVMContext::MD_kcfi_type) {
-        ++NumKCFIAttachments;
-        Check(NumKCFIAttachments == 1,
-              "function must have a single !kcfi_type attachment", &F,
-              I.second);
-        visitMDNode(*I.second, AreDebugLocsAllowed::No);
-      }
-    }
+    Check(MDs.empty(), "unmaterialized function cannot have metadata", &F,
+          MDs.empty() ? nullptr : MDs.front().second);
   } else if (F.isDeclaration()) {
     for (const auto &I : MDs) {
       // This is used for call site debug information.
@@ -4464,8 +4418,6 @@ void Verifier::visitCallBase(CallBase &Call) {
       // If the imm-arg is an integer and also has a range attached,
       // check if the given value is within the range.
       if (Call.paramHasAttr(i, Attribute::Range)) {
-        Check(!Attrs.hasParamAttr(i, Attribute::Range),
-              "range for immarg cannot be specified at call-site", Call);
         if (auto *CI = dyn_cast<ConstantInt>(ArgVal)) {
           const ConstantRange &CR =
               Call.getParamAttr(i, Attribute::Range).getValueAsConstantRange();
@@ -6542,15 +6494,6 @@ void Verifier::visitInstruction(Instruction &I) {
   InstsInThisBlock.insert(&I);
 }
 
-inline MDString *getMetadataValueAsString(MetadataAsValue *MDV) {
-  if (!MDV)
-    return nullptr;
-  auto *MD = dyn_cast<MDTuple>(MDV->getMetadata());
-  if (!MD || MD->getNumOperands() != 1)
-    return nullptr;
-  return dyn_cast<MDString>(MD->getOperand(0));
-}
-
 /// Allow intrinsics to be verified in different ways.
 void Verifier::visitIntrinsicCall(Intrinsic::ID ID, CallBase &Call) {
   // If the intrinsic takes MDNode arguments, verify that they are either global
@@ -6822,10 +6765,7 @@ void Verifier::visitIntrinsicCall(Intrinsic::ID ID, CallBase &Call) {
     Type *PatternTy = Memset->getValue()->getType();
     Check(PatternTy->isSized(),
           "unsized types cannot be used as memset patterns", Call);
-    TypeSize StoreSize = DL.getTypeStoreSize(PatternTy);
-    Check(!StoreSize.isZero(),
-          "zero-sized types cannot be used as memset patterns", Call);
-    Check(StoreSize == DL.getTypeAllocSize(PatternTy),
+    Check(DL.getTypeStoreSize(PatternTy) == DL.getTypeAllocSize(PatternTy),
           "memset pattern type must have equal store and allocation sizes",
           Call);
     break;
@@ -7127,12 +7067,6 @@ void Verifier::visitIntrinsicCall(Intrinsic::ID ID, CallBase &Call) {
   case Intrinsic::mask_beforefirst: {
     Check(Call.getType()->getScalarType()->isIntegerTy(1),
           "mask.beforefirst element type must be i1", Call);
-    break;
-  }
-  case Intrinsic::loop_dependence_war_mask:
-  case Intrinsic::loop_dependence_raw_mask: {
-    Check(Call.getType()->getScalarType()->isIntegerTy(1),
-          "loop_dependence_mask: element type is not i1", Call);
     break;
   }
   case Intrinsic::experimental_get_vector_length: {
@@ -7625,13 +7559,28 @@ void Verifier::visitIntrinsicCall(Intrinsic::ID ID, CallBase &Call) {
 
     Check(Call.paramHasAttr(0, Attribute::ElementType),
           "Intrinsic first parameter is missing an ElementType attribute",
-          &Call, Call.getOperand(0));
+          &Call);
 
     Type *T = Call.getParamAttr(0, Attribute::ElementType).getValueAsType();
     for (unsigned I = 1; I < Call.arg_size(); ++I) {
       Value *Index = Call.getOperand(I);
-      T = StructuredGEPInst::getTypeAtIndex(T, Index);
-      Check(T, "Invalid index for structured gep", &Call, Index);
+      auto *CI = dyn_cast<ConstantInt>(Index);
+      Check(Index->getType()->isIntegerTy(),
+            "Index operand type must be an integer", &Call);
+
+      if (auto *AT = dyn_cast<ArrayType>(T)) {
+        T = AT->getElementType();
+      } else if (auto *ST = dyn_cast<StructType>(T)) {
+        Check(CI, "Indexing into a struct requires a constant int", &Call);
+        Check(CI->getZExtValue() < ST->getNumElements(),
+              "Indexing in a struct should be inbounds", &Call);
+        T = ST->getElementType(CI->getZExtValue());
+      } else if (auto *VT = dyn_cast<VectorType>(T)) {
+        T = VT->getElementType();
+      } else {
+        CheckFailed("Reached a non-composite type with more indices to process",
+                    &Call);
+      }
     }
     break;
   }
@@ -7867,13 +7816,6 @@ void Verifier::visit(DbgVariableRecord &DVR) {
           F);
   visitMDNode(*DVR.getExpression(), AreDebugLocsAllowed::No);
 
-  // This is redundant with the visitMDNode check above, but here we can include
-  // arguments for DIOp-based expression checking.
-  SmallVector<const Value *> Arguments{DVR.location_ops()};
-  DIExpressionEnv ExprEnv{DVR.getVariable(), Arguments, DL};
-  CheckDI(DVR.getExpression()->isValid(ExprEnv, dbgs()),
-          "invalid #dbg record expression", &DVR, DVR.getRawExpression());
-
   const DIExpression *Expr = DVR.getExpression();
   if (Expr->isValid() && !DVR.isKillLocation() &&
       (isa<ValueAsMetadata>(MD) || isa<DIArgList>(MD))) {
@@ -8046,9 +7988,6 @@ void Verifier::verifyFragmentExpression(const DIVariable &V,
   CheckDI(FragSize + FragOffset <= *VarSize,
           "fragment is larger than or outside of variable", Desc, &V);
   CheckDI(FragSize != *VarSize, "fragment covers entire variable", Desc, &V);
-
-  auto MSpace = V.getDWARFMemorySpace();
-  CheckDI(MSpace <= dwarf::DW_MSPACE_LLVM_hi_user, "invalid memory space", &V);
 }
 
 void Verifier::verifyFnArgs(const DbgVariableRecord &DVR) {

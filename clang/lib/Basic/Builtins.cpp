@@ -199,8 +199,7 @@ static bool builtinIsSupported(const llvm::StringTable &Strings,
   return true;
 }
 
-bool Builtin::Context::isConstForTriple(unsigned BuiltinID,
-                                        const llvm::Triple &Trip) {
+static bool isBuiltinConstForTriple(unsigned BuiltinID, llvm::Triple Trip) {
   // There's a special case with the fma builtins where they are always const
   // if the target environment is GNU or the target is OS is Windows and we're
   // targeting the MSVCRT.dll environment.
@@ -244,7 +243,8 @@ bool Builtin::Context::shouldGenerateFPMathIntrinsic(
   // LLVM counterparts if the call is marked 'const' (known to never set errno).
   // In case FP exceptions are enabled, the experimental versions of the
   // intrinsics model those.
-  bool ConstAlways = isConst(BuiltinID) || isConstForTriple(BuiltinID, Trip);
+  bool ConstAlways =
+      isConst(BuiltinID) || isBuiltinConstForTriple(BuiltinID, Trip);
 
   bool ConstWithoutErrnoAndExceptions =
       isConstWithoutErrnoAndExceptions(BuiltinID);

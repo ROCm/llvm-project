@@ -205,7 +205,7 @@ public:
   /// The first 7 enumeration values are stored inline and correspond
   /// to frequently used kinds. The rest is stored in DeclarationNameExtra
   /// and correspond to infrequently used kinds.
-  enum NameKind : uint32_t {
+  enum NameKind {
     Identifier = StoredIdentifier,
     ObjCZeroArgSelector = StoredObjCZeroArgSelector,
     ObjCOneArgSelector = StoredObjCOneArgSelector,

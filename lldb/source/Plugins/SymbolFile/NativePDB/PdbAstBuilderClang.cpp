@@ -557,7 +557,7 @@ bool PdbAstBuilderClang::CompleteTagDecl(clang::TagDecl &tag) {
   if (cvt.kind() == LF_MODIFIER)
     tag_ti = LookThroughModifierRecord(cvt);
 
-  PdbTypeSymId best_ti = GetBestPossibleDecl(tag_ti, index);
+  PdbTypeSymId best_ti = GetBestPossibleDecl(tag_ti, index.tpi());
   cvt = index.tpi().getType(best_ti.index);
   if (!IsTagRecord(cvt)) {
     assert(false && "completing tag record that's not a tag record");
@@ -979,7 +979,7 @@ clang::QualType PdbAstBuilderClang::GetOrCreateClangType(PdbTypeSymId type) {
   SymbolFileNativePDB *pdb = static_cast<SymbolFileNativePDB *>(
       m_clang.GetSymbolFile()->GetBackingSymbolFile());
   PdbIndex &index = pdb->GetIndex();
-  PdbTypeSymId best_type = GetBestPossibleDecl(type, index);
+  PdbTypeSymId best_type = GetBestPossibleDecl(type, index.tpi());
 
   clang::QualType qt;
   if (best_type.index != type.index) {
@@ -1450,8 +1450,7 @@ clang::QualType PdbAstBuilderClang::CreateEnumType(PdbTypeSymId id,
   if (!decl_context)
     return {};
 
-  clang::QualType underlying_type =
-      GetOrCreateClangType(GetEnumUnderlyingType(er));
+  clang::QualType underlying_type = GetOrCreateClangType(er.UnderlyingType);
   if (underlying_type.isNull())
     return {};
 

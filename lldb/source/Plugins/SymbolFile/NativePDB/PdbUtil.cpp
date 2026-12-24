@@ -1123,8 +1123,7 @@ size_t lldb_private::npdb::GetTypeSizeForSimpleKind(SimpleTypeKind kind) {
 }
 
 PdbTypeSymId lldb_private::npdb::GetBestPossibleDecl(PdbTypeSymId id,
-                                                     PdbIndex &index) {
-  TpiStream &tpi = index.tpi();
+                                                     TpiStream &tpi) {
   if (id.index.isSimple())
     return id;
 
@@ -1139,7 +1138,7 @@ PdbTypeSymId lldb_private::npdb::GetBestPossibleDecl(PdbTypeSymId id,
   if (!IsForwardRefUdt(cvt))
     return id;
 
-  return index.FindFullDeclForForwardRef(id.index, cvt);
+  return llvm::cantFail(tpi.findFullDeclForForwardRef(id.index));
 }
 
 template <typename RecordType> static size_t GetSizeOfTypeInternal(CVType cvt) {
@@ -1225,10 +1224,4 @@ lldb_private::npdb::GetFunctionType(llvm::codeview::CVSymbol symbol) {
   default:
     return std::nullopt;
   }
-}
-
-TypeIndex lldb_private::npdb::GetEnumUnderlyingType(const EnumRecord &er) {
-  if (er.getUnderlyingType() == TypeIndex::Void())
-    return TypeIndex::Int32();
-  return er.getUnderlyingType();
 }

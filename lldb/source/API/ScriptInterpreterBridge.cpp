@@ -104,15 +104,13 @@ Event *ScriptInterpreterBridge::GetEvent(const lldb::SBEvent &event) {
 
 lldb::StreamSP
 ScriptInterpreterBridge::GetStream(const lldb::SBStream &stream) {
-  if (!stream.m_opaque_up)
-    return nullptr;
-
-  lldb::StreamSP s = std::make_shared<lldb_private::StreamString>();
-  if (stream.m_is_file)
+  if (stream.m_opaque_up) {
+    lldb::StreamSP s = std::make_shared<lldb_private::StreamString>();
+    *s << reinterpret_cast<StreamString *>(stream.m_opaque_up.get())->m_packet;
     return s;
-  *s << static_cast<lldb_private::StreamString *>(stream.m_opaque_up.get())
-            ->m_packet;
-  return s;
+  }
+
+  return nullptr;
 }
 
 SymbolContext ScriptInterpreterBridge::GetSymbolContext(

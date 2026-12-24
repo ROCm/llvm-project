@@ -181,7 +181,7 @@ class MCAsmStreamer final : public MCAsmBaseStreamer {
   bool EmittedSectionDirective = false;
 
   bool IsVerboseAsm = false;
-  ShowMCInstMode ShowInst = ShowMCInstMode::None;
+  bool ShowInst = false;
   bool UseDwarfDirectory = false;
 
   void EmitRegisterName(int64_t Register);
@@ -2659,27 +2659,9 @@ void MCAsmStreamer::emitInstruction(const MCInst &Inst,
   addEncodingComment(Inst, STI);
 
   // Show the MCInst if enabled.
-  switch (ShowInst) {
-  case ShowMCInstMode::None:
-    break;
-  case ShowMCInstMode::Compact: {
-    bool HasComment = !CommentToEmit.empty();
-    SmallString<128> InstStr(HasComment ? ", inst: " : "inst: ");
-    raw_svector_ostream InstOS(InstStr);
-    Inst.printCompact(InstOS, InstPrinter.get(), &getContext());
-    if (!HasComment)
-      InstOS << '\n';
-    size_t FirstNL = StringRef(CommentToEmit).find('\n');
-    CommentToEmit.insert(FirstNL != StringRef::npos
-                             ? CommentToEmit.begin() + FirstNL
-                             : CommentToEmit.end(),
-                         InstStr.begin(), InstStr.end());
-    break;
-  }
-  case ShowMCInstMode::Full:
+  if (ShowInst) {
     Inst.dump_pretty(getCommentOS(), InstPrinter.get(), "\n ", &getContext());
     getCommentOS() << "\n";
-    break;
   }
 
   if(getTargetStreamer())

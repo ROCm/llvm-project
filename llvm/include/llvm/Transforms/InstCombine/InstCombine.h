@@ -21,6 +21,9 @@
 #include "llvm/Pass.h"
 #include "llvm/Support/Compiler.h"
 
+#define DEBUG_TYPE "instcombine"
+#include "llvm/Transforms/Utils/InstructionWorklist.h"
+
 namespace llvm {
 
 static constexpr unsigned InstCombineDefaultMaxIterations = 1;
@@ -84,6 +87,8 @@ public:
 //    %Z = add int 2, %X
 //
 LLVM_ABI FunctionPass *createInstructionCombiningPass();
-} // namespace llvm
+}
+
+#undef DEBUG_TYPE
 
 #endif

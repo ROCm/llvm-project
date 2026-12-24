@@ -12,5 +12,4 @@ add_mlir_dialect_library(MLIRXeGPUUtils
   MLIRVectorDialect
   MLIRXeVMDialect
   MLIRXeGPUDialect
-  MLIRXeGPUuArch
   )

@@ -80,6 +80,7 @@
 #include "llvm/Support/ModRef.h"
 #include "llvm/Support/Mutex.h"
 #include "llvm/Support/raw_ostream.h"
+#include "llvm/Target/TargetMachine.h"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -135,6 +136,7 @@ struct MachineVerifier {
   raw_ostream &OS;
   const char *Banner;
   const MachineFunction *MF = nullptr;
+  const TargetMachine *TM = nullptr;
   const TargetInstrInfo *TII = nullptr;
   const TargetRegisterInfo *TRI = nullptr;
   const MachineRegisterInfo *MRI = nullptr;
@@ -470,6 +472,7 @@ void MachineVerifier::verifyProperties(const MachineFunction &MF) {
 
 bool MachineVerifier::verify(const MachineFunction &MF) {
   this->MF = &MF;
+  TM = &MF.getTarget();
   TII = MF.getSubtarget().getInstrInfo();
   TRI = MF.getSubtarget().getRegisterInfo();
   RBI = MF.getSubtarget().getRegBankInfo();

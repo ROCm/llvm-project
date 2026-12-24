@@ -489,10 +489,6 @@ bool TestTensorLikeWrapperType::isTensorLike() const {
       .verifyCompatibleBufferType(bufferType, emitError);
 }
 
-bool TestBufferLikeWrapperType::isBufferLike() const {
-  return isa<::mlir::bufferization::BufferLikeType>(getInner());
-}
-
 //===----------------------------------------------------------------------===//
 // TestDenseElementType - DenseElementTypeInterface Implementation
 //===----------------------------------------------------------------------===//

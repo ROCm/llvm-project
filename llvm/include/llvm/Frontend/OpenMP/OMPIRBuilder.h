@@ -140,7 +140,6 @@ public:
 
   /// First separator used between the initial two parts of a name.
   std::optional<StringRef> FirstSeparator;
-
   /// Separator used between all of the rest consecutive parts of s name.
   std::optional<StringRef> Separator;
 
@@ -2634,17 +2633,6 @@ public:
   LLVM_ABI FunctionCallee getOrCreateRuntimeFunction(Module &M,
                                                      omp::RuntimeFunction FnID);
 
-  /// Return the function declaration for atomic CAS runtime function
-  /// with name \p FunName. Used for unsigned types as basic .def machinery
-  /// does not support unsigned integer types in the API.
-  /// \param FunName Name of the function to get or create
-  /// \param RetType Type of function return parameter
-  /// \param AddrTy Type of atomic target pointer
-  /// \param UpdateTy Type of atomic update expression
-  LLVM_ABI FunctionCallee unsignedGetOrCreateAtomicCASRuntimeFunction(
-      Module &M, const StringRef &FunName, Type *RetType, Type *AddrTy,
-      Type *UpdateTy);
-
   LLVM_ABI Function *getOrCreateRuntimeFunctionPtr(omp::RuntimeFunction FnID);
 
   LLVM_ABI CallInst *createRuntimeFunctionCall(FunctionCallee Callee,
@@ -2989,19 +2977,12 @@ public:
   struct TargetKernelRuntimeAttrs {
     SmallVector<Value *, 3> MaxTeams = {nullptr};
     SmallVector<Value *, 3> MinTeams = {nullptr};
-
-    /// TargetThreadLimit and TeamsThreadLimit must have the same number of
-    /// entries, since their values are combined per dimension. They may have
-    /// trailing nullptr entries for dimensions with no specified thread limit.
     SmallVector<Value *, 3> TargetThreadLimit = {nullptr};
     SmallVector<Value *, 3> TeamsThreadLimit = {nullptr};
 
     /// 'parallel' construct 'num_threads' clause value, if present and it is an
-    /// SPMD kernel. An empty vector or a nullptr first entry means the clause
-    /// was not specified. The number of entries must not exceed the size of
-    /// either TeamsThreadLimit or TargetThreadLimit, since each dimension is
-    /// combined with the corresponding 'thread_limit' entries.
-    SmallVector<Value *, 3> MaxThreads = {nullptr};
+    /// SPMD kernel.
+    SmallVector<Value *> MaxThreads = {nullptr};
 
     /// Total number of iterations of the SPMD or Generic-SPMD kernel or null if
     /// it is a generic kernel.
@@ -4231,11 +4212,6 @@ public:
     Type *ElemTy = nullptr;
     bool IsSigned = false;
     bool IsVolatile = false;
-    /// Alignment of the memory \p Var points to. Only createAtomicCompare
-    /// uses it so far. When unset, IRBuilder defaults a load or store to the
-    /// ABI alignment of the accessed IR type, and a cmpxchg or atomicrmw to
-    /// that type's store size.
-    MaybeAlign Alignment = std::nullopt;
   };
 
   /// Emit atomic Read for : V = X --- Only Scalar data types.
@@ -4461,7 +4437,7 @@ public:
   /// \param Name Name of the variable.
   LLVM_ABI GlobalVariable *
   getOrCreateInternalVariable(Type *Ty, const StringRef &Name,
-                              std::optional<unsigned> AddressSpace = 0);
+                              std::optional<unsigned> AddressSpace = {});
 
   using IteratorBodyGenTy = llvm::function_ref<llvm::Error(
       InsertPointTy BodyIP, llvm::Value *LinearIV)>;

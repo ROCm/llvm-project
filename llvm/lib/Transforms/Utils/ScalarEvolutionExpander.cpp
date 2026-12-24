@@ -2222,24 +2222,19 @@ bool SCEVExpander::isHighCostExpansionHelper(
 }
 
 Value *SCEVExpander::expandCodeForPredicate(const SCEVPredicate *Pred,
-                                            Instruction *IP, bool NeedsFreeze) {
+                                            Instruction *IP) {
   assert(IP);
-  Value *Check;
   switch (Pred->getKind()) {
   case SCEVPredicate::P_Union:
-    return expandUnionPredicate(cast<SCEVUnionPredicate>(Pred), IP,
-                                NeedsFreeze);
+    return expandUnionPredicate(cast<SCEVUnionPredicate>(Pred), IP);
   case SCEVPredicate::P_Compare:
-    Check = expandComparePredicate(cast<SCEVComparePredicate>(Pred), IP);
-    break;
+    return expandComparePredicate(cast<SCEVComparePredicate>(Pred), IP);
   case SCEVPredicate::P_Wrap: {
     auto *AddRecPred = cast<SCEVWrapPredicate>(Pred);
-    Check = expandWrapPredicate(AddRecPred, IP);
-    break;
+    return expandWrapPredicate(AddRecPred, IP);
   }
   }
-
-  return NeedsFreeze ? Builder.CreateFreeze(Check) : Check;
+  llvm_unreachable("Unknown SCEV predicate type");
 }
 
 Value *SCEVExpander::expandComparePredicate(const SCEVComparePredicate *Pred,
@@ -2403,11 +2398,11 @@ Value *SCEVExpander::expandWrapPredicate(const SCEVWrapPredicate *Pred,
 }
 
 Value *SCEVExpander::expandUnionPredicate(const SCEVUnionPredicate *Union,
-                                          Instruction *IP, bool NeedsFreeze) {
+                                          Instruction *IP) {
   // Loop over all checks in this set.
   SmallVector<Value *> Checks;
   for (const auto *Pred : Union->getPredicates()) {
-    Checks.push_back(expandCodeForPredicate(Pred, IP, NeedsFreeze));
+    Checks.push_back(expandCodeForPredicate(Pred, IP));
     Builder.SetInsertPoint(IP);
   }
 

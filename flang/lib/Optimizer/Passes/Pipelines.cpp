@@ -17,7 +17,6 @@
 #include "mlir/Conversion/ComplexToStandard/ComplexToStandard.h"
 #include "mlir/Conversion/MathToFuncs/MathToFuncs.h"
 #include "mlir/Conversion/MathToLLVM/MathToLLVM.h"
-#include "mlir/Conversion/OpenACCToLLVM/ACCToLLVM.h"
 #include "mlir/Dialect/LLVMIR/Transforms/Passes.h"
 #include "mlir/Dialect/OpenMP/Transforms/Passes.h"
 #include "llvm/Support/CommandLine.h"
@@ -449,13 +448,9 @@ void createOpenMPFIRPassPipeline(mlir::PassManager &pm,
   // to access the data on the offload target device.
   pm.addPass(flangomp::createMapsForPrivatizedSymbolsPass());
   pm.addPass(flangomp::createAutomapToTargetDataPass());
-  pm.addPass(flangomp::createMapInfoFinalizationPass(opts.deferDescMap));
+  pm.addPass(flangomp::createMapInfoFinalizationPass());
 
   pm.addPass(flangomp::createGenericLoopConversionPass());
-  if (opts.isTargetDevice && opts.enableOffloadGlobalFiltering)
-    pm.addPass(flangomp::createGlobalFilteringPass());
-  if (opts.isTargetDevice)
-    pm.addPass(flangomp::createIndirectCallLookupPass());
 }
 
 void createDebugPasses(mlir::PassManager &pm,
@@ -507,14 +502,6 @@ void createDefaultFIRCodeGenPassPipeline(mlir::PassManager &pm,
   else
     framePointerKind = mlir::LLVM::framePointerKind::FramePointerKind::None;
 
-  mlir::LLVM::uwtable::UWTableKind uwtableKind;
-  if (config.UnwindTables == llvm::UWTableKind::Sync)
-    uwtableKind = mlir::LLVM::uwtable::UWTableKind::Sync;
-  else if (config.UnwindTables == llvm::UWTableKind::Async)
-    uwtableKind = mlir::LLVM::uwtable::UWTableKind::Async;
-  else
-    uwtableKind = mlir::LLVM::uwtable::UWTableKind::None;
-
   // TODO: re-enable setNoAlias by default (when optimizing for speed) once
   // function specialization is fixed.
   bool setNoAlias = forceNoAlias;
@@ -527,7 +514,7 @@ void createDefaultFIRCodeGenPassPipeline(mlir::PassManager &pm,
        config.ApproxFuncFPMath, config.NoSignedZerosFPMath, config.UnsafeFPMath,
        config.Reciprocals, config.PreferVectorWidth, config.UseSampleProfile,
        config.DisableTailCalls, config.UniqueInternalLinkageNames,
-       /*tuneCPU=*/"", setNoCapture, setNoAlias, setReadOnly, uwtableKind}));
+       /*tuneCPU=*/"", setNoCapture, setNoAlias, setReadOnly}));
 
   if (config.EnableOpenMP) {
     pm.addNestedPass<mlir::func::FuncOp>(
@@ -554,7 +541,9 @@ void createDefaultFIRCodeGenPassPipeline(mlir::PassManager &pm,
     // First remove host-only functions from target device modules, and then
     // clean up any remaining host functions holding target regions to only
     // contain the bare minimum host operations needed for target device
-    // compilation.
+    // compilation. These passes must always run back to back to ensure no
+    // temporary poison values, introduced by the first pass, cause other passes
+    // to encounter UB before the second pass removes them.
     pm.addPass(mlir::omp::createFunctionFilteringPass());
     pm.addPass(mlir::omp::createHostOpFilteringPass());
 
@@ -616,7 +605,6 @@ void registerFlangPipelinePasses() {
   mlir::registerPass([] { return mlir::createConvertMathToFuncs(); });
   mlir::registerPass([] { return mlir::createConvertComplexToStandardPass(); });
   mlir::registerPass([] { return mlir::createConvertMathToLLVMPass(); });
-  mlir::registerPass([] { return mlir::createConvertACCToLLVMPass(); });
   mlir::LLVM::registerLLVMAddComdats();
   mlir::registerPass([] { return mlir::createReconcileUnrealizedCastsPass(); });
 

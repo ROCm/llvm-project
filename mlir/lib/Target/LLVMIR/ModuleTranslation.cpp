@@ -1287,8 +1287,6 @@ LogicalResult ModuleTranslation::convertGlobalsAndAliases() {
       var->setPartition(*op.getPartition());
 
     var->setVisibility(convertVisibilityToLLVM(op.getVisibility_()));
-    var->setDLLStorageClass(
-        convertDLLStorageClassToLLVM(op.getDllStorageClass()));
 
     globalsMapping.try_emplace(op, var);
     globalsByNameMapping.try_emplace(op.getSymName(), var);
@@ -1401,8 +1399,6 @@ LogicalResult ModuleTranslation::convertGlobalsAndAliases() {
       var->setUnnamedAddr(convertUnnamedAddrToLLVM(*op.getUnnamedAddr()));
 
     var->setVisibility(convertVisibilityToLLVM(op.getVisibility_()));
-    var->setDLLStorageClass(
-        convertDLLStorageClassToLLVM(op.getDllStorageClass()));
     addRuntimePreemptionSpecifier(op.getDsoLocal(), var);
 
     aliasesMapping.try_emplace(op, var);
@@ -2021,14 +2017,7 @@ static LogicalResult convertParameterAttr(llvm::AttrBuilder &attrBuilder,
         return success();
       })
       .Case([&](UnitAttr) {
-        if (llvmKind == llvm::Attribute::Captures)
-          attrBuilder.addCapturesAttr(llvm::CaptureInfo::none());
-        else
-          attrBuilder.addAttribute(llvmKind);
-        return success();
-      })
-      .Case([&](LLVM::CapturesAttr captures) {
-        attrBuilder.addCapturesAttr(captures.getCaptureInfo());
+        attrBuilder.addAttribute(llvmKind);
         return success();
       })
       .Case([&](LLVM::ConstantRangeAttr rangeAttr) {
@@ -2212,8 +2201,6 @@ LogicalResult ModuleTranslation::convertFunctionSignatures() {
 
     // Convert visibility attribute.
     llvmFunc->setVisibility(convertVisibilityToLLVM(function.getVisibility_()));
-    llvmFunc->setDLLStorageClass(
-        convertDLLStorageClassToLLVM(function.getDllStorageClass()));
 
     // Convert the comdat attribute.
     if (std::optional<mlir::SymbolRefAttr> comdat = function.getComdat()) {
@@ -2758,10 +2745,10 @@ prepareLLVMModule(Operation *m, llvm::LLVMContext &llvmContext,
   return llvmModule;
 }
 
-std::unique_ptr<llvm::Module> mlir::translateModuleToLLVMIR(
-    Operation *module, llvm::LLVMContext &llvmContext, StringRef name,
-    bool disableVerification, llvm::vfs::FileSystem *fs,
-    const llvm::DataLayout *dataLayout, const llvm::Triple *targetTriple) {
+std::unique_ptr<llvm::Module>
+mlir::translateModuleToLLVMIR(Operation *module, llvm::LLVMContext &llvmContext,
+                              StringRef name, bool disableVerification,
+                              llvm::vfs::FileSystem *fs) {
   if (!satisfiesLLVMModule(module)) {
     module->emitOpError("can not be translated to an LLVMIR module");
     return nullptr;
@@ -2771,13 +2758,6 @@ std::unique_ptr<llvm::Module> mlir::translateModuleToLLVMIR(
       prepareLLVMModule(module, llvmContext, name);
   if (!llvmModule)
     return nullptr;
-
-  // The translation computes sizes and offsets from the data layout, so the
-  // final one must be set before any operation is translated.
-  if (dataLayout)
-    llvmModule->setDataLayout(*dataLayout);
-  if (targetTriple)
-    llvmModule->setTargetTriple(*targetTriple);
 
   LLVM::ensureDistinctSuccessors(module);
   LLVM::legalizeDIExpressionsRecursively(module);

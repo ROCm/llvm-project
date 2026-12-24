@@ -89,7 +89,8 @@ define i32 @add_v8i32(<8 x i32> %vec) #0 {
 ; CHECK: r[[RS3:[0-9]+:[0-9]+]] = vaddw(r[[RS1]],r[[RS2]])
 ; CHECK: }
 ; CHECK: {
-; CHECK: r[[RS4:[0-9]+:[0-9]+]] = rol(r{{[0-9]+}}:{{[0-9]+}},#32)
+;; TODO: combine and double register add can be optimized to single register add.
+; CHECK: r[[RS4:[0-9]+:[0-9]+]] = combine(#0,r{{[0-9]+}})
 ; CHECK: }
 ; CHECK: {
 ; CHECK: r1:0 = vaddw(r[[RS3]],r[[RS4]])

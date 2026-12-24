@@ -286,7 +286,7 @@ class ASTIdentifierLookupTrait : public ASTIdentifierLookupTraitBase {
   // identifier that was constructed before the AST file was read.
   IdentifierInfo *KnownII;
 
-  bool HasMoreInformationInDependencies = false;
+  bool hasMacroDefinitionInDependencies = false;
 
 public:
   using data_type = IdentifierInfo *;
@@ -304,7 +304,7 @@ public:
   ASTReader &getReader() const { return Reader; }
 
   bool hasMoreInformationInDependencies() const {
-    return HasMoreInformationInDependencies;
+    return hasMacroDefinitionInDependencies;
   }
 };
 
@@ -408,7 +408,7 @@ private:
 
 /// The on-disk hash table used for known header files.
 using HeaderFileInfoLookupTable =
-    llvm::OnDiskIterableChainedHashTable<HeaderFileInfoTrait>;
+    llvm::OnDiskChainedHashTable<HeaderFileInfoTrait>;
 
 } // namespace reader
 

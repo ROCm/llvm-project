@@ -47,25 +47,8 @@ class ModulePass;
   };
 
   FunctionPass *createPPCTOCRegDepsLegacyPass();
-
-  class PPCEarlyReturnPass : public OptionalPassInfoMixin<PPCEarlyReturnPass> {
-  public:
-    PreservedAnalyses run(MachineFunction &MF,
-                          MachineFunctionAnalysisManager &MFAM);
-    MachineFunctionProperties getRequiredProperties() const {
-      return MachineFunctionProperties().setNoVRegs();
-    }
-  };
-
-  FunctionPass *createPPCEarlyReturnLegacyPass();
-
-  class PPCVSXWACCCopyPass : public RequiredPassInfoMixin<PPCVSXWACCCopyPass> {
-  public:
-    PreservedAnalyses run(MachineFunction &MF,
-                          MachineFunctionAnalysisManager &MFAM);
-  };
-
-  FunctionPass *createPPCVSXWACCCopyLegacyPass();
+  FunctionPass *createPPCEarlyReturnPass();
+  FunctionPass *createPPCVSXWACCCopyPass();
   FunctionPass *createPPCVSXFMAMutatePass();
   FunctionPass *createPPCVSXSwapRemovalPass();
   FunctionPass *createPPCReduceCRLogicalsPass();
@@ -116,8 +99,8 @@ class ModulePass;
 #endif
   void initializePPCLoopInstrFormPrepPass(PassRegistry&);
   void initializePPCTOCRegDepsLegacyPass(PassRegistry &);
-  void initializePPCEarlyReturnLegacyPass(PassRegistry &);
-  void initializePPCVSXWACCCopyLegacyPass(PassRegistry &);
+  void initializePPCEarlyReturnPass(PassRegistry&);
+  void initializePPCVSXWACCCopyPass(PassRegistry &);
   void initializePPCVSXFMAMutatePass(PassRegistry&);
   void initializePPCVSXSwapRemovalPass(PassRegistry&);
   void initializePPCReduceCRLogicalsPass(PassRegistry&);

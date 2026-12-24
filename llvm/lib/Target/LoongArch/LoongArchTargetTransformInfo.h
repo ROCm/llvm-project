@@ -89,8 +89,7 @@ public:
     return ST->enableSelectOptimize();
   }
 
-  bool shouldTreatInstructionLikeSelect(const Instruction *I,
-                                        bool IsLeader) const override;
+  bool shouldTreatInstructionLikeSelect(const Instruction *I) const override;
 
   InstructionCost getPartialReductionCost(
       unsigned Opcode, Type *InputTypeA, Type *InputTypeB, Type *AccumType,

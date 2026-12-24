@@ -7,7 +7,6 @@
 //===----------------------------------------------------------------------===//
 
 #include "PPC.h"
-#include "PPCAsmPrinter.h"
 #include "PPCTargetMachine.h"
 #include "llvm/ADT/BoolOrDefault.h"
 #include "llvm/CodeGen/AtomicExpand.h"
@@ -145,7 +144,7 @@ Error PPCCodeGenPassBuilder::addInstSelector(PassManagerWrapper &PMW) {
   }
 #endif
 
-  addMachineFunctionPass(PPCVSXWACCCopyPass(), PMW);
+  // TODO(XFabian): Add PPCVSXWACCCopyPass
   return Error::success();
 }
 
@@ -234,8 +233,9 @@ void PPCCodeGenPassBuilder::addPreSched2(PassManagerWrapper &PMW) {
 void PPCCodeGenPassBuilder::addPreEmitPass(PassManagerWrapper &PMW) {
   // TODO(XFabian): Add PPCPreEmitPeepholePass
 
-  if (getOptLevel() != CodeGenOptLevel::None)
-    addMachineFunctionPass(PPCEarlyReturnPass(), PMW);
+  if (getOptLevel() != CodeGenOptLevel::None) {
+    // TODO(XFabian): Add PPCEarlyReturnPass
+  }
 }
 
 void PPCCodeGenPassBuilder::addPreEmitPass2(PassManagerWrapper &PMW) {
@@ -248,15 +248,15 @@ void PPCCodeGenPassBuilder::addPreEmitPass2(PassManagerWrapper &PMW) {
 }
 
 void PPCCodeGenPassBuilder::addAsmPrinterBegin(PassManagerWrapper &PMW) {
-  addModulePass(PPCAsmPrinterBeginPass(), PMW, /*Force=*/true);
+  // TODO(XFabian): Add PPCAsmPrinterBegin
 }
 
 void PPCCodeGenPassBuilder::addAsmPrinter(PassManagerWrapper &PMW) {
-  addMachineFunctionPass(PPCAsmPrinterPass(), PMW);
+  // TODO(XFabian): Add PPCAsmPrinter
 }
 
 void PPCCodeGenPassBuilder::addAsmPrinterEnd(PassManagerWrapper &PMW) {
-  addModulePass(PPCAsmPrinterEndPass(), PMW, /*Force=*/true);
+  // TODO(XFabian): Add PPCAsmPrinterEnd
 }
 
 } // namespace

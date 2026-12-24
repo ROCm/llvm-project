@@ -218,7 +218,7 @@ STATISTIC(
 STATISTIC(NumTableCmpReuses, "Number of reused switch table lookup compares");
 STATISTIC(NumFoldValueComparisonIntoPredecessors,
           "Number of value comparisons folded into predecessor basic blocks");
-STATISTIC(NumFoldBranchingIntoPredecessor,
+STATISTIC(NumFoldBranchToCommonDest,
           "Number of branches folded into predecessor basic block");
 STATISTIC(
     NumHoistCommonCode,
@@ -4023,12 +4023,12 @@ static bool extractPredSuccWeights(CondBrInst *PBI, CondBrInst *BI,
   }
 }
 
-/// Determine if the branching \p BI and the predecessor branching \p PBI share
-/// a common destination and deduce a glue that joins the branches' conditions
-/// to arrive at the common destination if that would be profitable.
+/// Determine if the two branches share a common destination and deduce a glue
+/// that joins the branches' conditions to arrive at the common destination if
+/// that would be profitable.
 static std::optional<std::tuple<BasicBlock *, Instruction::BinaryOps, bool>>
-shouldFoldBranchingIntoPredecessor(CondBrInst *BI, CondBrInst *PBI,
-                                   const TargetTransformInfo *TTI) {
+shouldFoldCondBranchesToCommonDestination(CondBrInst *BI, CondBrInst *PBI,
+                                          const TargetTransformInfo *TTI) {
   assert(BI && PBI && "Both blocks must end with a conditional branches.");
   assert(is_contained(predecessors(BI->getParent()), PBI->getParent()) &&
          "PredBB must be a predecessor of BB.");
@@ -4065,11 +4065,9 @@ shouldFoldBranchingIntoPredecessor(CondBrInst *BI, CondBrInst *PBI,
   return std::nullopt;
 }
 
-/// Fold the branching \p BI into the branching in the predecessor BasicBlock,
-/// \p PBI, cloning any necessary instructions.
-static bool performFoldBranchingIntoPredecssor(CondBrInst *BI, CondBrInst *PBI,
-                                               MemorySSAUpdater *MSSAU,
-                                               const TargetTransformInfo *TTI) {
+static bool performBranchToCommonDestFolding(CondBrInst *BI, CondBrInst *PBI,
+                                             MemorySSAUpdater *MSSAU,
+                                             const TargetTransformInfo *TTI) {
   BasicBlock *BB = BI->getParent();
   BasicBlock *PredBlock = PBI->getParent();
 
@@ -4078,9 +4076,9 @@ static bool performFoldBranchingIntoPredecssor(CondBrInst *BI, CondBrInst *PBI,
   Instruction::BinaryOps Opc;
   bool InvertPredCond;
   std::tie(CommonSucc, Opc, InvertPredCond) =
-      *shouldFoldBranchingIntoPredecessor(BI, PBI, TTI);
+      *shouldFoldCondBranchesToCommonDestination(BI, PBI, TTI);
 
-  LLVM_DEBUG(dbgs() << "Folding branching into predecessor:\n" << *PBI << *BB);
+  LLVM_DEBUG(dbgs() << "FOLDING BRANCH TO COMMON DEST:\n" << *PBI << *BB);
 
   IRBuilder<ConstantFolder, IRBuilderCallbackInserter> Builder(
       *BB->getModule(), ConstantFolder{},
@@ -4178,7 +4176,7 @@ static bool performFoldBranchingIntoPredecssor(CondBrInst *BI, CondBrInst *PBI,
     }
   }
 
-  ++NumFoldBranchingIntoPredecessor;
+  ++NumFoldBranchToCommonDest;
   return true;
 }
 
@@ -4190,10 +4188,13 @@ static bool isVectorOp(Instruction &I) {
          });
 }
 
-bool llvm::foldBranchingIntoPredecessor(CondBrInst *BI, MemorySSAUpdater *MSSAU,
-                                        const TargetTransformInfo *TTI,
-                                        AssumptionCache *AC,
-                                        unsigned BonusInstThreshold) {
+/// If this basic block is simple enough, and if a predecessor branches to us
+/// and one of our successors, fold the block into the predecessor and use
+/// logical operations to pick the right destination.
+bool llvm::foldBranchToCommonDest(CondBrInst *BI, MemorySSAUpdater *MSSAU,
+                                  const TargetTransformInfo *TTI,
+                                  AssumptionCache *AC,
+                                  unsigned BonusInstThreshold) {
   BasicBlock *BB = BI->getParent();
   TargetTransformInfo::TargetCostKind CostKind =
     BB->getParent()->hasMinSize() ? TargetTransformInfo::TCK_CodeSize
@@ -4224,7 +4225,7 @@ bool llvm::foldBranchingIntoPredecessor(CondBrInst *BI, MemorySSAUpdater *MSSAU,
     BasicBlock *CommonSucc;
     Instruction::BinaryOps Opc;
     bool InvertPredCond;
-    if (auto Recipe = shouldFoldBranchingIntoPredecessor(BI, PBI, TTI))
+    if (auto Recipe = shouldFoldCondBranchesToCommonDestination(BI, PBI, TTI))
       std::tie(CommonSucc, Opc, InvertPredCond) = *Recipe;
     else
       continue;
@@ -4308,7 +4309,7 @@ bool llvm::foldBranchingIntoPredecessor(CondBrInst *BI, MemorySSAUpdater *MSSAU,
     return false;
 
   auto *PBI = cast<CondBrInst>(Preds.front()->getTerminator());
-  return performFoldBranchingIntoPredecssor(BI, PBI, MSSAU, TTI);
+  return performBranchToCommonDestFolding(BI, PBI, MSSAU, TTI);
 }
 
 // If there is only one store in BB1 and BB2, return it, otherwise return
@@ -7847,12 +7848,12 @@ static bool simplifySwitchWhenUMin(SwitchInst *SI) {
   if (!match(SI->getCondition(), m_UMin(m_Value(A), m_ConstantInt(Constant))))
     return false;
 
+  bool RemovedEdge = false;
   SwitchInstProfUpdateWrapper SIW(*SI);
   BasicBlock *BB = SIW->getParent();
 
   // Dead cases are removed even when the simplification fails.
   // A case is dead when its value is higher than the Constant.
-  bool RemovedDeadCases = false;
   for (auto I = SI->case_begin(), E = SI->case_end(); I != E;) {
     if (!I->getCaseValue()->getValue().ugt(Constant->getValue())) {
       ++I;
@@ -7862,7 +7863,7 @@ static bool simplifySwitchWhenUMin(SwitchInst *SI) {
     DeadCaseBB->removePredecessor(BB);
     I = SIW.removeCase(I);
     E = SIW->case_end();
-    RemovedDeadCases = true;
+    RemovedEdge |= !is_contained(successors(BB), DeadCaseBB);
   }
 
   auto Case = SI->findCaseValue(Constant);
@@ -7871,7 +7872,7 @@ static bool simplifySwitchWhenUMin(SwitchInst *SI) {
   // fails. The simplification also fails when the switch’s default destination
   // is reachable.
   if (!SI->defaultDestUnreachable() || Case == SI->case_default())
-    return RemovedDeadCases;
+    return RemovedEdge;
 
   SIW.replaceDefaultDest(Case);
   SIW.removeCase(Case);
@@ -8763,8 +8764,8 @@ bool SimplifyCFGOpt::simplifyCondBranch(CondBrInst *BI, IRBuilder<> &Builder) {
   // branches to us and one of our successors, fold the comparison into the
   // predecessor and use logical operations to pick the right destination.
   if (Options.SpeculateBlocks &&
-      foldBranchingIntoPredecessor(BI, /*MSSAU=*/nullptr, &TTI, Options.AC,
-                                   Options.BonusInstThreshold))
+      foldBranchToCommonDest(BI, /*MSSAU=*/nullptr, &TTI, Options.AC,
+                             Options.BonusInstThreshold))
     return requestResimplify();
 
   // We have a conditional branch to two blocks that are only reachable
@@ -8935,7 +8936,7 @@ static bool passingValueIsAlwaysUndefined(Value *V, Instruction *I, bool PtrValu
       if (isa<UndefValue>(C) && HasNoUndefAttr)
         return true;
       // Return null to a nonnull+noundef return value is undefined.
-      if (isa<ConstantPointerNull>(C) && HasNoUndefAttr &&
+      if (C->isNullValue() && HasNoUndefAttr &&
           Ret->getFunction()->hasRetAttribute(Attribute::NonNull)) {
         return !PtrValueMayBeModified;
       }
@@ -8962,8 +8963,7 @@ static bool passingValueIsAlwaysUndefined(Value *V, Instruction *I, bool PtrValu
     }
 
     if (auto *CB = dyn_cast<CallBase>(User)) {
-      if (isa<ConstantPointerNull>(C) &&
-          NullPointerIsDefined(CB->getFunction()))
+      if (C->isNullValue() && NullPointerIsDefined(CB->getFunction()))
         return false;
       // A call to null is undefined.
       if (CB->getCalledOperand() == I)

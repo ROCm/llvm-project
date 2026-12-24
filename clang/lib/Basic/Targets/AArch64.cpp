@@ -203,9 +203,9 @@ AArch64TargetInfo::AArch64TargetInfo(const llvm::Triple &Triple,
   TheCXXABI.set(TargetCXXABI::GenericAArch64);
 
   if (Triple.getOS() == llvm::Triple::Linux)
-    this->MCountName = "_mcount";
+    this->MCountName = "\01_mcount";
   else if (Triple.getOS() == llvm::Triple::UnknownOS)
-    this->MCountName = Triple.isGNUEnvironment() ? "_mcount" : "mcount";
+    this->MCountName = Triple.isGNUEnvironment() ? "\01_mcount" : "mcount";
 }
 
 StringRef AArch64TargetInfo::getABI() const { return ABI; }

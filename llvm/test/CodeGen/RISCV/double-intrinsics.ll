@@ -740,7 +740,12 @@ define double @minnum_f64(double %a, double %b) nounwind {
 ;
 ; RV64I-LABEL: minnum_f64:
 ; RV64I:       # %bb.0:
-; RV64I-NEXT:    tail fmin
+; RV64I-NEXT:    addi sp, sp, -16
+; RV64I-NEXT:    sd ra, 8(sp) # 8-byte Folded Spill
+; RV64I-NEXT:    call fmin
+; RV64I-NEXT:    ld ra, 8(sp) # 8-byte Folded Reload
+; RV64I-NEXT:    addi sp, sp, 16
+; RV64I-NEXT:    ret
   %1 = call double @llvm.minnum.f64(double %a, double %b)
   ret double %1
 }
@@ -772,7 +777,12 @@ define double @maxnum_f64(double %a, double %b) nounwind {
 ;
 ; RV64I-LABEL: maxnum_f64:
 ; RV64I:       # %bb.0:
-; RV64I-NEXT:    tail fmax
+; RV64I-NEXT:    addi sp, sp, -16
+; RV64I-NEXT:    sd ra, 8(sp) # 8-byte Folded Spill
+; RV64I-NEXT:    call fmax
+; RV64I-NEXT:    ld ra, 8(sp) # 8-byte Folded Reload
+; RV64I-NEXT:    addi sp, sp, 16
+; RV64I-NEXT:    ret
   %1 = call double @llvm.maxnum.f64(double %a, double %b)
   ret double %1
 }
@@ -2098,10 +2108,10 @@ define { double, double } @test_modf_f64(double %a) nounwind {
 ; RV32I-NEXT:    call modf
 ; RV32I-NEXT:    lw a2, 0(sp)
 ; RV32I-NEXT:    lw a3, 4(sp)
-; RV32I-NEXT:    sw a0, 0(s0)
-; RV32I-NEXT:    sw a1, 4(s0)
 ; RV32I-NEXT:    sw a2, 8(s0)
 ; RV32I-NEXT:    sw a3, 12(s0)
+; RV32I-NEXT:    sw a1, 4(s0)
+; RV32I-NEXT:    sw a0, 0(s0)
 ; RV32I-NEXT:    lw ra, 12(sp) # 4-byte Folded Reload
 ; RV32I-NEXT:    lw s0, 8(sp) # 4-byte Folded Reload
 ; RV32I-NEXT:    addi sp, sp, 16

@@ -6,10 +6,8 @@
 define i8 @foo(ptr %V) {
 ; CHECK-LABEL: foo:
 ; CHECK:       # %bb.0:
-; CHECK-NEXT:    movl (%rdi), %eax
-; CHECK-NEXT:    shrl $16, %eax
+; CHECK-NEXT:    movzbl 2(%rdi), %eax
 ; CHECK-NEXT:    andb $95, %al
-; CHECK-NEXT:    # kill: def $al killed $al killed $eax
 ; CHECK-NEXT:    retq
   %V3i8 = load <3 x i8>, ptr %V, align 4
   %t0 = and <3 x i8> %V3i8, <i8 undef, i8 undef, i8 95>

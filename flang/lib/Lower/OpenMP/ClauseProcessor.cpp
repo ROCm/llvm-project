@@ -22,7 +22,6 @@
 #include "flang/Optimizer/Builder/HLFIRTools.h"
 #include "flang/Optimizer/Dialect/FIRType.h"
 #include "flang/Optimizer/Support/InternalNames.h"
-#include "flang/Semantics/openmp-utils.h"
 #include "flang/Semantics/tools.h"
 #include "flang/Utils/OpenMP.h"
 #include "llvm/Frontend/OpenMP/OMP.h.inc"
@@ -503,22 +502,6 @@ bool ClauseProcessor::processDeviceType(
       result.deviceType = mlir::omp::DeclareTargetDeviceType::any;
       break;
     }
-    return true;
-  }
-  return false;
-}
-
-bool ClauseProcessor::processIndirect(
-    mlir::omp::IndirectClauseOps &result) const {
-  if (auto *clause = findUniqueClause<omp::clause::Indirect>()) {
-    // Case: declare target ... indirect[(scalar-logical-constant)]
-    // An `indirect` clause with no argument defaults to `.true.`.
-    bool isIndirect = true;
-    if (clause->v) {
-      // The argument may have any logical kind, not just logical(4).
-      isIndirect = semantics::omp::GetLogicalValue(*clause->v).value_or(true);
-    }
-    result.indirect = isIndirect;
     return true;
   }
   return false;
@@ -1946,9 +1929,8 @@ void ClauseProcessor::processMapObjects(
     const omp::ObjectList &objects, mlir::omp::ClauseMapFlags mapTypeBits,
     std::map<Object, OmpMapParentAndMemberData> &parentMemberIndices,
     llvm::SmallVectorImpl<mlir::Value> &mapVars,
-    llvm::SmallVectorImpl<Object> &mapObjects,
-    llvm::StringRef mapperIdNameRef, bool isMotionModifier,
-    llvm::omp::Clause clause) const {
+    llvm::SmallVectorImpl<Object> &mapObjects, llvm::StringRef mapperIdNameRef,
+    bool isMotionModifier) const {
   fir::FirOpBuilder &firOpBuilder = converter.getFirOpBuilder();
 
   for (const omp::Object &object : objects) {
@@ -1993,19 +1975,11 @@ void ClauseProcessor::processMapObjects(
     auto location = mlir::NameLoc::get(
         mlir::StringAttr::get(firOpBuilder.getContext(), asFortran.str()),
         baseOp.getLoc());
-    auto mapCaptureType = mlir::omp::VariableCaptureKind::ByRef;
-
-    // Check if we process C_PTR objects for the use_device_ptr clause.
-    // These objects should be mapped as a copy.
-    bool isCPtrSym = semantics::IsBuiltinCPtr(*object.sym());
-    if (isCPtrSym && clause == llvm::omp::Clause::OMPC_use_device_ptr) {
-      mapCaptureType = mlir::omp::VariableCaptureKind::ByCopy;
-    }
     mlir::omp::MapInfoOp mapOp = utils::openmp::createMapInfoOp(
         firOpBuilder, location, baseOp,
         /*varPtrPtr=*/mlir::Value{}, asFortran.str(), bounds,
         /*members=*/{}, /*membersIndex=*/mlir::ArrayAttr{}, mapTypeBits,
-        mapCaptureType, baseOp.getType(),
+        mlir::omp::VariableCaptureKind::ByRef, baseOp.getType(),
         /*partialMap=*/false, mapperId);
 
     if (parentObj.has_value()) {
@@ -2319,13 +2293,11 @@ bool ClauseProcessor::processMap(
 
     std::string mapperIdName = getMapperIdentifier(converter, mappers);
 
-    // Honor an explicit map type. Otherwise, DELETE defaults to STORAGE
-    // (OpenMP 6.0, 7.9.1) before applying the construct's usual default.
+    // If the map type is specified, then process it else set the appropriate
+    // default value
     Map::MapType type;
-    if (typeMods && llvm::is_contained(*typeMods, Map::MapTypeModifier::Delete))
-      type = mapType.value_or(Map::MapType::Storage);
-    else if (directive == llvm::omp::Directive::OMPD_target_enter_data &&
-             semaCtx.langOptions().getOpenMPVersion() >= 52)
+    if (directive == llvm::omp::Directive::OMPD_target_enter_data &&
+        semaCtx.langOptions().getOpenMPVersion() >= 52)
       type = mapType.value_or(Map::MapType::To);
     else if (directive == llvm::omp::Directive::OMPD_target_exit_data &&
              semaCtx.langOptions().getOpenMPVersion() >= 52)
@@ -2416,12 +2388,8 @@ bool ClauseProcessor::processMap(
   };
 
   bool clauseFound = findRepeatableClause<omp::clause::Map>(process);
-  bool isTargetEnterExitData =
-      directive == llvm::omp::Directive::OMPD_target_enter_data ||
-      directive == llvm::omp::Directive::OMPD_target_exit_data;
   insertChildMapInfoIntoParent(converter, semaCtx, stmtCtx, parentMemberIndices,
-                               result.mapVars, *ptrMapObjects,
-                               isTargetEnterExitData);
+                               result.mapVars, *ptrMapObjects);
   reconcileDeclareMapperIteratedMembers(
       converter, getEnclosingDeclareMapper(converter), result.mapIterated,
       result.mapVars, *ptrMapObjects);
@@ -2641,8 +2609,7 @@ bool ClauseProcessor::processUseDevicePtr(
             mlir::omp::ClauseMapFlags::return_param;
         processMapObjects(stmtCtx, location, clause.v, mapTypeBits,
                           parentMemberIndices, result.useDevicePtrVars,
-                          useDeviceObjects, "", false,
-                          llvm::omp::OMPC_use_device_ptr);
+                          useDeviceObjects);
       });
 
   insertChildMapInfoIntoParent(converter, semaCtx, stmtCtx, parentMemberIndices,

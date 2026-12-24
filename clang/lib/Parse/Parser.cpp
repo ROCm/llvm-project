@@ -1172,16 +1172,17 @@ Parser::DeclGroupPtrTy Parser::ParseDeclarationOrFunctionDefinition(
         Actions.getASTContext().getSourceManager());
   });
 
-  if (DS)
+  if (DS) {
     return ParseDeclOrFunctionDefInternal(Attrs, DeclSpecAttrs, *DS, AS);
+  } else {
+    ParsingDeclSpec PDS(*this);
+    // Must temporarily exit the objective-c container scope for
+    // parsing c constructs and re-enter objc container scope
+    // afterwards.
+    ObjCDeclContextSwitch ObjCDC(*this);
 
-  ParsingDeclSpec PDS(*this);
-  // Must temporarily exit the objective-c container scope for
-  // parsing c constructs and re-enter objc container scope
-  // afterwards.
-  ObjCDeclContextSwitch ObjCDC(*this);
-
-  return ParseDeclOrFunctionDefInternal(Attrs, DeclSpecAttrs, PDS, AS);
+    return ParseDeclOrFunctionDefInternal(Attrs, DeclSpecAttrs, PDS, AS);
+  }
 }
 
 Decl *Parser::ParseFunctionDefinition(ParsingDeclarator &D,
@@ -1247,7 +1248,7 @@ Decl *Parser::ParseFunctionDefinition(ParsingDeclarator &D,
   // tokens and store them for late parsing at the end of the translation unit.
   if (getLangOpts().DelayedTemplateParsing && Tok.isNot(tok::equal) &&
       TemplateInfo.Kind == ParsedTemplateKind::Template &&
-      Actions.canDelayFunctionBody(D)) {
+      LateParsedAttrs->empty() && Actions.canDelayFunctionBody(D)) {
     MultiTemplateParamsArg TemplateParameterLists(*TemplateInfo.TemplateParams);
 
     ParseScope BodyScope(this, Scope::FnScope | Scope::DeclScope |
@@ -1259,18 +1260,6 @@ Decl *Parser::ParseFunctionDefinition(ParsingDeclarator &D,
                                         TemplateParameterLists);
     D.complete(DP);
     D.getMutableDeclSpec().abort();
-
-    // Only the body is delayed; the late-parsed attributes describe the
-    // declaration, so parse them now in the scope of its parameters.
-    if (LateParsedAttrs && !LateParsedAttrs->empty()) {
-      bool InFunction = DP && DP->getAsFunction();
-      if (InFunction)
-        Actions.ActOnReenterFunctionContext(getCurScope(), DP);
-      ParseLexedAttributeList(*LateParsedAttrs, DP, /*EnterScope=*/false,
-                              /*OnDefinition=*/true);
-      if (InFunction)
-        Actions.ActOnExitFunctionContext();
-    }
 
     if (SkipFunctionBodies && (!DP || Actions.canSkipFunctionBody(DP)) &&
         trySkippingFunctionBody()) {
@@ -1375,12 +1364,6 @@ Decl *Parser::ParseFunctionDefinition(ParsingDeclarator &D,
     // and PopExpressionEvaluationContext().
     if (!isLambdaCallOperator(dyn_cast_if_present<FunctionDecl>(Res)))
       Actions.PopExpressionEvaluationContext();
-    // The late-parsed attributes are skipped along with the body.
-    if (LateParsedAttrs) {
-      for (LateParsedAttribute *LA : *LateParsedAttrs)
-        delete LA;
-      LateParsedAttrs->clear();
-    }
     return Res;
   }
 
@@ -1391,12 +1374,6 @@ Decl *Parser::ParseFunctionDefinition(ParsingDeclarator &D,
   // safe because we're always the sole owner.
   D.getMutableDeclSpec().abort();
 
-  // Late attributes are parsed in the same scope as the function body, even if
-  // it is defaulted or deleted.
-  if (LateParsedAttrs)
-    ParseLexedAttributeList(*LateParsedAttrs, Res, /*EnterScope=*/false,
-                            /*OnDefinition=*/true);
-
   if (BodyKind != Sema::FnBodyKind::Other) {
     Actions.SetFunctionBodyKind(Res, KWLoc, BodyKind, DeletedMessage,
                                 getCurScope());
@@ -1404,6 +1381,11 @@ Decl *Parser::ParseFunctionDefinition(ParsingDeclarator &D,
     Actions.ActOnFinishFunctionBody(Res, GeneratedBody, false);
     return Res;
   }
+
+  // Late attributes are parsed in the same scope as the function body.
+  if (LateParsedAttrs)
+    ParseLexedAttributeList(*LateParsedAttrs, Res, /*EnterScope=*/false,
+                            /*OnDefinition=*/true);
 
   if (SkipFunctionBodies && (!Res || Actions.canSkipFunctionBody(Res)) &&
       trySkippingFunctionBody()) {

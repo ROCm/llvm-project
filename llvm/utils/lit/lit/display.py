@@ -1,14 +1,11 @@
 from __future__ import annotations
-import abc
 import sys
 
 from argparse import Namespace
 from lit.Test import Test
 
 
-def create_display(
-    opts: Namespace, tests: list[Test], total_tests: int, workers: int
-) -> BaseDisplay:
+def create_display(opts, tests, total_tests, workers):
     if opts.print_result_after == "off" and not opts.useProgressBar:
         return NopDisplay()
 
@@ -33,7 +30,7 @@ def create_display(
 
 
 class ProgressPredictor:
-    def __init__(self, tests: list[Test]) -> None:
+    def __init__(self, tests):
         self.completed = 0
         self.time_elapsed = 0.0
         self.predictable_tests_remaining = 0
@@ -47,7 +44,7 @@ class ProgressPredictor:
             else:
                 self.unpredictable_tests_remaining += 1
 
-    def update(self, test: Test) -> float:
+    def update(self, test):
         self.completed += 1
         self.time_elapsed += test.result.elapsed
 
@@ -74,34 +71,18 @@ class ProgressPredictor:
         return 0
 
 
-class BaseDisplay(abc.ABC):
-    """Reports test progress and results to the user."""
-
-    @abc.abstractmethod
-    def print_header(self) -> None:
-        """Print the header before the first test result."""
-
-    @abc.abstractmethod
-    def update(self, test: Test) -> None:
-        """Report that a test has finished."""
-
-    @abc.abstractmethod
-    def clear(self, interrupted: bool) -> None:
-        """Remove the progress bar, if there is one."""
-
-
-class NopDisplay(BaseDisplay):
-    def print_header(self) -> None:
+class NopDisplay:
+    def print_header(self):
         pass
 
-    def update(self, test: Test) -> None:
+    def update(self, test):
         pass
 
-    def clear(self, interrupted: bool) -> None:
+    def clear(self, interrupted):
         pass
 
 
-def shouldPrintInfo(infoOption: str, test: Test) -> bool:
+def shouldPrintInfo(infoOption, test):
     if infoOption == "all":
         return True
     if test.isFailure():
@@ -111,14 +92,14 @@ def shouldPrintInfo(infoOption: str, test: Test) -> bool:
     return False
 
 
-class Display(BaseDisplay):
+class Display:
     def __init__(
         self,
         opts: Namespace,
         tests: list[Test],
         header: str | None,
         progress_bar,
-    ) -> None:
+    ):
         self.opts = opts
         self.num_tests = len(tests)
         self.header = header
@@ -126,13 +107,13 @@ class Display(BaseDisplay):
         self.progress_bar = progress_bar
         self.completed = 0
 
-    def print_header(self) -> None:
+    def print_header(self):
         if self.header:
             print(self.header)
         if self.progress_bar:
             self.progress_bar.update(0.0, "")
 
-    def update(self, test: Test) -> None:
+    def update(self, test):
         self.completed += 1
 
         show_result = shouldPrintInfo(self.opts.print_result_after, test)
@@ -147,11 +128,11 @@ class Display(BaseDisplay):
             percent = self.progress_predictor.update(test)
             self.progress_bar.update(percent, test.getFullName())
 
-    def clear(self, interrupted: bool) -> None:
+    def clear(self, interrupted):
         if self.progress_bar:
             self.progress_bar.clear(interrupted)
 
-    def print_result(self, test: Test) -> None:
+    def print_result(self, test):
         # Show the test result line.
         test_name = test.getFullName()
 

@@ -8,7 +8,6 @@
 
 #include "UncheckedOptionalAccessCheck.h"
 #include "../ClangTidyCheck.h"
-#include "../utils/DataflowOptions.h"
 #include "clang/AST/ASTContext.h"
 #include "clang/ASTMatchers/ASTMatchFinder.h"
 #include "clang/ASTMatchers/ASTMatchers.h"
@@ -20,6 +19,19 @@
 #include "llvm/Support/Error.h"
 
 #include <optional>
+#include <utility>
+
+namespace clang::tidy {
+template <> struct OptionEnumMapping<dataflow::BoolModelKind> {
+  static llvm::ArrayRef<std::pair<dataflow::BoolModelKind, llvm::StringRef>>
+  getEnumMapping() {
+    static constexpr std::pair<dataflow::BoolModelKind, llvm::StringRef>
+        Mapping[] = {{dataflow::BoolModelKind::SAT, "SAT"},
+                     {dataflow::BoolModelKind::Simple, "Simple"}};
+    return {Mapping};
+  }
+};
+} // namespace clang::tidy
 
 namespace clang::tidy::bugprone {
 using ast_matchers::MatchFinder;

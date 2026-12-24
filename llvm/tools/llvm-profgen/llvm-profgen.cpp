@@ -214,16 +214,11 @@ int main(int argc, const char *argv[]) {
     auto FS = vfs::getRealFileSystem();
     auto ReaderOrErr =
         SampleProfileReader::create(SampleProfFilename, Context, *FS);
-    if (std::error_code EC = ReaderOrErr.getError()) {
-      reportError(EC.message(), SampleProfFilename);
-      return EXIT_FAILURE;
-    }
+    if (std::error_code EC = ReaderOrErr.getError())
+      exitWithError(EC, SampleProfFilename);
     std::unique_ptr<sampleprof::SampleProfileReader> Reader =
         std::move(ReaderOrErr.get());
-    if (std::error_code EC = Reader->read()) {
-      reportError(EC.message(), SampleProfFilename);
-      return EXIT_FAILURE;
-    }
+    Reader->read();
     std::unique_ptr<ProfileGeneratorBase> Generator =
         ProfileGeneratorBase::create(Binary.get(), Reader->getProfiles(),
                                      Reader->profileIsCS());
@@ -252,10 +247,9 @@ int main(int argc, const char *argv[]) {
 
       if (!DataAccessProfileFilename.empty()) {
         if (PerfReader->profileIsCS() || Binary->usePseudoProbes()) {
-          reportError("Symbolizing vtables from data access profiles is not "
-                      "yet supported for context-sensitive perf traces or "
-                      "when pseudo-probe based mapping is enabled. ");
-          return EXIT_FAILURE;
+          exitWithError("Symbolizing vtables from data access profiles is not "
+                        "yet supported for context-sensitive perf traces or "
+                        "when pseudo-probe based mapping is enabled. ");
         }
         // Parse the data access perf traces into <ip, data-addr> pairs,
         // symbolize the data-addr to data-symbol. If the data-addr is a vtable,
@@ -263,9 +257,8 @@ int main(int argc, const char *argv[]) {
         if (Error E = PerfReader->parseDataAccessPerfTraces(
                 DataAccessProfileFilename, PIDFilter)) {
           handleAllErrors(std::move(E), [&](const StringError &SE) {
-            reportError(SE.getMessage());
+            exitWithError(SE.getMessage());
           });
-          return EXIT_FAILURE;
         }
       }
       Counters = &PerfReader->getSampleCounters();

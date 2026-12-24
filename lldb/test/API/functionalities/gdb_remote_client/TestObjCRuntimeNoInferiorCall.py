@@ -19,7 +19,9 @@ TARGET_XML = """<?xml version="1.0"?>
 %s
     <reg name="cpsr" bitsize="32"/>
   </feature>
-</target>""" % "\n".join('    <reg name="%s" bitsize="64"/>' % r for r in GPRS)
+</target>""" % "\n".join(
+    '    <reg name="%s" bitsize="64"/>' % r for r in GPRS
+)
 
 
 class MyResponder(MockGDBServerResponder):
@@ -83,6 +85,7 @@ class MyResponder(MockGDBServerResponder):
 
 class TestObjCRuntimeNoInferiorCall(GDBRemoteTestBase):
     @requireNotWasm("exercises the Darwin dynamic loader")
+    @skipIfXmlSupportMissing
     @skipIfRemote
     @skipIfLLVMTargetMissing("AArch64")
     def test(self):

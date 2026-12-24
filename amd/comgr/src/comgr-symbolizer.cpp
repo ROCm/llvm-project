@@ -66,9 +66,9 @@ Symbolizer::create(DataObject *CodeObjectP, PrintSymbolCallback PrintSymbol,
     return AMD_COMGR_STATUS_ERROR_OUT_OF_RESOURCES;
   }
   auto ObjectOrErr = ObjectFile::createObjectFile(*Buf);
-  if (!ObjectOrErr)
-    return reportError(ObjectOrErr.takeError(), "failed to parse code object",
-                       AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT);
+  if (errorToBool(ObjectOrErr.takeError())) {
+    return AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT;
+  }
   std::unique_ptr<ObjectFile> ObjFile = std::move(ObjectOrErr.get());
   Symbolizer *SI =
       new (std::nothrow) Symbolizer(std::move(ObjFile), PrintSymbol);
@@ -90,27 +90,13 @@ amd_comgr_status_t Symbolizer::symbolize(uint64_t Address, bool IsCode,
   auto Printer = std::make_unique<llvm::symbolize::LLVMPrinter>(
       OS, symbolizeErrorHandler(OS), Config);
   if (IsCode) {
-    llvm::Expected<llvm::DIInliningInfo> ResOrErr =
-        SymbolizerImpl->symbolizeInlinedCode(
-            *CodeObject,
-            {Address, llvm::object::SectionedAddress::UndefSection});
-    llvm::DIInliningInfo Info;
-    if (ResOrErr)
-      Info = std::move(*ResOrErr);
-    else
-      logError(ResOrErr.takeError(), "failed to symbolize code address",
-               env::LogLevel::Warning);
-    Printer->print(Request, Info);
-  } else { // data
-    llvm::Expected<llvm::DIGlobal> ResOrErr = SymbolizerImpl->symbolizeData(
+    auto ResOrErr = SymbolizerImpl->symbolizeInlinedCode(
         *CodeObject, {Address, llvm::object::SectionedAddress::UndefSection});
-    llvm::DIGlobal Info;
-    if (ResOrErr)
-      Info = std::move(*ResOrErr);
-    else
-      logError(ResOrErr.takeError(), "failed to symbolize data address",
-               env::LogLevel::Warning);
-    Printer->print(Request, Info);
+    Printer->print(Request, ResOrErr ? ResOrErr.get() : llvm::DIInliningInfo());
+  } else { // data
+    auto ResOrErr = SymbolizerImpl->symbolizeData(
+        *CodeObject, {Address, llvm::object::SectionedAddress::UndefSection});
+    Printer->print(Request, ResOrErr ? ResOrErr.get() : llvm::DIGlobal());
   }
 
   PrintSymbol(Result.c_str(), UserData);

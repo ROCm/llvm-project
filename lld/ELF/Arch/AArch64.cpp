@@ -38,11 +38,11 @@ bool elf::isAArch64BTILandingPad(Ctx &ctx, Symbol &s, int64_t a) {
   if (s.isInPlt(ctx))
     return true;
   Defined *d = dyn_cast<Defined>(&s);
-  InputSection *isec = d->section;
-  if (!isec || !isec->isDirectToOS())
+  if (!isa_and_nonnull<InputSection>(d->section))
     // All places that we cannot disassemble are responsible for making
     // the target a BTI landing pad.
     return true;
+  InputSection *isec = cast<InputSection>(d->section);
   uint64_t off = d->value + a;
   // Likely user error, but protect ourselves against out of bounds
   // access.
@@ -79,8 +79,15 @@ public:
   void writePltHeader(uint8_t *buf) const override;
   void writePlt(uint8_t *buf, const Symbol &sym,
                 uint64_t pltEntryAddr) const override;
-  void scanSectionImpl(InputSection &sec, ArrayRef<Elf_Rela> rels,
-                       unsigned shard) override;
+  template <class RelTy>
+  void scanSectionImpl(InputSectionBase &sec, Relocs<RelTy> rels,
+                       unsigned shard);
+  void scanSection(InputSectionBase &sec, unsigned shard) override {
+    if (ctx.arg.ekind == ELF64BEKind)
+      elf::scanSection1<ELF64BE>(*this, sec, shard);
+    else
+      elf::scanSection1<ELF64LE>(*this, sec, shard);
+  }
   bool needsThunk(RelExpr expr, RelType type, const InputFile *file,
                   uint64_t branchAddr, const Symbol &s,
                   int64_t a) const override;
@@ -187,13 +194,14 @@ bool AArch64::usesOnlyLowPageBits(RelType type) const {
   }
 }
 
-void AArch64::scanSectionImpl(InputSection &sec, ArrayRef<Elf_Rela> rels,
+template <class RelTy>
+void AArch64::scanSectionImpl(InputSectionBase &sec, Relocs<RelTy> rels,
                               unsigned shard) {
   RelocScan rs(ctx, &sec, shard);
   sec.relocations.reserve(rels.size());
 
   for (auto it = rels.begin(); it != rels.end(); ++it) {
-    const Elf_Rela &rel = *it;
+    const RelTy &rel = *it;
     uint32_t symIdx = rel.getSymbol(false);
     Symbol &sym = sec.file->getSymbol(symIdx);
     uint64_t offset = rel.r_offset;
@@ -201,7 +209,7 @@ void AArch64::scanSectionImpl(InputSection &sec, ArrayRef<Elf_Rela> rels,
     if (sym.isUndefined() && symIdx != 0 &&
         rs.maybeReportUndefined(cast<Undefined>(sym), offset))
       continue;
-    int64_t addend = rel.r_addend;
+    int64_t addend = rs.getAddend(rel, type);
     RelExpr expr;
     // Relocation types that only need a RelExpr set `expr` and break out of
     // the switch to reach rs.process(). Types that need special handling
@@ -1439,17 +1447,18 @@ void AArch64BtiPac::writePlt(uint8_t *buf, const Symbol &sym,
     memcpy(buf + sizeof(addrInst) + sizeof(stdBr), nopData, sizeof(nopData));
 }
 
+template <class ELFT>
 static void
-addTaggedSymbolReferences(Ctx &ctx, InputSection &sec,
+addTaggedSymbolReferences(Ctx &ctx, InputSectionBase &sec,
                           DenseMap<Symbol *, unsigned> &referenceCount) {
   assert(sec.type == SHT_AARCH64_MEMTAG_GLOBALS_STATIC);
 
-  if (sec.implicitAddends)
+  const RelsOrRelas<ELFT> rels = sec.relsOrRelas<ELFT>();
+  if (rels.areRelocsRel())
     ErrAlways(ctx)
         << "non-RELA relocations are not allowed with memtag globals";
 
-  SmallVector<Elf_Rela, 0> storage;
-  for (const auto &rel : sec.relas(storage)) {
+  for (const typename ELFT::Rela &rel : rels.relas) {
     Symbol &sym = sec.file->getRelocTargetSym(rel);
     // Linker-synthesized symbols such as __executable_start may be referenced
     // as tagged in input objfiles, and we don't want them to be tagged. A
@@ -1492,11 +1501,12 @@ void elf::createTaggedSymbols(Ctx &ctx) {
   for (InputFile *file : ctx.objectFiles) {
     if (file->kind() != InputFile::ObjKind)
       continue;
-    for (InputSection *section : file->getSections()) {
+    for (InputSectionBase *section : file->getSections()) {
       if (!section || section->type != SHT_AARCH64_MEMTAG_GLOBALS_STATIC ||
           section == ctx.discardedSec)
         continue;
-      addTaggedSymbolReferences(ctx, *section, taggedSymbolReferenceCount);
+      invokeELFT(addTaggedSymbolReferences, ctx, *section,
+                 taggedSymbolReferenceCount);
     }
   }
 

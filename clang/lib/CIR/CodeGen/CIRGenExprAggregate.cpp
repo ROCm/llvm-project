@@ -1125,25 +1125,20 @@ void AggExprEmitter::withReturnValueSlot(
         e->getSourceRange(),
         "withReturnValueSlot: return value requiring destruction is NYI");
 
-  assert(!cir::MissingFeatures::aggValueSlotGC());
-  assert(!cir::MissingFeatures::emitLifetimeMarkers());
-  assert(!cir::MissingFeatures::aggValueSlotVolatile());
-  assert(!cir::MissingFeatures::aggValueSlotDestructedFlag());
-
-  // The callee may read the old destination while building its result.
-  // In that case, finish the call in a temporary before assigning to dest.
-  if (dest.isPotentiallyAliased()) {
-    RValue result = fn(ReturnValueSlot());
-    emitFinalDestCopy(retTy, result);
-    return;
-  }
-
   // If it makes no observable difference, save a memcpy + temporary.
   //
   // We need to always provide our own temporary if destruction is required.
   // Otherwise, fn will emit its own, notice that it's "unused", and end its
   // lifetime before we have the chance to emit a proper destructor call.
-  fn(ReturnValueSlot(dest.getAddress()));
+  assert(!cir::MissingFeatures::aggValueSlotAlias());
+  assert(!cir::MissingFeatures::aggValueSlotGC());
+
+  Address retAddr = dest.getAddress();
+  assert(!cir::MissingFeatures::emitLifetimeMarkers());
+
+  assert(!cir::MissingFeatures::aggValueSlotVolatile());
+  assert(!cir::MissingFeatures::aggValueSlotDestructedFlag());
+  fn(ReturnValueSlot(retAddr));
 }
 
 void AggExprEmitter::VisitInitListExpr(InitListExpr *e) {
@@ -1408,13 +1403,8 @@ void CIRGenFunction::emitAggregateCopy(LValue dest, LValue src, QualType ty,
     }
   }
 
-  if (getLangOpts().CUDAIsDevice && ty->isCUDADeviceBuiltinSurfaceType()) {
-    if (getTargetHooks().emitCUDADeviceBuiltinSurfaceDeviceCopy(*this, dest,
-                                                                src))
-      return;
-  }
-
   assert(!cir::MissingFeatures::cudaSupport());
+
   // Aggregate assignment turns into llvm.memcpy.  This is almost valid per
   // C99 6.5.16.1p3, which states "If the value being stored in an object is
   // read from another object that overlaps in anyway the storage of the first

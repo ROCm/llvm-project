@@ -4,6 +4,7 @@ This exercises classes like ObjectFileELF and their support for opening
 foreign-architecture object files.
 """
 
+
 import os.path
 import re
 

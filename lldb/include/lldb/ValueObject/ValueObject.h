@@ -368,12 +368,14 @@ public:
   virtual lldb::ValueType GetValueType() const = 0;
 
   // Subclasses can implement the functions below.
-  virtual std::string GetTypeName() { return GetCompilerType().GetTypeName(); }
+  virtual ConstString GetTypeName() {
+    return ConstString(GetCompilerType().GetTypeName());
+  }
 
-  virtual std::string GetDisplayTypeName() { return GetTypeName(); }
+  virtual ConstString GetDisplayTypeName() { return GetTypeName(); }
 
-  virtual std::string GetQualifiedTypeName() {
-    return GetCompilerType().GetTypeName();
+  virtual ConstString GetQualifiedTypeName() {
+    return ConstString(GetCompilerType().GetTypeName());
   }
 
   lldb::LanguageType GetObjectRuntimeLanguage() {

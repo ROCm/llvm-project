@@ -44,20 +44,21 @@ void ExternalSymbolResolver::CollectCandidateCPlusPlusNames(
     for (const ConstString &name : C_names) {
       Mangled mangled(name);
       if (cpp_lang->SymbolNameFitsToLanguage(mangled)) {
-        std::string best_alternate =
-            cpp_lang->FindBestAlternateFunctionMangledName(mangled, sc);
-        if (!best_alternate.empty())
-          CPP_names.push_back(ConstString(best_alternate));
+        if (ConstString best_alternate =
+                cpp_lang->FindBestAlternateFunctionMangledName(mangled, sc)) {
+          CPP_names.push_back(best_alternate);
+        }
       }
 
-      for (const std::string &alternate :
-           cpp_lang->GenerateAlternateFunctionManglings(name))
-        CPP_names.push_back(ConstString(alternate));
+      std::vector<ConstString> alternates =
+          cpp_lang->GenerateAlternateFunctionManglings(name);
+      CPP_names.insert(CPP_names.end(), alternates.begin(), alternates.end());
 
       // As a last-ditch fallback, try the base name for C++ names.  It's
       // terrible, but the DWARF doesn't always encode "extern C" correctly.
-      CPP_names.push_back(ConstString(
-          cpp_lang->GetDemangledFunctionNameWithoutArguments(mangled)));
+      ConstString basename =
+          cpp_lang->GetDemangledFunctionNameWithoutArguments(mangled);
+      CPP_names.push_back(basename);
     }
   }
 }

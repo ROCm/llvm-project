@@ -1,7 +1,6 @@
 """
 Tests that C strings work as expected in expressions
 """
-
 import lldb
 from lldbsuite.test.decorators import *
 from lldbsuite.test.lldbtest import *

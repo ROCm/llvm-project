@@ -39,9 +39,8 @@ extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void LLVMInitializeLanaiTarget() {
   initializeLanaiMemAluCombinerLegacyPass(PR);
 }
 
-static Reloc::Model getEffectiveRelocModel(const Triple &TT,
-                                           std::optional<Reloc::Model> RM) {
-  return RM ? *RM : TT.getDefaultRelocModel();
+static Reloc::Model getEffectiveRelocModel(std::optional<Reloc::Model> RM) {
+  return RM.value_or(Reloc::PIC_);
 }
 
 LanaiTargetMachine::LanaiTargetMachine(
@@ -50,7 +49,7 @@ LanaiTargetMachine::LanaiTargetMachine(
     std::optional<CodeModel::Model> CodeModel, CodeGenOptLevel OptLevel,
     bool JIT)
     : CodeGenTargetMachineImpl(
-          T, TT, Cpu, FeatureString, Options, getEffectiveRelocModel(TT, RM),
+          T, TT, Cpu, FeatureString, Options, getEffectiveRelocModel(RM),
           getEffectiveCodeModel(CodeModel, CodeModel::Medium), OptLevel),
       CLOpts(cl::LibraryOptionsContext::get<LanaiOptions>(
           Options.MCOptions.LibraryOptions)),

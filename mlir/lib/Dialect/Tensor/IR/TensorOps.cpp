@@ -3033,9 +3033,7 @@ LogicalResult InsertSliceOp::reifyResultShapes(
 }
 
 namespace {
-/// Pattern to rewrite an insert_slice op with constant arguments. If the
-/// folded sizes make the source type more static, the source is cast to the
-/// new type first.
+/// Pattern to rewrite a insert_slice op with constant arguments.
 ///
 /// This pattern works with both InsertSliceOp and ParallelInsertSliceOp.
 template <typename InsertOpTy>
@@ -3187,6 +3185,78 @@ struct InsertSliceOpCastFolder final : public OpRewritePattern<InsertOpTy> {
     return success();
   }
 };
+
+/// If additional static type information can be deduced from a insert_slice's
+/// size operands, insert an explicit cast of the op's source operand. This
+/// enables other canonicalization patterns that are matching for tensor_cast
+/// ops such as `ForOpTensorCastFolder` in SCF.
+///
+/// Example:
+///
+/// ```mlir
+///   %r = tensor.insert_slice %0 into %1[...] [64, 64] [1, 1]
+///       : tensor<?x?xf32> into ...
+/// ```
+///
+/// folds into:
+///
+/// ```mlir
+///   %tmp = tensor.cast %0 : tensor<?x?xf32> to tensor<64x64xf32>
+///   %r = tensor.insert_slice %tmp into %1[...] [64, 64] [1, 1]
+///       : tensor<64x64xf32> into ...
+/// ```
+///
+/// This patterns works with both InsertSliceOp and ParallelInsertSliceOp.
+template <typename InsertOpTy>
+struct InsertSliceOpSourceCastInserter final
+    : public OpRewritePattern<InsertOpTy> {
+  using OpRewritePattern<InsertOpTy>::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(InsertOpTy insertSliceOp,
+                                PatternRewriter &rewriter) const override {
+    RankedTensorType srcType = insertSliceOp.getSourceType();
+    if (srcType.getRank() != insertSliceOp.getDestType().getRank())
+      return failure();
+    SmallVector<int64_t> newSrcShape(srcType.getShape());
+    for (int64_t i = 0; i < srcType.getRank(); ++i) {
+      if (std::optional<int64_t> constInt =
+              getConstantIntValue(insertSliceOp.getMixedSizes()[i])) {
+        // Bail on invalid IR.
+        if (*constInt < 0)
+          return failure();
+        newSrcShape[i] = *constInt;
+      }
+    }
+    if (!hasValidSizesOffsets(newSrcShape))
+      return failure();
+
+    RankedTensorType newSrcType = RankedTensorType::get(
+        newSrcShape, srcType.getElementType(), srcType.getEncoding());
+    if (srcType == newSrcType ||
+        !preservesStaticInformation(srcType, newSrcType) ||
+        !tensor::CastOp::areCastCompatible(srcType, newSrcType))
+      return failure();
+
+    // newSrcType is:
+    //   1) Different from srcType.
+    //   2) "More static" than srcType.
+    //   3) Cast-compatible with srcType.
+    // Insert the cast.
+    OpBuilder::InsertionGuard g(rewriter);
+    // The only difference between InsertSliceOp and ParallelInsertSliceOp is
+    // that the insertion point is just before the InParallelOp in the
+    // parallel case.
+    if (isa<ParallelCombiningOpInterface>(insertSliceOp->getParentOp()))
+      rewriter.setInsertionPoint(insertSliceOp->getParentOp());
+    Value cast = tensor::CastOp::create(rewriter, insertSliceOp.getLoc(),
+                                        newSrcType, insertSliceOp.getSource());
+    rewriter.replaceOpWithNewOp<InsertOpTy>(
+        insertSliceOp, cast, insertSliceOp.getDest(),
+        insertSliceOp.getMixedOffsets(), insertSliceOp.getMixedSizes(),
+        insertSliceOp.getMixedStrides());
+    return success();
+  }
+};
 } // namespace
 
 llvm::SmallBitVector InsertSliceOp::getDroppedDims() {
@@ -3196,7 +3266,8 @@ llvm::SmallBitVector InsertSliceOp::getDroppedDims() {
 void InsertSliceOp::getCanonicalizationPatterns(RewritePatternSet &results,
                                                 MLIRContext *context) {
   results.add<InsertSliceOpConstantArgumentFolder<InsertSliceOp>,
-              InsertSliceOpCastFolder<InsertSliceOp>>(context);
+              InsertSliceOpCastFolder<InsertSliceOp>,
+              InsertSliceOpSourceCastInserter<InsertSliceOp>>(context);
 }
 
 Value mlir::tensor::createCanonicalRankReducingInsertSliceOp(OpBuilder &b,
@@ -3989,7 +4060,8 @@ LogicalResult ParallelInsertSliceOp::verify() {
 void ParallelInsertSliceOp::getCanonicalizationPatterns(
     RewritePatternSet &results, MLIRContext *context) {
   results.add<InsertSliceOpConstantArgumentFolder<ParallelInsertSliceOp>,
-              InsertSliceOpCastFolder<ParallelInsertSliceOp>>(context);
+              InsertSliceOpCastFolder<ParallelInsertSliceOp>,
+              InsertSliceOpSourceCastInserter<ParallelInsertSliceOp>>(context);
 }
 
 llvm::SmallBitVector ParallelInsertSliceOp::getDroppedDims() {

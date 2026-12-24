@@ -483,10 +483,9 @@ Value xegpu::createVectorWithShapeFromValues(OpBuilder &builder, Location loc,
   return result;
 }
 
-std::optional<llvm::StringRef> xegpu::getChipStr(Operation *op) {
-  auto gpuModuleOp = dyn_cast<gpu::GPUModuleOp>(op);
-  if (!gpuModuleOp)
-    gpuModuleOp = op->getParentOfType<gpu::GPUModuleOp>();
+std::optional<std::string> xegpu::getChipStr(Operation *op) {
+  auto gpuModuleOp = op->getParentOfType<gpu::GPUModuleOp>();
+
   if (!gpuModuleOp)
     return std::nullopt;
 
@@ -495,15 +494,11 @@ std::optional<llvm::StringRef> xegpu::getChipStr(Operation *op) {
     for (auto &attr : *targetAttrs) {
       auto xevmAttr = llvm::dyn_cast<xevm::XeVMTargetAttr>(attr);
       if (xevmAttr)
-        return xevmAttr.getChip();
+        return xevmAttr.getChip().str();
     }
   }
 
   return std::nullopt;
-}
-
-const xegpu::uArch::uArch *xegpu::getUArch(Operation *op) {
-  return uArch::getUArch(getChipStr(op).value_or(""));
 }
 
 FailureOr<int64_t> xegpu::getNumSubgroupsFromBlockSize(Operation *op,
@@ -522,15 +517,6 @@ FailureOr<int64_t> xegpu::getNumSubgroupsFromBlockSize(Operation *op,
   if (numSubgroups < 1)
     return failure();
   return numSubgroups;
-}
-
-xegpu::RangeAttr xegpu::getEnclosingSgIdRange(Operation *op) {
-  for (auto ifOp = op->getParentOfType<scf::IfOp>(); ifOp;
-       ifOp = ifOp->getParentOfType<scf::IfOp>())
-    if (auto attr = dyn_cast_if_present<xegpu::RangeAttr>(
-            ifOp->getDiscardableAttr("sg_id_range")))
-      return attr;
-  return {};
 }
 
 /// Generates element-wise addition ops of two arrays with same length.
@@ -891,9 +877,11 @@ bool xegpu::requirePacked(const xegpu::DistributeLayoutAttr layout) {
 
 bool xegpu::requireTranspose(const xegpu::DistributeLayoutAttr layout,
                              const xegpu::uArch::uArch *uArch) {
-  if (!uArch || !layout ||
-      !uArch->isSupportedInstruction(
-          xegpu::uArch::InstructionKind::Subgroup2DBlockLoad))
+  // Return false for unsupported targets.
+  // TODO: Add more support or move to target info.
+  if (!isa<xegpu::uArch::Xe2>(uArch) && !isa<xegpu::uArch::Xe3p>(uArch))
+    return false;
+  if (!layout)
     return false;
   auto laneLayout =
       getInner2DIfUnitLeadingDims(layout.getEffectiveLaneLayoutAsInt());

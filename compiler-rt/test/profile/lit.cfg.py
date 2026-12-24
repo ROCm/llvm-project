@@ -46,7 +46,7 @@ else:
     extra_link_flags = []
 
 # Test suffixes.
-config.suffixes = [".c", ".cpp", ".hip", ".m", ".mm", ".ll", ".test"]
+config.suffixes = [".c", ".cpp", ".m", ".mm", ".ll", ".test"]
 
 # What to exclude.
 config.excludes = ["Inputs"]
@@ -94,7 +94,7 @@ def exclude_unsupported_files_for_aix(dirname):
         try:
             data = f.read()
             # rpath is not supported on AIX, exclude all tests with them.
-            if "-rpath" in data:
+            if ( "-rpath" in data ):
                 config.excludes += [filename]
         finally:
             f.close()

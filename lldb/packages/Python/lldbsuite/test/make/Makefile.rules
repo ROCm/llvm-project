@@ -297,10 +297,7 @@ ifndef NO_TEST_COMMON_H
 endif
 
 CFLAGS += $(NO_LIMIT_DEBUG_INFO_FLAGS) $(ARCH_CFLAGS)
-# gfortran does not recognize the -target option.
-ifneq "$(FC)" "gfortran"
-    FFLAGS += $(ARCH_CFLAGS)
-endif
+FFLAGS += $(ARCH_CFLAGS)
 
 # Use this one if you want to build one part of the result without debug information:
 CFLAGS_NO_DEBUG = -O0 $(FRAMEWORK_INCLUDES) $(ARCH_CFLAGS) $(CFLAGS_EXTRAS) $(SYSROOT_FLAGS)
@@ -364,9 +361,7 @@ endif
 LDFLAGS += $(LD_EXTRAS) $(ARCH_LDFLAGS)
 ifeq (,$(filter $(OS), Windows_NT Android Darwin Wasm))
 	ifneq (,$(filter YES,$(ENABLE_THREADS)))
-	    ifeq "$(strip $(F_SOURCES))" ""
-		    LDFLAGS += -pthread
-		endif
+		LDFLAGS += -pthread
 	endif
 endif
 
@@ -454,7 +449,7 @@ ifeq (,$(filter 1, $(USE_LIBSTDCPP) $(USE_LIBCPP) $(USE_SYSTEM_STDLIB)))
       endif
 
     # If `-nostdlib++` is not passed, clang will link to the system's stdlib.
-      CXXLDFLAGS += -nostdlib++ -L$(LIBCPP_LIBRARY_DIR) -Wl,-rpath,$(LIBCPP_LIBRARY_DIR) -lc++
+      LDFLAGS += -nostdlib++ -L$(LIBCPP_LIBRARY_DIR) -Wl,-rpath,$(LIBCPP_LIBRARY_DIR) -lc++
     else
       USE_SYSTEM_STDLIB := 1
     endif
@@ -466,7 +461,7 @@ ifeq (1,$(USE_LIBSTDCPP))
 	ifeq ($(CC_TYPE), clang)
 		# Force clang looking for the gcc's headers at specific rootfs folder.
 		CXXFLAGS += -stdlib=libstdc++ $(GCC_TOOLCHAIN_FLAGS)
-		CXXLDFLAGS += -stdlib=libstdc++ $(GCC_TOOLCHAIN_FLAGS)
+		LDFLAGS += -stdlib=libstdc++ $(GCC_TOOLCHAIN_FLAGS)
 	endif
 endif
 
@@ -477,18 +472,18 @@ ifeq (1,$(USE_LIBCPP))
 				CXXFLAGS += -cxx-isystem $(LIBCPP_INCLUDE_TARGET_DIR)
 		endif
 		# If `-nostdlib++` is not passed, clang will link to the system's stdlib.
-		CXXLDFLAGS += -nostdlib++ -L$(LIBCPP_LIBRARY_DIR) -Wl,-rpath,$(LIBCPP_LIBRARY_DIR) -lc++
+		LDFLAGS += -nostdlib++ -L$(LIBCPP_LIBRARY_DIR) -Wl,-rpath,$(LIBCPP_LIBRARY_DIR) -lc++
 	else
 		ifeq "$(OS)" "Android"
 				# Nothing to do, this is already handled in
 				# Android.rules.
 		else
 				CXXFLAGS += -stdlib=libc++
-				CXXLDFLAGS += -stdlib=libc++
+				LDFLAGS += -stdlib=libc++
 		endif
 		ifneq (,$(filter $(OS), FreeBSD Linux NetBSD OpenBSD))
 				ifneq (,$(LLVM_LIBS_DIR))
-				CXXLDFLAGS += -Wl,-rpath,$(LLVM_LIBS_DIR)
+				LDFLAGS += -Wl,-rpath,$(LLVM_LIBS_DIR)
 				endif
 		endif
 	endif
@@ -500,28 +495,14 @@ ifeq (1, $(USE_SYSTEM_STDLIB))
              $(error "SDKROOT must be set on Darwin to use the system libcxx")
         endif
         CXXFLAGS += -nostdlib++ -nostdinc++ -cxx-isystem $(SDKROOT)/usr/include/c++/v1
-        CXXLDFLAGS += -L$(SDKROOT)/usr/lib -Wl,-rpath,$(SDKROOT)/usr/lib -lc++
+        LDFLAGS += -L$(SDKROOT)/usr/lib -Wl,-rpath,$(SDKROOT)/usr/lib -lc++
     else
         ifeq ($(CC_TYPE),clang)
             # Force clang looking for the gcc's headers at specific rootfs folder.
             CXXFLAGS += $(GCC_TOOLCHAIN_FLAGS)
-            CXXLDFLAGS += $(GCC_TOOLCHAIN_FLAGS)
-        endif
-    endif
-endif
-
-# The C++ specific linker flags are kept in CXXLDFLAGS to avoid any flags
-# from leaking into the Fortran linker and causing an error. The only flag
-# that Flang needs from the above is GCC_TOOLCHAIN_FLAGS for non-darwin
-# custom SDKROOT builds.
-ifneq "$(strip $(F_SOURCES))" ""
-    ifneq "$(OS)" "Darwin"
-        ifeq ($(patsubst flang-%,flang,$(notdir $(firstword $(FC)))),flang)
             LDFLAGS += $(GCC_TOOLCHAIN_FLAGS)
         endif
     endif
-else
-    LDFLAGS += $(CXXLDFLAGS)
 endif
 
 #----------------------------------------------------------------------
@@ -681,7 +662,6 @@ $(DYLIB_OBJECTS) : CFLAGS += -DCOMPILING_LLDB_TEST_DLL
 ifneq "$(OS)" "Windows_NT"
 $(DYLIB_OBJECTS) : CFLAGS += -fPIC
 $(DYLIB_OBJECTS) : CXXFLAGS += -fPIC
-$(DYLIB_OBJECTS) : FFLAGS += -fPIC
 endif
 
 $(DYLIB_FILENAME) : $(DYLIB_OBJECTS)

@@ -50,7 +50,7 @@ class ValueDecl;
 class TemplateArgument {
 public:
   /// The kind of template argument we're storing.
-  enum ArgKind : uint32_t {
+  enum ArgKind {
     /// Represents an empty template argument, e.g., one that has not
     /// been deduced.
     Null = 0,

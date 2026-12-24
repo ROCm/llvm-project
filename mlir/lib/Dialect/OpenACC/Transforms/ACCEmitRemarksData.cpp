@@ -16,7 +16,6 @@
 #include "mlir/Dialect/OpenACC/Extensions/AllExtensions.h"
 #include "mlir/Dialect/OpenACC/OpenACC.h"
 #include "mlir/Dialect/OpenACC/Transforms/Passes.h"
-#include "mlir/Interfaces/FunctionInterfaces.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/TypeSwitch.h"
 
@@ -232,7 +231,7 @@ public:
   }
 
   void runOnOperation() override {
-    FunctionOpInterface func = getOperation();
+    func::FuncOp func = getOperation();
 
     auto cachedAnalysis = getCachedParentAnalysis<acc::OpenACCSupport>();
     acc::OpenACCSupport &accSupport = cachedAnalysis

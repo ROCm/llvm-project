@@ -1,10 +1,7 @@
-from __future__ import annotations
-
 import unittest
 
 import lit.discovery
 import lit.LitConfig
-import lit.Test
 import lit.worker
 
 """
@@ -18,20 +15,18 @@ class UnresolvedError(RuntimeError):
 
 
 class LitTestCase(unittest.TestCase):
-    def __init__(
-        self, test: lit.Test.Test, lit_config: lit.LitConfig.LitConfig
-    ) -> None:
+    def __init__(self, test, lit_config):
         unittest.TestCase.__init__(self)
         self._test = test
         self._lit_config = lit_config
 
-    def id(self) -> str:
+    def id(self):
         return self._test.getFullName()
 
-    def shortDescription(self) -> str:
+    def shortDescription(self):
         return self._test.getFullName()
 
-    def runTest(self) -> None:
+    def runTest(self):
         # Run the test.
         result = lit.worker._execute(self._test, self._lit_config)
 
@@ -42,7 +37,7 @@ class LitTestCase(unittest.TestCase):
             self.fail(result.output)
 
 
-def load_test_suite(inputs: list[str]) -> unittest.TestSuite:
+def load_test_suite(inputs):
     import platform
 
     windows = platform.system() == "Windows"

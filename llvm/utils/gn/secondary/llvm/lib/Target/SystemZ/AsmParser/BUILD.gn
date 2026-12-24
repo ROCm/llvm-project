@@ -12,6 +12,7 @@ tablegen("SystemZGenInsnMatchTable") {
   td_file = "../SystemZ.td"
 }
 
+
 static_library("AsmParser") {
   output_name = "LLVMSystemZAsmParser"
   deps = [

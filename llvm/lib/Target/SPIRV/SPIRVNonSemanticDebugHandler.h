@@ -28,7 +28,6 @@
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringMap.h"
 #include "llvm/CodeGen/DebugHandlerBase.h"
-#include "llvm/CodeGen/MachineDominators.h"
 #include "llvm/IR/DebugInfoMetadata.h"
 #include "llvm/MC/MCInst.h"
 #include "llvm/MC/MCRegister.h"
@@ -39,6 +38,7 @@
 namespace llvm {
 
 class GlobalVariable;
+class MachineDominatorTree;
 class SPIRVSubtarget;
 class SPIRVTargetMachine;
 
@@ -54,12 +54,13 @@ class SPIRVTargetMachine;
 /// - emitNonSemanticDebugStrings() flushes the NSDI OpStrings in section 7.
 /// - emitNonSemanticGlobalDebugInfo() flushes the module-scope NSDI in
 ///   section 10.
-/// - beginFunctionImpl() prepares per-function DebugFunctionDefinition state.
+/// - beginFunctionImpl() prepares per-function DebugFunctionDefinition state
+///   and runs analyzeDebugRecords() over the whole function.
 /// - endInstruction() emits DebugFunctionDefinition after the last function-
 ///   level OpVariable; SPIRVAsmPrinter calls notifyEntryLabelEmitted() after
 ///   the synthesized entry OpLabel when there are no OpVariables.
-/// - beginInstruction() emits DebugScope and DebugLine as needed, and the
-///   DebugDeclare or DebugValue for each DBG_VALUE it can describe.
+/// - beginInstruction() emits the DebugScope and DebugLine for the instruction
+///   being printed, and the DebugDeclare and DebugValue anchored on it.
 /// - endFunctionImpl() resets per-function state.
 class SPIRVNonSemanticDebugHandler : public DebugHandlerBase {
   bool UseLexicalBlockDiscriminatorScope = false;
@@ -99,6 +100,7 @@ class SPIRVNonSemanticDebugHandler : public DebugHandlerBase {
     SPIRV::NonSemanticExtInst::NonSemanticExtInst Opcode{};
     SmallVector<MCRegister, 8> Operands;
 
+    PreparedScope() = default;
     PreparedScope(SPIRV::NonSemanticExtInst::NonSemanticExtInst Op,
                   ArrayRef<MCRegister> Ops)
         : Opcode(Op), Operands(Ops.begin(), Ops.end()) {}
@@ -287,8 +289,16 @@ class SPIRVNonSemanticDebugHandler : public DebugHandlerBase {
   // once per module in prepareModuleOutput().
   DenseSet<MCRegister> ModuleScopeIds;
 
-  // Dominator tree of the current function, built on demand by getDomTree().
-  std::optional<MachineDominatorTree> DomTree;
+  /// A DebugDeclare or DebugValue waiting for its anchor to be printed.
+  struct DebugRecord {
+    const MachineInstr *MI; ///< The DBG_VALUE this came from.
+    SPIRV::NonSemanticExtInst::NonSemanticExtInst Opcode;
+    MCRegister LocationReg; ///< The Variable or Value operand.
+  };
+
+  // Records to emit before their anchor is printed, built once per function by
+  // analyzeDebugRecords() and only read afterwards.
+  DenseMap<const MachineInstr *, SmallVector<DebugRecord>> Records;
 
   /// Resolve each NSDI option from its command-line flag, falling back to the
   /// default for the target triple when the flag is not given.
@@ -597,15 +607,30 @@ private:
                                                 MCRegister ExtInstSetReg,
                                                 SPIRV::ModuleAnalysisInfo &MAI);
 
-  /// Emit the \c DebugDeclare or \c DebugValue for the record \p MI.
+  /// Fill \c Records from the debug records in \p MF.
   ///
-  /// Emits nothing when this backend cannot name the record: an unavailable
+  /// Where a record may legally sit is a property of the whole function, and
+  /// emission is unbuffered, so it is settled here rather than while printing.
+  void analyzeDebugRecords(const MachineFunction &MF);
+
+  /// Place the single record \p MI. \p LastEmitted is the nearest preceding
+  /// instruction in this block that reaches the output, or null when there is
+  /// none.
+  ///
+  /// Places nothing when this backend cannot name the record: an unavailable
   /// location, a declare whose storage is not an \c OpVariable, a constant
   /// with no module-scope id, a physical register, a variadic value, an
   /// instruction reference, or a definition that does not dominate \p MI.
-  void emitDebugRecord(const MachineInstr &MI);
+  void resolveDebugRecord(const MachineInstr &MI,
+                          const MachineInstr *LastEmitted,
+                          const MachineDominatorTree &DomTree);
 
-  const MachineDominatorTree &getDomTree();
+  /// Store \p MI on \p Anchor, to emit before \p Anchor is printed.
+  void placeRecord(SPIRV::NonSemanticExtInst::NonSemanticExtInst Opcode,
+                   const MachineInstr &MI, MCRegister LocationReg,
+                   const MachineInstr *Anchor);
+
+  void emitAnalyzedRecords(const MachineInstr *Anchor);
 
   /// The \c OpConstant id for the constant \p MI assigns, or \c std::nullopt
   /// when \p MI assigns no constant this backend emitted.

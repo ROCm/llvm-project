@@ -37,11 +37,11 @@ namespace {
 using RegKey = std::pair<Register, unsigned>;
 using RegMapTy = SmallDenseMap<RegKey, RegKey>;
 
-class PISAOptimizeRedundantCopiesLegacy : public MachineFunctionPass {
+class PISAOptimizeRedundantCopies : public MachineFunctionPass {
 public:
   static char ID;
 
-  PISAOptimizeRedundantCopiesLegacy();
+  PISAOptimizeRedundantCopies();
 
   StringRef getPassName() const override { return DEBUG_NAME; }
 
@@ -50,9 +50,9 @@ public:
 };
 } // end anonymous namespace
 
-char PISAOptimizeRedundantCopiesLegacy::ID = 0;
-INITIALIZE_PASS(PISAOptimizeRedundantCopiesLegacy, DEBUG_TYPE, DEBUG_NAME,
-                false, false)
+char PISAOptimizeRedundantCopies::ID = 0;
+INITIALIZE_PASS(PISAOptimizeRedundantCopies, DEBUG_TYPE, DEBUG_NAME, false,
+                false)
 
 // Erase RegMap entries for any register or subregister that is defined (written
 // to) by MI. This ensures that if a register or any of its subregisters is
@@ -120,19 +120,17 @@ static void processInterveningInsts(const MachineInstr &MI, RegMapTy &RegMap) {
   eraseRegMapEntriesForOverlap(MI, RegMap);
 }
 
-void PISAOptimizeRedundantCopiesLegacy::getAnalysisUsage(
-    AnalysisUsage &AU) const {
+void PISAOptimizeRedundantCopies::getAnalysisUsage(AnalysisUsage &AU) const {
   AU.setPreservesCFG();
   MachineFunctionPass::getAnalysisUsage(AU);
 }
 
-PISAOptimizeRedundantCopiesLegacy::PISAOptimizeRedundantCopiesLegacy()
+PISAOptimizeRedundantCopies::PISAOptimizeRedundantCopies()
     : MachineFunctionPass(ID) {
-  initializePISAOptimizeRedundantCopiesLegacyPass(
-      *PassRegistry::getPassRegistry());
+  initializePISAOptimizeRedundantCopiesPass(*PassRegistry::getPassRegistry());
 }
 
-static bool optimizeRedundantCopies(MachineFunction &MF) {
+bool PISAOptimizeRedundantCopies::runOnMachineFunction(MachineFunction &MF) {
   MachineRegisterInfo &MRI = MF.getRegInfo();
   bool Changed = false;
   for (MachineBasicBlock &MBB : MF) {
@@ -178,26 +176,8 @@ static bool optimizeRedundantCopies(MachineFunction &MF) {
   return Changed;
 }
 
-bool PISAOptimizeRedundantCopiesLegacy::runOnMachineFunction(
-    MachineFunction &MF) {
-  if (skipFunction(MF.getFunction()))
-    return false;
-  return optimizeRedundantCopies(MF);
-}
-
 namespace llvm {
-FunctionPass *createPISAOptimizeRedundantCopiesLegacyPass() {
-  return new PISAOptimizeRedundantCopiesLegacy();
+FunctionPass *createPISAOptimizeRedundantCopies() {
+  return new PISAOptimizeRedundantCopies();
 }
 } // end namespace llvm
-
-PreservedAnalyses
-PISAOptimizeRedundantCopiesPass::run(MachineFunction &MF,
-                                     MachineFunctionAnalysisManager &) {
-  if (!optimizeRedundantCopies(MF))
-    return PreservedAnalyses::all();
-
-  PreservedAnalyses PA = getMachineFunctionPassPreservedAnalyses();
-  PA.preserveSet<CFGAnalyses>();
-  return PA;
-}

@@ -14,6 +14,7 @@ add_flang_library(FortranUtils
   FIRDialectSupport
   FIRBuilder
   FIRSupport
+  FortranEvaluate
   FortranSupport
   HLFIRDialect
  

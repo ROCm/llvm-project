@@ -50,7 +50,7 @@
 subroutine test_do(n, a)
   integer :: n, a(n), i
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}: do) &
+  !$omp & when(implementation={vendor(llvm)}: do) &
   !$omp & otherwise(nothing)
   do i = 1, n
     a(i) = i
@@ -95,7 +95,7 @@ end subroutine
 subroutine test_simd(n, a, after)
   integer :: n, a(n), after, i
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}: simd) &
+  !$omp & when(implementation={vendor(llvm)}: simd) &
   !$omp & otherwise(nothing)
   do i = 1, n
     a(i) = i
@@ -142,7 +142,7 @@ end subroutine
 subroutine test_do_simd(n, a)
   integer :: n, a(n), i
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}: do simd) &
+  !$omp & when(implementation={vendor(llvm)}: do simd) &
   !$omp & otherwise(nothing)
   do i = 1, n
     a(i) = i
@@ -1463,7 +1463,7 @@ end subroutine
 subroutine test_ordered_depth(n, a)
   integer :: n, a(n, n), i, j
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}: do ordered(2)) &
+  !$omp & when(implementation={vendor(llvm)}: do ordered(2)) &
   !$omp & otherwise(nothing)
   do i = 1, n
     do j = 1, n
@@ -1509,7 +1509,7 @@ end subroutine
 subroutine test_collapse(n, a)
   integer :: n, a(n, n), i, j
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}: do collapse(2)) &
+  !$omp & when(implementation={vendor(llvm)}: do collapse(2)) &
   !$omp & otherwise(nothing)
   do i = 1, n
     do j = 1, n
@@ -1626,7 +1626,7 @@ end subroutine
 subroutine test_simd_collapse_lastprivate(n, a)
   integer :: n, a(n, n), i, j
   !$omp metadirective &
-  !$omp & when(implementation={vendor(amd)}: simd collapse(2)) &
+  !$omp & when(implementation={vendor(llvm)}: simd collapse(2)) &
   !$omp & otherwise(nothing)
   do i = 1, n
     do j = 1, n
@@ -1665,7 +1665,7 @@ subroutine test_block_nested_do(n, a)
   integer :: n, a(n), i
   block
     !$omp metadirective &
-    !$omp & when(implementation={vendor(amd)}: do) &
+    !$omp & when(implementation={vendor(llvm)}: do) &
     !$omp & otherwise(nothing)
     do i = 1, n
       a(i) = i
@@ -1709,7 +1709,7 @@ subroutine test_enclosing_do_iv(n, a)
   !$omp do
   do i = 1, n
     !$omp begin metadirective &
-    !$omp& when(implementation={vendor(amd)}: parallel) &
+    !$omp& when(implementation={vendor(llvm)}: parallel) &
     !$omp& otherwise(nothing)
     a(i) = i
     !$omp end metadirective

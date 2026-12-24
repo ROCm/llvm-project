@@ -37,7 +37,6 @@ extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void
 LLVMInitializeSystemZTarget() {
   // Register the target.
   RegisterTargetMachine<SystemZTargetMachine> X(getTheSystemZTarget());
-  RegisterTargetMachine<SystemZTargetMachine> Y(getTheSystemZ32Target());
   static opt::RegisterLibraryOptions<SystemZOptions> O;
   auto &PR = *PassRegistry::getPassRegistry();
   initializeSystemZAlignGlobalsLegacyPass(PR);
@@ -63,9 +62,6 @@ static std::unique_ptr<TargetLoweringObjectFile> createTLOF(const Triple &TT) {
 
 static Reloc::Model getEffectiveRelocModel(const Triple &TT,
                                            std::optional<Reloc::Model> RM) {
-  if (!RM)
-    return TT.getDefaultRelocModel();
-
   if (TT.isOSzOS()) {
     // z/OS code is always position-independent, so -fpic and -fno-pic have
     // no effect. Ignore the relocation model requested by the frontend.
@@ -83,7 +79,7 @@ static Reloc::Model getEffectiveRelocModel(const Triple &TT,
   }
   // For ELF/Linux, static code is suitable for use in a dynamic executable;
   // there is no separate DynamicNoPIC model.
-  if (*RM == Reloc::DynamicNoPIC)
+  if (!RM || *RM == Reloc::DynamicNoPIC)
     return Reloc::Static;
   return *RM;
 }

@@ -22,6 +22,7 @@
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/Statistic.h"
+#include "llvm/Analysis/AliasAnalysis.h"
 #include "llvm/CodeGen/LazyMachineBlockFrequencyInfo.h"
 #include "llvm/CodeGen/MachineBasicBlock.h"
 #include "llvm/CodeGen/MachineBlockFrequencyInfo.h"
@@ -107,6 +108,7 @@ namespace {
     MachineFunctionAnalysisManager *MFAM;
 
     // Various analyses that we use...
+    AliasAnalysis *AA = nullptr;               // Alias analysis info.
     MachineBlockFrequencyInfo *MBFI = nullptr; // Machine block frequncy info
     MachineLoopInfo *MLI = nullptr;            // Current MachineLoopInfo
     MachineDomTreeUpdater *MDTU = nullptr;     // Wraps current dominator tree
@@ -140,13 +142,8 @@ namespace {
     // is higher than the limit, then it's considered high.
     SmallVector<unsigned, 8> RegLimit;
 
-    // Register pressure on path leading from loop preheader to current BB. Each
-    // entry starts as the estimate at the entry of its block.
+    // Register pressure on path leading from loop preheader to current BB.
     SmallVector<SmallVector<unsigned, 8>, 16> BackTrace;
-
-    // If true, raise the BackTrace entry of the current block to the maximum
-    // estimate in the scanned prefix of the block.
-    bool TrackPeakPressure = false;
 
     // For each opcode per preheader, keep a list of potential CSE instructions.
     DenseMap<MachineBasicBlock *,
@@ -279,6 +276,7 @@ namespace {
         AU.addRequired<LazyMachineBlockFrequencyInfoPass>();
       AU.addRequired<MachineDominatorTreeWrapperPass>();
       AU.addRequired<MachineRegisterClassInfoWrapperPass>();
+      AU.addRequired<AAResultsWrapperPass>();
       AU.addPreserved<MachineLoopInfoWrapperPass>();
       AU.addPreserved<MachineDominatorTreeWrapperPass>();
       AU.addPreserved<MachineRegisterClassInfoWrapperPass>();
@@ -312,6 +310,7 @@ INITIALIZE_PASS_DEPENDENCY(MachineLoopInfoWrapperPass)
 INITIALIZE_PASS_DEPENDENCY(LazyMachineBlockFrequencyInfoPass)
 INITIALIZE_PASS_DEPENDENCY(MachineDominatorTreeWrapperPass)
 INITIALIZE_PASS_DEPENDENCY(MachineRegisterClassInfoWrapperPass)
+INITIALIZE_PASS_DEPENDENCY(AAResultsWrapperPass)
 INITIALIZE_PASS_END(MachineLICM, DEBUG_TYPE,
                     "Machine Loop Invariant Code Motion", false, false)
 
@@ -321,6 +320,7 @@ INITIALIZE_PASS_DEPENDENCY(MachineLoopInfoWrapperPass)
 INITIALIZE_PASS_DEPENDENCY(LazyMachineBlockFrequencyInfoPass)
 INITIALIZE_PASS_DEPENDENCY(MachineDominatorTreeWrapperPass)
 INITIALIZE_PASS_DEPENDENCY(MachineRegisterClassInfoWrapperPass)
+INITIALIZE_PASS_DEPENDENCY(AAResultsWrapperPass)
 INITIALIZE_PASS_END(EarlyMachineLICM, "early-machinelicm",
                     "Early Machine Loop Invariant Code Motion", false, false)
 
@@ -338,6 +338,12 @@ bool MachineLICMBase::runOnMachineFunction(MachineFunction &MF) {
        : &MFAM->getResult<RESULT##Analysis>(MF))
 
 bool MachineLICMImpl::run(MachineFunction &MF) {
+  AA = MFAM != nullptr
+           ? &MFAM->getResult<FunctionAnalysisManagerMachineFunctionProxy>(MF)
+                  .getManager()
+                  .getResult<AAManager>(MF.getFunction())
+           : &LegacyPass->getAnalysis<AAResultsWrapperPass>().getAAResults();
+
   RegClassInfo =
       MFAM != nullptr
           ? &MFAM->getResult<MachineRegisterClassAnalysis>(MF)
@@ -380,8 +386,6 @@ bool MachineLICMImpl::run(MachineFunction &MF) {
     RegLimit.resize(NumRPS);
     for (unsigned i = 0, e = NumRPS; i != e; ++i)
       RegLimit[i] = RegClassInfo->getRegPressureSetLimit(i);
-    TrackPeakPressure = valueOr(Opts.machine_licm_track_peak_pressure,
-                                ST.enableMachineLICMPeakPressureTracking());
   }
 
   if (Opts.machine_licm_hoist_const_loads)
@@ -910,27 +914,15 @@ void MachineLICMImpl::InitRegPressure(MachineBasicBlock *BB) {
     UpdateRegPressure(&MI, /*ConsiderUnseenAsDef=*/true);
 }
 
-/// Add \p Weight to \p Pressure, clamping the result at zero.
-static void adjustRegPressure(unsigned &Pressure, int Weight) {
-  if (static_cast<int>(Pressure) < -Weight)
-    Pressure = 0;
-  else
-    Pressure += Weight;
-}
-
 /// Update estimate of register pressure after the specified instruction.
 void MachineLICMImpl::UpdateRegPressure(const MachineInstr *MI,
                                         bool ConsiderUnseenAsDef) {
   auto Cost = calcRegisterCost(MI, /*ConsiderSeen=*/true, ConsiderUnseenAsDef);
   for (const auto &[Class, Weight] : Cost) {
-    adjustRegPressure(RegPressure[Class], Weight);
-    // BackTrace is empty during the preheader scan. A hoisted instruction goes
-    // in front of the preheader terminators and crosses none of the scanned
-    // instructions, so the preheader needs no peak.
-    if (TrackPeakPressure && !BackTrace.empty()) {
-      unsigned &Peak = BackTrace.back()[Class];
-      Peak = std::max(Peak, RegPressure[Class]);
-    }
+    if (static_cast<int>(RegPressure[Class]) < -Weight)
+      RegPressure[Class] = 0;
+    else
+      RegPressure[Class] += Weight;
   }
 }
 
@@ -1221,10 +1213,9 @@ bool MachineLICMImpl::CanCauseHighRegPressure(
     if (CheapInstr && !Opts.machine_licm_hoist_cheap_insts)
       return true;
 
-    for (const SmallVector<unsigned, 8> &RP : BackTrace) {
+    for (const auto &RP : BackTrace)
       if (static_cast<int>(RP[Class]) + Weight >= Limit)
         return true;
-    }
   }
 
   return false;
@@ -1240,16 +1231,9 @@ void MachineLICMImpl::UpdateBackTraceRegPressure(const MachineInstr *MI) {
                                /*ConsiderUnseenAsDef=*/false);
 
   // Update register pressure of blocks from loop header to current block.
-  for (const auto &[Class, Weight] : Cost) {
-    for (SmallVector<unsigned, 8> &RP : BackTrace) {
-      // A peak is an unsigned maximum, so it must not wrap below zero. An
-      // entry estimate is read only as a signed value and may go below zero.
-      if (TrackPeakPressure)
-        adjustRegPressure(RP[Class], Weight);
-      else
-        RP[Class] += Weight;
-    }
-  }
+  for (auto &RP : BackTrace)
+    for (const auto &[Class, Weight] : Cost)
+      RP[Class] += Weight;
 }
 
 /// Return true if it is potentially profitable to hoist the given loop
@@ -1562,7 +1546,6 @@ bool MachineLICMImpl::EliminateCSE(
         Dup->getOperand(Idx).setIsDead(false);
     }
 
-    Dup->setFlags(Dup->intersectFlagsWith(*MI));
     MI->eraseFromParent();
     ++NumCSEed;
     return true;
@@ -1735,7 +1718,5 @@ PreservedAnalyses MachineLICMBasePass<DerivedT, PreRegAlloc>::run(
   return PA;
 }
 
-template class LLVM_EXPORT_TEMPLATE
-    llvm::MachineLICMBasePass<EarlyMachineLICMPass, true>;
-template class LLVM_EXPORT_TEMPLATE
-    llvm::MachineLICMBasePass<MachineLICMPass, false>;
+template class llvm::MachineLICMBasePass<EarlyMachineLICMPass, true>;
+template class llvm::MachineLICMBasePass<MachineLICMPass, false>;

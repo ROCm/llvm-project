@@ -3,7 +3,6 @@ set(LLVM_LINK_COMPONENTS
   Core
   Demangle
   Support
-  TargetParser
   )
 
 add_clang_library(clangCodeGenUtils

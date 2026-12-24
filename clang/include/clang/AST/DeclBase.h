@@ -2140,9 +2140,7 @@ public:
   }
 
   ASTContext &getParentASTContext() const {
-    if (CachedASTContext)
-      return *CachedASTContext;
-    return *(CachedASTContext = &cast<Decl>(this)->getASTContext());
+    return cast<Decl>(this)->getASTContext();
   }
 
   bool isClosure() const { return getDeclKind() == Decl::Block; }

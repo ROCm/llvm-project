@@ -125,9 +125,8 @@ namespace {
 /// set causes a parse error (no silent ignore).  Updated when new
 /// optional keys are added to the schema.
 constexpr StringRef knownArgKeys[] = {
-    "kind",         "coerced_type",    "sign_extend", "can_flatten",
-    "direct_align", "indirect_align",  "byval",       "indirect_addr_space",
-    "inreg",        "sret_after_this",
+    "kind",         "coerced_type",   "sign_extend", "can_flatten",
+    "direct_align", "indirect_align", "byval",       "indirect_addr_space",
 };
 
 bool isKnownArgKey(StringRef key) {
@@ -153,7 +152,7 @@ parseOne(DictionaryAttr argDict, function_ref<InFlightDiagnostic()> emitError) {
                   << "' in classification dictionary; allowed keys are "
                   << "kind, coerced_type, sign_extend, can_flatten, "
                   << "direct_align, indirect_align, byval, "
-                  << "indirect_addr_space, inreg, sret_after_this";
+                  << "indirect_addr_space";
       return failure();
     }
 
@@ -174,9 +173,7 @@ parseOne(DictionaryAttr argDict, function_ref<InFlightDiagnostic()> emitError) {
     }
     auto c = ArgClassification::getDirect(coerced, /*offset=*/0, align);
     if (auto cf = argDict.getAs<BoolAttr>("can_flatten"))
-      c.setCanFlatten(cf.getValue());
-    if (auto ir = argDict.getAs<BoolAttr>("inreg"))
-      c.setInReg(ir.getValue());
+      c.canFlatten = cf.getValue();
     return c;
   }
 
@@ -189,10 +186,7 @@ parseOne(DictionaryAttr argDict, function_ref<InFlightDiagnostic()> emitError) {
     bool signExt = false;
     if (auto se = argDict.getAs<BoolAttr>("sign_extend"))
       signExt = se.getValue();
-    auto c = ArgClassification::getExtend(coerced.getValue(), signExt);
-    if (auto ir = argDict.getAs<BoolAttr>("inreg"))
-      c.setInReg(ir.getValue());
-    return c;
+    return ArgClassification::getExtend(coerced.getValue(), signExt);
   }
 
   if (kind == "indirect" || kind == "indirect_aliased") {
@@ -227,13 +221,8 @@ parseOne(DictionaryAttr argDict, function_ref<InFlightDiagnostic()> emitError) {
     bool byVal = true;
     if (auto bv = argDict.getAs<BoolAttr>("byval"))
       byVal = bv.getValue();
-    auto c = ArgClassification::getIndirect(llvm::Align(align.getInt()), byVal,
-                                            addrSpace);
-    if (auto ir = argDict.getAs<BoolAttr>("inreg"))
-      c.setInReg(ir.getValue());
-    if (auto sat = argDict.getAs<BoolAttr>("sret_after_this"))
-      c.setSRetAfterThis(sat.getValue());
-    return c;
+    return ArgClassification::getIndirect(llvm::Align(align.getInt()), byVal,
+                                          addrSpace);
   }
 
   if (kind == "ignore") {
@@ -241,7 +230,9 @@ parseOne(DictionaryAttr argDict, function_ref<InFlightDiagnostic()> emitError) {
   }
 
   if (kind == "expand") {
-    return ArgClassification::getExpand();
+    ArgClassification c;
+    c.kind = ArgKind::Expand;
+    return c;
   }
 
   emitError() << "unknown kind='" << kind

@@ -1,12 +1,5 @@
-from __future__ import annotations
-
 import os
 import sys
-from collections.abc import Callable, Iterable, Mapping
-
-import lit.formats
-import lit.LitConfig
-import lit.Test
 
 
 class TestingConfig:
@@ -15,7 +8,7 @@ class TestingConfig:
     """
 
     @staticmethod
-    def fromdefaults(litConfig: lit.LitConfig.LitConfig) -> TestingConfig:
+    def fromdefaults(litConfig):
         """
         fromdefaults(litConfig) -> TestingConfig
 
@@ -129,7 +122,7 @@ class TestingConfig:
                 environment[var] = val
 
         # Set the default available features based on the LitConfig.
-        available_features: list[str] = []
+        available_features = []
         if litConfig.useValgrind:
             available_features.append("valgrind")
             if litConfig.valgrindLeakCheck:
@@ -152,7 +145,7 @@ class TestingConfig:
             maxIndividualTestTime=litConfig.maxIndividualTestTime,
         )
 
-    def load_from_path(self, path: str, litConfig: lit.LitConfig.LitConfig) -> None:
+    def load_from_path(self, path, litConfig):
         """
         load_from_path(path, litConfig)
 
@@ -193,24 +186,24 @@ class TestingConfig:
 
     def __init__(
         self,
-        parent: TestingConfig | None,
-        name: str,
-        suffixes: Iterable[str],
-        test_format: lit.formats.TestFormat | None,
-        environment: Mapping[str, str],
-        substitutions: Iterable[tuple[str, str | SubstituteCaptures]],
-        unsupported: bool,
-        test_exec_root: str | None,
-        test_source_root: str | None,
-        excludes: Iterable[str],
-        available_features: Iterable[str],
-        pipefail: bool,
-        limit_to_features: Iterable[str] = [],
-        is_early: bool = False,
-        parallelism_group: str | Callable[[lit.Test.Test], str] | None = None,
-        standalone_tests: bool = False,
-        maxIndividualTestTime: int = 0,
-    ) -> None:
+        parent,
+        name,
+        suffixes,
+        test_format,
+        environment,
+        substitutions,
+        unsupported,
+        test_exec_root,
+        test_source_root,
+        excludes,
+        available_features,
+        pipefail,
+        limit_to_features=[],
+        is_early=False,
+        parallelism_group=None,
+        standalone_tests=False,
+        maxIndividualTestTime=0,
+    ):
         self.parent = parent
         self.name = str(name)
         self.suffixes = set(suffixes)
@@ -230,14 +223,14 @@ class TestingConfig:
         # Configurations can set this list to restrict the set of tests to run.
         self.limit_to_features = set(limit_to_features)
         self.parallelism_group = parallelism_group
-        self._recursiveExpansionLimit: int | None = None
+        self._recursiveExpansionLimit = None
 
     @property
-    def recursiveExpansionLimit(self) -> int | None:
+    def recursiveExpansionLimit(self):
         return self._recursiveExpansionLimit
 
     @recursiveExpansionLimit.setter
-    def recursiveExpansionLimit(self, value: int | None) -> None:
+    def recursiveExpansionLimit(self, value):
         if value is not None and not isinstance(value, int):
             raise ValueError(
                 "recursiveExpansionLimit must be either None or an integer (got <{}>)".format(
@@ -252,7 +245,7 @@ class TestingConfig:
             )
         self._recursiveExpansionLimit = value
 
-    def finish(self, litConfig: lit.LitConfig.LitConfig) -> None:
+    def finish(self, litConfig):
         """finish() - Finish this config object, after loading is complete."""
 
         self.name = str(self.name)
@@ -288,7 +281,7 @@ class TestingConfig:
             self.maxIndividualTestTime = litConfig.maxIndividualTestTime
 
     @property
-    def root(self) -> TestingConfig:
+    def root(self):
         """root attribute - The root configuration for the test suite."""
         if self.parent is None:
             return self
@@ -307,17 +300,17 @@ class SubstituteCaptures:
 
     """
 
-    def __init__(self, substitution: str) -> None:
+    def __init__(self, substitution):
         self.substitution = substitution
 
-    def replace(self, pattern: str, replacement: str) -> str:
+    def replace(self, pattern, replacement):
         return self.substitution
 
-    def __str__(self) -> str:
+    def __str__(self):
         return self.substitution
 
-    def __len__(self) -> int:
+    def __len__(self):
         return len(self.substitution)
 
-    def __getitem__(self, item: int | slice) -> str:
+    def __getitem__(self, item):
         return self.substitution.__getitem__(item)

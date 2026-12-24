@@ -81,11 +81,11 @@ bool RustLanguage::IsNilReference(ValueObject &valobj) {
 }
 
 Language::DemangledName
-RustLanguage::DemangleSymbol(llvm::StringRef mangled,
+RustLanguage::DemangleSymbol(ConstString mangled,
                              Mangled::ManglingScheme scheme,
                              const DemangleOptions &options) const {
   assert(scheme == g_rust_v0_scheme);
-  llvm::StringRef mangled_str = mangled;
+  llvm::StringRef mangled_str = mangled.GetStringRef();
   char *demangled_cstr = llvm::rustDemangle(mangled_str);
 
   if (Log *log = GetLog(LLDBLog::Demangle)) {

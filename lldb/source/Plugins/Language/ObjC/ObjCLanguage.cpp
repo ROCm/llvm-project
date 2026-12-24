@@ -222,14 +222,14 @@ ObjCLanguage::GetMethodNameVariants(llvm::StringRef method_name) const {
   return variant_names;
 }
 
-std::pair<FunctionNameType, std::optional<std::string>>
-ObjCLanguage::GetFunctionNameInfo(llvm::StringRef name) const {
+std::pair<FunctionNameType, std::optional<ConstString>>
+ObjCLanguage::GetFunctionNameInfo(ConstString name) const {
   FunctionNameType func_name_type = eFunctionNameTypeNone;
 
-  if (ObjCLanguage::IsPossibleObjCMethodName(name))
+  if (ObjCLanguage::IsPossibleObjCMethodName(name.GetCString()))
     func_name_type = eFunctionNameTypeFull;
 
-  if (ObjCLanguage::IsPossibleObjCSelector(name))
+  if (ObjCLanguage::IsPossibleObjCSelector(name.GetCString()))
     func_name_type |= eFunctionNameTypeSelector;
 
   return {func_name_type, std::nullopt};

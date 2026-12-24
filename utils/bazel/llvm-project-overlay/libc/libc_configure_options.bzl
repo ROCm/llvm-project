@@ -53,9 +53,6 @@ LIBC_CONFIGURE_COMMON_OPTIONS = [
 
     # Documentation in libc/src/__support/time/monotonicity.h
     "LIBC_COPT_TIMEOUT_ENSURE_MONOTONICITY",
-
-    # Documentation in libc/src/__support/FPUtil/FEnvImpl.h
-    # "LIBC_MATH_UNDERFLOW_BOUNDARY=LIBC_MATH_UNDERFLOW_BOUNDARY_DEFAULT",
 ]
 
 LIBC_CONFIGURE_OVERLAY_OPTIONS = [

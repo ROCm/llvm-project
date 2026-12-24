@@ -793,28 +793,6 @@ OpenMPIRBuilder::getOrCreateRuntimeFunction(Module &M, RuntimeFunction FnID) {
   });
 }
 
-FunctionCallee OpenMPIRBuilder::unsignedGetOrCreateAtomicCASRuntimeFunction(
-    Module &M, const StringRef &FunName, Type *RetType, Type *AddrTy,
-    Type *UpdateTy) {
-  FunctionType *FnTy = nullptr;
-  Function *Fn = nullptr;
-
-  FnTy = FunctionType::get(RetType, ArrayRef<Type *>{AddrTy, UpdateTy},
-                           /*IsVarArg=*/false);
-  Fn = M.getFunction(FunName);
-
-  if (!Fn) {
-    Fn = Function::Create(FnTy, GlobalValue::ExternalLinkage, FunName, M);
-    // do we need to add attributes?
-  }
-
-  assert(Fn && "Failed to create custom OpenMP atomic CAS runtime function");
-  // Cast the function to the expected type if necessary
-  Constant *C = ConstantExpr::getBitCast(
-      Fn, llvm::PointerType::get(Fn->getContext(), /*AddressSpace=*/0));
-  return {FnTy, C};
-}
-
 Expected<BasicBlock *>
 OpenMPIRBuilder::FinalizationInfo::getFiniBB(IRBuilderBase &Builder) {
   if (!FiniBB) {
@@ -1615,6 +1593,7 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::emitKernelLaunch(
     const LocationDescription &Loc, Value *OutlinedFnID,
     EmitFallbackCallbackTy EmitTargetCallFallbackCB, TargetKernelArgs &Args,
     Value *DeviceID, Value *RTLoc, InsertPointTy AllocaIP) {
+
   if (!updateToLocation(Loc))
     return Loc.IP;
 
@@ -1800,7 +1779,7 @@ static Function *createTargetParallelWrapper(OpenMPIRBuilder *OMPIRBuilder,
 static void targetParallelCallback(
     OpenMPIRBuilder *OMPIRBuilder, Function &OutlinedFn, Function *OuterFn,
     BasicBlock *OuterAllocaBB, Value *Ident, Value *IfCondition,
-    Value *NumThreads, Instruction *PrivTID, Value *PrivTIDAddr,
+    Value *NumThreads, Instruction *PrivTID, AllocaInst *PrivTIDAddr,
     Value *ThreadID, const SmallVector<Instruction *, 4> &ToBeDeleted) {
   assert(OutlinedFn.arg_size() >= 2 &&
          "Expected at least tid and bounded tid as arguments");
@@ -1897,7 +1876,7 @@ static void targetParallelCallback(
 static void
 hostParallelCallback(OpenMPIRBuilder *OMPIRBuilder, Function &OutlinedFn,
                      Function *OuterFn, Value *Ident, Value *IfCondition,
-                     Instruction *PrivTID, Value *PrivTIDAddr,
+                     Instruction *PrivTID, AllocaInst *PrivTIDAddr,
                      const SmallVector<Instruction *, 4> &ToBeDeleted) {
   IRBuilder<> &Builder = OMPIRBuilder->Builder;
   FunctionCallee RTLFn;
@@ -2123,9 +2102,7 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
 
   AllocaInst *PrivTIDAddr =
       Builder.CreateAlloca(Int32, nullptr, "tid.addr.local");
-  Value *PrivTIDAddrAcast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      PrivTIDAddr, Builder.getPtrTy(), PrivTIDAddr->getName() + ".acast");
-  Instruction *PrivTID = Builder.CreateLoad(Int32, PrivTIDAddrAcast, "tid");
+  Instruction *PrivTID = Builder.CreateLoad(Int32, PrivTIDAddr, "tid");
 
   // Add some fake uses for OpenMP provided arguments.
   ToBeDeleted.push_back(Builder.CreateLoad(Int32, TIDAddr, "tid.addr.use"));
@@ -2180,11 +2157,12 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
     OI->PostOutlineCB = [=, ToBeDeletedVec =
                                 std::move(ToBeDeleted)](Function &OutlinedFn) {
       hostParallelCallback(this, OutlinedFn, OuterFn, Ident, IfCondition,
-                           PrivTID, PrivTIDAddrAcast, ToBeDeletedVec);
+                           PrivTID, PrivTIDAddr, ToBeDeletedVec);
     };
   }
 
   OI->FixUpNonEntryAllocas = true;
+  OI->OuterAllocBB = OuterAllocaBlock;
   OI->EntryBB = PRegEntryBB;
   OI->ExitBB = PRegExitBB;
   OI->OuterDeallocBBs.reserve(OuterDeallocBlocks.size());
@@ -2195,44 +2173,24 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
   OI->collectBlocks(ParallelRegionBlockSet, Blocks);
 
   CodeExtractorAnalysisCache CEAC(*OuterFn);
-  std::optional<CodeExtractor> Extractor;
-  if (UsesDeviceSharedMemory) {
-    // Create calls for __kmpc_alloc/free_shared memory at the beginning
-    // and at the end of outter parallel region.
-    OI->OuterAllocBB = InsertBB;
-    Extractor.emplace(CodeExtractor(Blocks, /* DominatorTree */ nullptr,
-                                    /* AggregateArgs */ false,
-                                    /* BlockFrequencyInfo */ nullptr,
-                                    /* BranchProbabilityInfo */ nullptr,
-                                    /* AssumptionCache */ nullptr,
-                                    /* AllowVarArgs */ true,
-                                    /* AllowAlloca */ true,
-                                    /* AllocationBlock */ InsertBB,
-                                    /* DeallocationBlocks */ {PRegExitBB},
-                                    /* Suffix */ ".omp_par",
-                                    ArgsInZeroAddressSpace));
-  } else {
-    // Generate alloca instructions at the beginning of the outter function.
-    OI->OuterAllocBB = OuterAllocaBlock;
-    Extractor.emplace(CodeExtractor(Blocks, /* DominatorTree */ nullptr,
-                                    /* AggregateArgs */ false,
-                                    /* BlockFrequencyInfo */ nullptr,
-                                    /* BranchProbabilityInfo */ nullptr,
-                                    /* AssumptionCache */ nullptr,
-                                    /* AllowVarArgs */ true,
-                                    /* AllowAlloca */ true,
-                                    /* AllocationBlock */ OuterAllocaBlock,
-                                    /* DeallocationBlocks */ {},
-                                    /* Suffix */ ".omp_par",
-                                    ArgsInZeroAddressSpace));
-  }
+  CodeExtractor Extractor(Blocks, /* DominatorTree */ nullptr,
+                          /* AggregateArgs */ false,
+                          /* BlockFrequencyInfo */ nullptr,
+                          /* BranchProbabilityInfo */ nullptr,
+                          /* AssumptionCache */ nullptr,
+                          /* AllowVarArgs */ true,
+                          /* AllowAlloca */ true,
+                          /* AllocationBlock */ OuterAllocaBlock,
+                          /* DeallocationBlocks */ {},
+                          /* Suffix */ ".omp_par", ArgsInZeroAddressSpace);
+
   // Find inputs to, outputs from the code region.
   BasicBlock *CommonExit = nullptr;
   SetVector<Value *> Inputs, Outputs, SinkingCands, HoistingCands;
-  Extractor->findAllocas(CEAC, SinkingCands, HoistingCands, CommonExit);
+  Extractor.findAllocas(CEAC, SinkingCands, HoistingCands, CommonExit);
 
-  Extractor->findInputsOutputs(Inputs, Outputs, SinkingCands,
-                               /*CollectGlobalInputs=*/true);
+  Extractor.findInputsOutputs(Inputs, Outputs, SinkingCands,
+                              /*CollectGlobalInputs=*/true);
 
   Inputs.remove_if([&](Value *I) {
     if (auto *GV = dyn_cast_if_present<GlobalVariable>(I))
@@ -2269,19 +2227,22 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createParallel(
       IRBuilder<>::InsertPointGuard Guard(Builder);
       LLVM_DEBUG(llvm::dbgs() << "Forwarding input as pointer: " << V << "\n");
 
+      Builder.restoreIP(OuterAllocIP);
       Value *Ptr;
       if (UsesDeviceSharedMemory) {
         // Use device shared memory instead, if needed.
-        // Create calls for __kmpc_alloc/free_shared memory at the beginning
-        // and at the end of outter parallel region.
-        Ptr = createOMPAllocShared(
-            {OI->OuterAllocBB->getFirstInsertionPt(), Loc.DL}, V.getType(),
-            V.getName() + ".reloaded");
-        createOMPFreeShared({PRegExitBB->getFirstInsertionPt(), Loc.DL}, Ptr,
-                            V.getType());
+        Ptr = createOMPAllocShared(Builder, V.getType(),
+                                   V.getName() + ".reloaded");
+        for (BasicBlock *DeallocBlock : OuterDeallocBlocks) {
+          assert(DeallocBlock->getParent() ==
+                     OuterAllocIP.getNodeParent()->getParent() &&
+                 "Dealloc block must be in the allocation's function to reuse "
+                 "its debug location");
+          createOMPFreeShared({DeallocBlock->getFirstInsertionPt(),
+                               Builder.getCurrentDebugLocation()},
+                              Ptr, V.getType());
+        }
       } else {
-        // Generate alloca instructions at the beginning of the outter function.
-        Builder.restoreIP(OuterAllocIP);
         Ptr = Builder.CreateAlloca(V.getType(), nullptr,
                                    V.getName() + ".reloaded");
       }
@@ -3543,7 +3504,6 @@ void OpenMPIRBuilder::shuffleAndStore(InsertPointTy AllocaIP, Value *SrcAddr,
                                       Value *DstAddr, Type *ElemType,
                                       Value *Offset, Type *ReductionArrayTy,
                                       bool IsByRefElem) {
-  PointerType *PtrTy = Builder.getPtrTy(Config.getDefaultTargetAS());
   uint64_t Size = M.getDataLayout().getTypeStoreSize(ElemType);
   // Create the loop over the big sized data.
   // ptr = (void*)Elem;
@@ -3564,16 +3524,16 @@ void OpenMPIRBuilder::shuffleAndStore(InsertPointTy AllocaIP, Value *SrcAddr,
       continue;
     Type *IntType = Builder.getIntNTy(IntSize * 8);
     Ptr = Builder.CreatePointerBitCastOrAddrSpaceCast(
-        Ptr, PtrTy, Ptr->getName() + ".ascast");
+        Ptr, Builder.getPtrTy(0), Ptr->getName() + ".ascast");
     Value *SrcAddrGEP =
         Builder.CreateGEP(ElemType, SrcAddr, {ConstantInt::get(IndexTy, 1)});
     ElemPtr = Builder.CreatePointerBitCastOrAddrSpaceCast(
-        ElemPtr, PtrTy, ElemPtr->getName() + ".ascast");
+        ElemPtr, Builder.getPtrTy(0), ElemPtr->getName() + ".ascast");
 
     Function *CurFunc = Builder.GetInsertBlock()->getParent();
     if ((Size / IntSize) > 1) {
-      Value *PtrEnd =
-          Builder.CreatePointerBitCastOrAddrSpaceCast(SrcAddrGEP, PtrTy);
+      Value *PtrEnd = Builder.CreatePointerBitCastOrAddrSpaceCast(
+          SrcAddrGEP, Builder.getPtrTy());
       BasicBlock *PreCondBB =
           BasicBlock::Create(M.getContext(), ".shuffle.pre_cond");
       BasicBlock *ThenBB = BasicBlock::Create(M.getContext(), ".shuffle.then");
@@ -3590,7 +3550,7 @@ void OpenMPIRBuilder::shuffleAndStore(InsertPointTy AllocaIP, Value *SrcAddr,
       ElemPtr = PhiDest;
       Value *PtrDiff = Builder.CreatePtrDiff(
           Builder.getInt8Ty(), PtrEnd,
-          Builder.CreatePointerBitCastOrAddrSpaceCast(Ptr, PtrTy));
+          Builder.CreatePointerBitCastOrAddrSpaceCast(Ptr, Builder.getPtrTy()));
       Builder.CreateCondBr(
           Builder.CreateICmpSGT(PtrDiff, Builder.getInt64(IntSize - 1)), ThenBB,
           ExitBB);
@@ -3628,7 +3588,6 @@ Error OpenMPIRBuilder::emitReductionListCopy(
     InsertPointTy AllocaIP, CopyAction Action, Type *ReductionArrayTy,
     ArrayRef<ReductionInfo> ReductionInfos, Value *SrcBase, Value *DestBase,
     ArrayRef<bool> IsByRef, CopyOptionsTy CopyOptions) {
-  PointerType *PtrTy = Builder.getPtrTy(Config.getDefaultTargetAS());
   Type *IndexTy = Builder.getIndexTy(
       M.getDataLayout(), M.getDataLayout().getDefaultGlobalsAddressSpace());
   Value *RemoteLaneOffset = CopyOptions.RemoteLaneOffset;
@@ -3651,7 +3610,7 @@ Error OpenMPIRBuilder::emitReductionListCopy(
     Value *SrcElementPtrAddr = Builder.CreateInBoundsGEP(
         ReductionArrayTy, SrcBase,
         {ConstantInt::get(IndexTy, 0), ConstantInt::get(IndexTy, En.index())});
-    SrcElementAddr = Builder.CreateLoad(PtrTy, SrcElementPtrAddr);
+    SrcElementAddr = Builder.CreateLoad(Builder.getPtrTy(), SrcElementPtrAddr);
 
     // Step 1.2: Create a temporary to store the element in the destination
     // Reduce list.
@@ -3671,15 +3630,17 @@ Error OpenMPIRBuilder::emitReductionListCopy(
       DestAlloca->setAlignment(
           M.getDataLayout().getPrefTypeAlign(DestAllocaType));
       DestElementAddr = DestAlloca;
-      DestElementAddr = Builder.CreateAddrSpaceCast(
-          DestElementAddr, PtrTy, DestElementAddr->getName() + ".ascast");
+      DestElementAddr =
+          Builder.CreateAddrSpaceCast(DestElementAddr, Builder.getPtrTy(),
+                                      DestElementAddr->getName() + ".ascast");
       Builder.restoreIP(CurIP);
       ShuffleInElement = true;
       UpdateDestListPtr = true;
       break;
     }
     case CopyAction::ThreadCopy: {
-      DestElementAddr = Builder.CreateLoad(PtrTy, DestElementPtrAddr);
+      DestElementAddr =
+          Builder.CreateLoad(Builder.getPtrTy(), DestElementPtrAddr);
       break;
     }
     }
@@ -3710,7 +3671,8 @@ Error OpenMPIRBuilder::emitReductionListCopy(
           if (!GenResult)
             return GenResult.takeError();
 
-          ShuffleSrcAddr = Builder.CreateLoad(PtrTy, ShuffleSrcAddr);
+          ShuffleSrcAddr =
+              Builder.CreateLoad(Builder.getPtrTy(), ShuffleSrcAddr);
 
           {
             InsertPointTy OldIP = Builder.saveIP();
@@ -3733,7 +3695,7 @@ Error OpenMPIRBuilder::emitReductionListCopy(
       if (IsByRefElem && RI.DataPtrPtrGen) {
         // Copy descriptor from source and update base_ptr to shuffled data
         Value *DestDescriptorAddr = Builder.CreatePointerBitCastOrAddrSpaceCast(
-            DestAlloca, PtrTy, ".ascast");
+            DestAlloca, Builder.getPtrTy(), ".ascast");
 
         InsertPointOrErrorTy GenResult = generateReductionDescriptor(
             DestDescriptorAddr, LocalStorage, SrcElementAddr,
@@ -3787,7 +3749,8 @@ Error OpenMPIRBuilder::emitReductionListCopy(
     // RemoteReduceData[i] = (void*)&RemoteElem
     if (UpdateDestListPtr) {
       Value *CastDestAddr = Builder.CreatePointerBitCastOrAddrSpaceCast(
-          DestElementAddr, PtrTy, DestElementAddr->getName() + ".ascast");
+          DestElementAddr, Builder.getPtrTy(),
+          DestElementAddr->getName() + ".ascast");
       Builder.CreateStore(CastDestAddr, DestElementPtrAddr);
     }
   }
@@ -3798,12 +3761,11 @@ Error OpenMPIRBuilder::emitReductionListCopy(
 Expected<Function *> OpenMPIRBuilder::emitInterWarpCopyFunction(
     const LocationDescription &Loc, ArrayRef<ReductionInfo> ReductionInfos,
     AttributeList FuncAttrs, ArrayRef<bool> IsByRef) {
-  PointerType *PtrTy = Builder.getPtrTy(Config.getDefaultTargetAS());
   IRBuilder<>::InsertPointGuard IPG(Builder);
   LLVMContext &Ctx = M.getContext();
-  FunctionType *FuncTy =
-      FunctionType::get(Builder.getVoidTy(), {PtrTy, Builder.getInt32Ty()},
-                        /* IsVarArg */ false);
+  FunctionType *FuncTy = FunctionType::get(
+      Builder.getVoidTy(), {Builder.getPtrTy(), Builder.getInt32Ty()},
+      /* IsVarArg */ false);
   Function *WcFunc =
       Function::Create(FuncTy, GlobalVariable::InternalLinkage,
                        "_omp_reduction_inter_warp_copy_func", &M);
@@ -3870,7 +3832,8 @@ Expected<Function *> OpenMPIRBuilder::emitInterWarpCopyFunction(
       getInsertPointAfterInstr(&Builder.GetInsertBlock()->back());
   Builder.restoreIP(CodeGenIP);
 
-  Value *ReduceList = Builder.CreateLoad(PtrTy, ReduceListAddrCast);
+  Value *ReduceList =
+      Builder.CreateLoad(Builder.getPtrTy(), ReduceListAddrCast);
 
   for (auto En : enumerate(ReductionInfos)) {
     //
@@ -3897,7 +3860,7 @@ Expected<Function *> OpenMPIRBuilder::emitInterWarpCopyFunction(
         CntAddr =
             Builder.CreateAlloca(Builder.getInt32Ty(), nullptr, ".cnt.addr");
 
-        CntAddr = Builder.CreateAddrSpaceCast(CntAddr, PtrTy,
+        CntAddr = Builder.CreateAddrSpaceCast(CntAddr, Builder.getPtrTy(),
                                               CntAddr->getName() + ".ascast");
         Builder.restoreIP(CodeGenIP);
         Builder.CreateStore(Constant::getNullValue(Builder.getInt32Ty()),
@@ -3933,7 +3896,8 @@ Expected<Function *> OpenMPIRBuilder::emitInterWarpCopyFunction(
       emitBlock(ThenBB, Builder.GetInsertBlock()->getParent());
 
       // Reduce element = LocalReduceList[i]
-      auto *RedListArrayTy = ArrayType::get(PtrTy, ReductionInfos.size());
+      auto *RedListArrayTy =
+          ArrayType::get(Builder.getPtrTy(), ReductionInfos.size());
       Type *IndexTy = Builder.getIndexTy(
           M.getDataLayout(), M.getDataLayout().getDefaultGlobalsAddressSpace());
       Value *ElemPtrPtr =
@@ -3941,7 +3905,7 @@ Expected<Function *> OpenMPIRBuilder::emitInterWarpCopyFunction(
                                     {ConstantInt::get(IndexTy, 0),
                                      ConstantInt::get(IndexTy, En.index())});
       // elemptr = ((CopyType*)(elemptrptr)) + I
-      Value *ElemPtr = Builder.CreateLoad(PtrTy, ElemPtrPtr);
+      Value *ElemPtr = Builder.CreateLoad(Builder.getPtrTy(), ElemPtrPtr);
 
       if (IsByRefElem && RI.DataPtrPtrGen) {
         InsertPointOrErrorTy GenRes =
@@ -3950,7 +3914,7 @@ Expected<Function *> OpenMPIRBuilder::emitInterWarpCopyFunction(
         if (!GenRes)
           return GenRes.takeError();
 
-        ElemPtr = Builder.CreateLoad(PtrTy, ElemPtr);
+        ElemPtr = Builder.CreateLoad(Builder.getPtrTy(), ElemPtr);
       }
 
       if (NumIters > 1)
@@ -4005,7 +3969,8 @@ Expected<Function *> OpenMPIRBuilder::emitInterWarpCopyFunction(
           Builder.CreateInBoundsGEP(RedListArrayTy, ReduceList,
                                     {ConstantInt::get(IndexTy, 0),
                                      ConstantInt::get(IndexTy, En.index())});
-      Value *TargetElemPtrVal = Builder.CreateLoad(PtrTy, TargetElemPtrPtr);
+      Value *TargetElemPtrVal =
+          Builder.CreateLoad(Builder.getPtrTy(), TargetElemPtrPtr);
       Value *TargetElemPtr = TargetElemPtrVal;
 
       if (IsByRefElem && RI.DataPtrPtrGen) {
@@ -4015,7 +3980,7 @@ Expected<Function *> OpenMPIRBuilder::emitInterWarpCopyFunction(
         if (!GenRes)
           return GenRes.takeError();
 
-        TargetElemPtr = Builder.CreateLoad(PtrTy, TargetElemPtr);
+        TargetElemPtr = Builder.CreateLoad(Builder.getPtrTy(), TargetElemPtr);
       }
 
       if (NumIters > 1)
@@ -4054,13 +4019,13 @@ Expected<Function *> OpenMPIRBuilder::emitInterWarpCopyFunction(
 Expected<Function *> OpenMPIRBuilder::emitShuffleAndReduceFunction(
     ArrayRef<ReductionInfo> ReductionInfos, Function *ReduceFn,
     AttributeList FuncAttrs, ArrayRef<bool> IsByRef) {
-  PointerType *PtrTy = Builder.getPtrTy(Config.getDefaultTargetAS());
   LLVMContext &Ctx = M.getContext();
   IRBuilder<>::InsertPointGuard IPG(Builder);
-  FunctionType *FuncTy = FunctionType::get(
-      Builder.getVoidTy(),
-      {PtrTy, Builder.getInt16Ty(), Builder.getInt16Ty(), Builder.getInt16Ty()},
-      /* IsVarArg */ false);
+  FunctionType *FuncTy =
+      FunctionType::get(Builder.getVoidTy(),
+                        {Builder.getPtrTy(), Builder.getInt16Ty(),
+                         Builder.getInt16Ty(), Builder.getInt16Ty()},
+                        /* IsVarArg */ false);
   Function *SarFunc =
       Function::Create(FuncTy, GlobalVariable::InternalLinkage,
                        "_omp_reduction_shuffle_and_reduce_func", &M);
@@ -4097,7 +4062,8 @@ Expected<Function *> OpenMPIRBuilder::emitShuffleAndReduceFunction(
       LaneIDArgType, nullptr, RemoteLaneOffsetArg->getName() + ".addr");
   Value *AlgoVerAlloca = Builder.CreateAlloca(LaneIDArgType, nullptr,
                                               AlgoVerArg->getName() + ".addr");
-  ArrayType *RedListArrayTy = ArrayType::get(PtrTy, ReductionInfos.size());
+  ArrayType *RedListArrayTy =
+      ArrayType::get(Builder.getPtrTy(), ReductionInfos.size());
 
   // Create a local thread-private variable to host the Reduce list
   // from a remote lane.
@@ -4115,7 +4081,7 @@ Expected<Function *> OpenMPIRBuilder::emitShuffleAndReduceFunction(
   Value *AlgoVerAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
       AlgoVerAlloca, LaneIDArgPtrType, AlgoVerAlloca->getName() + ".ascast");
   Value *RemoteListAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      RemoteReductionListAlloca, PtrTy,
+      RemoteReductionListAlloca, Builder.getPtrTy(),
       RemoteReductionListAlloca->getName() + ".ascast");
 
   Builder.CreateStore(ReduceListArg, ReduceListAddrCast);
@@ -4183,10 +4149,10 @@ Expected<Function *> OpenMPIRBuilder::emitShuffleAndReduceFunction(
 
   Builder.CreateCondBr(CondReduce, ThenBB, ElseBB);
   emitBlock(ThenBB, Builder.GetInsertBlock()->getParent());
-  Value *LocalReduceListPtr =
-      Builder.CreatePointerBitCastOrAddrSpaceCast(ReduceList, PtrTy);
-  Value *RemoteReduceListPtr =
-      Builder.CreatePointerBitCastOrAddrSpaceCast(RemoteListAddrCast, PtrTy);
+  Value *LocalReduceListPtr = Builder.CreatePointerBitCastOrAddrSpaceCast(
+      ReduceList, Builder.getPtrTy());
+  Value *RemoteReduceListPtr = Builder.CreatePointerBitCastOrAddrSpaceCast(
+      RemoteListAddrCast, Builder.getPtrTy());
   createRuntimeFunctionCall(ReduceFn, {LocalReduceListPtr, RemoteReduceListPtr})
       ->addFnAttr(Attribute::NoUnwind);
   Builder.CreateBr(MergeBB);
@@ -4252,10 +4218,9 @@ OpenMPIRBuilder::generateReductionDescriptor(
   if (!GenResult)
     return GenResult.takeError();
 
-  Builder.CreateStore(
-      Builder.CreatePointerBitCastOrAddrSpaceCast(
-          DataPtr, Builder.getPtrTy(Config.getDefaultTargetAS()), ".ascast"),
-      DataPtrField);
+  Builder.CreateStore(Builder.CreatePointerBitCastOrAddrSpaceCast(
+                          DataPtr, Builder.getPtrTy(), ".ascast"),
+                      DataPtrField);
 
   return Builder.saveIP();
 }
@@ -4288,16 +4253,15 @@ Expected<Value *> OpenMPIRBuilder::createReductionDescriptorCopy(
 Expected<Function *> OpenMPIRBuilder::emitListToGlobalCopyFunction(
     ArrayRef<ReductionInfo> ReductionInfos, Type *ReductionsBufferTy,
     AttributeList FuncAttrs, ArrayRef<bool> IsByRef) {
-  PointerType *PtrTy = Builder.getPtrTy(Config.getDefaultTargetAS());
   IRBuilder<>::InsertPointGuard IPG(Builder);
   LLVMContext &Ctx = M.getContext();
-  FunctionType *FuncTy = FunctionType::get(Builder.getVoidTy(),
-                                           {PtrTy, Builder.getInt32Ty(), PtrTy},
-                                           /* IsVarArg */ false);
+  FunctionType *FuncTy = FunctionType::get(
+      Builder.getVoidTy(),
+      {Builder.getPtrTy(), Builder.getInt32Ty(), Builder.getPtrTy()},
+      /* IsVarArg */ false);
   Function *LtGCFunc =
       Function::Create(FuncTy, GlobalVariable::InternalLinkage,
                        "_omp_reduction_list_to_global_copy_func", &M);
-  LtGCFunc->setCallingConv(Config.getRuntimeCC());
   LtGCFunc->setAttributes(FuncAttrs);
   LtGCFunc->addParamAttr(0, Attribute::NoUndef);
   LtGCFunc->addParamAttr(1, Attribute::NoUndef);
@@ -4314,37 +4278,42 @@ Expected<Function *> OpenMPIRBuilder::emitListToGlobalCopyFunction(
   // ReduceList: thread local Reduce list.
   Argument *ReduceListArg = LtGCFunc->getArg(2);
 
-  Value *BufferArgAlloca =
-      Builder.CreateAlloca(PtrTy, nullptr, BufferArg->getName() + ".addr");
+  Value *BufferArgAlloca = Builder.CreateAlloca(Builder.getPtrTy(), nullptr,
+                                                BufferArg->getName() + ".addr");
   Value *IdxArgAlloca = Builder.CreateAlloca(Builder.getInt32Ty(), nullptr,
                                              IdxArg->getName() + ".addr");
-  Value *ReduceListArgAlloca =
-      Builder.CreateAlloca(PtrTy, nullptr, ReduceListArg->getName() + ".addr");
+  Value *ReduceListArgAlloca = Builder.CreateAlloca(
+      Builder.getPtrTy(), nullptr, ReduceListArg->getName() + ".addr");
   Value *BufferArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      BufferArgAlloca, PtrTy, BufferArgAlloca->getName() + ".ascast");
+      BufferArgAlloca, Builder.getPtrTy(),
+      BufferArgAlloca->getName() + ".ascast");
   Value *IdxArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      IdxArgAlloca, PtrTy, IdxArgAlloca->getName() + ".ascast");
+      IdxArgAlloca, Builder.getPtrTy(), IdxArgAlloca->getName() + ".ascast");
   Value *ReduceListArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      ReduceListArgAlloca, PtrTy, ReduceListArgAlloca->getName() + ".ascast");
+      ReduceListArgAlloca, Builder.getPtrTy(),
+      ReduceListArgAlloca->getName() + ".ascast");
 
   Builder.CreateStore(BufferArg, BufferArgAddrCast);
   Builder.CreateStore(IdxArg, IdxArgAddrCast);
   Builder.CreateStore(ReduceListArg, ReduceListArgAddrCast);
 
-  Value *LocalReduceList = Builder.CreateLoad(PtrTy, ReduceListArgAddrCast);
-  Value *BufferArgVal = Builder.CreateLoad(PtrTy, BufferArgAddrCast);
+  Value *LocalReduceList =
+      Builder.CreateLoad(Builder.getPtrTy(), ReduceListArgAddrCast);
+  Value *BufferArgVal =
+      Builder.CreateLoad(Builder.getPtrTy(), BufferArgAddrCast);
   Value *Idxs[] = {Builder.CreateLoad(Builder.getInt32Ty(), IdxArgAddrCast)};
   Type *IndexTy = Builder.getIndexTy(
       M.getDataLayout(), M.getDataLayout().getDefaultGlobalsAddressSpace());
   for (auto En : enumerate(ReductionInfos)) {
     const ReductionInfo &RI = En.value();
-    auto *RedListArrayTy = ArrayType::get(PtrTy, ReductionInfos.size());
+    auto *RedListArrayTy =
+        ArrayType::get(Builder.getPtrTy(), ReductionInfos.size());
     // Reduce element = LocalReduceList[i]
     Value *ElemPtrPtr = Builder.CreateInBoundsGEP(
         RedListArrayTy, LocalReduceList,
         {ConstantInt::get(IndexTy, 0), ConstantInt::get(IndexTy, En.index())});
     // elemptr = ((CopyType*)(elemptrptr)) + I
-    Value *ElemPtr = Builder.CreateLoad(PtrTy, ElemPtrPtr);
+    Value *ElemPtr = Builder.CreateLoad(Builder.getPtrTy(), ElemPtrPtr);
 
     // Global = Buffer.VD[Idx];
     Value *BufferVD =
@@ -4366,7 +4335,7 @@ Expected<Function *> OpenMPIRBuilder::emitListToGlobalCopyFunction(
           if (!GenResult)
             return GenResult.takeError();
 
-          ElemPtr = Builder.CreateLoad(PtrTy, ElemPtr);
+          ElemPtr = Builder.CreateLoad(Builder.getPtrTy(), ElemPtr);
         }
         TargetElement = Builder.CreateLoad(RI.ByRefElementType, ElemPtr);
       }
@@ -4410,12 +4379,12 @@ Expected<Function *> OpenMPIRBuilder::emitListToGlobalCopyFunction(
 Expected<Function *> OpenMPIRBuilder::emitListToGlobalReduceFunction(
     ArrayRef<ReductionInfo> ReductionInfos, Function *ReduceFn,
     Type *ReductionsBufferTy, AttributeList FuncAttrs, ArrayRef<bool> IsByRef) {
-  PointerType *PtrTy = Builder.getPtrTy(Config.getDefaultTargetAS());
   IRBuilder<>::InsertPointGuard IPG(Builder);
   LLVMContext &Ctx = M.getContext();
-  FunctionType *FuncTy = FunctionType::get(Builder.getVoidTy(),
-                                           {PtrTy, Builder.getInt32Ty(), PtrTy},
-                                           /* IsVarArg */ false);
+  FunctionType *FuncTy = FunctionType::get(
+      Builder.getVoidTy(),
+      {Builder.getPtrTy(), Builder.getInt32Ty(), Builder.getPtrTy()},
+      /* IsVarArg */ false);
   Function *LtGRFunc =
       Function::Create(FuncTy, GlobalVariable::InternalLinkage,
                        "_omp_reduction_list_to_global_reduce_func", &M);
@@ -4435,13 +4404,14 @@ Expected<Function *> OpenMPIRBuilder::emitListToGlobalReduceFunction(
   // ReduceList: thread local Reduce list.
   Argument *ReduceListArg = LtGRFunc->getArg(2);
 
-  Value *BufferArgAlloca =
-      Builder.CreateAlloca(PtrTy, nullptr, BufferArg->getName() + ".addr");
+  Value *BufferArgAlloca = Builder.CreateAlloca(Builder.getPtrTy(), nullptr,
+                                                BufferArg->getName() + ".addr");
   Value *IdxArgAlloca = Builder.CreateAlloca(Builder.getInt32Ty(), nullptr,
                                              IdxArg->getName() + ".addr");
-  Value *ReduceListArgAlloca =
-      Builder.CreateAlloca(PtrTy, nullptr, ReduceListArg->getName() + ".addr");
-  auto *RedListArrayTy = ArrayType::get(PtrTy, ReductionInfos.size());
+  Value *ReduceListArgAlloca = Builder.CreateAlloca(
+      Builder.getPtrTy(), nullptr, ReduceListArg->getName() + ".addr");
+  auto *RedListArrayTy =
+      ArrayType::get(Builder.getPtrTy(), ReductionInfos.size());
 
   // 1. Build a list of reduction variables.
   // void *RedList[<n>] = {<ReductionVars>[0], ..., <ReductionVars>[<n>-1]};
@@ -4451,19 +4421,22 @@ Expected<Function *> OpenMPIRBuilder::emitListToGlobalReduceFunction(
   InsertPointTy AllocaIP(EntryBlock->begin());
 
   Value *BufferArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      BufferArgAlloca, PtrTy, BufferArgAlloca->getName() + ".ascast");
+      BufferArgAlloca, Builder.getPtrTy(),
+      BufferArgAlloca->getName() + ".ascast");
   Value *IdxArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      IdxArgAlloca, PtrTy, IdxArgAlloca->getName() + ".ascast");
+      IdxArgAlloca, Builder.getPtrTy(), IdxArgAlloca->getName() + ".ascast");
   Value *ReduceListArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      ReduceListArgAlloca, PtrTy, ReduceListArgAlloca->getName() + ".ascast");
+      ReduceListArgAlloca, Builder.getPtrTy(),
+      ReduceListArgAlloca->getName() + ".ascast");
   Value *LocalReduceListAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      LocalReduceList, PtrTy, LocalReduceList->getName() + ".ascast");
+      LocalReduceList, Builder.getPtrTy(),
+      LocalReduceList->getName() + ".ascast");
 
   Builder.CreateStore(BufferArg, BufferArgAddrCast);
   Builder.CreateStore(IdxArg, IdxArgAddrCast);
   Builder.CreateStore(ReduceListArg, ReduceListArgAddrCast);
 
-  Value *BufferVal = Builder.CreateLoad(PtrTy, BufferArgAddrCast);
+  Value *BufferVal = Builder.CreateLoad(Builder.getPtrTy(), BufferArgAddrCast);
   Value *Idxs[] = {Builder.CreateLoad(Builder.getInt32Ty(), IdxArgAddrCast)};
   Type *IndexTy = Builder.getIndexTy(
       M.getDataLayout(), M.getDataLayout().getDefaultGlobalsAddressSpace());
@@ -4481,16 +4454,18 @@ Expected<Function *> OpenMPIRBuilder::emitListToGlobalReduceFunction(
 
     if (!IsByRef.empty() && IsByRef[En.index()] && RI.DataPtrPtrGen) {
       // Get source descriptor from the reduce list argument
-      Value *ReduceList = Builder.CreateLoad(PtrTy, ReduceListArgAddrCast);
+      Value *ReduceList =
+          Builder.CreateLoad(Builder.getPtrTy(), ReduceListArgAddrCast);
       Value *SrcElementPtrPtr =
           Builder.CreateInBoundsGEP(RedListArrayTy, ReduceList,
                                     {ConstantInt::get(IndexTy, 0),
                                      ConstantInt::get(IndexTy, En.index())});
-      Value *SrcDescriptorAddr = Builder.CreateLoad(PtrTy, SrcElementPtrPtr);
+      Value *SrcDescriptorAddr =
+          Builder.CreateLoad(Builder.getPtrTy(), SrcElementPtrPtr);
 
       // Copy descriptor from source and update base_ptr to global buffer data
       Expected<Value *> ByRefAlloc = createReductionDescriptorCopy(
-          AllocaIP, RI, GlobValPtr, SrcDescriptorAddr, PtrTy);
+          AllocaIP, RI, GlobValPtr, SrcDescriptorAddr, Builder.getPtrTy());
       if (!ByRefAlloc)
         return ByRefAlloc.takeError();
 
@@ -4501,7 +4476,8 @@ Expected<Function *> OpenMPIRBuilder::emitListToGlobalReduceFunction(
   }
 
   // Call reduce_function(GlobalReduceList, ReduceList)
-  Value *ReduceList = Builder.CreateLoad(PtrTy, ReduceListArgAddrCast);
+  Value *ReduceList =
+      Builder.CreateLoad(Builder.getPtrTy(), ReduceListArgAddrCast);
   createRuntimeFunctionCall(ReduceFn, {LocalReduceListAddrCast, ReduceList})
       ->addFnAttr(Attribute::NoUnwind);
   Builder.CreateRetVoid();
@@ -4511,16 +4487,15 @@ Expected<Function *> OpenMPIRBuilder::emitListToGlobalReduceFunction(
 Expected<Function *> OpenMPIRBuilder::emitGlobalToListCopyFunction(
     ArrayRef<ReductionInfo> ReductionInfos, Type *ReductionsBufferTy,
     AttributeList FuncAttrs, ArrayRef<bool> IsByRef) {
-  PointerType *PtrTy = Builder.getPtrTy(Config.getDefaultTargetAS());
   IRBuilder<>::InsertPointGuard IPG(Builder);
   LLVMContext &Ctx = M.getContext();
-  FunctionType *FuncTy = FunctionType::get(Builder.getVoidTy(),
-                                           {PtrTy, Builder.getInt32Ty(), PtrTy},
-                                           /* IsVarArg */ false);
+  FunctionType *FuncTy = FunctionType::get(
+      Builder.getVoidTy(),
+      {Builder.getPtrTy(), Builder.getInt32Ty(), Builder.getPtrTy()},
+      /* IsVarArg */ false);
   Function *GtLCFunc =
       Function::Create(FuncTy, GlobalVariable::InternalLinkage,
                        "_omp_reduction_global_to_list_copy_func", &M);
-  GtLCFunc->setCallingConv(Config.getRuntimeCC());
   GtLCFunc->setAttributes(FuncAttrs);
   GtLCFunc->addParamAttr(0, Attribute::NoUndef);
   GtLCFunc->addParamAttr(1, Attribute::NoUndef);
@@ -4537,36 +4512,40 @@ Expected<Function *> OpenMPIRBuilder::emitGlobalToListCopyFunction(
   // ReduceList: thread local Reduce list.
   Argument *ReduceListArg = GtLCFunc->getArg(2);
 
-  Value *BufferArgAlloca =
-      Builder.CreateAlloca(PtrTy, nullptr, BufferArg->getName() + ".addr");
+  Value *BufferArgAlloca = Builder.CreateAlloca(Builder.getPtrTy(), nullptr,
+                                                BufferArg->getName() + ".addr");
   Value *IdxArgAlloca = Builder.CreateAlloca(Builder.getInt32Ty(), nullptr,
                                              IdxArg->getName() + ".addr");
-  Value *ReduceListArgAlloca =
-      Builder.CreateAlloca(PtrTy, nullptr, ReduceListArg->getName() + ".addr");
+  Value *ReduceListArgAlloca = Builder.CreateAlloca(
+      Builder.getPtrTy(), nullptr, ReduceListArg->getName() + ".addr");
   Value *BufferArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      BufferArgAlloca, PtrTy, BufferArgAlloca->getName() + ".ascast");
+      BufferArgAlloca, Builder.getPtrTy(),
+      BufferArgAlloca->getName() + ".ascast");
   Value *IdxArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      IdxArgAlloca, PtrTy, IdxArgAlloca->getName() + ".ascast");
+      IdxArgAlloca, Builder.getPtrTy(), IdxArgAlloca->getName() + ".ascast");
   Value *ReduceListArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      ReduceListArgAlloca, PtrTy, ReduceListArgAlloca->getName() + ".ascast");
+      ReduceListArgAlloca, Builder.getPtrTy(),
+      ReduceListArgAlloca->getName() + ".ascast");
   Builder.CreateStore(BufferArg, BufferArgAddrCast);
   Builder.CreateStore(IdxArg, IdxArgAddrCast);
   Builder.CreateStore(ReduceListArg, ReduceListArgAddrCast);
 
-  Value *LocalReduceList = Builder.CreateLoad(PtrTy, ReduceListArgAddrCast);
-  Value *BufferVal = Builder.CreateLoad(PtrTy, BufferArgAddrCast);
+  Value *LocalReduceList =
+      Builder.CreateLoad(Builder.getPtrTy(), ReduceListArgAddrCast);
+  Value *BufferVal = Builder.CreateLoad(Builder.getPtrTy(), BufferArgAddrCast);
   Value *Idxs[] = {Builder.CreateLoad(Builder.getInt32Ty(), IdxArgAddrCast)};
   Type *IndexTy = Builder.getIndexTy(
       M.getDataLayout(), M.getDataLayout().getDefaultGlobalsAddressSpace());
   for (auto En : enumerate(ReductionInfos)) {
     const OpenMPIRBuilder::ReductionInfo &RI = En.value();
-    auto *RedListArrayTy = ArrayType::get(PtrTy, ReductionInfos.size());
+    auto *RedListArrayTy =
+        ArrayType::get(Builder.getPtrTy(), ReductionInfos.size());
     // Reduce element = LocalReduceList[i]
     Value *ElemPtrPtr = Builder.CreateInBoundsGEP(
         RedListArrayTy, LocalReduceList,
         {ConstantInt::get(IndexTy, 0), ConstantInt::get(IndexTy, En.index())});
     // elemptr = ((CopyType*)(elemptrptr)) + I
-    Value *ElemPtr = Builder.CreateLoad(PtrTy, ElemPtrPtr);
+    Value *ElemPtr = Builder.CreateLoad(Builder.getPtrTy(), ElemPtrPtr);
     // Global = Buffer.VD[Idx];
     Value *BufferVD =
         Builder.CreateInBoundsGEP(ReductionsBufferTy, BufferVal, Idxs);
@@ -4586,7 +4565,7 @@ Expected<Function *> OpenMPIRBuilder::emitGlobalToListCopyFunction(
           if (!GenResult)
             return GenResult.takeError();
 
-          ElemPtr = Builder.CreateLoad(PtrTy, ElemPtr);
+          ElemPtr = Builder.CreateLoad(Builder.getPtrTy(), ElemPtr);
         }
       }
 
@@ -4631,16 +4610,15 @@ Expected<Function *> OpenMPIRBuilder::emitGlobalToListCopyFunction(
 Expected<Function *> OpenMPIRBuilder::emitGlobalToListReduceFunction(
     ArrayRef<ReductionInfo> ReductionInfos, Function *ReduceFn,
     Type *ReductionsBufferTy, AttributeList FuncAttrs, ArrayRef<bool> IsByRef) {
-  PointerType *PtrTy = Builder.getPtrTy(Config.getDefaultTargetAS());
   IRBuilder<>::InsertPointGuard IPG(Builder);
   LLVMContext &Ctx = M.getContext();
-  auto *FuncTy = FunctionType::get(Builder.getVoidTy(),
-                                   {PtrTy, Builder.getInt32Ty(), PtrTy},
-                                   /* IsVarArg */ false);
+  auto *FuncTy = FunctionType::get(
+      Builder.getVoidTy(),
+      {Builder.getPtrTy(), Builder.getInt32Ty(), Builder.getPtrTy()},
+      /* IsVarArg */ false);
   Function *GtLRFunc =
       Function::Create(FuncTy, GlobalVariable::InternalLinkage,
                        "_omp_reduction_global_to_list_reduce_func", &M);
-  GtLRFunc->setCallingConv(Config.getRuntimeCC());
   GtLRFunc->setAttributes(FuncAttrs);
   GtLRFunc->addParamAttr(0, Attribute::NoUndef);
   GtLRFunc->addParamAttr(1, Attribute::NoUndef);
@@ -4657,13 +4635,14 @@ Expected<Function *> OpenMPIRBuilder::emitGlobalToListReduceFunction(
   // ReduceList: thread local Reduce list.
   Argument *ReduceListArg = GtLRFunc->getArg(2);
 
-  Value *BufferArgAlloca =
-      Builder.CreateAlloca(PtrTy, nullptr, BufferArg->getName() + ".addr");
+  Value *BufferArgAlloca = Builder.CreateAlloca(Builder.getPtrTy(), nullptr,
+                                                BufferArg->getName() + ".addr");
   Value *IdxArgAlloca = Builder.CreateAlloca(Builder.getInt32Ty(), nullptr,
                                              IdxArg->getName() + ".addr");
-  Value *ReduceListArgAlloca =
-      Builder.CreateAlloca(PtrTy, nullptr, ReduceListArg->getName() + ".addr");
-  ArrayType *RedListArrayTy = ArrayType::get(PtrTy, ReductionInfos.size());
+  Value *ReduceListArgAlloca = Builder.CreateAlloca(
+      Builder.getPtrTy(), nullptr, ReduceListArg->getName() + ".addr");
+  ArrayType *RedListArrayTy =
+      ArrayType::get(Builder.getPtrTy(), ReductionInfos.size());
 
   // 1. Build a list of reduction variables.
   // void *RedList[<n>] = {<ReductionVars>[0], ..., <ReductionVars>[<n>-1]};
@@ -4673,19 +4652,22 @@ Expected<Function *> OpenMPIRBuilder::emitGlobalToListReduceFunction(
   InsertPointTy AllocaIP(EntryBlock->begin());
 
   Value *BufferArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      BufferArgAlloca, PtrTy, BufferArgAlloca->getName() + ".ascast");
+      BufferArgAlloca, Builder.getPtrTy(),
+      BufferArgAlloca->getName() + ".ascast");
   Value *IdxArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      IdxArgAlloca, PtrTy, IdxArgAlloca->getName() + ".ascast");
+      IdxArgAlloca, Builder.getPtrTy(), IdxArgAlloca->getName() + ".ascast");
   Value *ReduceListArgAddrCast = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      ReduceListArgAlloca, PtrTy, ReduceListArgAlloca->getName() + ".ascast");
+      ReduceListArgAlloca, Builder.getPtrTy(),
+      ReduceListArgAlloca->getName() + ".ascast");
   Value *ReductionList = Builder.CreatePointerBitCastOrAddrSpaceCast(
-      LocalReduceList, PtrTy, LocalReduceList->getName() + ".ascast");
+      LocalReduceList, Builder.getPtrTy(),
+      LocalReduceList->getName() + ".ascast");
 
   Builder.CreateStore(BufferArg, BufferArgAddrCast);
   Builder.CreateStore(IdxArg, IdxArgAddrCast);
   Builder.CreateStore(ReduceListArg, ReduceListArgAddrCast);
 
-  Value *BufferVal = Builder.CreateLoad(PtrTy, BufferArgAddrCast);
+  Value *BufferVal = Builder.CreateLoad(Builder.getPtrTy(), BufferArgAddrCast);
   Value *Idxs[] = {Builder.CreateLoad(Builder.getInt32Ty(), IdxArgAddrCast)};
   Type *IndexTy = Builder.getIndexTy(
       M.getDataLayout(), M.getDataLayout().getDefaultGlobalsAddressSpace());
@@ -4703,16 +4685,18 @@ Expected<Function *> OpenMPIRBuilder::emitGlobalToListReduceFunction(
 
     if (!IsByRef.empty() && IsByRef[En.index()] && RI.DataPtrPtrGen) {
       // Get source descriptor from the reduce list
-      Value *ReduceListVal = Builder.CreateLoad(PtrTy, ReduceListArgAddrCast);
+      Value *ReduceListVal =
+          Builder.CreateLoad(Builder.getPtrTy(), ReduceListArgAddrCast);
       Value *SrcElementPtrPtr =
           Builder.CreateInBoundsGEP(RedListArrayTy, ReduceListVal,
                                     {ConstantInt::get(IndexTy, 0),
                                      ConstantInt::get(IndexTy, En.index())});
-      Value *SrcDescriptorAddr = Builder.CreateLoad(PtrTy, SrcElementPtrPtr);
+      Value *SrcDescriptorAddr =
+          Builder.CreateLoad(Builder.getPtrTy(), SrcElementPtrPtr);
 
       // Copy descriptor from source and update base_ptr to global buffer data
       Expected<Value *> ByRefAlloc = createReductionDescriptorCopy(
-          AllocaIP, RI, GlobValPtr, SrcDescriptorAddr, PtrTy);
+          AllocaIP, RI, GlobValPtr, SrcDescriptorAddr, Builder.getPtrTy());
       if (!ByRefAlloc)
         return ByRefAlloc.takeError();
 
@@ -4723,7 +4707,8 @@ Expected<Function *> OpenMPIRBuilder::emitGlobalToListReduceFunction(
   }
 
   // Call reduce_function(ReduceList, GlobalReduceList)
-  Value *ReduceList = Builder.CreateLoad(PtrTy, ReduceListArgAddrCast);
+  Value *ReduceList =
+      Builder.CreateLoad(Builder.getPtrTy(), ReduceListArgAddrCast);
   createRuntimeFunctionCall(ReduceFn, {ReduceList, ReductionList})
       ->addFnAttr(Attribute::NoUnwind);
   Builder.CreateRetVoid();
@@ -4740,9 +4725,9 @@ Expected<Function *> OpenMPIRBuilder::createReductionFunction(
     StringRef ReducerName, ArrayRef<ReductionInfo> ReductionInfos,
     ArrayRef<bool> IsByRef, ReductionGenCBKind ReductionGenCBKind,
     AttributeList FuncAttrs) {
-  PointerType *PtrTy = Builder.getPtrTy(Config.getDefaultTargetAS());
   IRBuilder<>::InsertPointGuard IPG(Builder);
-  auto *FuncTy = FunctionType::get(Builder.getVoidTy(), {PtrTy, PtrTy},
+  auto *FuncTy = FunctionType::get(Builder.getVoidTy(),
+                                   {Builder.getPtrTy(), Builder.getPtrTy()},
                                    /* IsVarArg */ false);
   std::string Name = getReductionFuncName(ReducerName);
   Function *ReductionFunc =
@@ -4778,7 +4763,7 @@ Expected<Function *> OpenMPIRBuilder::createReductionFunction(
   LHSArrayPtr = Builder.CreateLoad(Arg0Type, LHSAddrCast);
   RHSArrayPtr = Builder.CreateLoad(Arg1Type, RHSAddrCast);
 
-  Type *RedArrayTy = ArrayType::get(PtrTy, ReductionInfos.size());
+  Type *RedArrayTy = ArrayType::get(Builder.getPtrTy(), ReductionInfos.size());
   Type *IndexTy = Builder.getIndexTy(
       M.getDataLayout(), M.getDataLayout().getDefaultGlobalsAddressSpace());
   SmallVector<Value *> LHSPtrs, RHSPtrs;
@@ -4787,7 +4772,7 @@ Expected<Function *> OpenMPIRBuilder::createReductionFunction(
     Value *RHSI8PtrPtr = Builder.CreateInBoundsGEP(
         RedArrayTy, RHSArrayPtr,
         {ConstantInt::get(IndexTy, 0), ConstantInt::get(IndexTy, En.index())});
-    Value *RHSI8Ptr = Builder.CreateLoad(PtrTy, RHSI8PtrPtr);
+    Value *RHSI8Ptr = Builder.CreateLoad(Builder.getPtrTy(), RHSI8PtrPtr);
     Value *RHSPtr = Builder.CreatePointerBitCastOrAddrSpaceCast(
         RHSI8Ptr, RI.PrivateVariable->getType(),
         RHSI8Ptr->getName() + ".ascast");
@@ -4795,7 +4780,7 @@ Expected<Function *> OpenMPIRBuilder::createReductionFunction(
     Value *LHSI8PtrPtr = Builder.CreateInBoundsGEP(
         RedArrayTy, LHSArrayPtr,
         {ConstantInt::get(IndexTy, 0), ConstantInt::get(IndexTy, En.index())});
-    Value *LHSI8Ptr = Builder.CreateLoad(PtrTy, LHSI8PtrPtr);
+    Value *LHSI8Ptr = Builder.CreateLoad(Builder.getPtrTy(), LHSI8PtrPtr);
     Value *LHSPtr = Builder.CreatePointerBitCastOrAddrSpaceCast(
         LHSI8Ptr, RI.Variable->getType(), LHSI8Ptr->getName() + ".ascast");
 
@@ -5024,6 +5009,9 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createReductionsGPU(
   Function *CopyScratchToListFunc = nullptr;
   // Thread-local storage for the reduction variables.
   Value *ScratchForCopyBack = nullptr;
+  // RL pointer to which the final value from the per-thread scratch should be
+  // copied back. (Basically RL, appropriately casted if necessary.)
+  Value *RLForCopyBack = RL;
 
   bool IsAtomicReduction =
       IsTeamsReduction && isAtomicableReductionSet(ReductionInfos);
@@ -5128,15 +5116,24 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createReductionsGPU(
         }
         Builder.CreateStore(RuntimeListEntry, Slot);
       }
-      ScratchForCopyBack = PerThreadScratch;
+      // The copy helpers were emitted with default-AS (AS 0) pointer params
+      // (see emitListToGlobalCopyFunction / emitGlobalToListCopyFunction),
+      // but PerThreadScratch and RL live in the target's default AS, which
+      // is non-zero on e.g. SPIRV. (See Config.getDefaultTargetAS().)
+      Type *CopyArg0Ty = (*LtGCFunc)->getFunctionType()->getParamType(0);
+      Type *CopyArg2Ty = (*LtGCFunc)->getFunctionType()->getParamType(2);
+      ScratchForCopyBack = Builder.CreatePointerBitCastOrAddrSpaceCast(
+          PerThreadScratch, CopyArg0Ty);
+      RLForCopyBack =
+          Builder.CreatePointerBitCastOrAddrSpaceCast(RL, CopyArg2Ty);
       // Use index 0 because there is no array of target values to index into,
       // there is only one thread-local memory slot.
       // restoreIP above left a stale/empty debug location; this inlinable call
       // to a debug-info-bearing helper needs one or the verifier rejects the
       // module ("!dbg attachment points at wrong subprogram") after inlining.
       Builder.SetCurrentDebugLocation(Loc.DL);
-      createRuntimeFunctionCall(*LtGCFunc,
-                                {ScratchForCopyBack, Builder.getInt32(0), RL});
+      Builder.CreateCall(
+          *LtGCFunc, {ScratchForCopyBack, Builder.getInt32(0), RLForCopyBack});
       CopyScratchToListFunc = *GtLCFunc;
     }
 
@@ -5166,8 +5163,9 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createReductionsGPU(
   // needs one or the verifier rejects the module after inlining.
   if (ScratchForCopyBack) {
     Builder.SetCurrentDebugLocation(Loc.DL);
-    createRuntimeFunctionCall(CopyScratchToListFunc,
-                              {ScratchForCopyBack, Builder.getInt32(0), RL});
+    Builder.CreateCall(
+        CopyScratchToListFunc,
+        {ScratchForCopyBack, Builder.getInt32(0), RLForCopyBack});
   }
 
   // Add emission of __kmpc_end_reduce{_nowait}(<gtid>);
@@ -5411,9 +5409,9 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::createReductions(
   Switch->addCase(Builder.getInt32(1), NonAtomicRedBlock);
   Switch->addCase(Builder.getInt32(2), AtomicRedBlock);
 
-  // Populate the non-atomic reduction using the elementwise reduction
-  // function. This loads the elements from the global and private variables
-  // and reduces them before storing back the result to the global variable.
+  // Populate the non-atomic reduction using the elementwise reduction function.
+  // This loads the elements from the global and private variables and reduces
+  // them before storing back the result to the global variable.
   Builder.SetInsertPoint(NonAtomicRedBlock);
   for (auto En : enumerate(ReductionInfos)) {
     const ReductionInfo &RI = En.value();
@@ -6385,8 +6383,7 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::applyStaticWorkshareLoop(
   }
   Value *LowerBound = Builder.CreateLoad(IVTy, PLowerBound);
   Value *InclusiveUpperBound = Builder.CreateLoad(IVTy, PUpperBound);
-  Value *TripCountMinusOne =
-      Builder.CreateSub(InclusiveUpperBound, LowerBound, "trip_count_minus1");
+  Value *TripCountMinusOne = Builder.CreateSub(InclusiveUpperBound, LowerBound);
   Value *TripCount = Builder.CreateAdd(TripCountMinusOne, One);
   if (CLI->VirtualCollapse) {
     bindCollapsedRange(CLI, LowerBound, TripCount);
@@ -6718,23 +6715,23 @@ static void createTargetLoopWorkshareCall(OpenMPIRBuilder *OMPBuilder,
   Type *TripCountTy = TripCount->getType();
   Module &M = OMPBuilder->M;
   IRBuilder<> &Builder = OMPBuilder->Builder;
-  Builder.restoreIP(std::prev(InsertBlock->end()));
   FunctionCallee RTLFn =
       getKmpcForStaticLoopForType(TripCountTy, OMPBuilder, LoopType);
   SmallVector<Value *, 8> RealArgs;
   RealArgs.push_back(Ident);
   RealArgs.push_back(&LoopBodyFn);
-  RealArgs.push_back(Builder.CreatePointerBitCastOrAddrSpaceCast(
-      LoopBodyArg, RTLFn.getFunctionType()->getParamType(2)));
+  RealArgs.push_back(LoopBodyArg);
   RealArgs.push_back(TripCount);
   if (LoopType == WorksharingLoopType::DistributeStaticLoop) {
     RealArgs.push_back(ConstantInt::get(TripCountTy, 0));
     RealArgs.push_back(ConstantInt::get(Builder.getInt8Ty(), 0));
+    Builder.restoreIP(std::prev(InsertBlock->end()));
     OMPBuilder->createRuntimeFunctionCall(RTLFn, RealArgs);
     return;
   }
   FunctionCallee RTLNumThreads = OMPBuilder->getOrCreateRuntimeFunction(
       M, omp::RuntimeFunction::OMPRTL_omp_get_num_threads);
+  Builder.restoreIP(std::prev(InsertBlock->end()));
   Value *NumThreads = OMPBuilder->createRuntimeFunctionCall(RTLNumThreads, {});
 
   RealArgs.push_back(
@@ -6799,7 +6796,6 @@ static void workshareLoopTargetCallback(
     LoopBodyArg = Constant::getNullValue(Builder.getPtrTy());
   OutlinedFnCallInstruction->eraseFromParent();
 
-  OutlinedFn.setCallingConv(OMPIRBuilder->Config.getRuntimeCC());
   createTargetLoopWorkshareCall(OMPIRBuilder, LoopType, Preheader, Ident,
                                 LoopBodyArg, TripCount, OutlinedFn, NoLoop);
 
@@ -8855,10 +8851,8 @@ Constant *OpenMPIRBuilder::emitKernelEnvironment(
   Constant *Ident = getOrCreateIdent(SrcLocStr, SrcLocStrSize);
   Constant *IsSPMDVal = ConstantInt::getSigned(Int8, Attrs.ExecFlags);
   Constant *UseGenericStateMachineVal = ConstantInt::getSigned(
-      Int8,
-      Attrs.ExecFlags != omp::OMP_TGT_EXEC_MODE_SPMD &&
-          Attrs.ExecFlags != omp::OMP_TGT_EXEC_MODE_SPMD_NO_LOOP &&
-          Attrs.ExecFlags != omp::OMP_TGT_EXEC_MODE_SPMD_GRID_STRIDE_LOOP);
+      Int8, Attrs.ExecFlags != omp::OMP_TGT_EXEC_MODE_SPMD &&
+                Attrs.ExecFlags != omp::OMP_TGT_EXEC_MODE_SPMD_NO_LOOP);
   Constant *MayUseNestedParallelismVal = ConstantInt::getSigned(Int8, true);
   Constant *DebugIndentionLevelVal = ConstantInt::getSigned(Int16, 0);
 
@@ -8873,10 +8867,6 @@ Constant *OpenMPIRBuilder::emitKernelEnvironment(
     Kernel = M.getFunction(KernelName);
     assert(Kernel && "Expected the real kernel to exist");
   }
-
-  // Set the grid value in the config needed for lowering later on
-  if (hasGridValue(T))
-    Config.setGridValue(getGridValue(T, Kernel));
 
   // Manifest the launch configuration in the metadata matching the kernel
   // environment.
@@ -9176,6 +9166,7 @@ Error OpenMPIRBuilder::emitTargetRegionFunction(
     TargetRegionEntryInfo &EntryInfo,
     FunctionGenCallback &GenerateFunctionCallback, bool IsOffloadEntry,
     Function *&OutlinedFn, Constant *&OutlinedFnID) {
+
   SmallString<64> EntryFnName;
   OffloadInfoManager.getTargetRegionEntryFnName(EntryFnName, EntryInfo);
 
@@ -9490,8 +9481,7 @@ static void FixupDebugInfoForOutlinedFunction(
     NewVar = llvm::DILocalVariable::get(
         Builder.getContext(), OldVar->getScope(), OldVar->getName(),
         OldVar->getFile(), OldVar->getLine(), OldVar->getType(), arg,
-        OldVar->getFlags(), OldVar->getDWARFMemorySpace(),
-        OldVar->getAlignInBits(), OldVar->getAnnotations());
+        OldVar->getFlags(), OldVar->getAlignInBits(), OldVar->getAnnotations());
     return NewVar;
   };
 
@@ -9505,7 +9495,6 @@ static void FixupDebugInfoForOutlinedFunction(
         ArgNo = std::get<1>(Iter->second) + 1;
       }
     }
-
     if (ArgNo != 0)
       DR->setVariable(GetUpdatedDIVariable(OldVar, ArgNo));
   };
@@ -9893,7 +9882,6 @@ static Function *emitTargetTaskProxyFunction(
 static Type *getOffloadingArrayType(Value *V) {
   return cast<AllocaInst>(V)->getAllocatedType();
 }
-
 // This function returns a struct that has at most two members.
 // The first member is always %struct.kmp_task_ompbuilder_t, that is the task
 // descriptor. The second member, if needed, is a struct containing arrays
@@ -10267,13 +10255,8 @@ OpenMPIRBuilder::InsertPointOrErrorTy OpenMPIRBuilder::emitTargetTask(
       Value *PrivatePointersArray = nullptr;
       for (unsigned int i = 0; i < OffloadingArraysToPrivatize.size(); ++i) {
         Value *PtrToPrivatize = OffloadingArraysToPrivatize[i];
-        [[maybe_unused]] Type *ArrayType = nullptr;
-        if (auto *GEP = dyn_cast<GetElementPtrInst>(PtrToPrivatize))
-          ArrayType = GEP->getSourceElementType();
-        else if (auto *Alloca = dyn_cast<AllocaInst>(PtrToPrivatize))
-          ArrayType = Alloca->getAllocatedType();
-        else
-          llvm_unreachable("Unhandled Instruction type");
+        [[maybe_unused]] Type *ArrayType =
+            getOffloadingArrayType(PtrToPrivatize);
         assert(ArrayType && "ArrayType cannot be nullptr");
 
         Type *ElementType = PrivatesTy->getElementType(i);
@@ -10467,7 +10450,7 @@ static Error emitTargetCall(
                                          /*RTLoc=*/nullptr, AllocaIP,
                                          Dependencies, EmptyRTArgs, HasNoWait);
       }
-      return EmitTargetCallFallbackCB(CodeGenIP);
+      return EmitTargetCallFallbackCB(Builder.saveIP());
     }());
 
     Builder.restoreIP(AfterIP);
@@ -10483,7 +10466,7 @@ static Error emitTargetCall(
 
     OpenMPIRBuilder::TargetDataRTArgs RTArgs;
     if (Error Err = OMPBuilder.emitOffloadingArraysAndArgs(
-            AllocaIP, CodeGenIP, Info, RTArgs, MapInfo, CustomMapperCB,
+            AllocaIP, Builder.saveIP(), Info, RTArgs, MapInfo, CustomMapperCB,
             /*IsNonContiguous=*/true,
             /*ForEndCall=*/false))
       return Err;
@@ -10510,43 +10493,23 @@ static Error emitTargetCall(
                    : Clause;
     };
 
-    assert(RuntimeAttrs.TeamsThreadLimit.size() ==
-               RuntimeAttrs.TargetThreadLimit.size() &&
-           "TeamsThreadLimit and TargetThreadLimit must have the same size.");
+    // If a multi-dimensional THREAD_LIMIT is set, it is the OMPX_BARE case, so
+    // the NUM_THREADS clause is overriden by THREAD_LIMIT.
+    SmallVector<Value *, 3> NumThreadsC;
+    Value *MaxThreadsClause =
+        RuntimeAttrs.TeamsThreadLimit.size() == 1
+            ? InitMaxThreadsClause(RuntimeAttrs.MaxThreads.front())
+            : nullptr;
 
-    // Each 'num_threads' dimension must have a corresponding entry in both
-    // 'thread_limit' vectors to compute the per-dimension minimum.
-    assert(RuntimeAttrs.MaxThreads.size() <=
-               RuntimeAttrs.TeamsThreadLimit.size() &&
-           "MaxThreads cannot have more values than TeamsThreadLimit.");
-    assert(RuntimeAttrs.MaxThreads.size() <=
-               RuntimeAttrs.TargetThreadLimit.size() &&
-           "MaxThreads cannot have more values than TargetThreadLimit.");
+    for (auto [TeamsVal, TargetVal] : zip_equal(
+             RuntimeAttrs.TeamsThreadLimit, RuntimeAttrs.TargetThreadLimit)) {
+      Value *TeamsThreadLimitClause = InitMaxThreadsClause(TeamsVal);
+      Value *NumThreads = InitMaxThreadsClause(TargetVal);
 
-    SmallVector<Value *, 3> MaxThreads = RuntimeAttrs.MaxThreads;
-    // A null first entry means that 'num_threads' was not specified.
-    if (MaxThreads.empty() || !MaxThreads.front())
-      MaxThreads.assign(RuntimeAttrs.TeamsThreadLimit.size(), nullptr);
+      CombineMaxThreadsClauses(TeamsThreadLimitClause, NumThreads);
+      CombineMaxThreadsClauses(MaxThreadsClause, NumThreads);
 
-    SmallVector<Value *, 3> NumThreads;
-    // The number of dimensions in 'num_threads', when specified, has priority
-    // over 'thread_limit'. When 'num_threads' is not specified, MaxThreads
-    // contains nullptr entries that are ignored when combining the clauses,
-    // and all 'thread_limit' dimensions are processed.
-    for (auto [ThreadLimits, MaxThreadsVal] :
-         llvm::zip(llvm::zip_equal(RuntimeAttrs.TeamsThreadLimit,
-                                   RuntimeAttrs.TargetThreadLimit),
-                   MaxThreads)) {
-      auto [TeamsVal, TargetVal] = ThreadLimits;
-
-      Value *TeamsThreadLimitC = InitMaxThreadsClause(TeamsVal);
-      Value *TargetThreadLimitC = InitMaxThreadsClause(TargetVal);
-      Value *NumThreadsC = InitMaxThreadsClause(MaxThreadsVal);
-
-      CombineMaxThreadsClauses(TeamsThreadLimitC, TargetThreadLimitC);
-      CombineMaxThreadsClauses(TargetThreadLimitC, NumThreadsC);
-
-      NumThreads.push_back(NumThreadsC ? NumThreadsC : Builder.getInt32(0));
+      NumThreadsC.push_back(NumThreads ? NumThreads : Builder.getInt32(0));
     }
 
     unsigned NumTargetItems = Info.NumberOfPtrs;
@@ -10570,7 +10533,7 @@ static Error emitTargetCall(
       DynCGroupMem = Builder.getInt32(0);
 
     KArgs = OpenMPIRBuilder::TargetKernelArgs(
-        NumTargetItems, RTArgs, TripCount, NumTeamsC, NumThreads, DynCGroupMem,
+        NumTargetItems, RTArgs, TripCount, NumTeamsC, NumThreadsC, DynCGroupMem,
         HasNoWait, /*StrictBlocks=*/false, /*StrictThreads=*/false,
         DynCGroupMemFallback);
 
@@ -10681,8 +10644,15 @@ GlobalVariable *OpenMPIRBuilder::getOrCreateInternalVariable(
     // create different versions of the function for different OMP internal
     // variables.
     const DataLayout &DL = M.getDataLayout();
-    unsigned AddressSpaceVal =
-        AddressSpace ? *AddressSpace : DL.getDefaultGlobalsAddressSpace();
+    // TODO: Investigate why AMDGPU expects AS 0 for globals even though the
+    // default global AS is 1.
+    // See double-target-call-with-declare-target.f90 and
+    // declare-target-vars-in-target-region.f90 libomptarget
+    // tests.
+    unsigned AddressSpaceVal = AddressSpace ? *AddressSpace
+                               : M.getTargetTriple().isAMDGPU()
+                                   ? 0
+                                   : DL.getDefaultGlobalsAddressSpace();
     auto Linkage = this->M.getTargetTriple().isWasm()
                        ? GlobalValue::InternalLinkage
                        : GlobalValue::CommonLinkage;
@@ -12085,12 +12055,6 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
   }
 
   bool IsInteger = E->getType()->isIntegerTy();
-  // x86_fp80 holds 80 value bits in 16 bytes; the padding must not take part
-  // in the comparison.
-  const DataLayout &DL = M.getDataLayout();
-  bool HasPadding = X.ElemTy->isFloatingPointTy() &&
-                    X.ElemTy->getPrimitiveSizeInBits().getFixedValue() !=
-                        DL.getTypeAllocSizeInBits(X.ElemTy).getFixedValue();
 
   if (Op == OMPAtomicCompareOp::EQ) {
     // OldValue and SuccessOrFail are set below and used in the shared V.Var /
@@ -12098,87 +12062,7 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
     Value *OldValue = nullptr;
     Value *SuccessOrFail = nullptr;
 
-    if (HasPadding) {
-      // Load x, compare its value bits only, and use the loaded pattern as the
-      // expected value of the cmpxchg; retry if x changed in between.
-      assert(DL.isLittleEndian() && "padded FP type on a big-endian target");
-      LLVMContext &Ctx = M.getContext();
-      IntegerType *IntCastTy = IntegerType::get(
-          Ctx, DL.getTypeAllocSizeInBits(X.ElemTy).getFixedValue());
-      IntegerType *ValueIntTy = IntegerType::get(
-          Ctx, X.ElemTy->getPrimitiveSizeInBits().getFixedValue());
-      Value *EBits = Builder.CreateBitCast(E, ValueIntTy);
-      Value *DInt =
-          Builder.CreateZExt(Builder.CreateBitCast(D, ValueIntTy), IntCastTy);
-
-      LoadInst *XLoad =
-          Builder.CreateAlignedLoad(IntCastTy, X.Var, X.Alignment, X.IsVolatile,
-                                    X.Var->getName() + ".atomic.load");
-      XLoad->setAtomic(Failure, SSID);
-
-      BasicBlock *CurBB = Builder.GetInsertBlock();
-      Function *F = CurBB->getParent();
-      Instruction *CurBBTI = CurBB->getTerminatorOrNull();
-      CurBBTI = CurBBTI ? CurBBTI : Builder.CreateUnreachable();
-      BasicBlock *ExitBB =
-          CurBB->splitBasicBlock(CurBBTI, X.Var->getName() + ".atomic.exit");
-      BasicBlock *ContBB =
-          BasicBlock::Create(Ctx, X.Var->getName() + ".atomic.cont", F, ExitBB);
-      BasicBlock *CasBB =
-          BasicBlock::Create(Ctx, X.Var->getName() + ".atomic.cas", F, ExitBB);
-
-      CurBB->getTerminator()->eraseFromParent();
-      Builder.SetInsertPoint(CurBB);
-      Builder.CreateBr(ContBB);
-
-      Builder.SetInsertPoint(ContBB);
-      PHINode *XCurr =
-          Builder.CreatePHI(IntCastTy, 2, X.Var->getName() + ".atomic.curr");
-      XCurr->addIncoming(XLoad, CurBB);
-      Value *XBits = Builder.CreateTrunc(XCurr, ValueIntTy);
-      Value *Equal;
-      if (HandleFPNegZero) {
-        // Compare as values: -0.0 == +0.0 and NaN != NaN.
-        Value *XFP = Builder.CreateBitCast(XBits, X.ElemTy);
-        Equal = Builder.CreateFCmpOEQ(XFP, E, "atomic.eq");
-      } else {
-        // OpenMP: == compares the bits of the values, as with memcmp.
-        Equal = Builder.CreateICmpEQ(XBits, EBits, "atomic.eq");
-      }
-      Builder.CreateCondBr(Equal, CasBB, ExitBB);
-
-      Builder.SetInsertPoint(CasBB);
-      AtomicCmpXchgInst *Result = Builder.CreateAtomicCmpXchg(
-          X.Var, XCurr, DInt, X.Alignment, AO, Failure, SSID);
-      Result->setWeak(IsWeak);
-      Result->setVolatile(X.IsVolatile);
-      Value *CasOld = Builder.CreateExtractValue(Result, /*Idxs=*/0);
-      Value *CasOk = Builder.CreateExtractValue(Result, /*Idxs=*/1);
-      Builder.CreateCondBr(CasOk, ExitBB, ContBB);
-      XCurr->addIncoming(CasOld, CasBB);
-
-      Builder.SetInsertPoint(ExitBB->begin());
-      PHINode *OldIntPHI =
-          Builder.CreatePHI(IntCastTy, 2, X.Var->getName() + ".atomic.old");
-      OldIntPHI->addIncoming(XCurr, ContBB);
-      OldIntPHI->addIncoming(CasOld, CasBB);
-      PHINode *SuccessPHI = Builder.CreatePHI(Builder.getInt1Ty(), 2,
-                                              X.Var->getName() + ".atomic.ok");
-      SuccessPHI->addIncoming(Builder.getFalse(), ContBB);
-      SuccessPHI->addIncoming(Builder.getTrue(), CasBB);
-
-      if (isa<UnreachableInst>(ExitBB->getTerminator())) {
-        CurBBTI->eraseFromParent();
-        Builder.SetInsertPoint(ExitBB);
-      } else {
-        Builder.SetInsertPoint(&*ExitBB->getFirstNonPHIIt());
-      }
-
-      OldValue =
-          Builder.CreateBitCast(Builder.CreateTrunc(OldIntPHI, ValueIntTy),
-                                X.ElemTy, X.Var->getName() + ".atomic.old.fp");
-      SuccessOrFail = SuccessPHI;
-    } else if (!IsInteger && HandleFPNegZero) {
+    if (!IsInteger && HandleFPNegZero) {
       // IEEE 754 special cases for cmpxchg (which is bitwise):
       //   1. -0.0 == +0.0 but they have different bit patterns.
       //   2. NaN != NaN but identical NaN bit patterns would match.
@@ -12213,9 +12097,8 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
       Value *DBCast = Builder.CreateBitCast(D, IntCastTy);
 
       // Load X atomically.
-      LoadInst *XCurr =
-          Builder.CreateAlignedLoad(IntCastTy, X.Var, X.Alignment, X.IsVolatile,
-                                    X.Var->getName() + ".atomic.load");
+      LoadInst *XCurr = Builder.CreateLoad(IntCastTy, X.Var,
+                                           X.Var->getName() + ".atomic.load");
       XCurr->setAtomic(AtomicOrdering::Monotonic, SSID);
       Value *XFP = Builder.CreateBitCast(XCurr, X.ElemTy);
 
@@ -12262,9 +12145,8 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
       // ZeroBB: cmpxchg with X's loaded bit-pattern.
       Builder.SetInsertPoint(ZeroBB);
       AtomicCmpXchgInst *ResZero = Builder.CreateAtomicCmpXchg(
-          X.Var, XCurr, DBCast, X.Alignment, AO, Failure, SSID);
+          X.Var, XCurr, DBCast, MaybeAlign(), AO, Failure, SSID);
       ResZero->setWeak(IsWeak);
-      ResZero->setVolatile(X.IsVolatile);
       Value *OldZero = Builder.CreateExtractValue(ResZero, /*Idxs=*/0);
       Value *OkZero = Builder.CreateExtractValue(ResZero, /*Idxs=*/1);
       Builder.CreateBr(ExitBB);
@@ -12272,9 +12154,8 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
       // NormalBB: original bitwise cmpxchg.
       Builder.SetInsertPoint(NormalBB);
       AtomicCmpXchgInst *ResNormal = Builder.CreateAtomicCmpXchg(
-          X.Var, EBCast, DBCast, X.Alignment, AO, Failure, SSID);
+          X.Var, EBCast, DBCast, MaybeAlign(), AO, Failure, SSID);
       ResNormal->setWeak(IsWeak);
-      ResNormal->setVolatile(X.IsVolatile);
       Value *OldNormal = Builder.CreateExtractValue(ResNormal, /*Idxs=*/0);
       Value *OkNormal = Builder.CreateExtractValue(ResNormal, /*Idxs=*/1);
       Builder.CreateBr(ExitBB);
@@ -12309,14 +12190,13 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
             IntegerType::get(M.getContext(), X.ElemTy->getScalarSizeInBits());
         Value *EBCast = Builder.CreateBitCast(E, IntCastTy);
         Value *DBCast = Builder.CreateBitCast(D, IntCastTy);
-        Result = Builder.CreateAtomicCmpXchg(X.Var, EBCast, DBCast, X.Alignment,
-                                             AO, Failure, SSID);
+        Result = Builder.CreateAtomicCmpXchg(X.Var, EBCast, DBCast,
+                                             MaybeAlign(), AO, Failure, SSID);
       } else {
-        Result = Builder.CreateAtomicCmpXchg(X.Var, E, D, X.Alignment, AO,
+        Result = Builder.CreateAtomicCmpXchg(X.Var, E, D, MaybeAlign(), AO,
                                              Failure, SSID);
       }
       Result->setWeak(IsWeak);
-      Result->setVolatile(X.IsVolatile);
 
       if (V.Var) {
         OldValue = Builder.CreateExtractValue(Result, /*Idxs=*/0);
@@ -12325,8 +12205,7 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
         assert(OldValue->getType() == V.ElemTy &&
                "OldValue and V must be of same type");
         if (IsPostfixUpdate) {
-          Builder.CreateAlignedStore(OldValue, V.Var, V.Alignment,
-                                     V.IsVolatile);
+          Builder.CreateStore(OldValue, V.Var, V.IsVolatile);
         } else {
           SuccessOrFail = Builder.CreateExtractValue(Result, /*Idxs=*/1);
           if (IsFailOnly) {
@@ -12343,8 +12222,7 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
             Builder.CreateCondBr(SuccessOrFail, ExitBB, ContBB);
 
             Builder.SetInsertPoint(ContBB);
-            Builder.CreateAlignedStore(OldValue, V.Var, V.Alignment,
-                                       V.IsVolatile);
+            Builder.CreateStore(OldValue, V.Var);
             Builder.CreateBr(ExitBB);
 
             if (UnreachableInst *ExitTI =
@@ -12356,9 +12234,8 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
             }
           } else {
             Value *CapturedValue =
-                Builder.CreateSelect(SuccessOrFail, D, OldValue);
-            Builder.CreateAlignedStore(CapturedValue, V.Var, V.Alignment,
-                                       V.IsVolatile);
+                Builder.CreateSelect(SuccessOrFail, E, OldValue);
+            Builder.CreateStore(CapturedValue, V.Var, V.IsVolatile);
           }
         }
       }
@@ -12370,22 +12247,21 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
 
         Value *SuccessFailureVal =
             Builder.CreateExtractValue(Result, /*Idxs=*/1);
-        // r = x == e yields 1 or 0 whatever the signedness of r.
-        Value *ResultCast = Builder.CreateZExt(SuccessFailureVal, R.ElemTy);
-        Builder.CreateAlignedStore(ResultCast, R.Var, R.Alignment,
-                                   R.IsVolatile);
+        Value *ResultCast =
+            R.IsSigned ? Builder.CreateSExt(SuccessFailureVal, R.ElemTy)
+                       : Builder.CreateZExt(SuccessFailureVal, R.ElemTy);
+        Builder.CreateStore(ResultCast, R.Var, R.IsVolatile);
       }
     }
 
-    // For the HandleFPNegZero and padded paths, handle V.Var and R.Var using
-    // the pre-computed OldValue and SuccessOrFail.
-    if (!IsInteger && (HandleFPNegZero || HasPadding)) {
+    // For the HandleFPNegZero path, handle V.Var and R.Var using the
+    // pre-computed OldValue and SuccessOrFail.
+    if (HandleFPNegZero && !IsInteger) {
       if (V.Var) {
         assert(OldValue->getType() == V.ElemTy &&
                "OldValue and V must be of same type");
         if (IsPostfixUpdate) {
-          Builder.CreateAlignedStore(OldValue, V.Var, V.Alignment,
-                                     V.IsVolatile);
+          Builder.CreateStore(OldValue, V.Var, V.IsVolatile);
         } else {
           if (IsFailOnly) {
             BasicBlock *CurBB = Builder.GetInsertBlock();
@@ -12401,8 +12277,7 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
             Builder.CreateCondBr(SuccessOrFail, ExitBB, ContBB);
 
             Builder.SetInsertPoint(ContBB);
-            Builder.CreateAlignedStore(OldValue, V.Var, V.Alignment,
-                                       V.IsVolatile);
+            Builder.CreateStore(OldValue, V.Var);
             Builder.CreateBr(ExitBB);
 
             if (UnreachableInst *ExitTI =
@@ -12414,9 +12289,8 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
             }
           } else {
             Value *CapturedValue =
-                Builder.CreateSelect(SuccessOrFail, D, OldValue);
-            Builder.CreateAlignedStore(CapturedValue, V.Var, V.Alignment,
-                                       V.IsVolatile);
+                Builder.CreateSelect(SuccessOrFail, E, OldValue);
+            Builder.CreateStore(CapturedValue, V.Var, V.IsVolatile);
           }
         }
       }
@@ -12426,9 +12300,10 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
                "r.var must be of pointer type");
         assert(R.ElemTy->isIntegerTy() && "r must be of integral type");
 
-        Value *ResultCast = Builder.CreateZExt(SuccessOrFail, R.ElemTy);
-        Builder.CreateAlignedStore(ResultCast, R.Var, R.Alignment,
-                                   R.IsVolatile);
+        Value *ResultCast = R.IsSigned
+                                ? Builder.CreateSExt(SuccessOrFail, R.ElemTy)
+                                : Builder.CreateZExt(SuccessOrFail, R.ElemTy);
+        Builder.CreateStore(ResultCast, R.Var, R.IsVolatile);
       }
     }
   } else {
@@ -12472,8 +12347,7 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
     }
 
     AtomicRMWInst *OldValue =
-        Builder.CreateAtomicRMW(NewOp, X.Var, E, X.Alignment, AO, SSID);
-    OldValue->setVolatile(X.IsVolatile);
+        Builder.CreateAtomicRMW(NewOp, X.Var, E, MaybeAlign(), AO, SSID);
     setAtomicRMWMetadata(OldValue, T, AC);
     if (V.Var) {
       Value *CapturedValue = nullptr;
@@ -12506,8 +12380,7 @@ OpenMPIRBuilder::InsertPointTy OpenMPIRBuilder::createAtomicCompare(
         Value *NonAtomicCmp = Builder.CreateCmp(Pred, OldValue, E);
         CapturedValue = Builder.CreateSelect(NonAtomicCmp, E, OldValue);
       }
-      Builder.CreateAlignedStore(CapturedValue, V.Var, V.Alignment,
-                                 V.IsVolatile);
+      Builder.CreateStore(CapturedValue, V.Var, V.IsVolatile);
     }
   }
 

@@ -3652,16 +3652,49 @@ static Expr *lookThroughRangesV3Condition(Preprocessor &PP, Expr *Cond) {
   return Cond;
 }
 
-Expr *Sema::findFailedBooleanCondition(Expr *Cond) {
+namespace {
+
+// A PrinterHelper that prints more helpful diagnostics for some sub-expressions
+// within failing boolean expression, such as substituting template parameters
+// for actual types.
+class FailedBooleanConditionPrinterHelper : public PrinterHelper {
+public:
+  explicit FailedBooleanConditionPrinterHelper(const PrintingPolicy &P)
+      : Policy(P) {}
+
+  bool handledStmt(Stmt *E, raw_ostream &OS) override {
+    const auto *DR = dyn_cast<DeclRefExpr>(E);
+    if (DR && DR->getQualifier()) {
+      // If this is a qualified name, expand the template arguments in nested
+      // qualifiers.
+      DR->getQualifier().print(OS, Policy, true);
+      // Then print the decl itself.
+      const ValueDecl *VD = DR->getDecl();
+      OS << *VD;
+      if (const auto *IV = dyn_cast<VarTemplateSpecializationDecl>(VD)) {
+        // This is a template variable, print the expanded template arguments.
+        printTemplateArgumentList(
+            OS, IV->getTemplateArgs().asArray(), Policy,
+            IV->getSpecializedTemplate()->getTemplateParameters());
+      }
+      return true;
+    }
+    return false;
+  }
+
+private:
+  const PrintingPolicy Policy;
+};
+
+} // end anonymous namespace
+
+std::pair<Expr *, std::string>
+Sema::findFailedBooleanCondition(Expr *Cond) {
   Cond = lookThroughRangesV3Condition(PP, Cond);
 
   // Separate out all of the terms in a conjunction.
   SmallVector<Expr *, 4> Terms;
   collectConjunctionTerms(Cond, Terms);
-
-  // With a single term there is nothing to narrow, so skip re-evaluating it.
-  if (Terms.size() == 1)
-    return Cond->IgnoreParenImpCasts();
 
   // Determine which term failed.
   Expr *FailedCond = nullptr;
@@ -3688,7 +3721,15 @@ Expr *Sema::findFailedBooleanCondition(Expr *Cond) {
   if (!FailedCond)
     FailedCond = Cond->IgnoreParenImpCasts();
 
-  return FailedCond;
+  std::string Description;
+  {
+    llvm::raw_string_ostream Out(Description);
+    PrintingPolicy Policy = getPrintingPolicy();
+    Policy.PrintAsCanonical = true;
+    FailedBooleanConditionPrinterHelper Helper(Policy);
+    FailedCond->printPretty(Out, &Helper, Policy, 0, "\n", nullptr);
+  }
+  return { FailedCond, Description };
 }
 
 static TemplateName
@@ -3858,8 +3899,10 @@ QualType Sema::CheckTemplateIdType(ElaboratedTypeKeyword Keyword,
                   diag::err_typename_nested_not_found_enable_if &&
               TemplateArgs[0].getArgument().getKind() ==
                   TemplateArgument::Expression) {
-            Expr *FailedCond = findFailedBooleanCondition(
-                TemplateArgs[0].getSourceExpression());
+            Expr *FailedCond;
+            std::string FailedDescription;
+            std::tie(FailedCond, FailedDescription) =
+              findFailedBooleanCondition(TemplateArgs[0].getSourceExpression());
 
             // Remove the old SFINAE diagnostic.
             PartialDiagnosticAt OldDiag =
@@ -3871,7 +3914,7 @@ QualType Sema::CheckTemplateIdType(ElaboratedTypeKeyword Keyword,
             DeductionInfo->addSFINAEDiagnostic(
                 OldDiag.first,
                 PDiag(diag::err_typename_nested_not_found_requirement)
-                    << FailedCond << FailedCond->getSourceRange());
+                    << FailedDescription << FailedCond->getSourceRange());
           }
         }
       }
@@ -6189,12 +6232,7 @@ bool Sema::CheckTemplateArgumentList(
   if (UpdateArgsWithConversions)
     TemplateArgs = std::move(NewArgs);
 
-  auto EnsureTemplateArgumentListConstraints = [&] {
-    llvm::SmallVector<AssociatedConstraint, 1> AssociatedConstraints;
-    Template->getAssociatedConstraints(AssociatedConstraints);
-    if (AssociatedConstraints.empty())
-      return false;
-
+  if (!PartialTemplateArgs) {
     // Setup the context/ThisScope for the case where we are needing to
     // re-instantiate constraints outside of normal instantiation.
     DeclContext *NewContext = Template->getDeclContext();
@@ -6218,30 +6256,15 @@ bool Sema::CheckTemplateArgumentList(
         /*RelativeToPrimary=*/true,
         /*Pattern=*/nullptr,
         /*ForConceptInstantiation=*/true);
-
-    SourceRange TemplateIDRange(TemplateLoc, TemplateArgs.getRAngleLoc());
-    ConstraintSatisfaction Satisfaction;
-    if (CheckConstraintSatisfaction(Template, AssociatedConstraints, MLTAL,
-                                    TemplateIDRange, Satisfaction) ||
-        !Satisfaction.IsSatisfied) {
-      Diag(TemplateLoc, diag::err_template_arg_list_constraints_not_satisfied)
-          << (int)getTemplateNameKindForDiagnostics(TemplateName(Template))
-          << Template
-          << getTemplateArgumentBindingsText(Template->getTemplateParameters(),
-                                             CTAI.SugaredConverted.data(),
-                                             CTAI.SugaredConverted.size())
-          << TemplateIDRange;
-      DiagnoseUnsatisfiedConstraint(Satisfaction);
+    if (!isa<ConceptDecl>(Template) &&
+        EnsureTemplateArgumentListConstraints(
+            Template, MLTAL,
+            SourceRange(TemplateLoc, TemplateArgs.getRAngleLoc()))) {
       if (ConstraintsNotSatisfied)
         *ConstraintsNotSatisfied = true;
       return true;
     }
-    return false;
-  };
-
-  if (!PartialTemplateArgs && !isa<ConceptDecl>(Template) &&
-      EnsureTemplateArgumentListConstraints())
-    return true;
+  }
 
   return false;
 }
@@ -8111,6 +8134,17 @@ static Expr *BuildExpressionFromIntegralTemplateArgumentValue(
   return E;
 }
 
+/// Construct a new reflect expression that refers to the given
+/// entity with the given source-location of the reflection operator.
+static ExprResult BuildExpressionFromReflection(Sema &S, const APValue &RV,
+                                                SourceLocation CaretCaretLoc) {
+  // TODO(Reflection): Add support for NamespaceReference, TemplateReference,
+  // and DeclRefExpr.
+  return S.BuildCXXReflectExpr(
+      CaretCaretLoc, static_cast<TypeSourceInfo *>(
+                         const_cast<void *>(RV.getReflectionOpaqueOperand())));
+}
+
 static Expr *BuildExpressionFromNonTypeTemplateArgumentValue(
     Sema &S, QualType T, const APValue &Val, SourceLocation Loc) {
   auto MakeInitList = [&](ArrayRef<Expr *> Elts) -> Expr * {
@@ -8176,12 +8210,11 @@ static Expr *BuildExpressionFromNonTypeTemplateArgumentValue(
   case APValue::Indeterminate:
     llvm_unreachable("Unexpected APValue kind.");
   case APValue::LValue:
-  case APValue::MemberPointer:
-  case APValue::Reflection: {
+  case APValue::MemberPointer: {
     // There isn't necessarily a valid equivalent source-level syntax for
     // these; in particular, a naive lowering might violate access control.
-    // So we lower to a ConstantExpr that holds the value and wraps an
-    // OpaqueValueExpr.
+    // So for now we lower to a ConstantExpr holding the value, wrapped around
+    // an OpaqueValueExpr.
     // FIXME: We should have a better representation for this.
     ExprValueKind VK = VK_PRValue;
     if (T->isReferenceType()) {
@@ -8191,6 +8224,8 @@ static Expr *BuildExpressionFromNonTypeTemplateArgumentValue(
     auto *OVE = new (S.Context) OpaqueValueExpr(Loc, T, VK);
     return ConstantExpr::Create(S.Context, OVE, Val);
   }
+  case APValue::Reflection:
+    return BuildExpressionFromReflection(S, Val, Loc).get();
   }
   llvm_unreachable("Unhandled APValue::ValueKind enum");
 }
@@ -11458,18 +11493,17 @@ Sema::CheckTypenameType(ElaboratedTypeKeyword Keyword,
     Expr *Cond = nullptr;
     if (Ctx && isEnableIf(QualifierLoc, II, CondRange, Cond)) {
       // If we have a condition, narrow it down to the specific failed
-      // condition, unless an active SFINAETrap will discard the diagnostic
-      // anyway (in which case fall through so EmitDiagnostic still records the
-      // substitution failure).
-      SFINAETrap *Trap = getSFINAEContext();
-      bool DiscardDiag =
-          Trap && (!Trap->getDeductionInfo() ||
-                   Trap->getDeductionInfo()->hasSFINAEDiagnostic());
-      if (Cond && !DiscardDiag) {
-        Expr *FailedCond = findFailedBooleanCondition(Cond);
+      // condition.
+      if (Cond) {
+        Expr *FailedCond;
+        std::string FailedDescription;
+        std::tie(FailedCond, FailedDescription) =
+          findFailedBooleanCondition(Cond);
+
         Diag(FailedCond->getExprLoc(),
              diag::err_typename_nested_not_found_requirement)
-            << FailedCond << FailedCond->getSourceRange();
+          << FailedDescription
+          << FailedCond->getSourceRange();
         return QualType();
       }
 

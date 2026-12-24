@@ -521,18 +521,12 @@ class ModuleMacro : public llvm::FoldingSetNode {
   unsigned NumOverriddenBy = 0;
 
   /// The number of modules whose macros are directly overridden by this one.
-  unsigned NumOverrides : 31;
-
-  /// Whether this module macro was deserialized from an AST file.
-  LLVM_PREFERRED_TYPE(bool)
-  unsigned IsFromAST : 1;
+  unsigned NumOverrides;
 
   ModuleMacro(Module *OwningModule, const IdentifierInfo *II, MacroInfo *Macro,
               ArrayRef<ModuleMacro *> Overrides)
       : II(II), Macro(Macro), OwningModule(OwningModule),
-        NumOverrides(Overrides.size()), IsFromAST(false) {
-    assert(Overrides.size() < (1u << 31) &&
-           "too many overridden module macros");
+        NumOverrides(Overrides.size()) {
     std::copy(Overrides.begin(), Overrides.end(),
               reinterpret_cast<ModuleMacro **>(this + 1));
   }
@@ -575,10 +569,6 @@ public:
 
   /// Get the number of macros that override this one.
   unsigned getNumOverridingMacros() const { return NumOverriddenBy; }
-
-  /// Whether this module macro was deserialized from an AST file.
-  bool isFromAST() const { return IsFromAST; }
-  void setFromAST(bool V = true) { IsFromAST = V; }
 };
 
 struct ModuleMacroInfo {

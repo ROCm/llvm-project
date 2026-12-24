@@ -175,7 +175,8 @@ Embedding SymbolicEmbedder::computeEmbeddings(const Instruction &I) const {
       continue;
     ArgEmb += Vocab[*Op];
   }
-  auto InstVector = Vocab[I.getOpcode()] + Vocab[*I.getType()] + ArgEmb;
+  auto InstVector =
+      Vocab[I.getOpcode()] + Vocab[I.getType()->getTypeID()] + ArgEmb;
   if (const auto *IC = dyn_cast<CmpInst>(&I))
     InstVector += Vocab[IC->getPredicate()];
   return InstVector;
@@ -209,10 +210,8 @@ Embedding FlowAwareEmbedder::computeEmbeddings(const Instruction &I) const {
       // the operand instruction is in a different basic block that has not
       // been processed yet. This can be fixed by processing the basic blocks
       // in a topological order.
-      //
-      // Vocabulary operands are pre-scaled by ArgWeight, so scale defs too.
       if (DefIt != InstVecMap.end())
-        ArgEmb.scaleAndAdd(DefIt->second, Vocab.getArgWeight());
+        ArgEmb += DefIt->second;
       else
         ArgEmb += Vocab[*Op];
     }
@@ -226,7 +225,8 @@ Embedding FlowAwareEmbedder::computeEmbeddings(const Instruction &I) const {
   }
   // Create the instruction vector by combining opcode, type, and arguments
   // embeddings
-  auto InstVector = Vocab[I.getOpcode()] + Vocab[*I.getType()] + ArgEmb;
+  auto InstVector =
+      Vocab[I.getOpcode()] + Vocab[I.getType()->getTypeID()] + ArgEmb;
   if (const auto *IC = dyn_cast<CmpInst>(&I))
     InstVector += Vocab[IC->getPredicate()];
   InstVecMap[&I] = InstVector;
@@ -237,8 +237,7 @@ Embedding FlowAwareEmbedder::computeEmbeddings(const Instruction &I) const {
 // VocabStorage
 //===----------------------------------------------------------------------===//
 
-VocabStorage::VocabStorage(std::vector<std::vector<Embedding>> &&SectionData,
-                           std::vector<SparseSection> &&SparseSectionData)
+VocabStorage::VocabStorage(std::vector<std::vector<Embedding>> &&SectionData)
     : Sections(std::move(SectionData)), TotalSize([&] {
         assert(!Sections.empty() && "Vocabulary has no sections");
         // Compute total size across all sections
@@ -269,41 +268,7 @@ VocabStorage::VocabStorage(std::vector<std::vector<Embedding>> &&SectionData,
                "All embeddings must have the same dimension");
 
         return ExpectedDim;
-      }()) {
-  for (SparseSection &Sparse : SparseSectionData) {
-    std::vector<unsigned> &Keys = SparseKeys.emplace_back();
-    std::vector<Embedding> &Embeddings = Sections.emplace_back();
-    for (auto &[Key, Emb] : Sparse) {
-      assert(Emb.size() == Dimension &&
-             "All embeddings must have the same dimension");
-      Keys.push_back(Key);
-      Embeddings.push_back(std::move(Emb));
-    }
-    TotalSize += Embeddings.size();
-  }
-}
-
-const Embedding *VocabStorage::find(unsigned SectionId,
-                                    unsigned LocalIndex) const {
-  assert(SectionId < Sections.size() && "Invalid section ID");
-  const std::vector<Embedding> &Section = Sections[SectionId];
-  unsigned NumDense = getNumDenseSections();
-  if (SectionId < NumDense)
-    return LocalIndex < Section.size() ? &Section[LocalIndex] : nullptr;
-  const std::vector<unsigned> &Keys = SparseKeys[SectionId - NumDense];
-  auto It = llvm::lower_bound(Keys, LocalIndex);
-  if (It == Keys.end() || *It != LocalIndex)
-    return nullptr;
-  return &Section[It - Keys.begin()];
-}
-
-unsigned VocabStorage::const_iterator::getLocalIndex() const {
-  assert(SectionId < Storage->Sections.size() && "Invalid section ID");
-  unsigned NumDense = Storage->getNumDenseSections();
-  if (SectionId < NumDense)
-    return LocalIndex;
-  return Storage->SparseKeys[SectionId - NumDense][LocalIndex];
-}
+      }()) {}
 
 const Embedding &VocabStorage::const_iterator::operator*() const {
   assert(SectionId < Storage->Sections.size() && "Invalid section ID");
@@ -314,9 +279,9 @@ const Embedding &VocabStorage::const_iterator::operator*() const {
 
 VocabStorage::const_iterator &VocabStorage::const_iterator::operator++() {
   ++LocalIndex;
-  // Move to the next non-empty section. Only sparse sections can be empty.
-  while (SectionId < Storage->getNumSections() &&
-         LocalIndex >= Storage->Sections[SectionId].size()) {
+  // Check if we need to move to the next section
+  if (SectionId < Storage->getNumSections() &&
+      LocalIndex >= Storage->Sections[SectionId].size()) {
     assert(LocalIndex == Storage->Sections[SectionId].size() &&
            "Local index should be at the end of the current section");
     LocalIndex = 0;
@@ -430,19 +395,8 @@ StringRef Vocabulary::getVocabKeyForPredicate(CmpInst::Predicate Pred) {
   return PredNameBuffer;
 }
 
-unsigned Vocabulary::getIndex(const const_iterator &It) {
-  static constexpr unsigned SectionBaseOffsets[] = {
-      0, MaxOpcodes, OperandBaseOffset, PredicateBaseOffset,
-      IntrinsicBaseOffset};
-  static_assert(std::size(SectionBaseOffsets) ==
-                static_cast<unsigned>(Section::MaxSections));
-  return SectionBaseOffsets[It.getSectionId()] + It.getLocalIndex();
-}
-
 StringRef Vocabulary::getStringKey(unsigned Pos) {
-  assert(Pos < NumEntities && "Position out of bounds in vocabulary");
-  if (Pos >= IntrinsicBaseOffset)
-    return Intrinsic::getBaseName(Pos - IntrinsicBaseOffset + 1);
+  assert(Pos < NumCanonicalEntries && "Position out of bounds in vocabulary");
   // Opcode
   if (Pos < MaxOpcodes)
     return getVocabKeyForOpcode(Pos + 1);
@@ -509,10 +463,7 @@ VocabStorage Vocabulary::createDummyVocabForTest(unsigned Dim) {
   }
   Sections.push_back(std::move(PredicateSec));
 
-  // Intrinsics section
-  std::vector<VocabStorage::SparseSection> SparseSections(1);
-
-  return VocabStorage(std::move(Sections), std::move(SparseSections));
+  return VocabStorage(std::move(Sections));
 }
 
 namespace {
@@ -625,24 +576,10 @@ VocabStorage Vocabulary::buildVocabStorage(const VocabMap &OpcVocab,
     handleMissingEntity(VocabKey.str());
   }
 
-  // Handle Intrinsics: sparse, only those present in ArgVocab by base name.
-  VocabStorage::SparseSection IntrinsicEmbeddings;
-  for (const auto &[Key, Emb] : ArgVocab) {
-    StringRef Name = Key;
-    if (!Name.starts_with("llvm."))
-      continue;
-    Intrinsic::ID IID = Intrinsic::lookupIntrinsicID(Name);
-    if (IID != Intrinsic::not_intrinsic && Intrinsic::getBaseName(IID) == Name)
-      IntrinsicEmbeddings.try_emplace(IID - 1, Emb);
-    else
-      LLVM_DEBUG(errs() << Key
-                        << " is not an intrinsic base name, ignoring it\n");
-  }
-
   // Create section-based storage instead of flat vocabulary
   // Order must match Vocabulary::Section enum
   std::vector<std::vector<Embedding>> Sections(
-      static_cast<unsigned>(Section::Intrinsics));
+      static_cast<unsigned>(Section::MaxSections));
   Sections[static_cast<unsigned>(Section::Opcodes)] =
       std::move(NumericOpcodeEmbeddings); // Section::Opcodes
   Sections[static_cast<unsigned>(Section::CanonicalTypes)] =
@@ -652,12 +589,8 @@ VocabStorage Vocabulary::buildVocabStorage(const VocabMap &OpcVocab,
   Sections[static_cast<unsigned>(Section::Predicates)] =
       std::move(NumericPredEmbeddings); // Section::Predicates
 
-  // Sparse sections follow the dense ones, starting at Section::Intrinsics
-  std::vector<VocabStorage::SparseSection> SparseSections;
-  SparseSections.push_back(std::move(IntrinsicEmbeddings));
-
   // Create VocabStorage from organized sections
-  return VocabStorage(std::move(Sections), std::move(SparseSections));
+  return VocabStorage(std::move(Sections));
 }
 
 // ==----------------------------------------------------------------------===//
@@ -682,8 +615,7 @@ Expected<Vocabulary> Vocabulary::fromFile(StringRef VocabFilePath,
   scaleVocabSection(ArgVocab, ArgWeight);
 
   // Generate the numeric lookup vocabulary
-  return Vocabulary(buildVocabStorage(OpcVocab, TypeVocab, ArgVocab),
-                    ArgWeight);
+  return Vocabulary(buildVocabStorage(OpcVocab, TypeVocab, ArgVocab));
 }
 
 Expected<Vocabulary> Vocabulary::fromFile(StringRef VocabFilePath,
@@ -769,10 +701,10 @@ PreservedAnalyses IR2VecVocabPrinterPass::run(Module &M,
   assert(IR2VecVocabulary.isValid() && "IR2Vec Vocabulary is invalid");
 
   // Print each entry
-  for (auto It = IR2VecVocabulary.begin(), End = IR2VecVocabulary.end();
-       It != End; ++It) {
-    OS << "Key: " << Vocabulary::getStringKey(Vocabulary::getIndex(It)) << ": ";
-    (*It).print(OS);
+  unsigned Pos = 0;
+  for (const auto &Entry : IR2VecVocabulary) {
+    OS << "Key: " << IR2VecVocabulary.getStringKey(Pos++) << ": ";
+    Entry.print(OS);
   }
   return PreservedAnalyses::all();
 }

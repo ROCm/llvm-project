@@ -27,10 +27,8 @@
 #include "sanitizer_common/sanitizer_interface_internal.h"
 #include "sanitizer_common/sanitizer_placement_new.h"
 #include "sanitizer_common/sanitizer_report_decorator.h"
-#include "sanitizer_common/sanitizer_report_receiver.h"
 #include "sanitizer_common/sanitizer_stackdepot.h"
 #include "sanitizer_common/sanitizer_symbolizer.h"
-#include "sanitizer_common/sanitizer_symbolizer_amdhsa.h"
 
 namespace __asan {
 
@@ -123,132 +121,12 @@ bool ParseFrameDescription(const char *frame_descr,
 
 // -------------------- Different kinds of reports ----------------- {{{1
 
-static void NotifyHeapDescription(ReportNotifier& notifier,
-                                  const HeapAddressDescription& h,
-                                  uptr reported_size) {
-  notifier.NotifyAddress(h.addr, reported_size, kReportAddressFault);
-  notifier.NotifyAddress(h.chunk_access.chunk_begin, h.chunk_access.chunk_size,
-                         kReportAddressAllocation);
-  if (h.free_tid != kInvalidTid)
-    notifier.NotifyStack(StackDepotGet(h.free_stack_id),
-                         kReportStackDeallocation, "Freed");
-  notifier.NotifyStack(StackDepotGet(h.alloc_stack_id), kReportStackAllocation,
-                       "Allocated");
-}
-
-static void NotifyAddressDescription(ReportNotifier& notifier,
-                                     const AddressDescription& d,
-                                     uptr reported_size) {
-  if (const HeapAddressDescription* h = d.AsHeap()) {
-    NotifyHeapDescription(notifier, *h, reported_size);
-    return;
-  }
-  notifier.NotifyAddress(d.Address(), reported_size, kReportAddressFault);
-}
-
-// The stack of the offending operation is not sent: it is unwound later, in
-// Print().
-static void NotifyFromErrorDescription(const ErrorDescription& err) {
-  const char* type_str = __asan_get_report_description();
-  ReportNotifier notifier("AddressSanitizer", type_str ? type_str : "unknown");
-  if (!notifier)
-    return;
-  switch (err.kind) {
-    case kErrorKindGeneric:
-      NotifyAddressDescription(notifier, err.Generic.addr_description,
-                               err.Generic.access_size);
-      return;
-    case kErrorKindDeadlySignal:
-      if (err.DeadlySignal.signal.is_memory_access &&
-          err.DeadlySignal.signal.is_true_faulting_addr)
-        notifier.NotifyAddress(err.DeadlySignal.signal.addr, 0,
-                               kReportAddressFault);
-      return;
-    case kErrorKindDoubleFree:
-      NotifyHeapDescription(notifier, err.DoubleFree.addr_description, 0);
-      return;
-    case kErrorKindNewDeleteTypeMismatch:
-      NotifyHeapDescription(notifier,
-                            err.NewDeleteTypeMismatch.addr_description,
-                            err.NewDeleteTypeMismatch.delete_size);
-      return;
-    case kErrorKindFreeSizeMismatch:
-      NotifyHeapDescription(notifier, err.FreeSizeMismatch.addr_description,
-                            err.FreeSizeMismatch.delete_size);
-      return;
-    case kErrorKindFreeNotMalloced:
-      NotifyAddressDescription(notifier, err.FreeNotMalloced.addr_description,
-                               0);
-      return;
-    case kErrorKindAllocTypeMismatch:
-      NotifyAddressDescription(notifier, err.AllocTypeMismatch.addr_description,
-                               0);
-      return;
-    case kErrorKindMallocUsableSizeNotOwned:
-      NotifyAddressDescription(
-          notifier, err.MallocUsableSizeNotOwned.addr_description, 0);
-      return;
-    case kErrorKindSanitizerGetAllocatedSizeNotOwned:
-      NotifyAddressDescription(
-          notifier, err.SanitizerGetAllocatedSizeNotOwned.addr_description, 0);
-      return;
-    case kErrorKindStringFunctionMemoryRangesOverlap:
-      NotifyAddressDescription(
-          notifier, err.StringFunctionMemoryRangesOverlap.addr1_description,
-          err.StringFunctionMemoryRangesOverlap.length1);
-      NotifyAddressDescription(
-          notifier, err.StringFunctionMemoryRangesOverlap.addr2_description,
-          err.StringFunctionMemoryRangesOverlap.length2);
-      return;
-    case kErrorKindStringFunctionSizeOverflow:
-      NotifyAddressDescription(notifier,
-                               err.StringFunctionSizeOverflow.addr_description,
-                               err.StringFunctionSizeOverflow.size);
-      return;
-    case kErrorKindInvalidPointerPair:
-      NotifyAddressDescription(notifier,
-                               err.InvalidPointerPair.addr1_description, 0);
-      NotifyAddressDescription(notifier,
-                               err.InvalidPointerPair.addr2_description, 0);
-      return;
-    case kErrorKindODRViolation:
-      notifier.NotifyAddress(err.ODRViolation.global1.beg,
-                             err.ODRViolation.global1.size,
-                             kReportAddressFault);
-      notifier.NotifyAddress(err.ODRViolation.global2.beg,
-                             err.ODRViolation.global2.size,
-                             kReportAddressFault);
-      if (err.ODRViolation.stack_id1 && err.ODRViolation.stack_id2) {
-        notifier.NotifyStack(StackDepotGet(err.ODRViolation.stack_id1),
-                             kReportStackOther, "global [1] registered at");
-        notifier.NotifyStack(StackDepotGet(err.ODRViolation.stack_id2),
-                             kReportStackOther, "global [2] registered at");
-      }
-      return;
-    case kErrorKindCallocOverflow:
-    case kErrorKindReallocArrayOverflow:
-    case kErrorKindPvallocOverflow:
-    case kErrorKindInvalidAllocationAlignment:
-    case kErrorKindInvalidAlignedAllocAlignment:
-    case kErrorKindInvalidPosixMemalignAlignment:
-    case kErrorKindAllocationSizeTooBig:
-    case kErrorKindRssLimitExceeded:
-    case kErrorKindOutOfMemory:
-    case kErrorKindBadParamsToAnnotateContiguousContainer:
-    case kErrorKindBadParamsToAnnotateDoubleEndedContiguousContainer:
-      return;
-    case kErrorKindInvalid:
-      CHECK(0);
-  }
-}
-
 // Use ScopedInErrorReport to run common actions just before and
 // immediately after printing error report.
 class ScopedInErrorReport {
  public:
-  explicit ScopedInErrorReport(bool fatal = false, bool nonself = false)
-      : halt_on_error_(fatal || flags()->halt_on_error),
-        nonself_report_(nonself) {
+  explicit ScopedInErrorReport(bool fatal = false)
+      : halt_on_error_(fatal || flags()->halt_on_error) {
     // Deadlock Prevention Between ASan and LSan
     //
     // Background:
@@ -291,15 +169,10 @@ class ScopedInErrorReport {
       return;
     }
     ASAN_ON_ERROR();
-    if (current_error_.IsValid()) {
-      NotifyFromErrorDescription(current_error_);
-      current_error_.Print();
-    }
+    if (current_error_.IsValid()) current_error_.Print();
 
-    if (!nonself_report_)
-      // Make sure the current thread is announced.
-      DescribeThread(GetCurrentThread());
-
+    // Make sure the current thread is announced.
+    DescribeThread(GetCurrentThread());
     // We may want to grab this lock again when printing stats.
     asanThreadRegistry().Unlock();
     // Print memory stats.
@@ -365,9 +238,6 @@ class ScopedInErrorReport {
   // with the debugger and point it to an error description.
   static ErrorDescription current_error_;
   bool halt_on_error_;
-  // used to control logging specific information when non-self entity is
-  // reporting
-  bool nonself_report_;
 };
 
 ErrorDescription ScopedInErrorReport::current_error_(LINKER_INITIALIZED);
@@ -382,37 +252,6 @@ void ReportDoubleFree(uptr addr, BufferedStackTrace *free_stack) {
   ScopedInErrorReport in_report;
   ErrorDoubleFree error(GetCurrentTidOrInvalid(), free_stack, addr);
   in_report.ReportError(error);
-}
-
-void ReportVmemDoubleFree(uptr addr, uptr size, u32 reserve_stack_id,
-                          u32 reserve_tid, u32 first_free_stack_id,
-                          u32 first_free_tid, BufferedStackTrace* free_stack) {
-  ScopedInErrorReport in_report;
-  Decorator d;
-  Printf("%s", d.Error());
-  Report(
-      "ERROR: AddressSanitizer: attempting double-free on %p in thread %s:\n",
-      (void*)addr, AsanThreadIdAndName(GetCurrentTidOrInvalid()).c_str());
-  Printf("%s", d.Default());
-  CHECK_GT(free_stack->size, 0);
-  free_stack->Print();
-
-  // GPU-only VMEM reservations have no AsanChunk metadata; describe the tracked
-  // reservation bounds and the reserve / first-free provenance instead.
-  Printf("%s%p is a device VMEM reservation of size %zu [%p,%p)%s\n",
-         d.Location(), (void*)addr, size, (void*)addr, (void*)(addr + size),
-         d.Default());
-  if (first_free_stack_id) {
-    Printf("%sfirst freed by thread %s here:%s\n", d.Allocation(),
-           AsanThreadIdAndName(first_free_tid).c_str(), d.Default());
-    StackDepotGet(first_free_stack_id).Print();
-  }
-  if (reserve_stack_id) {
-    Printf("%spreviously reserved by thread %s here:%s\n", d.Allocation(),
-           AsanThreadIdAndName(reserve_tid).c_str(), d.Default());
-    StackDepotGet(reserve_stack_id).Print();
-  }
-  ReportErrorSummary("double-free", free_stack);
 }
 
 void ReportNewDeleteTypeMismatch(uptr addr, uptr delete_size,
@@ -695,134 +534,6 @@ void ReportGenericError(uptr pc, uptr bp, uptr sp, uptr addr, bool is_write,
                               : ErrorGeneric::AccessType::Read,
                      access_size);
   in_report.ReportError(error);
-}
-
-void ReportNonselfError(uptr *nonself_callstack, u32 n_nonself_callstack,
-                        uptr *nonself_addrs, u32 n_nonself_addrs,
-                        u64 *nonself_tids, u32 n_nonself_tids, bool is_write,
-                        u32 access_size, bool is_abort,
-                        const char *nonself_name, s64 nonself_vma_adjust,
-                        int nonself_fd, u64 nonself_file_extent_size,
-                        u64 nonself_file_extent_start) {
-  ScopedInErrorReport in_report(is_abort, true);
-  // delegate to amdgpu error handler
-  if (!internal_strcmp(ErrorNonSelfAMDGPU::key, nonself_name)) {
-    ErrorNonSelfAMDGPU amdgpu_wavefront_error(
-        nonself_callstack, n_nonself_callstack, nonself_addrs, n_nonself_addrs,
-        nonself_tids, n_nonself_tids, (bool)is_write, access_size, nonself_fd,
-        nonself_vma_adjust, nonself_file_extent_start,
-        nonself_file_extent_size);
-    in_report.ReportError(amdgpu_wavefront_error);
-  }
-  // default fallback
-  else {
-    ErrorNonSelfGeneric error_val(
-        nonself_callstack, n_nonself_callstack, nonself_addrs, n_nonself_addrs,
-        nonself_tids, n_nonself_tids, (bool)is_write, access_size, nonself_fd,
-        nonself_vma_adjust, nonself_file_extent_start,
-        nonself_file_extent_size);
-    in_report.ReportError(error_val);
-  }
-}
-
-static constexpr uptr kNonselfLeakCapacity = 1024;
-static constexpr int kMaxTrackedDevices = 16;
-
-struct NonselfLeak {
-  u64 alloc_pc;        // hash key (0 = empty slot)
-  u64 total_bytes;
-  u64 count;
-  int device_id;
-  s64 vma_adjust;
-  int fd;
-  u64 file_extent_size;
-  u64 file_extent_start;
-};
-
-static NonselfLeak nonself_leak_table[kNonselfLeakCapacity];
-
-static NonselfLeak *NonselfLeakFind(u64 pc, int device_id) {
-  uptr idx = (uptr)(pc * 0x9e3779b97f4a7c15ULL) & (kNonselfLeakCapacity - 1);
-  for (uptr i = 0; i < kNonselfLeakCapacity; i++) {
-    NonselfLeak *slot = &nonself_leak_table[idx];
-    if (slot->alloc_pc == 0)
-      return slot;
-    if (slot->alloc_pc == pc && slot->device_id == device_id)
-      return slot;
-    idx = (idx + 1) & (kNonselfLeakCapacity - 1);
-  }
-  return nullptr;
-}
-
-void ReportNonselfLeak(u64 alloc_pc, u64 alloc_size, int device_id,
-                       const char *device_name, s64 vma_adjust, int fd,
-                       u64 file_extent_size, u64 file_extent_start) {
-  if (!common_flags()->detect_leaks)
-    return;
-
-  if (device_id == -1) {
-    struct { u64 bytes; u64 count; } dev_totals[kMaxTrackedDevices] = {};
-
-    for (uptr i = 0; i < kNonselfLeakCapacity; i++) {
-      NonselfLeak *e = &nonself_leak_table[i];
-      if (e->alloc_pc == 0)
-        continue;
-
-      Printf("Leak of %llu byte(s) in %llu allocation(s) on %s device %d "
-             "from:\n",
-             e->total_bytes, e->count,
-             device_name ? device_name : "unknown", e->device_id);
-
-      InternalScopedString source_location;
-      source_location.AppendF("    #0 0x%llx", e->alloc_pc);
-#if SANITIZER_AMDHSA
-      source_location.Append(" in ");
-      __sanitizer::AMDGPUCodeObjectSymbolizer symbolizer;
-      symbolizer.Init(e->fd, e->file_extent_start, e->file_extent_size);
-      if (!symbolizer.SymbolizePC(e->alloc_pc - e->vma_adjust, source_location))
-        source_location.Append("<unavailable>\n");
-      symbolizer.Release();
-#else
-      source_location.Append(" (<unavailable>)\n");
-#endif
-      Printf("%s", source_location.data());
-
-      if (e->device_id >= 0 && e->device_id < kMaxTrackedDevices) {
-        dev_totals[e->device_id].bytes += e->total_bytes;
-        dev_totals[e->device_id].count += e->count;
-      }
-    }
-
-    for (int i = 0; i < kMaxTrackedDevices; i++) {
-      if (dev_totals[i].count > 0)
-        Printf(
-            "SUMMARY: AddressSanitizer: %llu byte(s) leaked in %llu "
-            "allocation(s) on %s device %d.\n",
-            dev_totals[i].bytes, dev_totals[i].count,
-            device_name ? device_name : "unknown", i);
-    }
-
-    internal_memset(nonself_leak_table, 0, sizeof(nonself_leak_table));
-    return;
-  }
-
-  NonselfLeak *slot = NonselfLeakFind(alloc_pc, device_id);
-  if (!slot)
-    return;
-
-  if (slot->alloc_pc == 0) {
-    slot->alloc_pc = alloc_pc;
-    slot->total_bytes = alloc_size;
-    slot->count = 1;
-    slot->device_id = device_id;
-    slot->vma_adjust = vma_adjust;
-    slot->fd = fd;
-    slot->file_extent_size = file_extent_size;
-    slot->file_extent_start = file_extent_start;
-  } else {
-    slot->total_bytes += alloc_size;
-    slot->count++;
-  }
 }
 
 void ReportAssumeDereferenceableError(uptr pc, uptr bp, uptr sp, uptr addr,

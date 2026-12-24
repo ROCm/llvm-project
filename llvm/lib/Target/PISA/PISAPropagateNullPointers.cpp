@@ -44,11 +44,11 @@ using namespace llvm::PISAAS;
 
 namespace {
 
-class PISAPropagateNullPointersLegacy : public ModulePass {
+class PISAPropagateNullPointers : public ModulePass {
 public:
   static char ID;
 
-  PISAPropagateNullPointersLegacy() : ModulePass(ID) {}
+  PISAPropagateNullPointers() : ModulePass(ID) {}
   StringRef getPassName() const override { return DEBUG_NAME; }
   bool runOnModule(Module &M) override;
   void getAnalysisUsage(AnalysisUsage &AU) const override {
@@ -59,9 +59,8 @@ public:
 
 } // namespace
 
-char PISAPropagateNullPointersLegacy::ID = 0;
-INITIALIZE_PASS(PISAPropagateNullPointersLegacy, DEBUG_TYPE, DEBUG_NAME, false,
-                false)
+char PISAPropagateNullPointers::ID = 0;
+INITIALIZE_PASS(PISAPropagateNullPointers, DEBUG_TYPE, DEBUG_NAME, false, false)
 
 // Creates a null pointer for the specified address space without using
 // ConstantPointerNull::get, as LLVM assumes null pointers have a zero-bit
@@ -162,7 +161,7 @@ static bool updateConstExprCasts(LLVMContext &Ctx, const DataLayout &DL) {
   return Changed;
 }
 
-static bool propagateNullPointers(Module &M) {
+bool PISAPropagateNullPointers::runOnModule(Module &M) {
   bool Changed = false;
   for (Function &F : M)
     for (Instruction &I : make_early_inc_range(instructions(F)))
@@ -173,21 +172,6 @@ static bool propagateNullPointers(Module &M) {
   return Changed;
 }
 
-bool PISAPropagateNullPointersLegacy::runOnModule(Module &M) {
-  return propagateNullPointers(M);
-}
-
-ModulePass *llvm::createPISAPropagateNullPointersLegacyPass() {
-  return new PISAPropagateNullPointersLegacy();
-}
-
-PreservedAnalyses PISAPropagateNullPointersPass::run(Module &M,
-                                                     ModuleAnalysisManager &) {
-  if (!propagateNullPointers(M))
-    return PreservedAnalyses::all();
-
-  PreservedAnalyses PA;
-  PA.preserve<FunctionAnalysisManagerModuleProxy>();
-  PA.preserveSet<CFGAnalyses>();
-  return PA;
+ModulePass *llvm::createPISAPropagateNullPointersPass() {
+  return new PISAPropagateNullPointers();
 }

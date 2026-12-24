@@ -205,8 +205,7 @@ private:
   llvm::SmallString<128> universalCRTLibPath;
   int sdkMajor = 0;
   llvm::SmallString<128> windowsSdkLibPath;
-  StringRef clangLibDir;
-  StringRef clangResourceLibDir;
+  std::string clangRuntimeLibDir;
 
   // For linkreprofullpathrsp
   std::unique_ptr<llvm::raw_fd_ostream> reproFile;

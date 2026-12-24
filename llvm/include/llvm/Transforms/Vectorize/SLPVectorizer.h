@@ -89,8 +89,7 @@ private:
   /// Collect store and getelementptr instructions and organize them
   /// according to the underlying object of their pointer operands. We sort the
   /// instructions by their underlying objects to reduce the cost of
-  /// consecutive access queries. The void calls of the vectorizable functions
-  /// are organized by the called function.
+  /// consecutive access queries.
   ///
   /// TODO: We can further reduce this cost if we flush the chain creation
   ///       every time we run into a memory barrier.
@@ -239,10 +238,6 @@ private:
 
   /// The getelementptr instructions in a basic block organized by base pointer.
   GEPListMap GEPs;
-
-  /// The void calls of the vectorizable functions in a basic block organized
-  /// by the called function.
-  MapVector<Function *, SmallVector<Value *>> VoidCalls;
 };
 
 } // end namespace llvm

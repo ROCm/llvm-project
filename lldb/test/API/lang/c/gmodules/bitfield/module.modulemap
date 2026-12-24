@@ -1,4 +1,0 @@
-module Bitfields {
-  header "bitfields.h"
-  export *
-}

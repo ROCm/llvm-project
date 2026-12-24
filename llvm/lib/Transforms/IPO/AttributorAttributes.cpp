@@ -64,7 +64,6 @@
 #include "llvm/IR/ValueHandle.h"
 #include "llvm/Support/Alignment.h"
 #include "llvm/Support/Casting.h"
-#include "llvm/Support/CommandLine.h"
 #include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/GraphWriter.h"
 #include "llvm/Support/InterleavedRange.h"
@@ -84,12 +83,6 @@
 using namespace llvm;
 
 #define DEBUG_TYPE "attributor"
-
-static cl::opt<unsigned> MaxAccessesPerAAPointerInfo(
-    "attributor-max-pi-accesses", cl::Hidden,
-    cl::desc("Maximum number of accesses in a single AAPointerInfo instance "
-             "before going pessimistic (0 = unlimited)"),
-    cl::init(512));
 
 STATISTIC(NumAAs, "Number of abstract attributes created");
 STATISTIC(NumIndirectCallsPromoted, "Number of indirect calls promoted");
@@ -905,10 +898,6 @@ ChangeStatus AA::PointerInfo::State::addAccess(
     Attributor &A, const AAPointerInfo::RangeList &Ranges, Instruction &I,
     std::optional<Value *> Content, AAPointerInfo::AccessKind Kind, Type *Ty,
     Instruction *RemoteI) {
-  if (MaxAccessesPerAAPointerInfo > 0 &&
-      AccessList.size() >= MaxAccessesPerAAPointerInfo)
-    return indicatePessimisticFixpoint();
-
   RemoteI = RemoteI ? RemoteI : &I;
 
   // Check if we have an access for this instruction, if not, simply add it.
@@ -1061,14 +1050,7 @@ struct AAPointerInfoImpl
     HasBeenWrittenTo = false;
 
     SmallPtrSet<const Access *, 8> DominatingWrites;
-
-    // All Accesses are not equal. AccessCB partitions them into two groups.
-    // IntraFnAccesses: When RemoteI is in the same function as I (Scope).
-    // See CanSkipAccessBatch below (Batch Reachability Optimization)
-    // InterFnAccesses: When RemoteI is in a different function as I. Processed
-    // by CanSkipAccess.
-    SmallVector<std::pair<const Access *, bool>, 8> IntraFnAccesses;
-    SmallVector<std::pair<const Access *, bool>, 8> InterFnAccesses;
+    SmallVector<std::pair<const Access *, bool>, 8> InterferingAccesses;
 
     Function &Scope = *I.getFunction();
     bool IsKnownNoSync;
@@ -1224,21 +1206,9 @@ struct AAPointerInfoImpl
 
       // Track if all interesting accesses are in the same `nosync` function as
       // the given instruction.
-      AllInSameNoSyncFn &= AccInSameScope;
+      AllInSameNoSyncFn &= Acc.getRemoteInst()->getFunction() == &Scope;
 
-      // Only truly local accesses (LocalI == RemoteI) use the batch BFS path.
-      // Imported accesses (from translateAndAddStateFromCallee) have
-      // LocalI != RemoteI: LocalI is the call site, RemoteI is the actual
-      // instruction in the callee. For recursive calls, RemoteI is in the
-      // same function but at a different invocation context. The batch BFS
-      // would incorrectly check block-level reachability between I and
-      // RemoteI, missing the call-site indirection. These must go through
-      // CanSkipAccess with isPotentiallyReachable, which correctly handles
-      // cross-invocation reachability via the call graph.
-      if (AccInSameScope && Acc.getLocalInst() == Acc.getRemoteInst())
-        IntraFnAccesses.push_back({&Acc, Exact});
-      else
-        InterFnAccesses.push_back({&Acc, Exact});
+      InterferingAccesses.push_back({&Acc, Exact});
       return true;
     };
     if (!State::forallInterferingAccesses(I, AccessCB, Range))
@@ -1261,9 +1231,8 @@ struct AAPointerInfoImpl
     auto CanSkipAccess = [&](const Access &Acc, bool Exact) {
       if (SkipCB && SkipCB(Acc))
         return true;
-      if (!CanIgnoreThreading(Acc)) {
+      if (!CanIgnoreThreading(Acc))
         return false;
-      }
 
       // Check read (RAW) dependences and write (WAR) dependences as necessary.
       // If we successfully excluded all effects we are interested in, the
@@ -1325,297 +1294,13 @@ struct AAPointerInfoImpl
       return LeastDominatingWriteInst != Acc.getRemoteInst();
     };
 
-    {
-      // Batch reachability optimization for CanSkipAccess.
-      //
-      // Without this optimization, each interfering access would trigger two
-      // independent AA::isPotentiallyReachable calls. Each call traverses the
-      // CFG from scratch. With N interfering accesses, this is 2 * N
-      // independent BFS traversals over the same function's CFG — redundant
-      // work.
-      //
-      // This optimization pre-computes two block-level reachability sets:
-      //   ReachableFromI: all basic blocks reachable forward from I's block
-      //   ReachableToI:   all basic blocks that can reach I's block (backward)
-      //
-      // These are computed lazily (on first use) via a single BFS each,
-      // respecting the ExclusionSet (must-write barriers) and liveness
-      // (dead edges from AAIsDead). Then for each intra-function access,
-      // a cheap set lookup replaces the full isPotentiallyReachable call:
-      //   - ReadChecked:  if Acc's block is NOT in ReachableFromI, I can't
-      //                   reach Acc, so Acc's read can't observe I's write.
-      //   - WriteChecked: if Acc's block is NOT in ReachableToI, Acc can't
-      //                   reach I, so Acc's write can't affect I's read.
-      //
-      // If the block-level check is inconclusive, we fall back to
-      // isPotentiallyReachable.
-      //
-      //
-
-      DenseSet<const BasicBlock *> ReachableFromI;
-      bool ReachableFromIComputed = false;
-
-      DenseSet<const BasicBlock *> ReachableToI;
-      bool ReachableToIComputed = false;
-
-      // Map each basic block to the ExclusionSet instructions it contains.
-      // Built once and shared across the BFS helpers and same-block checks
-      // in CanSkipAccessBatch, replacing per-use iteration over ExclusionSet.
-      DenseMap<const BasicBlock *, SmallVector<const Instruction *, 2>>
-          ExcludedBlockInsts;
-      for (const Instruction *ExclI : ExclusionSet)
-        ExcludedBlockInsts[ExclI->getParent()].push_back(ExclI);
-
-      // Lazily compute forward reachability from I's block.
-      // BFS over successor edges within Scope, skipping dead edges (AAIsDead)
-      // and not traversing past ExclusionSet blocks (must-write barriers).
-      // I's block is always traversed (its successors are always explored).
-      // Other blocks containing ExclusionSet instructions are added to the
-      // reachable set but their successors are NOT explored.
-      //
-      // Note: we do NOT block I's block even if it contains an ExclusionSet
-      // instruction after I. This matches isPotentiallyReachable /
-      // isReachableImpl semantics, which check SuccBB == ToBB before
-      // ExclusionBlocks and thus always consider direct successors as
-      // reachable.
-      auto EnsureReachableFromI = [&]() {
-        if (ReachableFromIComputed)
-          return;
-
-        const BasicBlock *FromBB = I.getParent();
-        SmallVector<const BasicBlock *, 16> Worklist;
-        Worklist.push_back(FromBB);
-        ReachableFromI.insert(FromBB);
-
-        const auto *LivenessAA = A.getAAFor<AAIsDead>(
-            QueryingAA, IRPosition::function(Scope), DepClassTy::OPTIONAL);
-
-        while (!Worklist.empty()) {
-          const BasicBlock *BB = Worklist.pop_back_val();
-
-          // Don't traverse past ExclusionSet blocks (must-write barriers),
-          // but always traverse I's own block.
-          if (BB != FromBB && ExcludedBlockInsts.count(BB))
-            continue;
-
-          for (const BasicBlock *SuccBB : successors(BB)) {
-            if (LivenessAA && LivenessAA->isEdgeDead(BB, SuccBB))
-              continue;
-
-            if (ReachableFromI.insert(SuccBB).second)
-              Worklist.push_back(SuccBB);
-          }
-        }
-        ReachableFromIComputed = true;
-      };
-
-      // Lazily compute backward reachability to I's block.
-      // BFS over predecessor edges within Scope, skipping dead edges and
-      // not traversing past ExclusionSet blocks. This is the mirror of
-      // EnsureReachableFromI: it answers "can Acc reach I?" rather than
-      // "can I reach Acc?".
-      //
-      // Lazily compute backward reachability to I's block.
-      // BFS over predecessor edges within Scope, skipping dead edges and
-      // not traversing past ExclusionSet blocks. This is the mirror of
-      // EnsureReachableFromI: it answers "can Acc reach I?" rather than
-      // "can I reach Acc?".
-      //
-      // As with EnsureReachableFromI, I's block is always traversed
-      // (its predecessors are always explored) to match isPotentiallyReachable
-      // semantics.
-      auto EnsureReachableToI = [&]() {
-        if (ReachableToIComputed)
-          return;
-
-        const BasicBlock *ToBB = I.getParent();
-        SmallVector<const BasicBlock *, 16> Worklist;
-        Worklist.push_back(ToBB);
-        ReachableToI.insert(ToBB);
-
-        const auto *LivenessAA = A.getAAFor<AAIsDead>(
-            QueryingAA, IRPosition::function(Scope), DepClassTy::OPTIONAL);
-
-        while (!Worklist.empty()) {
-          const BasicBlock *BB = Worklist.pop_back_val();
-
-          for (const BasicBlock *PredBB : predecessors(BB)) {
-            if (LivenessAA && LivenessAA->isEdgeDead(PredBB, BB))
-              continue;
-
-            if (!ReachableToI.insert(PredBB).second)
-              continue;
-
-            // Don't traverse past ExclusionSet blocks, but always
-            // traverse I's own block (ToBB).
-            bool Blocked = (PredBB != ToBB && ExcludedBlockInsts.count(PredBB));
-
-            if (!Blocked)
-              Worklist.push_back(PredBB);
-          }
-        }
-        ReachableToIComputed = true;
-      };
-
-      // Batch variant of CanSkipAccess for intra-function accesses.
-      //
-      // The batch BFS can safely be used as a negative filter (skip iPR when
-      // BFS says "not reachable") only when iPR agrees for all paths the BFS
-      // can't model. This requires:
-      //   (a) norecurse: instructionCanReach can't find paths back to Scope
-      //   (b) GoBackwardsCB returns false for Scope: iPR won't step back to
-      //   callers
-      // Both hold for allocas in norecurse functions where
-      // GoBackwardsCB(*Scope) = IsLiveInCalleeCB(*Scope) = (AIFn != Scope) =
-      // false.
-      //
-      // When BFSSafe is true (alloca in norecurse fn), the BFS is used as a
-      // negative filter: if Acc's block is NOT in the reachable set,
-      // isPotentiallyReachable would also return false, so we can directly
-      // set Checked = true without calling isPotentiallyReachable.
-      //
-      // When BFSSafe is false, the BFS cannot be a negative filter because
-      // isPotentiallyreachable considers inter-procedural and cross-invocation
-      // paths that the BFS can't model. In that case, we skip the BFS entirely
-      // and only use the same-block optimization (which doesn't depend on the
-      // BFS).
-      bool BFSSafe = false;
-      if (isa<AllocaInst>(&getAssociatedValue()) && IsLiveInCalleeCB)
-        BFSSafe = true;
-
-      auto CanSkipAccessBatch = [&](const Access &Acc, bool Exact) {
-        if (SkipCB && SkipCB(Acc))
-          return true;
-        if (!CanIgnoreThreading(Acc)) {
+    // Run the user callback on all accesses we cannot skip and return if
+    // that succeeded for all or not.
+    for (auto &It : InterferingAccesses) {
+      if ((!AllInSameNoSyncFn && !IsThreadLocalObj && !ExecDomainAA) ||
+          !CanSkipAccess(*It.first, It.second)) {
+        if (!UserCB(*It.first, It.second))
           return false;
-        }
-
-        bool ReadChecked = !FindInterferingReads;
-        bool WriteChecked = !FindInterferingWrites;
-
-        // Forward reachability: can I reach Acc?
-        if (!ReadChecked) {
-          if (BFSSafe) {
-            EnsureReachableFromI();
-            bool BlockReachable =
-                ReachableFromI.count(Acc.getRemoteInst()->getParent());
-
-            if (!BlockReachable) {
-              // BFS-safe negative filter: the BFS is a complete model of
-              // reachability for allocas in norecurse functions.
-              ReadChecked = true;
-            } else if (I.getParent() == Acc.getRemoteInst()->getParent() &&
-                       I.comesBefore(Acc.getRemoteInst())) {
-              // Same-block optimization.
-              auto It = ExcludedBlockInsts.find(I.getParent());
-              if (It != ExcludedBlockInsts.end()) {
-                for (const Instruction *ExclI : It->second) {
-                  if (I.comesBefore(ExclI) &&
-                      ExclI->comesBefore(Acc.getRemoteInst())) {
-                    ReadChecked = true;
-                    break;
-                  }
-                }
-              }
-            }
-          } else {
-            // Not BFS-safe: only apply same-block optimization.
-            if (I.getParent() == Acc.getRemoteInst()->getParent() &&
-                I.comesBefore(Acc.getRemoteInst())) {
-              auto It = ExcludedBlockInsts.find(I.getParent());
-              if (It != ExcludedBlockInsts.end()) {
-                for (const Instruction *ExclI : It->second) {
-                  if (I.comesBefore(ExclI) &&
-                      ExclI->comesBefore(Acc.getRemoteInst())) {
-                    ReadChecked = true;
-                    break;
-                  }
-                }
-              }
-            }
-          }
-
-          if (!ReadChecked) {
-            if (!AA::isPotentiallyReachable(A, I, *Acc.getRemoteInst(),
-                                            QueryingAA, &ExclusionSet,
-                                            IsLiveInCalleeCB)) {
-              ReadChecked = true;
-            }
-          }
-        }
-
-        // Backward reachability: can Acc reach I?
-        if (!WriteChecked) {
-          if (BFSSafe) {
-            EnsureReachableToI();
-            bool BlockReachable =
-                ReachableToI.count(Acc.getRemoteInst()->getParent());
-
-            if (!BlockReachable) {
-              WriteChecked = true;
-            } else if (I.getParent() == Acc.getRemoteInst()->getParent() &&
-                       Acc.getRemoteInst()->comesBefore(&I)) {
-              auto It = ExcludedBlockInsts.find(I.getParent());
-              if (It != ExcludedBlockInsts.end()) {
-                for (const Instruction *ExclI : It->second) {
-                  if (Acc.getRemoteInst()->comesBefore(ExclI) &&
-                      ExclI->comesBefore(&I)) {
-                    WriteChecked = true;
-                    break;
-                  }
-                }
-              }
-            }
-          } else {
-            if (I.getParent() == Acc.getRemoteInst()->getParent() &&
-                Acc.getRemoteInst()->comesBefore(&I)) {
-              auto It = ExcludedBlockInsts.find(I.getParent());
-              if (It != ExcludedBlockInsts.end()) {
-                for (const Instruction *ExclI : It->second) {
-                  if (Acc.getRemoteInst()->comesBefore(ExclI) &&
-                      ExclI->comesBefore(&I)) {
-                    WriteChecked = true;
-                    break;
-                  }
-                }
-              }
-            }
-          }
-
-          if (!WriteChecked) {
-            if (!AA::isPotentiallyReachable(A, *Acc.getRemoteInst(), I,
-                                            QueryingAA, &ExclusionSet,
-                                            IsLiveInCalleeCB)) {
-              WriteChecked = true;
-            }
-          }
-        }
-        if (ReadChecked && WriteChecked)
-          return true;
-
-        if (!DT || !UseDominanceReasoning)
-          return false;
-        if (!DominatingWrites.count(&Acc))
-          return false;
-        return LeastDominatingWriteInst != Acc.getRemoteInst();
-      };
-
-      // Process intra-function accesses.
-      for (auto &It : IntraFnAccesses) {
-        if ((!AllInSameNoSyncFn && !IsThreadLocalObj && !ExecDomainAA) ||
-            !CanSkipAccessBatch(*It.first, It.second)) {
-          if (!UserCB(*It.first, It.second))
-            return false;
-        }
-      }
-
-      // Process cross-function accesses.
-      for (auto &It : InterFnAccesses) {
-        if ((!AllInSameNoSyncFn && !IsThreadLocalObj && !ExecDomainAA) ||
-            !CanSkipAccess(*It.first, It.second)) {
-          if (!UserCB(*It.first, It.second))
-            return false;
-        }
       }
     }
     return true;
@@ -3973,60 +3658,15 @@ struct AAIntraFnReachabilityFunction final
                             IsTemporaryRQI);
     }
 
-    // Only queries that used an exclusion set keep it for rechecks. If an
-    // excluded block strictly dominates the target but does not dominate
-    // the source, making more edges live cannot change the answer.
-    if (!IsTemporaryRQI && DT &&
-        llvm::any_of(ExclusionBlocks, [&](const BasicBlock *BB) {
-          return BB != ToBB && DT->dominates(BB, ToBB) &&
-                 !DT->dominates(BB, FromBB);
-        })) {
-      return rememberResult(A, RQITy::Reachable::No, RQI,
-                            /*UsedExclusionSet=*/true, IsTemporaryRQI);
-    }
-
-    // Optimization: Use DT DFS numbers for visited set if available.
-    // This avoids SmallPtrSet allocation and hashing overhead.
-    if (DT) {
-      if (VisitedMap.empty()) {
-        // Resize once.
-        if (auto *Root = DT->getRootNode())
-          VisitedMap.resize(Root->getDFSNumOut() + 1, 0);
-      }
-      // Increment query ID.
-      CurrentQueryID++;
-      if (CurrentQueryID == 0) {
-        // Wrap around handling: clear map.
-        std::fill(VisitedMap.begin(), VisitedMap.end(), 0);
-        CurrentQueryID = 1;
-      }
-    }
-
+    SmallPtrSet<const BasicBlock *, 16> Visited;
     SmallVector<const BasicBlock *, 16> Worklist;
     Worklist.push_back(FromBB);
-
-    // Fallback visited set if DT is not available.
-    SmallPtrSet<const BasicBlock *, 16> VisitedFallback;
 
     DenseSet<std::pair<const BasicBlock *, const BasicBlock *>> LocalDeadEdges;
     while (!Worklist.empty()) {
       const BasicBlock *BB = Worklist.pop_back_val();
-
-      if (DT) {
-        unsigned DFSNum = DT->getNode(BB)->getDFSNumIn();
-        if (DFSNum < VisitedMap.size()) {
-          if (VisitedMap[DFSNum] == CurrentQueryID)
-            continue;
-          VisitedMap[DFSNum] = CurrentQueryID;
-        } else {
-          // Should not happen if DT is consistent, but fallback safely.
-          if (!VisitedFallback.insert(BB).second)
-            continue;
-        }
-      } else {
-        if (!VisitedFallback.insert(BB).second)
-          continue;
-      }
+      if (!Visited.insert(BB).second)
+        continue;
       for (const BasicBlock *SuccBB : successors(BB)) {
         if (LivenessAA && LivenessAA->isEdgeDead(BB, SuccBB)) {
           LocalDeadEdges.insert({BB, SuccBB});
@@ -4066,12 +3706,6 @@ private:
 
   /// The dominator tree of the function to short-circuit reasoning.
   const DominatorTree *DT = nullptr;
-
-  /// Visited map for graph traversal using DT DFS numbers.
-  std::vector<unsigned> VisitedMap;
-
-  /// Current query ID for VisitedMap.
-  unsigned CurrentQueryID = 0;
 };
 } // namespace
 
@@ -4089,13 +3723,6 @@ bool AANoAlias::isImpliedByIR(Attributor &A, const IRPosition &IRP,
   } else {
     IgnoreSubsumingPositions = true;
   }
-
-  // A call that returns one of its arguments does not return new memory. The
-  // subsuming positions include that argument and its operand, but noalias on
-  // them does not make the call result noalias.
-  if (IRP.getPositionKind() == IRP_CALL_SITE_RETURNED &&
-      cast<CallBase>(IRP.getAnchorValue()).getReturnedArgOperand())
-    IgnoreSubsumingPositions = true;
 
   if (isa<UndefValue>(Val))
     return true;
@@ -4363,7 +3990,7 @@ struct AANoAliasReturned final : AANoAliasImpl {
 
     auto CheckReturnValue = [&](Value &RV) -> bool {
       if (Constant *C = dyn_cast<Constant>(&RV))
-        if (isa<ConstantPointerNull>(C) || isa<UndefValue>(C))
+        if (C->isNullValue() || isa<UndefValue>(C))
           return true;
 
       /// For now, we can only deduce noalias if we have call sites.
@@ -4476,13 +4103,6 @@ struct AAIsDeadValueImpl : public AAIsDead {
     bool IsKnownNoUnwind;
     if (!AA::hasAssumedIRAttr<Attribute::NoUnwind>(
             A, this, CallIRP, DepClassTy::OPTIONAL, IsKnownNoUnwind))
-      return false;
-
-    // A call that may not return cannot be removed, even if it does not
-    // access memory.
-    bool IsKnownWillReturn;
-    if (!AA::hasAssumedIRAttr<Attribute::WillReturn>(
-            A, this, CallIRP, DepClassTy::OPTIONAL, IsKnownWillReturn))
       return false;
 
     bool IsKnown;
@@ -8044,12 +7664,7 @@ ChangeStatus AAMemoryBehaviorFunction::updateImpl(Attributor &A) {
 ChangeStatus AAMemoryBehaviorFloating::updateImpl(Attributor &A) {
 
   const IRPosition &IRP = getIRPosition();
-  // The result of a call may be accessed anywhere in the calling function; the
-  // memory effects of the call itself say nothing about these accesses.
-  const IRPosition FnPos =
-      IRP.getPositionKind() == IRPosition::IRP_CALL_SITE_RETURNED
-          ? IRPosition::function(*IRP.getAnchorScope())
-          : IRPosition::function_scope(IRP);
+  const IRPosition &FnPos = IRPosition::function_scope(IRP);
   AAMemoryBehavior::StateType &S = getState();
 
   // First, check the function scope. We take the known information and we avoid
@@ -11718,15 +11333,6 @@ struct AAPotentialValuesCallSiteReturned : AAPotentialValuesImpl {
           // Nothing to do as long as no value was determined.
           continue;
         }
-        // A caller value that the callee returns without it being a translated
-        // argument may be the instance of a deeper, recursive frame of the
-        // caller. This cannot happen if the caller is norecurse.
-        bool IsKnownNoRecurse;
-        if (!*CallerV && AA::isValidInScope(*V, Caller) &&
-            !AA::hasAssumedIRAttr<Attribute::NoRecurse>(
-                A, this, IRPosition::function(*Caller), DepClassTy::OPTIONAL,
-                IsKnownNoRecurse))
-          return false;
         V = *CallerV ? *CallerV : V;
         if (*CallerV && AA::isDynamicallyUnique(A, *this, *V)) {
           if (recurseForValue(A, IRPosition::value(*V), S))
@@ -11734,11 +11340,10 @@ struct AAPotentialValuesCallSiteReturned : AAPotentialValuesImpl {
         }
         if (S == AA::Intraprocedural && !AA::isValidInScope(*V, Caller)) {
           giveUpOnIntraprocedural(A);
-          return true;
+          return;
         }
         addValue(A, getState(), *V, CB, S, getAnchorScope());
       }
-      return true;
     };
 
     SmallVector<AA::ValueAndContext> Values;
@@ -11746,8 +11351,7 @@ struct AAPotentialValuesCallSiteReturned : AAPotentialValuesImpl {
                                       Values, AA::Intraprocedural,
                                       UsedAssumedInformation))
       return indicatePessimisticFixpoint();
-    if (!AddValues(Values, AA::Intraprocedural))
-      return indicatePessimisticFixpoint();
+    AddValues(Values, AA::Intraprocedural);
 
     // If the callee returns only its arguments and constants, these values,
     // translated to this call site, are also the interprocedural values of the
@@ -11771,8 +11375,7 @@ struct AAPotentialValuesCallSiteReturned : AAPotentialValuesImpl {
                                         UsedAssumedInformation))
         return indicatePessimisticFixpoint();
     }
-    if (!AddValues(Values, AA::Interprocedural))
-      return indicatePessimisticFixpoint();
+    AddValues(Values, AA::Interprocedural);
 
     return (AssumedBefore == getAssumed()) ? ChangeStatus::UNCHANGED
                                            : ChangeStatus::CHANGED;
@@ -12415,10 +12018,9 @@ struct AAIndirectCallInfoCallSite : public AAIndirectCallInfo {
         NumIndirectCallsPromoted++;
         return ChangeStatus::CHANGED;
       }
-      CallInst *NewCall =
+      Instruction *NewCall =
           CallInst::Create(FunctionCallee(CSFT, NewCallee), CSArgs,
                            CB->getName(), CB->getIterator());
-      NewCall->setCallingConv(CB->getCallingConv());
       NewCall->setDebugLoc(CB->getDebugLoc());
       if (!CBIsVoid)
         A.changeAfterManifest(IRPosition::callsite_returned(*CB), *NewCall);
@@ -12475,7 +12077,6 @@ struct AAIndirectCallInfoCallSite : public AAIndirectCallInfo {
       } else {
         NewCall = CallInst::Create(FunctionCallee(CSFT, NewCallee), CSArgs,
                                    CB->getName(), ThenTI->getIterator());
-        NewCall->setCallingConv(CB->getCallingConv());
         NewCall->setDebugLoc(CB->getDebugLoc());
       }
       NewCalls.push_back({NewCall, RetBC});
@@ -12575,39 +12176,65 @@ private:
 namespace {
 
 struct AAInvariantLoadPointerImpl
-    : public StateWrapper<BooleanState, AAInvariantLoadPointer> {
-  using Base = StateWrapper<BooleanState, AAInvariantLoadPointer>;
+    : public StateWrapper<BitIntegerState<uint8_t, 15>,
+                          AAInvariantLoadPointer> {
 
+  enum {
+    // pointer does not alias within the bounds of the function
+    IS_NOALIAS = 1 << 0,
+    // pointer is not involved in any effectful instructions within the bounds
+    // of the function
+    IS_NOEFFECT = 1 << 1,
+    // loads are invariant within the bounds of the function
+    IS_LOCALLY_INVARIANT = 1 << 2,
+    // memory lifetime is constrained within the bounds of the function
+    IS_LOCALLY_CONSTRAINED = 1 << 3,
+
+    IS_BEST_STATE = IS_NOALIAS | IS_NOEFFECT | IS_LOCALLY_INVARIANT |
+                    IS_LOCALLY_CONSTRAINED,
+  };
+  static_assert(getBestState() == IS_BEST_STATE, "Unexpected best state");
+
+  using Base =
+      StateWrapper<BitIntegerState<uint8_t, 15>, AAInvariantLoadPointer>;
+
+  // the BitIntegerState is optimistic about IS_NOALIAS and IS_NOEFFECT, but
+  // pessimistic about IS_KNOWN_INVARIANT
   AAInvariantLoadPointerImpl(const IRPosition &IRP, Attributor &A)
       : Base(IRP) {}
 
-  bool isKnownInvariant() const final { return isKnown(); }
+  bool isKnownInvariant() const final {
+    return isKnownLocallyInvariant() && isKnown(IS_LOCALLY_CONSTRAINED);
+  }
 
-  bool isAssumedInvariant() const final { return isAssumed(); }
+  bool isKnownLocallyInvariant() const final {
+    if (isKnown(IS_LOCALLY_INVARIANT))
+      return true;
+    return isKnown(IS_NOALIAS | IS_NOEFFECT);
+  }
+
+  bool isAssumedInvariant() const final {
+    return isAssumedLocallyInvariant() && isAssumed(IS_LOCALLY_CONSTRAINED);
+  }
+
+  bool isAssumedLocallyInvariant() const final {
+    if (isAssumed(IS_LOCALLY_INVARIANT))
+      return true;
+    return isAssumed(IS_NOALIAS | IS_NOEFFECT);
+  }
 
   ChangeStatus updateImpl(Attributor &A) override {
-    // A pointer is invariant if all of its underlying objects are invariant,
-    // and nothing writes through the pointer itself.
-    const auto IsInvariant = [&](const Value &Obj) {
-      if (&Obj == &getAssociatedValue())
-        return isInvariantRoot();
-      const auto *IsInvariantLoadPointer =
-          A.getOrCreateAAFor<AAInvariantLoadPointer>(
-              IRPosition::value(Obj), this, DepClassTy::REQUIRED);
-      return IsInvariantLoadPointer &&
-             IsInvariantLoadPointer->isAssumedInvariant();
-    };
-    // Early exit: a position without a function scope (e.g., a global) is never
-    // an invariant root.
-    if (!getAnchorScope() || !hasNoEffectLoads(A))
+    ChangeStatus Changed = ChangeStatus::UNCHANGED;
+
+    Changed |= updateNoAlias(A);
+    if (requiresNoAlias() && !isAssumed(IS_NOALIAS))
       return indicatePessimisticFixpoint();
-    const auto *AUO = A.getOrCreateAAFor<AAUnderlyingObjects>(
-        getIRPosition(), this, DepClassTy::REQUIRED);
-    if (!AUO || !AUO->forallUnderlyingObjects(IsInvariant))
-      return indicatePessimisticFixpoint();
-    if (!isAssumedReadOnly(A))
-      return indicatePessimisticFixpoint();
-    return ChangeStatus::UNCHANGED;
+
+    Changed |= updateNoEffect(A);
+
+    Changed |= updateLocalInvariance(A);
+
+    return Changed;
   }
 
   ChangeStatus manifest(Attributor &A) override {
@@ -12652,37 +12279,169 @@ struct AAInvariantLoadPointerImpl
   void trackStatistics() const override {}
 
 private:
-  /// An underlying object that is the pointer itself (a root) must prove its
-  /// invariance from facts only: it must be a noalias argument, or the noalias
-  /// result of a read-only nosync call, in an entry function.
-  bool isInvariantRoot() const {
-    const Function *F = getAnchorScope();
-    if (!F || isCallableCC(F->getCallingConv()))
+  /// Indicate that noalias is required for the pointer to be invariant.
+  bool requiresNoAlias() const {
+    switch (getPositionKind()) {
+    default:
+      // Conservatively default to require noalias.
+      return true;
+    case IRP_FLOAT:
+    case IRP_RETURNED:
+    case IRP_CALL_SITE:
       return false;
-    const Value &V = getAssociatedValue();
-    if (const auto *Arg = dyn_cast<Argument>(&V))
-      return Arg->hasNoAliasAttr();
-    if (const auto *CB = dyn_cast<CallBase>(&V))
-      return CB->hasRetAttr(Attribute::NoAlias) && CB->onlyReadsMemory() &&
-             CB->hasFnAttr(Attribute::NoSync);
-    return false;
+    case IRP_CALL_SITE_RETURNED: {
+      const auto &CB = cast<CallBase>(getAnchorValue());
+      return !isIntrinsicReturningPointerAliasingArgumentWithoutCapturing(
+          &CB, /*MustPreserveOffset=*/false);
+    }
+    case IRP_ARGUMENT: {
+      const Function *F = getAssociatedFunction();
+      assert(F && "no associated function for argument");
+      return !isCallableCC(F->getCallingConv());
+    }
+    }
   }
 
-  /// Return true if no load through the pointer has side effects (e.g., a
-  /// volatile or ordered load).
-  bool hasNoEffectLoads(Attributor &A) const {
-    const auto IsNoEffectLoad = [&](const Use &U, bool &) {
+  bool isExternal() const {
+    const Function *F = getAssociatedFunction();
+    if (!F)
+      return true;
+    return isCallableCC(F->getCallingConv()) &&
+           getPositionKind() != IRP_CALL_SITE_RETURNED;
+  }
+
+  ChangeStatus updateNoAlias(Attributor &A) {
+    if (isKnown(IS_NOALIAS) || !isAssumed(IS_NOALIAS))
+      return ChangeStatus::UNCHANGED;
+
+    // Try to use AANoAlias.
+    if (const auto *ANoAlias = A.getOrCreateAAFor<AANoAlias>(
+            getIRPosition(), this, DepClassTy::REQUIRED)) {
+      if (ANoAlias->isKnownNoAlias()) {
+        addKnownBits(IS_NOALIAS);
+        return ChangeStatus::CHANGED;
+      }
+
+      if (!ANoAlias->isAssumedNoAlias()) {
+        removeAssumedBits(IS_NOALIAS);
+        return ChangeStatus::CHANGED;
+      }
+
+      return ChangeStatus::UNCHANGED;
+    }
+
+    // Try to infer noalias from argument attribute, since it is applicable for
+    // the duration of the function.
+    if (const Argument *Arg = getAssociatedArgument()) {
+      if (Arg->hasNoAliasAttr()) {
+        addKnownBits(IS_NOALIAS);
+        return ChangeStatus::UNCHANGED;
+      }
+
+      // Noalias information is not provided, and cannot be inferred,
+      // so we conservatively assume the pointer aliases.
+      removeAssumedBits(IS_NOALIAS);
+      return ChangeStatus::CHANGED;
+    }
+
+    return ChangeStatus::UNCHANGED;
+  }
+
+  ChangeStatus updateNoEffect(Attributor &A) {
+    if (isKnown(IS_NOEFFECT) || !isAssumed(IS_NOEFFECT))
+      return ChangeStatus::UNCHANGED;
+
+    if (!getAssociatedFunction())
+      return indicatePessimisticFixpoint();
+
+    if (isa<AllocaInst>(&getAssociatedValue()))
+      return indicatePessimisticFixpoint();
+
+    const auto HasNoEffectLoads = [&](const Use &U, bool &) {
       const auto *LI = dyn_cast<LoadInst>(U.getUser());
       return !LI || !LI->mayHaveSideEffects();
     };
-    return A.checkForAllUses(IsNoEffectLoad, *this, getAssociatedValue());
+    if (!A.checkForAllUses(HasNoEffectLoads, *this, getAssociatedValue()))
+      return indicatePessimisticFixpoint();
+
+    if (const auto *AMemoryBehavior = A.getOrCreateAAFor<AAMemoryBehavior>(
+            getIRPosition(), this, DepClassTy::REQUIRED)) {
+      // For non-instructions, try to use AAMemoryBehavior to infer the readonly
+      // attribute
+      if (!AMemoryBehavior->isAssumedReadOnly())
+        return indicatePessimisticFixpoint();
+
+      if (AMemoryBehavior->isKnownReadOnly()) {
+        addKnownBits(IS_NOEFFECT);
+        return ChangeStatus::UNCHANGED;
+      }
+
+      return ChangeStatus::UNCHANGED;
+    }
+
+    if (const Argument *Arg = getAssociatedArgument()) {
+      if (Arg->onlyReadsMemory()) {
+        addKnownBits(IS_NOEFFECT);
+        return ChangeStatus::UNCHANGED;
+      }
+
+      // Readonly information is not provided, and cannot be inferred from
+      // AAMemoryBehavior.
+      return indicatePessimisticFixpoint();
+    }
+
+    return ChangeStatus::UNCHANGED;
   }
 
-  /// Return true if nothing is assumed to write through the pointer.
-  bool isAssumedReadOnly(Attributor &A) const {
-    const auto *AMemoryBehavior = A.getOrCreateAAFor<AAMemoryBehavior>(
+  ChangeStatus updateLocalInvariance(Attributor &A) {
+    if (isKnown(IS_LOCALLY_INVARIANT) || !isAssumed(IS_LOCALLY_INVARIANT))
+      return ChangeStatus::UNCHANGED;
+
+    // try to infer invariance from underlying objects
+    const auto *AUO = A.getOrCreateAAFor<AAUnderlyingObjects>(
         getIRPosition(), this, DepClassTy::REQUIRED);
-    return AMemoryBehavior && AMemoryBehavior->isAssumedReadOnly();
+    if (!AUO)
+      return ChangeStatus::UNCHANGED;
+
+    bool UsedAssumedInformation = false;
+    const auto IsLocallyInvariantLoadIfPointer = [&](const Value &V) {
+      if (!V.getType()->isPointerTy())
+        return true;
+      const auto *IsInvariantLoadPointer =
+          A.getOrCreateAAFor<AAInvariantLoadPointer>(IRPosition::value(V), this,
+                                                     DepClassTy::REQUIRED);
+      // Conservatively fail if invariance cannot be inferred.
+      if (!IsInvariantLoadPointer)
+        return false;
+
+      if (IsInvariantLoadPointer->isKnownLocallyInvariant())
+        return true;
+      if (!IsInvariantLoadPointer->isAssumedLocallyInvariant())
+        return false;
+
+      UsedAssumedInformation = true;
+      return true;
+    };
+    if (!AUO->forallUnderlyingObjects(IsLocallyInvariantLoadIfPointer))
+      return indicatePessimisticFixpoint();
+
+    if (const auto *CB = dyn_cast<CallBase>(&getAnchorValue())) {
+      if (isIntrinsicReturningPointerAliasingArgumentWithoutCapturing(
+              CB, /*MustPreserveOffset=*/false)) {
+        for (const Value *Arg : CB->args()) {
+          if (!IsLocallyInvariantLoadIfPointer(*Arg))
+            return indicatePessimisticFixpoint();
+        }
+      }
+    }
+
+    if (!UsedAssumedInformation) {
+      // Pointer is known and not just assumed to be locally invariant.
+      addKnownBits(IS_LOCALLY_INVARIANT);
+      return ChangeStatus::CHANGED;
+    }
+
+    return ChangeStatus::UNCHANGED;
   }
 };
 
@@ -12695,18 +12454,57 @@ struct AAInvariantLoadPointerReturned final : AAInvariantLoadPointerImpl {
   AAInvariantLoadPointerReturned(const IRPosition &IRP, Attributor &A)
       : AAInvariantLoadPointerImpl(IRP, A) {}
 
-  void initialize(Attributor &) override { indicatePessimisticFixpoint(); }
+  void initialize(Attributor &) override {
+    removeAssumedBits(IS_LOCALLY_CONSTRAINED);
+  }
 };
 
 struct AAInvariantLoadPointerCallSiteReturned final
     : AAInvariantLoadPointerImpl {
   AAInvariantLoadPointerCallSiteReturned(const IRPosition &IRP, Attributor &A)
       : AAInvariantLoadPointerImpl(IRP, A) {}
+
+  void initialize(Attributor &A) override {
+    // Nothing is known about the result of an indirect call.
+    const Function *F = getAssociatedFunction();
+    if (!F) {
+      indicatePessimisticFixpoint();
+      return;
+    }
+
+    if (!F->isDeclaration() && !F->isIntrinsic())
+      return AAInvariantLoadPointerImpl::initialize(A);
+
+    const auto &CB = cast<CallBase>(getAnchorValue());
+    if (isIntrinsicReturningPointerAliasingArgumentWithoutCapturing(
+            &CB, /*MustPreserveOffset=*/false))
+      return AAInvariantLoadPointerImpl::initialize(A);
+
+    if (F->onlyReadsMemory() && F->hasNoSync())
+      return AAInvariantLoadPointerImpl::initialize(A);
+
+    // At this point, the function is opaque, so we conservatively assume
+    // non-invariance.
+    indicatePessimisticFixpoint();
+  }
 };
 
 struct AAInvariantLoadPointerArgument final : AAInvariantLoadPointerImpl {
   AAInvariantLoadPointerArgument(const IRPosition &IRP, Attributor &A)
       : AAInvariantLoadPointerImpl(IRP, A) {}
+
+  void initialize(Attributor &) override {
+    const Function *F = getAssociatedFunction();
+    assert(F && "no associated function for argument");
+
+    if (!isCallableCC(F->getCallingConv())) {
+      addKnownBits(IS_LOCALLY_CONSTRAINED);
+      return;
+    }
+
+    if (!F->hasLocalLinkage())
+      removeAssumedBits(IS_LOCALLY_CONSTRAINED);
+  }
 };
 
 struct AAInvariantLoadPointerCallSiteArgument final

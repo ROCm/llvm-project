@@ -616,7 +616,7 @@ public:
 } // end anonymous namespace
 
 Defined *Thunk::addSymbol(StringRef name, uint8_t type, uint64_t value,
-                          InputSection &section) {
+                          InputSectionBase &section) {
   Defined *d =
       addSyntheticLocal(ctx, name, type, value + offset, /*size=*/0, section);
   syms.push_back(d);
@@ -1257,9 +1257,7 @@ void MipsThunk::addSymbols(ThunkSection &isec) {
 
 InputSection *MipsThunk::getTargetInputSection() const {
   auto &dr = cast<Defined>(destination);
-  if (!dr.section->isDirectToOS())
-    return nullptr;
-  return dr.section;
+  return dyn_cast<InputSection>(dr.section);
 }
 
 // Write microMIPS R2-R5 LA25 thunk code
@@ -1284,9 +1282,7 @@ void MicroMipsThunk::addSymbols(ThunkSection &isec) {
 
 InputSection *MicroMipsThunk::getTargetInputSection() const {
   auto &dr = cast<Defined>(destination);
-  if (!dr.section->isDirectToOS())
-    return nullptr;
-  return dr.section;
+  return dyn_cast<InputSection>(dr.section);
 }
 
 // Write microMIPS R6 LA25 thunk code
@@ -1311,9 +1307,7 @@ void MicroMipsR6Thunk::addSymbols(ThunkSection &isec) {
 
 InputSection *MicroMipsR6Thunk::getTargetInputSection() const {
   auto &dr = cast<Defined>(destination);
-  if (!dr.section->isDirectToOS())
-    return nullptr;
-  return dr.section;
+  return dyn_cast<InputSection>(dr.section);
 }
 
 void elf::writePPC32PltCallStub(Ctx &ctx, uint8_t *buf, uint64_t p,
@@ -1346,7 +1340,7 @@ void elf::writePPC32PltCallStub(Ctx &ctx, uint8_t *buf, uint64_t p,
     // file, so a stub cannot be shared.
     reg = 30;
     offset = gotPltVA -
-             (ctx.in.ppc32Got2->getParent()->addr +
+             (ctx.in.ppc32Got2->getParent()->getVA() +
               (file->ppc32Got2 ? file->ppc32Got2->outSecOff : 0) + *addend);
   } else {
     // The stub loads an address relative to _GLOBAL_OFFSET_TABLE_ (which is
@@ -1590,7 +1584,7 @@ void HexagonThunk::writeTo(uint8_t *buf) {
 }
 void HexagonThunk::addSymbols(ThunkSection &isec) {
   Symbol *enclosing = isec.getEnclosingSymbol(relOffset);
-  StringRef src = enclosing ? enclosing->getName() : isec.name();
+  StringRef src = enclosing ? enclosing->getName() : isec.name;
 
   addSymbol(
       saver().save("__hexagon_thunk_" + destination.getName() + "_from_" + src),

@@ -8,10 +8,13 @@
 
 #include "LLDBUtils.h"
 #include "DAPError.h"
+#include "JSONUtils.h"
 #include "lldb/API/SBCommandInterpreter.h"
 #include "lldb/API/SBCommandReturnObject.h"
 #include "lldb/API/SBDebugger.h"
 #include "lldb/API/SBFrame.h"
+#include "lldb/API/SBMutex.h"
+#include "lldb/API/SBStringList.h"
 #include "lldb/API/SBStructuredData.h"
 #include "lldb/API/SBThread.h"
 #include "lldb/lldb-defines.h"
@@ -19,31 +22,45 @@
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/Support/ConvertUTF.h"
 #include "llvm/Support/Error.h"
-#include "llvm/Support/ErrorExtras.h"
+#include "llvm/Support/JSON.h"
 #include "llvm/Support/raw_ostream.h"
 
 #include <cstdint>
 #include <cstring>
+#include <mutex>
 #include <system_error>
 
 namespace lldb_dap {
 
-llvm::Error RunLLDBCommands(lldb::SBDebugger &debugger,
-                            llvm::ArrayRef<protocol::String> commands,
-                            lldb::SBExecutionContext context,
-                            bool stop_on_error, bool quiet,
-                            llvm::raw_ostream &strm) {
+static bool RunLLDBCommands(lldb::SBDebugger &debugger, llvm::StringRef prefix,
+                            const llvm::ArrayRef<protocol::String> &commands,
+                            llvm::raw_ostream &strm,
+                            bool parse_command_directives, bool echo_commands) {
   if (commands.empty())
-    return llvm::Error::success();
+    return true;
 
-  const llvm::StringRef prompt = debugger.GetPrompt();
+  bool did_print_prefix = false;
+
+  // We only need the prompt when echoing commands.
+  std::string prompt_string;
+  if (echo_commands) {
+    prompt_string = "(lldb) ";
+
+    // Get the current prompt from settings.
+    if (const lldb::SBStructuredData prompt = debugger.GetSetting("prompt")) {
+      std::string tmp_prompt = GetStringValue(prompt);
+      if (!tmp_prompt.empty())
+        prompt_string = std::move(tmp_prompt);
+    }
+  }
+
   lldb::SBCommandInterpreter interp = debugger.GetCommandInterpreter();
   for (llvm::StringRef command : commands) {
     lldb::SBCommandReturnObject result;
-    bool quiet_on_success = quiet;
+    bool quiet_on_success = false;
     bool check_error = false;
 
-    while (true) {
+    while (parse_command_directives) {
       if (command.starts_with("?")) {
         command = command.drop_front();
         quiet_on_success = true;
@@ -55,23 +72,53 @@ llvm::Error RunLLDBCommands(lldb::SBDebugger &debugger,
       }
     }
 
-    // `command.data` is fine since it is view to a null terminated String.
-    interp.HandleCommand(command.data(), context, result,
-                         /*add_to_history=*/false);
+    interp.HandleCommand(command.str().c_str(), result,
+                         /*add_to_history=*/true);
 
     const bool got_error = !result.Succeeded();
-    const llvm::StringRef error = result.GetError();
-    if (!quiet_on_success || got_error)
-      strm << prompt << command << '\n' << result.GetOutput() << error;
+    // The if statement below is assuming we always print out `!` prefixed
+    // lines. The only time we don't print is when we have `quiet_on_success ==
+    // true` and we don't have an error.
+    if (quiet_on_success ? got_error : true) {
+      if (!did_print_prefix && !prefix.empty()) {
+        strm << prefix << "\n";
+        did_print_prefix = true;
+      }
 
-    if (got_error && (stop_on_error || check_error)) {
-      llvm::StringRef message = error.rtrim();
-      if (message.empty())
-        message = "the command failed";
-      return llvm::createStringErrorV("`{0}`: {1}", command, message);
+      if (echo_commands)
+        strm << prompt_string.c_str() << command << '\n';
+
+      auto output_len = result.GetOutputSize();
+      if (output_len) {
+        const char *output = result.GetOutput();
+        strm << output;
+      }
+      auto error_len = result.GetErrorSize();
+      if (error_len) {
+        const char *error = result.GetError();
+        strm << error;
+      }
     }
+    if (check_error && got_error)
+      return false; // Stop running commands.
   }
-  return llvm::Error::success();
+  return true;
+}
+
+std::string RunLLDBCommands(lldb::SBDebugger &debugger, lldb::SBMutex mutex,
+                            llvm::StringRef prefix,
+                            const llvm::ArrayRef<protocol::String> &commands,
+                            bool &required_command_failed,
+                            bool parse_command_directives, bool echo_commands) {
+  // Ensure a single command is evaluated at a time.
+  std::lock_guard<lldb::SBMutex> guard(mutex);
+  required_command_failed = false;
+  std::string s;
+  llvm::raw_string_ostream strm(s);
+  required_command_failed =
+      !RunLLDBCommands(debugger, prefix, commands, strm,
+                       parse_command_directives, echo_commands);
+  return s;
 }
 
 bool ThreadHasStopReason(lldb::SBThread &thread) {

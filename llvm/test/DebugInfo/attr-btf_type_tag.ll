@@ -1,6 +1,5 @@
 ; UNSUPPORTED: target={{.*}}-aix{{.*}}
 ; REQUIRES: object-emission
-; XFAIL: padded-dwarf-in-goff
 ; RUN: llc -filetype=obj -o %t %s
 ; RUN: llvm-dwarfdump -debug-info %t | FileCheck %s
 ; Source:

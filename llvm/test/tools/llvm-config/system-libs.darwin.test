@@ -1,6 +1,0 @@
-REQUIRES: static-libs, system-darwin
-RUN: llvm-config --link-static --system-libs Dsymutil | FileCheck %s --check-prefix=DSYMUTIL
-RUN: llvm-config --link-static --system-libs Support | FileCheck %s --check-prefix=SUPPORT
-
-DSYMUTIL: -framework CoreFoundation
-SUPPORT-NOT: CoreFoundation

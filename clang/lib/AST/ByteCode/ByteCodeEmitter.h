@@ -14,6 +14,7 @@
 #define LLVM_CLANG_AST_INTERP_LINKEMITTER_H
 
 #include "Context.h"
+#include "PrimType.h"
 #include "Program.h"
 #include "Source.h"
 
@@ -80,10 +81,6 @@ protected:
   /// Local descriptors.
   llvm::SmallVector<SmallVector<Local, 8>, 2> Descriptors;
   std::optional<SourceInfo> LocOverride = std::nullopt;
-
-  bool hasLambdaCapture(const ValueDecl *D) const {
-    return LambdaCaptures.contains(D);
-  }
 
 private:
   /// Current compilation context.

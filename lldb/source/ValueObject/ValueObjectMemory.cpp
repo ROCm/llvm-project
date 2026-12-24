@@ -119,16 +119,17 @@ CompilerType ValueObjectMemory::GetCompilerTypeImpl() {
   return m_compiler_type;
 }
 
-std::string ValueObjectMemory::GetTypeName() {
+ConstString ValueObjectMemory::GetTypeName() {
   if (m_type_sp)
     return m_type_sp->GetName();
-  return m_compiler_type.GetTypeName();
+  return ConstString(m_compiler_type.GetTypeName());
 }
 
-std::string ValueObjectMemory::GetDisplayTypeName() {
+ConstString ValueObjectMemory::GetDisplayTypeName() {
   if (m_type_sp)
-    return m_type_sp->GetForwardCompilerType().GetDisplayTypeName();
-  return m_compiler_type.GetDisplayTypeName();
+    return ConstString(
+        m_type_sp->GetForwardCompilerType().GetDisplayTypeName());
+  return ConstString(m_compiler_type.GetDisplayTypeName());
 }
 
 llvm::Expected<uint32_t> ValueObjectMemory::CalculateNumChildren(uint32_t max) {

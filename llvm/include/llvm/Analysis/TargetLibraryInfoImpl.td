@@ -28,8 +28,7 @@ def Flt : FuncArgType;      // IEEE float.
 def Dbl : FuncArgType;      // IEEE double.
 def LDbl : FuncArgType;     // Any floating type (TODO: tighten this up).
 def Floating : FuncArgType; // Any floating type.
-def Ptr : FuncArgType;      // Data pointer.
-def FuncPtr : FuncArgType;  // Function pointer.
+def Ptr : FuncArgType;      // Any pointer type.
 def Struct : FuncArgType;   // Any struct type.
 def Ellip : FuncArgType;    // The ellipsis (...).
 def Same : FuncArgType;     // Same argument type as the previous one.

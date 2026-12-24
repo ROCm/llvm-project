@@ -159,12 +159,11 @@ calculateMispredictionRate(const BinaryBasicBlock &BB) {
           TotalMispredictionCount};
 }
 
-// Returns conditional successor bias in percent if the profile is available,
-// -1 otherwise.
+// Returns conditional succ bias if the profile is available, -1 otherwise.
 int calculateConditionBias(const BinaryBasicBlock &BB,
                            const BinaryBasicBlock &ConditionalSucc) {
   if (auto BranchStats = BB.getBranchStats(&ConditionalSucc))
-    return 100.0f * BranchStats->first;
+    return BranchStats->first;
   return -1;
 }
 

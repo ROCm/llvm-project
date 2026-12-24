@@ -255,11 +255,11 @@ enum class OpenMPOffloadMappingFlags : uint64_t {
   OMP_MAP_OMPX_HOLD = 0x2000,
   // Attach pointer and pointee, after processing all other maps.
   // Applicable to map-entering directives. Does not change ref-count.
-  OMP_MAP_ATTACH = 0x8000,
+  OMP_MAP_ATTACH = 0x4000,
   // When a lookup fails, fall back to using null as the translated pointer,
   // instead of preserving the original pointer's value. Currently only
   // useful in conjunction with RETURN_PARAM.
-  OMP_MAP_FB_NULLIFY = 0x10000,
+  OMP_MAP_FB_NULLIFY = 0x8000,
   /// Signal that the runtime library should use args as an array of
   /// descriptor_dim pointers and use args_size as dims. Used when we have
   /// non-contiguous list items in target update directive
@@ -319,16 +319,6 @@ enum class RTLDependenceKindTy {
   DepOmpAllMem = 0x80,
 };
 
-namespace xteam_red {
-// Default block size, potentially different from other kernel types.
-constexpr int16_t DefaultBlockSize = 512;
-
-// Max block size, same as other kernel types, but maintaining it here
-// so that it is accessible for all targets.
-constexpr int16_t MaxBlockSize = 1024;
-
-} // end namespace xteam_red
-
 /// A type of worksharing loop construct
 enum class WorksharingLoopType {
   // Worksharing `for`-loop
@@ -338,15 +328,6 @@ enum class WorksharingLoopType {
   // Worksharing `distrbute parallel for`-loop
   DistributeForStaticLoop
 };
-
-static inline uint32_t getBlockSizeAsPowerOfTwo(uint32_t BlockSize) {
-  uint32_t Tmp = BlockSize;
-  do {
-    BlockSize = Tmp;
-    Tmp = BlockSize & (BlockSize - 1);
-  } while (Tmp != 0);
-  return BlockSize;
-}
 
 } // end namespace omp
 

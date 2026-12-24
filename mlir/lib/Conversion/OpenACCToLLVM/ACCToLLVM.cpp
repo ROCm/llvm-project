@@ -63,8 +63,6 @@ void ConvertACCToLLVMPass::runOnOperation() {
                                   module.getBodyRegion(), symbolTable,
                                   runtimeConfig);
   populateACCAtomicPatterns(converter, patterns, accSupport);
-  populateACCAllocPatterns(converter, patterns, accSupport,
-                           module.getBodyRegion(), symbolTable, runtimeConfig);
   populateACCDataClauseOpPatterns(converter, patterns, accSupport,
                                   module.getBodyRegion(), symbolTable,
                                   runtimeConfig);
@@ -75,7 +73,6 @@ void ConvertACCToLLVMPass::runOnOperation() {
   configureACCHostDataConversionLegality(target);
   configureACCKernelLaunchConversionLegality(target);
   configureACCAtomicConversionLegality(target);
-  configureACCAllocConversionLegality(target);
   if (failed(applyPartialConversion(module, target, std::move(patterns))))
     signalPassFailure();
 }

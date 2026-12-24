@@ -6,9 +6,12 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <optional>
+
 #include "lldb/Core/Module.h"
 #include "lldb/Core/ModuleList.h"
 #include "lldb/Core/PluginManager.h"
+#include "lldb/Host/FileSystem.h"
 #include "lldb/Interpreter/CommandInterpreter.h"
 #include "lldb/Interpreter/CommandObjectMultiword.h"
 #include "lldb/Interpreter/CommandReturnObject.h"
@@ -22,6 +25,7 @@
 #include "llvm/Support/SaveAndRestore.h"
 
 #include "Plugins/DynamicLoader/FreeBSD-Kernel/DynamicLoaderFreeBSDKernel.h"
+#include "Plugins/ObjectFile/ELF/ObjectFileELF.h"
 #include "ProcessFreeBSDKernelCore.h"
 #include "ThreadFreeBSDKernelCore.h"
 
@@ -64,6 +68,58 @@ public:
 static PluginProperties &GetGlobalPluginProperties() {
   static PluginProperties g_settings;
   return g_settings;
+}
+
+static bool SetKernelDebugFile(const ModuleSP &module) {
+  if (!module)
+    return false;
+
+  FileSpec object_file = module->GetFileSpec();
+  FileSystem::Instance().Resolve(object_file);
+
+  FileSpec symbol_file = module->GetSymbolFileFileSpec();
+  if (symbol_file)
+    FileSystem::Instance().Resolve(symbol_file);
+  if (symbol_file && symbol_file != object_file)
+    return false;
+
+  auto *elf = llvm::dyn_cast_or_null<ObjectFileELF>(module->GetObjectFile());
+  if (!elf)
+    return false;
+
+  // GetDebugLink() returns information collected while parsing section
+  // headers, which might not have happened when a PT_NOTE supplied the UUID.
+  (void)elf->GetSectionList();
+  std::optional<FileSpec> debug_link = elf->GetDebugLink();
+  if (!debug_link || debug_link->GetFilename().empty())
+    return false;
+
+  // The kernel's linker_files list may require symbols from kernel.debug to
+  // locate.  Infer an extracted filesystem's root from the local kernel path
+  // and load its FreeBSD-installed debug file before the dynamic loader runs.
+  std::string object_path = object_file.GetPath();
+  FileSpec sysroot = object_file;
+  while (sysroot.RemoveLastPathComponent()) {
+    std::string sysroot_path = sysroot.GetPath();
+    llvm::StringRef relative_path(object_path);
+    if (!relative_path.consume_front(sysroot_path))
+      continue;
+    relative_path = relative_path.ltrim("/\\");
+
+    FileSpec relative_file(relative_path);
+    FileSpec debug_file = sysroot;
+    debug_file.AppendPathComponent("usr/lib/debug");
+    if (!relative_file.GetDirectory().empty())
+      debug_file.AppendPathComponent(relative_file.GetDirectory());
+    debug_file.AppendPathComponent(debug_link->GetFilename());
+    if (!FileSystem::Instance().Exists(debug_file))
+      continue;
+
+    module->SetSymbolFileFileSpec(debug_file);
+    return true;
+  }
+
+  return false;
 }
 
 class CommandObjectProcessFreeBSDKernelCoreRefreshThreads
@@ -128,30 +184,23 @@ ProcessFreeBSDKernelCore::~ProcessFreeBSDKernelCore() {
   // this class, then Process::~Process() might have problems trying to fully
   // destroy the broadcaster.
   Finalize(/*destructing=*/true);
-
-  // A successful probe can be discarded before DoDestroy() runs.
-  if (m_kvm)
-    kvm_close(m_kvm);
 }
 
 lldb::ProcessSP ProcessFreeBSDKernelCore::CreateInstance(
     lldb::TargetSP target_sp, ListenerSP listener_sp,
     const FileSpec *crash_file, bool can_connect) {
   ModuleSP executable = target_sp->GetExecutableModule();
-  if (!crash_file || can_connect || !executable)
-    return nullptr;
-
-  char errbuf[_POSIX2_LINE_MAX];
-  kvm_t *kvm = OpenKVM(executable, *crash_file, O_RDONLY, errbuf);
-  if (!kvm) {
+  if (crash_file && !can_connect && executable) {
+    char errbuf[_POSIX2_LINE_MAX];
+    kvm_t *kvm = OpenKVM(executable, *crash_file, O_RDONLY, errbuf);
+    if (kvm) {
+      kvm_close(kvm);
+      return std::make_shared<ProcessFreeBSDKernelCore>(target_sp, listener_sp,
+                                                        *crash_file);
+    }
     LLDB_LOGF(GetLog(LLDBLog::Process), "FreeBSD-Kernel-Core: %s", errbuf);
-    return nullptr;
   }
-
-  auto process = std::make_shared<ProcessFreeBSDKernelCore>(
-      target_sp, listener_sp, *crash_file);
-  process->m_kvm = kvm;
-  return process;
+  return nullptr;
 }
 
 void ProcessFreeBSDKernelCore::Initialize() {
@@ -202,18 +251,12 @@ Status ProcessFreeBSDKernelCore::DoLoadCore() {
     return Status::FromErrorString(
         "ProcessFreeBSDKernelCore: no executable module set on target");
 
-  bool symbols_changed =
-      DynamicLoaderFreeBSDKernel::SetKernelDebugFile(executable);
+  bool symbols_changed = SetKernelDebugFile(executable);
 
   char errbuf[_POSIX2_LINE_MAX];
-  const bool read_only = GetGlobalPluginProperties().GetReadOnly();
-  // The probe already initialized address translation for read-only access.
-  if (!m_kvm || !read_only) {
-    if (m_kvm)
-      kvm_close(m_kvm);
-    m_kvm = OpenKVM(executable, GetCoreFile(), read_only ? O_RDONLY : O_RDWR,
-                    errbuf);
-  }
+  const int flags =
+      GetGlobalPluginProperties().GetReadOnly() ? O_RDONLY : O_RDWR;
+  m_kvm = OpenKVM(executable, GetCoreFile(), flags, errbuf);
 
   if (!m_kvm) {
     LLDB_LOGF(GetLog(LLDBLog::Process), "FreeBSD-Kernel-Core: %s", errbuf);
@@ -247,7 +290,6 @@ Status ProcessFreeBSDKernelCore::DoDestroy() {
     return Status::FromErrorString("kvm file descriptor is not set.");
 
   kvm_close(m_kvm);
-  m_kvm = nullptr;
   return Status();
 }
 

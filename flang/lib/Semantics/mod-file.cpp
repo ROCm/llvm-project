@@ -601,8 +601,7 @@ void ModFileWriter::PutSymbol(
             if (symbol.owner().IsDerivedType()) {
               // generic binding
               for (const Symbol &proc : x.specificProcs()) {
-                PutAttrs(typeBindings << "generic", symbol.attrs());
-                PutGenericName(typeBindings << "::", symbol)
+                PutGenericName(typeBindings << "generic::", symbol)
                     << "=>" << proc.name() << '\n';
               }
             } else {
@@ -1547,7 +1546,7 @@ void ModFileWriter::PutUserReduction(
   // The module content for a OpenMP Declare Reduction is the OpenMP
   // declaration. There may be multiple declarations.
   // Decls are pointers, so do not use a reference.
-  for (const auto *decl : details.GetSortedDirectives(context_)) {
+  for (const auto *decl : details.GetDeclList()) {
     Unparse(os, *decl, context_.langOptions());
   }
   // Emit a Fortran accessibility statement for the reduction identifier
@@ -1670,17 +1669,7 @@ llvm::raw_ostream &PutAttr(llvm::raw_ostream &os, Attr attr) {
 
 llvm::raw_ostream &PutType(llvm::raw_ostream &os, const DeclTypeSpec &type) {
   CheckWritableType(type);
-  // Character literals in type parameter values keep their case.
-  // AsFortran() writes them with parser::QuoteCharacterLiteral(), which
-  // quotes them with '"' and doubles each '"' within them.
-  bool inLiteral{false};
-  for (char c : type.AsFortran()) {
-    if (c == '"') {
-      inLiteral = !inLiteral;
-    }
-    os << (inLiteral ? c : parser::ToLowerCaseLetter(c));
-  }
-  return os;
+  return PutLower(os, type.AsFortran());
 }
 
 llvm::raw_ostream &PutLower(llvm::raw_ostream &os, std::string_view str) {
@@ -2079,28 +2068,6 @@ Scope *ModFileReader::Read(SourceName name, std::optional<bool> isIntrinsic,
     return nullptr;
   }
   CHECK(sourceFile);
-
-  if (!isIntrinsic.has_value()) {
-    for (const auto &dir : context_.intrinsicModuleDirectories()) {
-      if (sourceFile->path().size() > dir.size() &&
-          sourceFile->path().find(dir) == 0) {
-        isIntrinsic = true;
-        break;
-      }
-    }
-  }
-  bool mismatchIsError;
-  switch (context_.langOptions().getModuleMismatchCheck()) {
-  case common::LangOptions::MMC_On:
-    mismatchIsError = true;
-    break;
-  case common::LangOptions::MMC_NonIntrinsic:
-    mismatchIsError = !isIntrinsic.value_or(false);
-    break;
-  case common::LangOptions::MMC_Warn:
-    mismatchIsError = false;
-    break;
-  }
   std::optional<ModuleCheckSumType> checkSum{
       VerifyHeader(sourceFile->content())};
   if (!checkSum) {
@@ -2115,20 +2082,12 @@ Scope *ModFileReader::Read(SourceName name, std::optional<bool> isIntrinsic,
     }
     return nullptr;
   } else if (requiredHash && *requiredHash != *checkSum) {
-    if (mismatchIsError) {
-      if (!silent) {
-        Say("use", name, ancestorName,
-            "File is not the right module file for %s. Use -fmodule-mismatch-check=warn to turn this error into a warning."_err_en_US,
-            "'"s + name.ToString() + "': "s + sourceFile->path());
-      }
-      return nullptr;
-    } else {
-      if (!silent) {
-        Warn(name, common::UsageWarning::ModuleFileMismatch, ancestorName,
-            "File has a different checksum than expected for %s"_warn_en_US,
-            "'"s + name.ToString() + "': "s + sourceFile->path());
-      }
+    if (!silent) {
+      Say("use", name, ancestorName,
+          "File is not the right module file for %s"_err_en_US,
+          "'"s + name.ToString() + "': "s + sourceFile->path());
     }
+    return nullptr;
   }
   llvm::raw_null_ostream NullStream;
   parsing.Parse(NullStream, context_.langOptions());
@@ -2143,6 +2102,15 @@ Scope *ModFileReader::Read(SourceName name, std::optional<bool> isIntrinsic,
   }
   parser::Program &parseTree{context_.SaveParseTree(std::move(*parsedProgram))};
   Scope *parentScope; // the scope this module/submodule goes into
+  if (!isIntrinsic.has_value()) {
+    for (const auto &dir : context_.intrinsicModuleDirectories()) {
+      if (sourceFile->path().size() > dir.size() &&
+          sourceFile->path().find(dir) == 0) {
+        isIntrinsic = true;
+        break;
+      }
+    }
+  }
   Scope &topScope{isIntrinsic.value_or(false) ? context_.intrinsicModulesScope()
                                               : context_.globalScope()};
   Symbol *moduleSymbol{nullptr};
@@ -2249,20 +2217,6 @@ parser::Message &ModFileReader::Say(const char *verb, SourceName name,
       parser::MessageFormattedText{std::move(msg), arg}.MoveString());
 }
 
-parser::Message *ModFileReader::Warn(SourceName name,
-    common::UsageWarning warning, const std::string &ancestor,
-    parser::MessageFixedText &&msg, const std::string &arg) {
-  return context_.messages().Warn(/*isInModuleFile=*/false,
-      context_.languageFeatures(), warning, name,
-      "Module file for %s: %s"_warn_en_US,
-      parser::MessageFormattedText{ancestor.empty()
-              ? "module '%s'"_en_US
-              : "submodule '%s' of module '%s'"_en_US,
-          name, ancestor}
-          .MoveString(),
-      parser::MessageFormattedText{std::move(msg), arg}.MoveString());
-}
-
 // program was read from a .mod file for a submodule; return the name of the
 // submodule's parent submodule, nullptr if none.
 static std::optional<SourceName> GetSubmoduleParent(
@@ -2320,42 +2274,24 @@ void SubprogramSymbolCollector::Collect() {
   if (details.isFunction()) {
     DoSymbol(details.result());
   }
-  // Is this USE-associated symbol needed by the subprogram?
-  auto considerUse{[&](const Symbol &symbol, const UseDetails &useDetails) {
-    const Symbol &ultimate{useDetails.symbol().GetUltimate()};
-    bool needed{useSet_.count(ultimate) > 0};
-    if (const auto *generic{ultimate.detailsIf<GenericDetails>()}) {
-      // The generic may not be needed itself, but the specific procedure
-      // &/or derived type that it shadows may be needed.
-      const Symbol *spec{generic->specific()};
-      const Symbol *dt{generic->derivedType()};
-      needed = needed || (spec && useSet_.count(spec->GetUltimate()) > 0) ||
-          (dt && useSet_.count(dt->GetUltimate()) > 0);
-    } else if (const auto *subp{ultimate.detailsIf<SubprogramDetails>()}) {
-      const Symbol *interface{subp->moduleInterface()};
-      needed = needed || (interface && useSet_.count(*interface) > 0);
-    }
-    if (needed) {
-      need_.push_back(symbol);
-    }
-  }};
   for (const auto &pair : scope_) {
     const Symbol &symbol{*pair.second};
     if (const auto *useDetails{symbol.detailsIf<UseDetails>()}) {
-      considerUse(symbol, *useDetails);
-    } else if (const auto *generic{symbol.detailsIf<GenericDetails>()}) {
-      // A use-associated name can be a GenericDetails symbol here (for
-      // example, a renamed generic that also names a derived type, or a
-      // generic extended by a local interface). Its USE associations are kept
-      // in uses(). The same entity can be recorded more than once; write one
-      // USE for it.
-      UnorderedSymbolSet seen;
-      for (const Symbol &used : generic->uses()) {
-        if (const auto *usedDetails{used.detailsIf<UseDetails>()};
-            usedDetails &&
-            seen.insert(usedDetails->symbol().GetUltimate()).second) {
-          considerUse(used, *usedDetails);
-        }
+      const Symbol &ultimate{useDetails->symbol().GetUltimate()};
+      bool needed{useSet_.count(ultimate) > 0};
+      if (const auto *generic{ultimate.detailsIf<GenericDetails>()}) {
+        // The generic may not be needed itself, but the specific procedure
+        // &/or derived type that it shadows may be needed.
+        const Symbol *spec{generic->specific()};
+        const Symbol *dt{generic->derivedType()};
+        needed = needed || (spec && useSet_.count(spec->GetUltimate()) > 0) ||
+            (dt && useSet_.count(dt->GetUltimate()) > 0);
+      } else if (const auto *subp{ultimate.detailsIf<SubprogramDetails>()}) {
+        const Symbol *interface { subp->moduleInterface() };
+        needed = needed || (interface && useSet_.count(*interface) > 0);
+      }
+      if (needed) {
+        need_.push_back(symbol);
       }
     } else if (symbol.has<SubprogramDetails>()) {
       // An internal subprogram is needed if it is used as interface
@@ -2400,16 +2336,6 @@ void SubprogramSymbolCollector::DoSymbol(
       imports_.insert(name);
     }
     return;
-  }
-  if (scope.IsDerivedType()) {
-    // A component of a derived type that is not defined in this subprogram
-    // (for example, one reached through a component reference in a bound)
-    // is resolved through the type that declares it, so this reference alone
-    // does not require an IMPORT or USE of the component's type.
-    const Symbol *typeSymbol{scope.symbol()};
-    if (typeSymbol && typeSymbol->owner() != scope_) {
-      return;
-    }
   }
   if (!needSet_.insert(symbol).second) {
     return; // already done
@@ -2523,18 +2449,7 @@ bool SubprogramSymbolCollector::NeedImport(
     return true;
   } else if (const Symbol *found{scope_.FindSymbol(name)}) {
     // detect import from ancestor of use-associated symbol
-    if (found->owner() == scope_) {
-      return false;
-    }
-    if (found->has<UseDetails>()) {
-      return true;
-    }
-    // A use-associated name can also be a GenericDetails symbol (for example,
-    // a renamed generic that also names a derived type). It must be the
-    // derived type being asked about, not an unrelated one with the same name.
-    const auto *generic{found->detailsIf<GenericDetails>()};
-    const Symbol *derivedType{generic ? generic->derivedType() : nullptr};
-    return derivedType && &derivedType->GetUltimate() == &symbol.GetUltimate();
+    return found->has<UseDetails>() && found->owner() != scope_;
   } else {
     // "found" can be null in the case of a use-associated derived type's
     // parent type, and also in the case of an object (like a dummy argument)

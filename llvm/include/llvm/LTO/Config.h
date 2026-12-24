@@ -212,8 +212,6 @@ struct Config {
   /// with llvm-lto2.
   std::unique_ptr<raw_ostream> ResolutionFile;
 
-  std::string AsmFile;
-
   /// Tunable parameters for passes in the default pipelines.
   PipelineTuningOptions PTO;
 
@@ -264,12 +262,6 @@ struct Config {
   /// PostOptModuleHook, but for parallel code generation it is called after
   /// splitting the module.
   ModuleHookFn PreCodeGenModuleHook;
-
-  /// This hook is called in the ThinLTO backend after finalization and import,
-  /// but before optimization. Unlike ModuleHookFn, it takes a mutable Module
-  /// reference, allowing targets to apply cross-TU propagated attributes.
-  using MutableModuleHookFn = std::function<void(unsigned Task, Module &)>;
-  MutableModuleHookFn ApplyThinLTOAttributes;
 
   /// A combined index hook is called after all per-module indexes have been
   /// combined (ThinLTO-specific). It can be used to implement -save-temps for

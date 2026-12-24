@@ -2276,15 +2276,17 @@ std::optional<SCEVFlags> ScalarEvolution::getStrengthenedNoWrapFlagsFromBinOp(
   const SCEV *RHS = getSCEV(OBO->getOperand(1));
 
   bool CanUseNSW = true;
-  uint64_t ShiftAmt;
+  const APInt *ShiftAmt;
   // Treat `shl %a, C` as `mul %a, 1 << C`.
-  if (match(OBO, m_Shl(m_Value(), m_ShiftAmt(ShiftAmt)))) {
-    unsigned BitWidth = OBO->getType()->getScalarSizeInBits();
+  if (match(OBO, m_Shl(m_Value(), m_APInt(ShiftAmt)))) {
+    unsigned BitWidth = ShiftAmt->getBitWidth();
+    if (ShiftAmt->uge(BitWidth))
+      return std::nullopt;
     // NSW only transfers if the shift amount is < BitWidth - 1, as INT_MIN * -1
     // overflows.
-    CanUseNSW = ShiftAmt < BitWidth - 1;
+    CanUseNSW = ShiftAmt->ult(BitWidth - 1);
     Opcode = Instruction::Mul;
-    RHS = getConstant(APInt::getOneBitSet(BitWidth, ShiftAmt));
+    RHS = getConstant(APInt::getOneBitSet(BitWidth, ShiftAmt->getZExtValue()));
   } else if (Opcode != Instruction::Add && Opcode != Instruction::Sub &&
              Opcode != Instruction::Mul) {
     return std::nullopt;
@@ -4391,6 +4393,15 @@ const SCEV *ScalarEvolution::getCouldNotCompute() {
   return CouldNotCompute.get();
 }
 
+bool ScalarEvolution::checkValidity(const SCEV *S) const {
+  bool ContainsNulls = SCEVExprContains(S, [](const SCEV *S) {
+    auto *SU = dyn_cast<SCEVUnknown>(S);
+    return SU && SU->getValue() == nullptr;
+  });
+
+  return !ContainsNulls;
+}
+
 bool ScalarEvolution::containsAddRecurrence(const SCEV *S) {
   auto [I, Inserted] = HasRecMap.try_emplace(S);
   if (Inserted)
@@ -4445,7 +4456,7 @@ const SCEV *ScalarEvolution::getExistingSCEV(Value *V) {
   ValueExprMapType::iterator I = ValueExprMap.find_as(V);
   if (I != ValueExprMap.end()) {
     const SCEV *S = I->second;
-    assert(!containsErasedValue(S) &&
+    assert(checkValidity(S) &&
            "existing SCEV has not been properly invalidated");
     return S;
   }
@@ -5141,22 +5152,23 @@ static std::optional<BinaryOp> MatchBinaryOp(Value *V,
       return BinaryOp(Instruction::Add, Op->getOperand(0), Op->getOperand(1));
     return BinaryOp(Op);
 
-  case Instruction::LShr: {
+  case Instruction::LShr:
     // Turn logical shift right of a constant into a unsigned divide.
-    //
-    // If the shift count is not less than the bitwidth, the result of
-    // the shift is undefined. Don't try to analyze it, because the
-    // resolution chosen here may differ from the resolution chosen in
-    // other parts of the compiler.
-    uint64_t ShAmt;
-    if (match(Op->getOperand(1), m_ShiftAmt(ShAmt))) {
+    if (ConstantInt *SA = dyn_cast<ConstantInt>(Op->getOperand(1))) {
       uint32_t BitWidth = cast<IntegerType>(Op->getType())->getBitWidth();
-      Constant *X = ConstantInt::get(Op->getContext(),
-                                     APInt::getOneBitSet(BitWidth, ShAmt));
-      return BinaryOp(Instruction::UDiv, Op->getOperand(0), X);
+
+      // If the shift count is not less than the bitwidth, the result of
+      // the shift is undefined. Don't try to analyze it, because the
+      // resolution chosen here may differ from the resolution chosen in
+      // other parts of the compiler.
+      if (SA->getValue().ult(BitWidth)) {
+        Constant *X =
+            ConstantInt::get(SA->getContext(),
+                             APInt::getOneBitSet(BitWidth, SA->getZExtValue()));
+        return BinaryOp(Instruction::UDiv, Op->getOperand(0), X);
+      }
     }
     return BinaryOp(Op);
-  }
 
   case Instruction::ExtractValue: {
     auto *EVI = cast<ExtractValueInst>(Op);
@@ -7974,17 +7986,17 @@ const SCEV *ScalarEvolution::createSCEV(Value *V) {
       }
       break;
 
-    case Instruction::Shl: {
+    case Instruction::Shl:
       // Turn shift left of a constant amount into a multiply.
-      //
-      // If the shift count is not less than the bitwidth, the result of
-      // the shift is undefined. Don't try to analyze it, because the
-      // resolution chosen here may differ from the resolution chosen in
-      // other parts of the compiler.
-      uint64_t ShAmt;
-      if (match(BO->RHS, m_ShiftAmt(ShAmt))) {
-        uint32_t BitWidth =
-            cast<IntegerType>(BO->RHS->getType())->getBitWidth();
+      if (ConstantInt *SA = dyn_cast<ConstantInt>(BO->RHS)) {
+        uint32_t BitWidth = cast<IntegerType>(SA->getType())->getBitWidth();
+
+        // If the shift count is not less than the bitwidth, the result of
+        // the shift is undefined. Don't try to analyze it, because the
+        // resolution chosen here may differ from the resolution chosen in
+        // other parts of the compiler.
+        if (SA->getValue().uge(BitWidth))
+          break;
 
         // We can safely preserve the nuw flag in all cases. It's also safe to
         // turn a nuw nsw shl into a nuw nsw mul. However, nsw in isolation
@@ -7994,35 +8006,38 @@ const SCEV *ScalarEvolution::createSCEV(Value *V) {
         if (BO->Op) {
           auto MulFlags = getNoWrapFlagsFromUB(BO->Op);
           if (any(MulFlags & SCEV::FlagNSW) &&
-              (any(MulFlags & SCEV::FlagNUW) || ShAmt < BitWidth - 1))
+              (any(MulFlags & SCEV::FlagNUW) ||
+               SA->getValue().ult(BitWidth - 1)))
             Flags = Flags | SCEV::FlagNSW;
           if (any(MulFlags & SCEV::FlagNUW))
             Flags = Flags | SCEV::FlagNUW;
         }
 
-        ConstantInt *X = ConstantInt::get(getContext(),
-                                          APInt::getOneBitSet(BitWidth, ShAmt));
+        ConstantInt *X = ConstantInt::get(
+            getContext(), APInt::getOneBitSet(BitWidth, SA->getZExtValue()));
         return getMulExpr(getSCEV(BO->LHS), getConstant(X), Flags);
       }
       break;
-    }
 
     case Instruction::AShr:
       // AShr X, C, where C is a constant.
-      //
+      ConstantInt *CI = dyn_cast<ConstantInt>(BO->RHS);
+      if (!CI)
+        break;
+
+      Type *OuterTy = BO->LHS->getType();
+      uint64_t BitWidth = getTypeSizeInBits(OuterTy);
       // If the shift count is not less than the bitwidth, the result of
       // the shift is undefined. Don't try to analyze it, because the
       // resolution chosen here may differ from the resolution chosen in
       // other parts of the compiler.
-      uint64_t AShrAmt;
-      if (!match(BO->RHS, m_ShiftAmt(AShrAmt)))
+      if (CI->getValue().uge(BitWidth))
         break;
 
-      if (AShrAmt == 0)
+      if (CI->isZero())
         return getSCEV(BO->LHS); // shift by zero --> noop
 
-      Type *OuterTy = BO->LHS->getType();
-      uint64_t BitWidth = getTypeSizeInBits(OuterTy);
+      uint64_t AShrAmt = CI->getZExtValue();
       Type *TruncTy = IntegerType::get(getContext(), BitWidth - AShrAmt);
 
       Operator *L = dyn_cast<Operator>(BO->LHS);
@@ -8608,6 +8623,18 @@ void ScalarEvolution::forgetValue(Value *V) {
   forgetMemoizedResults(ToForget);
 }
 
+void ScalarEvolution::forgetValues(ArrayRef<Value *> Values) {
+  SmallVector<Instruction *, 16> Worklist;
+  SmallPtrSet<Instruction *, 8> Visited;
+  SmallVector<SCEVUse, 8> ToForget;
+  for (auto *I : make_isa_range<Instruction>(Values))
+    if (Visited.insert(I).second)
+      Worklist.push_back(I);
+  visitAndClearUsers(Worklist, Visited, ToForget);
+
+  forgetMemoizedResults(ToForget);
+}
+
 void ScalarEvolution::forgetLcssaPhiWithNewPredecessor(Loop *L, PHINode *V) {
   // If SCEV looked through a trivial LCSSA phi node, we might have SCEV's
   // directly using a SCEVUnknown/SCEVAddRec defined in the loop. After an
@@ -8891,15 +8918,6 @@ ScalarEvolution::BackedgeTakenInfo::BackedgeTakenInfo(
          "No point in having a non-constant max backedge taken count!");
 }
 
-/// Returns true if every successor of \p BB outside \p L only contains
-/// `unreachable`.
-static bool allLoopExitSuccessorsAreUnreachable(const BasicBlock *BB,
-                                                const Loop *L) {
-  return all_of(successors(BB), [L](const BasicBlock *Succ) {
-    return L->contains(Succ) || isa<UnreachableInst>(Succ->front());
-  });
-}
-
 /// Compute the number of times the backedge of the specified loop will execute.
 ScalarEvolution::BackedgeTakenInfo
 ScalarEvolution::computeBackedgeTakenCount(const Loop *L,
@@ -8932,12 +8950,6 @@ ScalarEvolution::computeBackedgeTakenCount(const Loop *L,
       }
 
     ExitLimit EL = computeExitLimit(L, ExitBB, IsOnlyExit, AllowPredicates);
-
-    // We can skip switches where the only exit-case successors are unreachable,
-    // as they can never be taken without triggering undefined behavior.
-    if (!EL.hasAnyInfo() && isa<SwitchInst>(ExitBB->getTerminator()) &&
-        allLoopExitSuccessorsAreUnreachable(ExitBB, L))
-      continue;
 
     assert((AllowPredicates || EL.Predicates.empty()) &&
            "Predicated exit limit when predicates are not allowed!");
@@ -9522,19 +9534,20 @@ ScalarEvolution::ExitLimit ScalarEvolution::computeShiftCompareExitLimit(
                                unsigned &OutShiftAmt) {
     using namespace PatternMatch;
 
-    uint64_t ShiftAmt;
-    if (match(V, m_LShr(m_Value(OutLHS), m_ShiftAmt(ShiftAmt))))
+    ConstantInt *ShiftAmt;
+    if (match(V, m_LShr(m_Value(OutLHS), m_ConstantInt(ShiftAmt))))
       OutOpCode = Instruction::LShr;
-    else if (match(V, m_AShr(m_Value(OutLHS), m_ShiftAmt(ShiftAmt))))
+    else if (match(V, m_AShr(m_Value(OutLHS), m_ConstantInt(ShiftAmt))))
       OutOpCode = Instruction::AShr;
-    else if (match(V, m_Shl(m_Value(OutLHS), m_ShiftAmt(ShiftAmt))))
+    else if (match(V, m_Shl(m_Value(OutLHS), m_ConstantInt(ShiftAmt))))
       OutOpCode = Instruction::Shl;
     else
       return false;
 
-    if (ShiftAmt == 0)
+    uint64_t Amt = ShiftAmt->getValue().getLimitedValue();
+    if (Amt == 0 || Amt >= OutLHS->getType()->getScalarSizeInBits())
       return false;
-    OutShiftAmt = ShiftAmt;
+    OutShiftAmt = Amt;
     return true;
   };
 
@@ -10925,9 +10938,6 @@ static bool MatchBinarySub(const SCEV *S, SCEVUse &LHS, SCEVUse &RHS) {
   return false;
 }
 
-/// The largest min/max whose compare with one of its operands is simplified.
-static constexpr unsigned MaxMinMaxCmpOperands = 8;
-
 bool ScalarEvolution::SimplifyICmpOperands(CmpPredicate &Pred, SCEVUse &LHS,
                                            SCEVUse &RHS, unsigned Depth) {
   bool Changed = false;
@@ -10973,62 +10983,6 @@ bool ScalarEvolution::SimplifyICmpOperands(CmpPredicate &Pred, SCEVUse &LHS,
     std::swap(LHS, RHS);
     Pred = ICmpInst::getSwappedCmpPredicate(Pred);
     Changed = true;
-  }
-
-  // Fold a compare of a min/max M with one of its operands E. Say X is the
-  // min/max of the other operands.
-  // For a min, M <= E, so:
-  //   M <= E  ->  true          M >  E  ->  false
-  //   M <  E  ->  X <  E        M != E  ->  X <  E
-  //   M >= E  ->  X >= E        M == E  ->  X >= E
-  // For a max, reverse the order.
-  // All compares use the signedness of M. An ordered compare of the other
-  // signedness is left alone.
-  for (bool Swapped : {false, true}) {
-    auto *MinMax = dyn_cast<SCEVMinMaxExpr>(Swapped ? RHS : LHS);
-    if (!MinMax || MinMax->getNumOperands() > MaxMinMaxCmpOperands)
-      continue;
-    // Collect the operands other than E, ignoring use flags.
-    const SCEV *E = Swapped ? LHS : RHS;
-    const SCEV *CanonicalE = E->getCanonical();
-    SmallVector<SCEVUse, MaxMinMaxCmpOperands> Others;
-    for (SCEVUse Op : MinMax->operands())
-      if (Op.getCanonical() != CanonicalE)
-        Others.push_back(Op);
-
-    if (Others.size() == MinMax->getNumOperands() || Others.empty())
-      continue;
-    SCEVTypes Kind = MinMax->getSCEVType();
-    bool IsSigned = Kind == scSMinExpr || Kind == scSMaxExpr;
-    bool IsMin = Kind == scUMinExpr || Kind == scSMinExpr;
-
-    // The strict order towards the min/max (< for a min, > for a max) and its
-    // inverse.
-    ICmpInst::Predicate Strict =
-        IsMin ? ICmpInst::ICMP_ULT : ICmpInst::ICMP_UGT;
-    if (IsSigned)
-      Strict = ICmpInst::getSignedPredicate(Strict);
-    ICmpInst::Predicate NotStrict = ICmpInst::getInversePredicate(Strict);
-    // X and E need not have the same sign, so samesign is dropped.
-    ICmpInst::Predicate P = Pred;
-    if (Swapped)
-      P = ICmpInst::getSwappedPredicate(P);
-    if (P == ICmpInst::getNonStrictPredicate(Strict))
-      return TrivialCase(true);
-    if (P == ICmpInst::getStrictPredicate(NotStrict))
-      return TrivialCase(false);
-    if (P == Strict || P == ICmpInst::ICMP_NE)
-      P = Strict;
-    else if (P == NotStrict || P == ICmpInst::ICMP_EQ)
-      P = NotStrict;
-    else
-      continue;
-
-    LHS = getMinMaxExpr(Kind, Others);
-    RHS = E;
-    Pred = P;
-    Changed = true;
-    break;
   }
 
   // (K + A) pred (K + B) --> A pred B
@@ -13639,7 +13593,7 @@ ScalarEvolution::ExitLimit ScalarEvolution::howManyLessThans(
     assert(!Invert && "RHS must be loop-invariant for Invert");
     const auto *RHSAddRec = dyn_cast<SCEVAddRecExpr>(RHS);
     if (PositiveStride && RHSAddRec != nullptr && RHSAddRec->getLoop() == L &&
-        hasFlags(RHSAddRec->getNoWrapFlags(), WrapType)) {
+        any(RHSAddRec->getNoWrapFlags())) {
       // The structure of loop we are trying to calculate backedge count of:
       //
       //  left = left_start

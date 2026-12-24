@@ -19,7 +19,6 @@
 #include "llvm/Analysis/LoopInfo.h"
 #include "llvm/Analysis/MemorySSA.h"
 #include "llvm/Analysis/MemorySSAUpdater.h"
-#include "llvm/Analysis/OptimizationRemarkEmitter.h"
 #include "llvm/Analysis/ScalarEvolution.h"
 #include "llvm/Analysis/ValueTracking.h"
 #include "llvm/IR/CFG.h"
@@ -64,21 +63,17 @@ class LoopRotate {
   bool IsUtilMode;
   bool PrepareForLTO;
   bool CheckExitCount;
-  OptimizationRemarkEmitter *ORE;
-  bool ReportHeaderSize;
 
 public:
   LoopRotate(unsigned MaxHeaderSize, LoopInfo *LI,
              const TargetTransformInfo *TTI, AssumptionCache *AC,
              DominatorTree *DT, ScalarEvolution *SE, MemorySSAUpdater *MSSAU,
              const SimplifyQuery &SQ, bool RotationOnly, bool IsUtilMode,
-             bool PrepareForLTO, bool CheckExitCount,
-             OptimizationRemarkEmitter *ORE, bool ReportHeaderSize)
+             bool PrepareForLTO, bool CheckExitCount)
       : MaxHeaderSize(MaxHeaderSize), LI(LI), TTI(TTI), AC(AC), DT(DT), SE(SE),
         MSSAU(MSSAU), SQ(SQ), RotationOnly(RotationOnly),
         IsUtilMode(IsUtilMode), PrepareForLTO(PrepareForLTO),
-        CheckExitCount(CheckExitCount), ORE(ORE),
-        ReportHeaderSize(ReportHeaderSize) {}
+        CheckExitCount(CheckExitCount) {}
   bool processLoop(Loop *L);
 
 private:
@@ -340,48 +335,6 @@ static void updateBranchWeights(CondBrInst &PreHeaderBI, CondBrInst &LoopBI,
   }
 }
 
-/// \returns the DebugLoc of the loop's test.
-static DebugLoc getTestLoc(const Loop *L, const Instruction *Test) {
-  if (DebugLoc DL = Test->getDebugLoc())
-    return DL;
-  return L->getStartLoc();
-}
-
-/// \returns true if L was not rotated because its header is too large.
-/// If remarks are enabled, emits a remark in that case.
-static bool remarkHeaderSize(OptimizationRemarkEmitter *ORE, bool Report,
-                             const Loop *L, const CodeMetrics &Metrics,
-                             unsigned MaxHeaderSize, bool PrepareForLTO) {
-  if (!ORE || !Report || (PrepareForLTO && Metrics.NumInlineCandidates > 0) ||
-      !L->getLoopPreheader() || !L->hasDedicatedExits())
-    return false;
-  ORE->emit([&]() {
-    return OptimizationRemarkMissed(
-               DEBUG_TYPE, "HeaderTooLarge",
-               getTestLoc(L, L->getHeader()->getTerminator()), L->getHeader())
-           << "loop not rotated: header too large (HeaderSize="
-           << ore::NV("HeaderSize", Metrics.NumInsts.getValue())
-           << ", Limit=" << ore::NV("Limit", MaxHeaderSize)
-           << "); -rotation-max-header-size="
-           << ore::NV("Needed", Metrics.NumInsts.getValue())
-           << " would allow it";
-  });
-  return false;
-}
-
-static bool remarkRotated(OptimizationRemarkEmitter *ORE, const Loop *L,
-                          const Instruction *Test) {
-  if (!ORE)
-    return true;
-  ORE->emit([&]() {
-    return OptimizationRemark(DEBUG_TYPE, "Rotated", getTestLoc(L, Test),
-                              L->getHeader())
-           << "loop rotated" << ore::setExtraArgs()
-           << "; its test now runs at the end of each iteration";
-  });
-  return true;
-}
-
 /// Rotate loop LP. Return true if the loop is rotated.
 ///
 /// \param SimplifiedLatch is true if the latch was just folded into the final
@@ -456,8 +409,7 @@ bool LoopRotate::rotateLoop(Loop *L, bool SimplifiedLatch) {
                         << MaxHeaderSize << " instructions): ";
                  L->dump());
       ++NumNotRotatedDueToHeaderSize;
-      return remarkHeaderSize(ORE, ReportHeaderSize, L, Metrics, MaxHeaderSize,
-                              PrepareForLTO);
+      return Rotated;
     }
 
     // When preparing for LTO, avoid rotating loops with calls that could be
@@ -876,7 +828,7 @@ bool LoopRotate::rotateLoop(Loop *L, bool SimplifiedLatch) {
 
   LLVM_DEBUG(dbgs() << "LoopRotation: into "; L->dump());
 
-  return remarkRotated(ORE, L, BI);
+  return true;
 }
 
 /// Determine whether the instructions in this range may be safely and cheaply
@@ -1023,10 +975,8 @@ bool llvm::LoopRotation(Loop *L, LoopInfo *LI, const TargetTransformInfo *TTI,
                         const SimplifyQuery &SQ, bool RotationOnly = true,
                         unsigned Threshold = unsigned(-1),
                         bool IsUtilMode = true, bool PrepareForLTO,
-                        bool CheckExitCount, OptimizationRemarkEmitter *ORE,
-                        bool ReportHeaderSize) {
+                        bool CheckExitCount) {
   LoopRotate LR(Threshold, LI, TTI, AC, DT, SE, MSSAU, SQ, RotationOnly,
-                IsUtilMode, PrepareForLTO, CheckExitCount, ORE,
-                ReportHeaderSize);
+                IsUtilMode, PrepareForLTO, CheckExitCount);
   return LR.processLoop(L);
 }

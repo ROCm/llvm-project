@@ -116,7 +116,6 @@ bool llvm::isTriviallyVectorizable(Intrinsic::ID ID) {
   case Intrinsic::is_fpclass:
   case Intrinsic::powi:
   case Intrinsic::canonicalize:
-  case Intrinsic::arithmetic_fence:
   case Intrinsic::fptosi_sat:
   case Intrinsic::fptoui_sat:
   case Intrinsic::lround:
@@ -389,11 +388,6 @@ Value *llvm::findScalarElement(Value *V, uint64_t EltNo) {
     if (!match(III->getOperand(2), m_ConstantInt(IIElt)))
       return nullptr;
 
-    // An out-of-bounds insert produces a full poison vector.
-    if (auto *FVTy = dyn_cast<FixedVectorType>(VTy);
-        FVTy && IIElt >= FVTy->getNumElements())
-      return PoisonValue::get(FVTy->getElementType());
-
     // If this is an insert to the element we are looking for, return the
     // inserted value.
     if (EltNo == IIElt)
@@ -510,10 +504,6 @@ bool llvm::isSplatValue(const Value *V, int Index, unsigned Depth) {
   // If both operands of a binop are splats, the result is a splat.
   Value *X, *Y, *Z;
   if (match(V, m_BinOp(m_Value(X), m_Value(Y))))
-    return isSplatValue(X, Index, Depth) && isSplatValue(Y, Index, Depth);
-
-  // If both operands of a compare are splats, the result is a splat.
-  if (match(V, m_Cmp(m_Value(X), m_Value(Y))))
     return isSplatValue(X, Index, Depth) && isSplatValue(Y, Index, Depth);
 
   // If all operands of a select are splats, the result is a splat. A scalar
@@ -941,19 +931,6 @@ llvm::computeMinimumValueSizes(ArrayRef<BasicBlock *> Blocks, DemandedBits &DB,
   if (Worklist.empty() || (TTI && !SeenExtFromIllegalType))
     return MinBWs;
 
-  const auto AddDemandedBits =
-      [&DBits](Value *Leader,
-               APInt MemberDemandedBits) -> std::optional<uint64_t> {
-    // If we encounter a type that is larger than 64 bits, we can't represent
-    // it so bail out.
-    if (MemberDemandedBits.getBitWidth() > 64)
-      return std::nullopt;
-
-    uint64_t V = MemberDemandedBits.getZExtValue();
-    DBits[Leader] |= V;
-    return V;
-  };
-
   // Now proceed breadth-first, unioning values together.
   while (!Worklist.empty()) {
     Instruction *I = Worklist.pop_back_val();
@@ -962,13 +939,19 @@ llvm::computeMinimumValueSizes(ArrayRef<BasicBlock *> Blocks, DemandedBits &DB,
     if (!Visited.insert(I).second)
       continue;
 
-    if (const auto V = AddDemandedBits(Leader, DB.getDemandedBits(I)))
-      DBits[I] = *V;
-    else
+    // If we encounter a type that is larger than 64 bits, we can't represent
+    // it so bail out.
+    if (DB.getDemandedBits(I).getBitWidth() > 64)
       return MapVector<Instruction *, uint64_t>();
 
-    // Casts and loads terminate a chain successfully.
-    if (isa<SExtInst>(I) || isa<ZExtInst>(I) || isa<LoadInst>(I))
+    uint64_t V = DB.getDemandedBits(I).getZExtValue();
+    DBits[Leader] |= V;
+    DBits[I] = V;
+
+    // Casts, loads and instructions outside of our range terminate a chain
+    // successfully.
+    if (isa<SExtInst>(I) || isa<ZExtInst>(I) || isa<LoadInst>(I) ||
+        !InstructionSet.count(I))
       continue;
 
     // Unsafe casts terminate a chain unsuccessfully. We can't do anything
@@ -995,29 +978,10 @@ llvm::computeMinimumValueSizes(ArrayRef<BasicBlock *> Blocks, DemandedBits &DB,
       // All bits demanded, no point continuing.
       continue;
 
-    for (Use &U : I->operands()) {
-      // We care for three types of the operands:
-      //
-      //   * in-loop instructions
-      //   * live-in values
-      //
-      // In both cases, we add the value into the current EC.
-      // We do it even if it's a live-in because we shouldn't create two split
-      // values of different bitwidths depending on the EC using it.
-      ECs.unionSets(Leader, U);
-
-      auto *OI = dyn_cast<Instruction>(U);
-      if (!OI)
-        continue;
-
-      // In-loop instructions should be traversed further.
-      if (InstructionSet.contains(OI))
+    for (Value *O : I->operands()) {
+      ECs.unionSets(Leader, O);
+      if (auto *OI = dyn_cast<Instruction>(O))
         Worklist.push_back(OI);
-      // Live-ins should contribute demanded bits. We can limit demanded bits
-      // for it to this concrete use and exclude bits demanded by the
-      // out-of-the-loop users.
-      else if (!AddDemandedBits(Leader, DB.getDemandedBits(&U)))
-        return MapVector<Instruction *, uint64_t>();
     }
   }
 

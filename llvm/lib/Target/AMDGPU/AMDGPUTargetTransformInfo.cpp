@@ -29,7 +29,6 @@
 #include "llvm/IR/IntrinsicsAMDGPU.h"
 #include "llvm/IR/PatternMatch.h"
 #include "llvm/Support/KnownBits.h"
-#include "llvm/Support/MD5.h"
 #include <optional>
 
 using namespace llvm;
@@ -78,9 +77,9 @@ void AMDGPUTTIImpl::getUnrollingPreferences(
   // We want to run unroll even for the loops which have been vectorized.
   UP.UnrollVectorizedLoop = true;
 
-  // If selected, enable runtime unrolling for loops whose trip count
-  // is not known at compile time.
-  UP.Runtime = CLOpts.unroll_runtime_default;
+  // Enable runtime unrolling for loops whose trip count is not known at
+  // compile time.
+  UP.Runtime = true;
 
   // Maximum alloca size than can fit registers. Reserve 16 registers.
   const unsigned MaxAlloca = (256 - 16) * 4;
@@ -1852,18 +1851,6 @@ InstructionCost GCNTTIImpl::getShuffleCost(
                                SubTp);
 }
 
-/// Whether \p Op is a value plus a constant that selection folds into the
-/// 16-bit offset of a ds_bpermute/ds_permute. \p Scale is 4 for a wave shuffle
-/// lane index, which is multiplied by 4 to form the address, and 1 otherwise.
-static bool isFoldableDSPermuteIndex(Value *Op, unsigned Scale) {
-  using namespace PatternMatch;
-  const APInt *C;
-  if (!match(Op, m_AddLike(m_Value(), m_APInt(C))))
-    return false;
-  // The offset is unsigned, so this also rejects negative constants.
-  return C->ule(UINT16_MAX / Scale);
-}
-
 /// Whether it is profitable to sink the operands of an
 /// Instruction I to the basic block of I.
 /// This helps using several modifiers (like abs and neg) more often.
@@ -1880,29 +1867,6 @@ bool GCNTTIImpl::isProfitableToSinkOperands(Instruction *I,
     const Instruction *FMul = getFusedFMul(*TLI, I->getType(), I);
     if (FMul && FMul->getParent() != I->getParent())
       Ops.push_back(&I->getOperandUse(I->getOperand(0) == FMul ? 0 : 1));
-  }
-
-  // ds_bpermute/ds_permute fold a constant offset from their address, but
-  // selection only sees it in the same block. Sink "value + constant" indices,
-  // e.g. ones that LICM hoisted out of a loop.
-  if (auto *II = dyn_cast<IntrinsicInst>(I)) {
-    switch (II->getIntrinsicID()) {
-    case Intrinsic::amdgcn_wave_shuffle:
-      // Lowered to ds_bpermute with the lane index times 4 as the address,
-      // unless the wave64 lowering through permlane64 is needed.
-      if (ST->supportsWaveWideBPermute() &&
-          isFoldableDSPermuteIndex(II->getArgOperand(1), 4))
-        Ops.push_back(&II->getArgOperandUse(1));
-      break;
-    case Intrinsic::amdgcn_ds_bpermute:
-    case Intrinsic::amdgcn_ds_permute:
-    case Intrinsic::amdgcn_ds_bpermute_fi_b32:
-      if (isFoldableDSPermuteIndex(II->getArgOperand(0), 1))
-        Ops.push_back(&II->getArgOperandUse(0));
-      break;
-    default:
-      break;
-    }
   }
 
   for (auto &Op : I->operands()) {
@@ -2151,14 +2115,6 @@ unsigned GCNTTIImpl::getCallerAllocaCost(const CallBase *CB,
       (Threshold * ArgAllocaSize->getFixedValue()) / AllocaSize);
 
   return AllocaThresholdBonus;
-}
-
-uint64_t GCNTTIImpl::getCallTypeId(FunctionType *FTy,
-                                   CallingConv::ID CC) const {
-  // Signatures match by the sizes of their types, not by their IR types. This
-  // is the same rule as for the type IDs in the .amdgpu.info section.
-  return MD5Hash("amdgpu.v1:cc" + utostr(CC) + ":" +
-                 AMDGPU::getFunctionTypeId(FTy, DL));
 }
 
 void GCNTTIImpl::getUnrollingPreferences(Loop *L, ScalarEvolution &SE,

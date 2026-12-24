@@ -22,6 +22,7 @@
 #include "llvm/Support/SMLoc.h"
 #include "llvm/Support/UniqueBBID.h"
 #include <map>
+#include <utility>
 
 namespace llvm {
 

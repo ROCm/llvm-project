@@ -18,20 +18,15 @@
 
 namespace llvm {
 
-inline void reportError(const Twine &Message, StringRef Whence = StringRef(),
-                        StringRef Hint = StringRef()) {
+[[noreturn]] inline void exitWithError(const Twine &Message,
+                                       StringRef Whence = StringRef(),
+                                       StringRef Hint = StringRef()) {
   WithColor::error(errs(), "llvm-profgen");
   if (!Whence.empty())
     errs() << Whence.str() << ": ";
   errs() << Message << "\n";
   if (!Hint.empty())
     WithColor::note() << Hint.str() << "\n";
-}
-
-[[noreturn]] inline void exitWithError(const Twine &Message,
-                                       StringRef Whence = StringRef(),
-                                       StringRef Hint = StringRef()) {
-  reportError(Message, Whence, Hint);
   ::exit(EXIT_FAILURE);
 }
 
@@ -41,7 +36,7 @@ inline void reportError(const Twine &Message, StringRef Whence = StringRef(),
 }
 
 [[noreturn]] inline void exitWithError(Error E, StringRef Whence) {
-  exitWithError(toString(std::move(E)), Whence);
+  exitWithError(errorToErrorCode(std::move(E)), Whence);
 }
 
 template <typename T, typename... Ts>

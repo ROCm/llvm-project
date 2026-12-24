@@ -904,6 +904,14 @@ def ElementwiseMappableOp : TEST_Op<"elementwise_mappable",
   let results = (outs Variadic<AnyType>);
 }
 
+def PureElementwiseRegionOp : TEST_Op<"pure_elementwise_region",
+    [Elementwise, RecursivelySpeculatable, RecursiveMemoryEffects, SingleBlock]> {
+  let summary = "elementwise region op that can capture external values";
+  let arguments = (ins Variadic<AnyType>);
+  let results = (outs AnyType);
+  let regions = (region SizedRegion<1>:$body);
+}
+
 def ArgAndResHaveFixedElementTypesOp :
     TEST_Op<"arg_and_res_have_fixed_element_types",
       [PredOpTrait<"fixed type combination",
@@ -3546,52 +3554,43 @@ def Test_TilingNoDpsOp : TEST_Op<"tiling_no_dps_op",
 //===----------------------------------------------------------------------===//
 
 def TestNVVMRequiresSMOp :
-    TEST_Op<"nvvm_requires_sm_80", [NVVMRequiresSM<[SM80]>]> {
+    TEST_Op<"nvvm_requires_sm_80", [NVVMRequiresSM<80>]> {
   let arguments = (ins );
   let assemblyFormat = "attr-dict";
 }
 
 def TestNVVMRequiresSMArchCondOp :
-    TEST_Op<"nvvm_requires_sm_90a", [NVVMRequiresSM<[SM90a]>]> {
+    TEST_Op<"nvvm_requires_sm_90a", [NVVMRequiresSMa<[90]>]> {
   let arguments = (ins );
   let assemblyFormat = "attr-dict";
 }
 
 def TestNVVMRequirestSMArchCondMultiOp :
-    TEST_Op<"nvvm_requires_sm_90a_or_sm_100a",
-            [NVVMRequiresSM<[SM90a, SM100a]>]> {
+    TEST_Op<"nvvm_requires_sm_90a_or_sm_100a", [NVVMRequiresSMa<[90, 100]>]> {
   let arguments = (ins );
   let assemblyFormat = "attr-dict";
 }
 
 def TestNVVMRequiresSMFamilyCondOp :
-    TEST_Op<"nvvm_requires_sm_100f", [NVVMRequiresSM<[SM100f]>]> {
+    TEST_Op<"nvvm_requires_sm_100f", [NVVMRequiresSMf<[100]>]> {
   let arguments = (ins );
   let assemblyFormat = "attr-dict";
 }
 
 def TestNVVMRequiresSMFamilyCondHigherOp :
-    TEST_Op<"nvvm_requires_sm_103f", [NVVMRequiresSM<[SM103f]>]> {
-  let arguments = (ins );
-  let assemblyFormat = "attr-dict";
-}
-
-def TestNVVMRequiresSMFamily110Op :
-    TEST_Op<"nvvm_requires_sm_110f", [NVVMRequiresSM<[SM110f]>]> {
+    TEST_Op<"nvvm_requires_sm_103f", [NVVMRequiresSMf<[103]>]> {
   let arguments = (ins );
   let assemblyFormat = "attr-dict";
 }
 
 def TestNVVMRequiresSMFamilyCondMultiOp :
-    TEST_Op<"nvvm_requires_sm_100f_or_sm_120f",
-            [NVVMRequiresSM<[SM100f, SM120f]>]> {
+    TEST_Op<"nvvm_requires_sm_100f_or_sm_120f", [NVVMRequiresSMf<[100, 120]>]> {
   let arguments = (ins );
   let assemblyFormat = "attr-dict";
 }
 
 def TestNVVMRequiresSMArchOrFamilyCondOp :
-    TEST_Op<"nvvm_requires_sm_90a_or_sm_100f",
-            [NVVMRequiresSM<[SM90a, SM100f]>]> {
+    TEST_Op<"nvvm_requires_sm_90a_or_sm_100f", [NVVMRequiresSMaOrSMf<[90], [100]>]> {
   let arguments = (ins );
   let assemblyFormat = "attr-dict";
 }
@@ -4841,8 +4840,7 @@ def TestAllocWithMultipleResults : TEST_Op<"alloc_with_multiple_results"> {
 }
 
 def TestAllocBufferOp : TEST_Op<"alloc_buffer",
-    [DeclareOpInterfaceMethods<AllocationOpInterface,
-        ["buildDealloc", "buildClone"]>]> {
+    [DeclareOpInterfaceMethods<AllocationOpInterface, ["buildDealloc"]>]> {
   let summary = "An allocation operation other than `memref.alloc`";
   let results = (outs Res<AnyMemRef, "", [MemAlloc]>:$memref);
   let assemblyFormat = "attr-dict `:` type($memref)";

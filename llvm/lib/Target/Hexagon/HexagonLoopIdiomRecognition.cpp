@@ -8,7 +8,6 @@
 
 #include "HexagonLoopIdiomRecognition.h"
 #include "Hexagon.h"
-#include "HexagonSubtarget.h"
 #include "llvm/ADT/APInt.h"
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/SetVector.h"
@@ -51,6 +50,7 @@
 #include "llvm/InitializePasses.h"
 #include "llvm/Pass.h"
 #include "llvm/Support/Casting.h"
+#include "llvm/Support/CommandLine.h"
 #include "llvm/Support/Compiler.h"
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/ErrorHandling.h"
@@ -78,6 +78,34 @@
 
 using namespace llvm;
 
+static cl::opt<bool> DisableMemcpyIdiom("disable-memcpy-idiom",
+  cl::Hidden, cl::init(false),
+  cl::desc("Disable generation of memcpy in loop idiom recognition"));
+
+static cl::opt<bool> DisableMemmoveIdiom("disable-memmove-idiom",
+  cl::Hidden, cl::init(false),
+  cl::desc("Disable generation of memmove in loop idiom recognition"));
+
+static cl::opt<unsigned> RuntimeMemSizeThreshold("runtime-mem-idiom-threshold",
+  cl::Hidden, cl::init(0), cl::desc("Threshold (in bytes) for the runtime "
+  "check guarding the memmove."));
+
+static cl::opt<unsigned> CompileTimeMemSizeThreshold(
+  "compile-time-mem-idiom-threshold", cl::Hidden, cl::init(64),
+  cl::desc("Threshold (in bytes) to perform the transformation, if the "
+    "runtime loop count (mem transfer size) is known at compile-time."));
+
+static cl::opt<bool> OnlyNonNestedMemmove("only-nonnested-memmove-idiom",
+  cl::Hidden, cl::init(true),
+  cl::desc("Only enable generating memmove in non-nested loops"));
+
+static cl::opt<bool> HexagonVolatileMemcpy(
+    "disable-hexagon-volatile-memcpy", cl::Hidden, cl::init(false),
+    cl::desc("Enable Hexagon-specific memcpy for volatile destination."));
+
+static cl::opt<unsigned> SimplifyLimit("hlir-simplify-limit", cl::init(10000),
+  cl::Hidden, cl::desc("Maximum number of simplification steps in HLIR"));
+
 namespace {
 
 class HexagonLoopIdiomRecognize {
@@ -92,17 +120,14 @@ public:
 
 private:
   int getSCEVStride(const SCEVAddRecExpr *StoreEv);
-  bool isLegalStore(Loop *CurLoop, StoreInst *SI, const HexagonOptions &CLOpts);
+  bool isLegalStore(Loop *CurLoop, StoreInst *SI);
   void collectStores(Loop *CurLoop, BasicBlock *BB,
-                     SmallVectorImpl<StoreInst *> &Stores,
-                     const HexagonOptions &CLOpts);
-  bool processCopyingStore(Loop *CurLoop, StoreInst *SI, const SCEV *BECount,
-                           const HexagonOptions &CLOpts);
+                     SmallVectorImpl<StoreInst *> &Stores);
+  bool processCopyingStore(Loop *CurLoop, StoreInst *SI, const SCEV *BECount);
   bool coverLoop(Loop *L, SmallVectorImpl<Instruction *> &Insts) const;
   bool runOnLoopBlock(Loop *CurLoop, BasicBlock *BB, const SCEV *BECount,
-                      SmallVectorImpl<BasicBlock *> &ExitBlocks,
-                      const HexagonOptions &CLOpts);
-  bool runOnCountableLoop(Loop *L, const HexagonOptions &CLOpts);
+                      SmallVectorImpl<BasicBlock *> &ExitBlocks);
+  bool runOnCountableLoop(Loop *L);
 
   AliasAnalysis *AA;
   const DataLayout *DL;
@@ -499,10 +524,7 @@ Value *Simplifier::simplify(Context &C) {
   WorkListType Q;
   Q.push_back(C.Root);
   unsigned Count = 0;
-  const unsigned Limit = C.M.getContext()
-                             .getLibraryOptions()
-                             .get<HexagonOptions>()
-                             .hlir_simplify_limit;
+  const unsigned Limit = SimplifyLimit;
 
   while (!Q.empty()) {
     if (Count++ >= Limit)
@@ -1911,10 +1933,9 @@ int HexagonLoopIdiomRecognize::getSCEVStride(const SCEVAddRecExpr *S) {
   return 0;
 }
 
-bool HexagonLoopIdiomRecognize::isLegalStore(Loop *CurLoop, StoreInst *SI,
-                                             const HexagonOptions &CLOpts) {
-  // Allow volatile stores if -hexagon-enable-volatile-memcpy is set to true.
-  if (!(SI->isVolatile() && CLOpts.enable_volatile_memcpy) && !SI->isSimple())
+bool HexagonLoopIdiomRecognize::isLegalStore(Loop *CurLoop, StoreInst *SI) {
+  // Allow volatile stores if HexagonVolatileMemcpy is enabled.
+  if (!(SI->isVolatile() && HexagonVolatileMemcpy) && !SI->isSimple())
     return false;
 
   Value *StoredVal = SI->getValueOperand();
@@ -2020,23 +2041,20 @@ mayLoopAccessLocation(Value *Ptr, ModRefInfo Access, Loop *L,
   return false;
 }
 
-void HexagonLoopIdiomRecognize::collectStores(
-    Loop *CurLoop, BasicBlock *BB, SmallVectorImpl<StoreInst *> &Stores,
-    const HexagonOptions &CLOpts) {
+void HexagonLoopIdiomRecognize::collectStores(Loop *CurLoop, BasicBlock *BB,
+      SmallVectorImpl<StoreInst*> &Stores) {
   Stores.clear();
   for (Instruction &I : *BB)
     if (StoreInst *SI = dyn_cast<StoreInst>(&I))
-      if (isLegalStore(CurLoop, SI, CLOpts))
+      if (isLegalStore(CurLoop, SI))
         Stores.push_back(SI);
 }
 
-bool HexagonLoopIdiomRecognize::processCopyingStore(
-    Loop *CurLoop, StoreInst *SI, const SCEV *BECount,
-    const HexagonOptions &CLOpts) {
-  assert(
-      (SI->isSimple() || (SI->isVolatile() && CLOpts.enable_volatile_memcpy)) &&
-      "Expected only non-volatile stores, or Hexagon-specific memcpy"
-      "to volatile destination.");
+bool HexagonLoopIdiomRecognize::processCopyingStore(Loop *CurLoop,
+      StoreInst *SI, const SCEV *BECount) {
+  assert((SI->isSimple() || (SI->isVolatile() && HexagonVolatileMemcpy)) &&
+         "Expected only non-volatile stores, or Hexagon-specific memcpy"
+         "to volatile destination.");
 
   Value *StorePtr = SI->getPointerOperand();
   auto *StoreEv = cast<SCEVAddRecExpr>(SE->getSCEV(StorePtr));
@@ -2115,7 +2133,7 @@ CleanupAndExit:
   }
 
   if (!Overlap) {
-    if (!CLOpts.enable_memcpy_idiom || !HasMemcpy) {
+    if (DisableMemcpyIdiom || !HasMemcpy) {
       ORE.emit([&]() {
         return OptimizationRemarkMissed(DEBUG_TYPE, "MemcpyDisabled",
                                         SI->getDebugLoc(), SI->getParent())
@@ -2146,7 +2164,7 @@ CleanupAndExit:
       goto CleanupAndExit;
     }
 
-    if (!CLOpts.enable_memmove_idiom || !HasMemmove) {
+    if (DisableMemmoveIdiom || !HasMemmove) {
       ORE.emit([&]() {
         return OptimizationRemarkMissed(DEBUG_TYPE, "MemmoveDisabled",
                                         SI->getDebugLoc(), SI->getParent())
@@ -2155,7 +2173,7 @@ CleanupAndExit:
       goto CleanupAndExit;
     }
     bool IsNested = CurLoop->getParentLoop() != nullptr;
-    if (IsNested && CLOpts.only_nonnested_memmove_idiom) {
+    if (IsNested && OnlyNonNestedMemmove) {
       ORE.emit([&]() {
         return OptimizationRemarkMissed(DEBUG_TYPE, "NestedLoop",
                                         SI->getDebugLoc(), SI->getParent())
@@ -2214,12 +2232,12 @@ CleanupAndExit:
   CallInst *NewCall;
 
   if (RuntimeCheck) {
-    unsigned Threshold = CLOpts.runtime_mem_idiom_threshold;
+    unsigned Threshold = RuntimeMemSizeThreshold;
     if (ConstantInt *CI = dyn_cast<ConstantInt>(NumBytes)) {
       uint64_t C = CI->getZExtValue();
       if (Threshold != 0 && C < Threshold)
         goto CleanupAndExit;
-      if (C < CLOpts.compile_time_mem_idiom_threshold)
+      if (C < CompileTimeMemSizeThreshold)
         goto CleanupAndExit;
     }
 
@@ -2416,9 +2434,8 @@ bool HexagonLoopIdiomRecognize::coverLoop(Loop *L,
 /// runOnLoopBlock - Process the specified block, which lives in a counted loop
 /// with the specified backedge count.  This block is known to be in the current
 /// loop and not in any subloops.
-bool HexagonLoopIdiomRecognize::runOnLoopBlock(
-    Loop *CurLoop, BasicBlock *BB, const SCEV *BECount,
-    SmallVectorImpl<BasicBlock *> &ExitBlocks, const HexagonOptions &CLOpts) {
+bool HexagonLoopIdiomRecognize::runOnLoopBlock(Loop *CurLoop, BasicBlock *BB,
+      const SCEV *BECount, SmallVectorImpl<BasicBlock*> &ExitBlocks) {
   // We can only promote stores in this block if they are unconditionally
   // executed in the loop.  For a block to be unconditionally executed, it has
   // to dominate all the exit blocks of the loop.  Verify this now.
@@ -2431,17 +2448,16 @@ bool HexagonLoopIdiomRecognize::runOnLoopBlock(
   bool MadeChange = false;
   // Look for store instructions, which may be optimized to memset/memcpy.
   SmallVector<StoreInst*,8> Stores;
-  collectStores(CurLoop, BB, Stores, CLOpts);
+  collectStores(CurLoop, BB, Stores);
 
   // Optimize the store into a memcpy, if it feeds an similarly strided load.
   for (auto &SI : Stores)
-    MadeChange |= processCopyingStore(CurLoop, SI, BECount, CLOpts);
+    MadeChange |= processCopyingStore(CurLoop, SI, BECount);
 
   return MadeChange;
 }
 
-bool HexagonLoopIdiomRecognize::runOnCountableLoop(
-    Loop *L, const HexagonOptions &CLOpts) {
+bool HexagonLoopIdiomRecognize::runOnCountableLoop(Loop *L) {
   PolynomialMultiplyRecognize PMR(L, *DL, *DT, *TLI, *SE);
   if (PMR.recognize()) {
     ORE.emit([&]() {
@@ -2470,7 +2486,7 @@ bool HexagonLoopIdiomRecognize::runOnCountableLoop(
     // Ignore blocks in subloops.
     if (LF->getLoopFor(BB) != L)
       continue;
-    Changed |= runOnLoopBlock(L, BB, BECount, ExitBlocks, CLOpts);
+    Changed |= runOnLoopBlock(L, BB, BECount, ExitBlocks);
   }
 
   return Changed;
@@ -2502,11 +2518,8 @@ bool HexagonLoopIdiomRecognize::run(Loop *L) {
   HasMemcpy = TLI->has(LibFunc_memcpy);
   HasMemmove = TLI->has(LibFunc_memmove);
 
-  const HexagonOptions &CLOpts =
-      L->getHeader()->getContext().getLibraryOptions().get<HexagonOptions>();
-
   if (SE->hasLoopInvariantBackedgeTakenCount(L))
-    return runOnCountableLoop(L, CLOpts);
+    return runOnCountableLoop(L);
 
   ORE.emit([&]() {
     return OptimizationRemarkMissed(DEBUG_TYPE, "NonCountableLoop",

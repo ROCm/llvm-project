@@ -26,7 +26,7 @@ void cir::setMLIRDataLayout(mlir::ModuleOp mod, const llvm::DataLayout &dl,
                             bool relativeVTables) {
   mlir::MLIRContext *mlirContext = mod.getContext();
   mlir::DataLayoutSpecInterface dlSpec =
-      mlir::importDataLayout(dl, mlirContext);
+      mlir::translateDataLayout(dl, mlirContext);
 
   // Append the !cir.ptr-keyed #cir.ptr_spec entry.
   // TODO(cir): only the default address space is recorded.

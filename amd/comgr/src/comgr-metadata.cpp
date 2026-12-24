@@ -275,15 +275,14 @@ static llvm::Error getMetadataRoot(ELFObjectFileBase *Obj, DataMeta *MetaP) {
 
 amd_comgr_status_t getMetadataRoot(DataObject *DataP, DataMeta *MetaP) {
   auto ObjOrErr = getELFObjectFileBase(DataP);
-  if (!ObjOrErr)
-    return reportError(ObjOrErr.takeError(), "failed to parse code object",
-                       AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT);
-  // Log the walker's error, but keep the historical status-only contract at the
-  // DataObject boundary: any failure (malformed input or an absent note) maps
-  // to a single invalid-argument status.
-  if (Error E = getMetadataRoot(ObjOrErr->get(), MetaP))
-    return reportError(std::move(E), "failed to read code object metadata",
-                       AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT);
+  if (errorToBool(ObjOrErr.takeError())) {
+    return AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT;
+  }
+  // The internal walker preserves the underlying LLVM error; the DataObject
+  // boundary keeps the historical status-only contract, so map any failure
+  // (malformed input or an absent note) to a single invalid-argument status.
+  if (errorToBool(getMetadataRoot(ObjOrErr->get(), MetaP)))
+    return AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT;
   return AMD_COMGR_STATUS_SUCCESS;
 }
 
@@ -460,10 +459,10 @@ static Expected<std::string> getElfIsaName(MemoryBufferRef MB) {
 amd_comgr_status_t getElfIsaName(DataObject *DataP, std::string &IsaName) {
   auto IsaOrErr =
       getElfIsaName(MemoryBufferRef(StringRef(DataP->Data, DataP->Size), ""));
-  if (!IsaOrErr)
-    return reportError(IsaOrErr.takeError(),
-                       "failed to determine code object ISA name",
-                       AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT);
+  if (!IsaOrErr) {
+    consumeError(IsaOrErr.takeError());
+    return AMD_COMGR_STATUS_ERROR_INVALID_ARGUMENT;
+  }
   IsaName = std::move(*IsaOrErr);
   return AMD_COMGR_STATUS_SUCCESS;
 }
@@ -808,9 +807,9 @@ amd_comgr_status_t lookUpCodeObject(DataObject *DataP,
                             llvm::endianness::little);
 
   StringRef Magic;
-  if (Error E = Reader.readFixedString(Magic, OffloadBundleMagicLen))
-    return reportError(std::move(E), "failed to read offload bundle magic",
-                       AMD_COMGR_STATUS_ERROR);
+  if (auto EC = Reader.readFixedString(Magic, OffloadBundleMagicLen)) {
+    return AMD_COMGR_STATUS_ERROR;
+  }
 
   if (Magic != ClangOffloadBundlerMagic) {
     if (DataP->DataKind == AMD_COMGR_DATA_KIND_BYTES) {
@@ -820,10 +819,9 @@ amd_comgr_status_t lookUpCodeObject(DataObject *DataP,
   }
 
   uint64_t NumOfCodeObjects = 0;
-  if (Error E = Reader.readInteger(NumOfCodeObjects))
-    return reportError(std::move(E),
-                       "failed to read offload bundle code object count",
-                       AMD_COMGR_STATUS_ERROR);
+  if (auto EC = Reader.readInteger(NumOfCodeObjects)) {
+    return AMD_COMGR_STATUS_ERROR;
+  }
 
   for (uint64_t I = 0; I < QueryListSize; I++) {
     QueryList[I].offset = 0;
@@ -838,24 +836,21 @@ amd_comgr_status_t lookUpCodeObject(DataObject *DataP,
     uint64_t BundleEntryIDSize = 0;
     StringRef BundleEntryID;
 
-    if (Error E = Reader.readInteger(BundleEntryCodeObjectOffset))
-      return reportError(std::move(E),
-                         "failed to read offload bundle entry offset",
-                         AMD_COMGR_STATUS_ERROR);
+    if (auto EC = Reader.readInteger(BundleEntryCodeObjectOffset)) {
+      return AMD_COMGR_STATUS_ERROR;
+    }
 
-    if (Error E = Reader.readInteger(BundleEntryCodeObjectSize))
-      return reportError(std::move(E),
-                         "failed to read offload bundle entry size",
-                         AMD_COMGR_STATUS_ERROR);
+    if (auto Status = Reader.readInteger(BundleEntryCodeObjectSize)) {
+      return AMD_COMGR_STATUS_ERROR;
+    }
 
-    if (Error E = Reader.readInteger(BundleEntryIDSize))
-      return reportError(std::move(E),
-                         "failed to read offload bundle entry ID size",
-                         AMD_COMGR_STATUS_ERROR);
+    if (auto Status = Reader.readInteger(BundleEntryIDSize)) {
+      return AMD_COMGR_STATUS_ERROR;
+    }
 
-    if (Error E = Reader.readFixedString(BundleEntryID, BundleEntryIDSize))
-      return reportError(std::move(E), "failed to read offload bundle entry ID",
-                         AMD_COMGR_STATUS_ERROR);
+    if (Reader.readFixedString(BundleEntryID, BundleEntryIDSize)) {
+      return AMD_COMGR_STATUS_ERROR;
+    }
     // The encoded size may include a null terminator; strip it.
     BundleEntryID = BundleEntryID.rtrim('\0');
 

@@ -1801,21 +1801,6 @@ int main() {
   status = cusolverDnXgeqrf(handle, solverDnParams, m64, n64, dataTypeA, A, lda64, dataTypeTau, tau, computeType, bufferOnDevice, lworkOnDevice, bufferOnHost, lworkOnHost, &devInfo);
 #endif
 
-#if CUDA_VERSION >= 11040
-  // CHECK: hipblasDiagType_t blasDiagType;
-  cublasDiagType_t blasDiagType;
-
-  // CUDA: cusolverStatus_t CUSOLVERAPI cusolverDnXtrtri_bufferSize(cusolverDnHandle_t handle, cublasFillMode_t uplo, cublasDiagType_t diag, int64_t n, cudaDataType dataTypeA, void * A, int64_t lda, size_t * workspaceInBytesOnDevice, size_t * workspaceInBytesOnHost);
-  // HIP: HIPSOLVER_EXPORT hipsolverStatus_t hipsolverDnXtrtri_bufferSize(hipsolverDnHandle_t handle, hipsolverFillMode_t uplo, hipsolverDiagType_t diag, int64_t n, hipDataType dataTypeA, void* A, int64_t lda, size_t* lworkOnDevice, size_t* lworkOnHost);
-  // CHECK: status = hipsolverDnXtrtri_bufferSize(handle, fillMode, blasDiagType, n64, dataTypeA, A, lda64, &lworkOnDevice, &lworkOnHost);
-  status = cusolverDnXtrtri_bufferSize(handle, fillMode, blasDiagType, n64, dataTypeA, A, lda64, &lworkOnDevice, &lworkOnHost);
-
-  // CUDA: cusolverStatus_t CUSOLVERAPI cusolverDnXtrtri(cusolverDnHandle_t handle, cublasFillMode_t uplo, cublasDiagType_t diag, int64_t n, cudaDataType dataTypeA, void * A, int64_t lda, void * bufferOnDevice, size_t workspaceInBytesOnDevice, void * bufferOnHost, size_t workspaceInBytesOnHost, int * devInfo);
-  // HIP: HIPSOLVER_EXPORT hipsolverStatus_t hipsolverDnXtrtri(hipsolverDnHandle_t handle, hipsolverFillMode_t uplo, hipsolverDiagType_t diag, int64_t n, hipDataType dataTypeA, void* A, int64_t lda, void* workOnDevice, size_t lworkOnDevice, void* workOnHost, size_t lworkOnHost, int* devInfo);
-  // CHECK: status = hipsolverDnXtrtri(handle, fillMode, blasDiagType, n64, dataTypeA, A, lda64, workOnDevice, lworkOnDevice, workOnHost, lworkOnHost, &devInfo);
-  status = cusolverDnXtrtri(handle, fillMode, blasDiagType, n64, dataTypeA, A, lda64, workOnDevice, lworkOnDevice, workOnHost, lworkOnHost, &devInfo);
-#endif
-
 #if CUDA_VERSION >= 12020
   // CHECK: hipsolverDeterministicMode_t DeterministicMode_t;
   // CHECK-NEXT: hipsolverDeterministicMode_t DETERMINISTIC_RESULTS = HIPSOLVER_DETERMINISTIC_RESULTS;

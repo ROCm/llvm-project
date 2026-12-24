@@ -393,13 +393,25 @@ acc::FirstprivateRecipeOp
 ACCImplicitData::generateFirstprivateRecipe(ModuleOp &module, Value var,
                                             Location loc, OpBuilder &builder,
                                             acc::OpenACCSupport &accSupport) {
-  std::string recipeName = accSupport.getRecipeName(
-      acc::RecipeKind::firstprivate_recipe, var.getType(), var);
-  auto recipe =
-      acc::getOrCreateFirstprivateRecipe(builder, loc, module, recipeName, var);
-  if (!recipe)
+  auto type = var.getType();
+  std::string recipeName =
+      accSupport.getRecipeName(acc::RecipeKind::firstprivate_recipe, type, var);
+
+  // Check if recipe already exists
+  auto existingRecipe =
+      module.lookupSymbol<acc::FirstprivateRecipeOp>(recipeName);
+  if (existingRecipe)
+    return existingRecipe;
+
+  // Set insertion point to module body in a scoped way
+  OpBuilder::InsertionGuard guard(builder);
+  builder.setInsertionPointToStart(module.getBody());
+
+  auto recipe = acc::FirstprivateRecipeOp::createAndPopulate(builder, loc,
+                                                             recipeName, var);
+  if (!recipe.has_value())
     return accSupport.emitNYI(loc, "implicit firstprivate"), nullptr;
-  return *recipe;
+  return recipe.value();
 }
 
 void ACCImplicitData::generateRecipes(ModuleOp &module, OpBuilder &builder,

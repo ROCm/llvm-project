@@ -1,4 +1,3 @@
-#include <assert.h>
 #include <stdio.h>
 
 int recurse(int x) {
@@ -7,15 +6,7 @@ int recurse(int x) {
   return recurse(x - 1) + x; // recurse call
 }
 
-static void check(int value) {
-  assert(value == 0 && "value is not zero"); // breakpoint
-}
-
 int main(int argc, char const *argv[]) {
-  if (argc > 1) {
-    check(argc);
-    return 0;
-  }
   recurse(40); // recurse invocation
   return 0;
 }

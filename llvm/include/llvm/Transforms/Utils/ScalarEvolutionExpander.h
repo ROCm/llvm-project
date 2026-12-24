@@ -360,10 +360,8 @@ public:
   /// Generates a code sequence that evaluates this predicate.  The inserted
   /// instructions will be at position \p Loc.  The result will be of type i1
   /// and will have a value of 0 when the predicate is false and 1 otherwise.
-  /// If \p NeedsFreeze is true, then individual predicates will be frozen (if
-  /// \p Pred is a union, the members of the union will be frozen).
   LLVM_ABI Value *expandCodeForPredicate(const SCEVPredicate *Pred,
-                                         Instruction *Loc, bool NeedsFreeze);
+                                         Instruction *Loc);
 
   /// A specialized variant of expandCodeForPredicate, handling the case when
   /// we are expanding code for a SCEVComparePredicate.
@@ -380,10 +378,9 @@ public:
                                       Instruction *Loc);
 
   /// A specialized variant of expandCodeForPredicate, handling the case when
-  /// we are expanding code for a SCEVUnionPredicate. If \p NeedsFreeze is true,
-  /// then each member of the union will be frozen.
+  /// we are expanding code for a SCEVUnionPredicate.
   LLVM_ABI Value *expandUnionPredicate(const SCEVUnionPredicate *Pred,
-                                       Instruction *Loc, bool NeedsFreeze);
+                                       Instruction *Loc);
 
   /// Set the current IV increment loop and position.
   void setIVIncInsertPos(const Loop *L, Instruction *Pos) {

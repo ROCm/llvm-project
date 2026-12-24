@@ -169,8 +169,9 @@ There are two ways in which you can trigger USM:
 
 - Use the flag ``-fopenmp-force-usm`` and run the application in XNACK-enabled mode.
 
-As stated in the OpenMP specifications, the ``omp requires unified_shared_memory`` pragma makes the map clause on target constructs optional. On MI200, memory
-allocated on the host is fine grain, whether it is mapped or not.
+As stated in the OpenMP specifications, the ``omp requires unified_shared_memory`` pragma makes the map clause on target constructs optional. By default, on MI200, all memory allocated on the
+host is fine grain. Using the map clause on a target clause is allowed, which
+transforms the access semantics of the associated memory to coarse grain.
 
 ```bash
 A simple program demonstrating the use of this feature is:
@@ -206,6 +207,12 @@ In the above code example, pointer “a” is not mapped in the target region, w
 pointer “b” is. Both are valid pointers on the GPU device and passed by-value to
 the kernel implementing the target region. This means the pointer values on the
 host and the device are the same.
+
+The difference between the memory pages pointed to by these two variables is
+that the pages pointed by “a” are in fine-grain memory, while the pages pointed
+to by “b” are in coarse-grain memory during and after the execution of the
+target region. This is accomplished in the OpenMP runtime library with calls to
+the ROCr runtime to set the pages pointed by “b” as coarse grain.
 
 #### Zero-copy behavior on MI300A and discrete GPUs
 

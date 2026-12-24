@@ -36,7 +36,6 @@ def genlinalg(name, linalggen, src, linalg_outs):
     hdrs = [f for (opts, f) in linalg_outs]
     cc_library(
         name = name,
-        features = ["-header_modules"],
         hdrs = hdrs,
         textual_hdrs = hdrs,
     )

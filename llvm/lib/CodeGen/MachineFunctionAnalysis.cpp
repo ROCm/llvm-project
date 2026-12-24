@@ -52,9 +52,6 @@ MachineFunctionAnalysis::run(Function &F, FunctionAnalysisManager &FAM) {
 
 PreservedAnalyses FreeMachineFunctionPass::run(Function &F,
                                                FunctionAnalysisManager &FAM) {
-  // Some functions, e.g. available_externally ones don't have a MachineFunction
-  if (FAM.getCachedResult<MachineFunctionAnalysis>(F))
-    FAM.clearAnalysis<MachineFunctionAnalysis>(F);
-
+  FAM.clearAnalysis<MachineFunctionAnalysis>(F);
   return PreservedAnalyses::all();
 }

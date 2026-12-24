@@ -12,27 +12,13 @@
 #include "flang-rt/runtime/file.h"
 #include "flang-rt/runtime/io-error.h"
 #include "flang-rt/runtime/terminator.h"
-#if not defined(__AMDGPU__) && not defined(__NVPTX__)
-#include "flang/Runtime/main.h"
-#endif
 #include "flang-rt/runtime/unit.h"
 #include <cfenv>
 #include <cstdio>
 #include <cstdlib>
-#if not defined(__AMDGPU__) && not defined(__NVPTX__)
-#include <thread>
-#endif
 
-#if defined(HAVE_BACKTRACE) && !defined(__AMDGPU__) && !defined(__NVPTX__)
+#ifdef HAVE_BACKTRACE
 #include BACKTRACE_HEADER
-#endif
-
-#if defined(HAVE_BACKTRACE) && defined(FLANG_RT_HAVE_CSIGNAL)
-// Used only by the fatal-signal handler, which must stay async-signal-safe.
-#include <atomic>
-#include <cerrno>
-#include <cstring>
-#include <unistd.h>
 #endif
 
 extern "C" {
@@ -116,18 +102,10 @@ static void CloseAllExternalUnits(const char *why) {
     std::fputc('\n', stderr);
     DescribeIEEESignaledExceptions();
   }
-#if !RT_GPU_TARGET
-  if (RTNAME(GetMainThreadId)() != std::this_thread::get_id())
-    std::abort();
-#endif
-  if (isErrorStop) {
-#ifdef FLANG_RT_HAVE_CSIGNAL
-    Fortran::runtime::PrintFatalBacktrace("\nError termination. Backtrace:\n");
-#endif
+  if (isErrorStop)
     Fortran::runtime::ErrorExit(code);
-  } else {
+  else
     Fortran::runtime::NormalExit(code);
-  }
 #endif
 }
 
@@ -154,14 +132,7 @@ static void CloseAllExternalUnits(const char *why) {
     }
     DescribeIEEESignaledExceptions();
   }
-#if !RT_GPU_TARGET
-  if (RTNAME(GetMainThreadId)() != std::this_thread::get_id())
-    std::abort();
-#endif
   if (isErrorStop) {
-#ifdef FLANG_RT_HAVE_CSIGNAL
-    Fortran::runtime::PrintFatalBacktrace("\nError termination. Backtrace:\n");
-#endif
     Fortran::runtime::ErrorExit(EXIT_FAILURE);
   } else {
     Fortran::runtime::NormalExit(EXIT_SUCCESS);
@@ -240,7 +211,7 @@ void RTNAME(RegisterFailImageCallback)(void (*callback)(void)) {
 }
 
 static RT_NOINLINE_ATTR void PrintBacktrace() {
-#if defined(HAVE_BACKTRACE) && !defined(__AMDGPU__) && !defined(__NVPTX__)
+#ifdef HAVE_BACKTRACE
   // TODO: Need to parse DWARF information to print function line numbers
   constexpr int MAX_CALL_STACK{999};
   void *buffer[MAX_CALL_STACK];
@@ -264,12 +235,10 @@ static RT_NOINLINE_ATTR void PrintBacktrace() {
 
 #endif
 }
+
 [[noreturn]] RT_OPTNONE_ATTR void RTNAME(Abort)() {
-#ifdef FLANG_RT_HAVE_CSIGNAL
-  Fortran::runtime::PrintFatalBacktrace("\nProgram aborted. Backtrace:\n");
-  // The fatal-signal handler also traces SIGABRT. Remove it so abort() does
-  // not print a second trace.
-  Fortran::runtime::RemoveAbortBacktraceHandler();
+#ifdef HAVE_BACKTRACE
+  PrintBacktrace();
 #endif
   std::abort();
 }
@@ -338,180 +307,3 @@ RT_EXT_API_GROUP_BEGIN
 }
 RT_EXT_API_GROUP_END
 }
-
-#ifdef FLANG_RT_HAVE_CSIGNAL
-void Fortran::runtime::PrintFatalBacktrace(const char *heading) {
-#ifndef HAVE_BACKTRACE
-  return;
-#else
-  if (!Fortran::runtime::executionEnvironment.backtrace)
-    return;
-  if (heading)
-    std::fputs(heading, stderr);
-  PrintBacktrace();
-#endif
-}
-
-#ifdef HAVE_BACKTRACE
-static std::atomic<bool> fatalErrorInProgress{false};
-
-static const char *SignalDescription(int signum) {
-  switch (signum) {
-#ifdef SIGQUIT
-  case SIGQUIT:
-    return "SIGQUIT: Terminal quit signal";
-#endif
-  case SIGILL:
-    return "SIGILL: Illegal instruction";
-  case SIGABRT:
-    return "SIGABRT: Process abort signal";
-  case SIGFPE:
-    return "SIGFPE: Floating-point exception";
-  case SIGSEGV:
-    return "SIGSEGV: Segmentation fault";
-#ifdef SIGBUS
-  case SIGBUS:
-    return "SIGBUS: Access to an undefined portion of a memory object";
-#endif
-#ifdef SIGSYS
-  case SIGSYS:
-    return "SIGSYS: Bad system call";
-#endif
-#ifdef SIGTRAP
-  case SIGTRAP:
-    return "SIGTRAP: Trace/breakpoint trap";
-#endif
-#ifdef SIGXCPU
-  case SIGXCPU:
-    return "SIGXCPU: CPU time limit exceeded";
-#endif
-#ifdef SIGXFSZ
-  case SIGXFSZ:
-    return "SIGXFSZ: File size limit exceeded";
-#endif
-  default:
-    return nullptr;
-  }
-}
-
-// Everything between here and BacktraceSignalHandler() runs in signal
-// context, possibly while the faulting thread or another thread holds the
-// malloc arena lock or the stderr lock. It must not call malloc or stdio.
-// Only write(2), backtrace(), backtrace_symbols_fd(), and lock-free atomics
-// are used. The first backtrace() call may dlopen libgcc_s, which allocates,
-// so InstallFatalBacktraceHandlers() makes that call in normal context.
-
-static void WriteToStderr(const char *s, std::size_t n) {
-  while (n > 0) {
-    ssize_t written{write(STDERR_FILENO, s, n)};
-    if (written < 0) {
-      if (errno == EINTR)
-        continue;
-      return;
-    }
-    s += written;
-    n -= static_cast<std::size_t>(written);
-  }
-}
-
-static void WriteToStderr(const char *s) { WriteToStderr(s, std::strlen(s)); }
-
-static void WriteDecimalToStderr(int value) {
-  unsigned u{value < 0 ? 0u : static_cast<unsigned>(value)};
-  char buffer[16];
-  char *end{buffer + sizeof buffer};
-  char *p{end};
-  do {
-    *--p = static_cast<char>('0' + u % 10);
-    u /= 10;
-  } while (u != 0);
-  WriteToStderr(p, static_cast<std::size_t>(end - p));
-}
-
-static RT_NOINLINE_ATTR void PrintBacktraceFromSignalHandler() {
-  constexpr int MAX_CALL_STACK{999};
-  void *buffer[MAX_CALL_STACK];
-  int nptrs{(int)backtrace(buffer, MAX_CALL_STACK)};
-  // Skip this frame, as PrintBacktrace() does. One frame per call lets us
-  // number the lines without formatting into a buffer.
-  for (int i = 1; i < nptrs; i++) {
-    WriteToStderr("#");
-    WriteDecimalToStderr(i - 1);
-    WriteToStderr(" ");
-    backtrace_symbols_fd(&buffer[i], 1, STDERR_FILENO);
-  }
-}
-
-static void BacktraceSignalHandler(int signum) {
-  if (fatalErrorInProgress.exchange(true)) {
-    // Another fatal signal arrived while a trace is being printed, either from
-    // the trace itself or from another thread. Do not trace again. The signal
-    // is blocked inside its own handler, so raise() leaves it pending and it
-    // is delivered with the default action when this handler returns.
-    std::signal(signum, SIG_DFL);
-    std::raise(signum);
-    return;
-  }
-  WriteToStderr("\nProgram received signal ");
-  if (const char *desc{SignalDescription(signum)}) {
-    WriteToStderr(desc);
-  } else {
-    WriteDecimalToStderr(signum);
-  }
-  WriteToStderr(".\n\nBacktrace for this error:\n");
-  PrintBacktraceFromSignalHandler();
-  std::signal(signum, SIG_DFL);
-  std::raise(signum);
-}
-
-static void InstallOneBacktraceHandler(int signum) {
-  // Only replace the default action.
-  struct sigaction current;
-  if (sigaction(signum, nullptr, &current) != 0 ||
-      current.sa_handler != SIG_DFL)
-    return;
-  struct sigaction action{};
-  action.sa_handler = BacktraceSignalHandler;
-  sigemptyset(&action.sa_mask);
-  sigaction(signum, &action, nullptr);
-}
-
-void Fortran::runtime::InstallFatalBacktraceHandlers() {
-  // Load libgcc_s now so the handler's first backtrace() call does not.
-  void *preload[1];
-  (void)backtrace(preload, 1);
-#ifdef SIGQUIT
-  InstallOneBacktraceHandler(SIGQUIT);
-#endif
-  InstallOneBacktraceHandler(SIGILL);
-  InstallOneBacktraceHandler(SIGABRT);
-  InstallOneBacktraceHandler(SIGFPE);
-  InstallOneBacktraceHandler(SIGSEGV);
-#ifdef SIGBUS
-  InstallOneBacktraceHandler(SIGBUS);
-#endif
-#ifdef SIGSYS
-  InstallOneBacktraceHandler(SIGSYS);
-#endif
-#ifdef SIGTRAP
-  InstallOneBacktraceHandler(SIGTRAP);
-#endif
-#ifdef SIGXCPU
-  InstallOneBacktraceHandler(SIGXCPU);
-#endif
-#ifdef SIGXFSZ
-  InstallOneBacktraceHandler(SIGXFSZ);
-#endif
-}
-
-void Fortran::runtime::RemoveAbortBacktraceHandler() {
-  struct sigaction current;
-  if (sigaction(SIGABRT, nullptr, &current) == 0 &&
-      current.sa_handler == BacktraceSignalHandler)
-    std::signal(SIGABRT, SIG_DFL);
-}
-#else
-void Fortran::runtime::InstallFatalBacktraceHandlers() {}
-void Fortran::runtime::RemoveAbortBacktraceHandler() {}
-#endif // HAVE_BACKTRACE
-#endif // FLANG_RT_HAVE_CSIGNAL

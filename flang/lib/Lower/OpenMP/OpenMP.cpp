@@ -68,7 +68,6 @@
 #include "llvm/ADT/MapVector.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/ScopeExit.h"
-#include "llvm/ADT/SetVector.h"
 #include "llvm/ADT/SmallPtrSet.h"
 #include "llvm/ADT/SmallSet.h"
 #include "llvm/ADT/StringSwitch.h"
@@ -1194,15 +1193,6 @@ static void threadPrivatizeVars(lower::AbstractConverter &converter,
                              semantics::Symbol::Flag::OmpThreadprivate,
                              /*collectSymbols=*/true,
                              /*collectHostAssociatedSymbols=*/true);
-  // A namelist group reference (e.g. WRITE(*, nml)) also references the
-  // group's objects, which collectSymbolSet doesn't include.
-  lower::pft::visitAllSymbols(eval, [&](const semantics::Symbol &sym) {
-    if (const auto *details =
-            sym.GetUltimate().detailsIf<semantics::NamelistDetails>())
-      for (const semantics::Symbol &obj : details->objects())
-        if (obj.GetUltimate().test(semantics::Symbol::Flag::OmpThreadprivate))
-          threadprivateSyms.insert(&obj.GetUltimate());
-  });
   // Store symbols using pointers to prevent combining of variables with the
   // same name.
   llvm::SmallPtrSet<const semantics::Symbol *, 8> threadprivateSymPtrs;
@@ -1483,13 +1473,9 @@ static void getDeclareTargetInfo(
     cp.processEnter(symbolAndClause);
     cp.processLink(symbolAndClause);
     cp.processTo(symbolAndClause);
-    cp.processIndirect(clauseOps);
 
-    // The `indirect` clause applies to the functions named by the directive
-    // (it requires an `enter` or `to` clause). Propagate the directive-level
-    // value to each captured symbol so it reaches the declare target attribute.
-    for (DeclareTargetCaptureInfo &sym : symbolAndClause)
-      sym.indirect = clauseOps.indirect;
+    cp.processTODO<clause::Indirect>(converter.getCurrentLocation(),
+                                     llvm::omp::Directive::OMPD_declare_target);
   }
 }
 
@@ -1513,8 +1499,7 @@ static void collectDeferredDeclareTargets(
 
     if (!op) {
       deferredDeclareTarget.push_back({symClause.clause, clauseOps.deviceType,
-                                       symClause.automap, symClause.indirect,
-                                       symClause.symbol});
+                                       symClause.automap, symClause.symbol});
     }
   }
 }
@@ -1694,13 +1679,10 @@ getImplicitMapTypeAndKind(fir::FirOpBuilder &firOpBuilder,
     mlir::omp::DeclareTargetAttr declareTargetAttr =
         declareTargetOp ? declareTargetOp.getDeclareTarget() : nullptr;
     if (declareTargetAttr) {
-      // OpenMP 6.0, Section 7.9.3, Line Numbers: 12-14
-      // If a variable appears in an enter or link clause on a declare target
-      // directive that does not have a device_type clause with the nohost
-      // device-type-description then it is treated as if it had appeared in
-      // a map clause with a map-type of tofrom
-      if (declareTargetAttr.getDeviceType() !=
-          mlir::omp::DeclareTargetDeviceType::nohost) {
+      if (declareTargetAttr.getCaptureClause() ==
+              mlir::omp::DeclareTargetCaptureClause::link &&
+          declareTargetAttr.getDeviceType() !=
+              mlir::omp::DeclareTargetDeviceType::nohost) {
         mapFlag |= mlir::omp::ClauseMapFlags::to;
         mapFlag |= mlir::omp::ClauseMapFlags::from;
       }
@@ -1767,8 +1749,7 @@ getImplicitMapTypeAndKind(fir::FirOpBuilder &firOpBuilder,
 static void
 markDeclareTarget(mlir::Operation *op, lower::AbstractConverter &converter,
                   mlir::omp::DeclareTargetCaptureClause captureClause,
-                  mlir::omp::DeclareTargetDeviceType deviceType, bool automap,
-                  bool indirect) {
+                  mlir::omp::DeclareTargetDeviceType deviceType, bool automap) {
   // TODO: Add support for program local variables with declare target applied
   auto declareTargetOp = llvm::dyn_cast<mlir::omp::DeclareTargetInterface>(op);
   if (!declareTargetOp)
@@ -1778,31 +1759,19 @@ markDeclareTarget(mlir::Operation *op, lower::AbstractConverter &converter,
 
   // The function or global already has a declare target applied to it, very
   // likely through implicit capture (usage in another declare target
-  // function/subroutine), or because it is named by more than one declare
-  // target directive. It should be marked as any if it has been assigned both
-  // host and nohost. The `indirect` modifier is a capability: once any
-  // declaration requests it, it must stay set, so it is merged with logical OR
-  // rather than overwritten (which could drop a previous `indirect = true`).
+  // function/subroutine). It should be marked as any if it has been assigned
+  // both host and nohost, else we skip, as there is no change
   if (mlir::omp::DeclareTargetAttr declareTargetAttr =
           declareTargetOp.getDeclareTarget()) {
-    bool mergedIndirect = declareTargetAttr.getIndirect() || indirect;
-
     if (declareTargetAttr.getDeviceType() != deviceType)
       declareTargetOp.setDeclareTarget(mlir::omp::DeclareTargetDeviceType::any,
                                        captureClause, automap,
-                                       /*implicit=*/false, mergedIndirect);
-    else if (mergedIndirect != declareTargetAttr.getIndirect())
-      // Same device type, but a later declaration added `indirect`; update it
-      // while preserving the already-established capture clause and automap.
-      declareTargetOp.setDeclareTarget(declareTargetAttr.getDeviceType(),
-                                       declareTargetAttr.getCaptureClause(),
-                                       declareTargetAttr.getAutomap(),
-                                       /*implicit=*/false, mergedIndirect);
+                                       /*implicit=*/false);
     return;
   }
 
   declareTargetOp.setDeclareTarget(deviceType, captureClause, automap,
-                                   /*implicit=*/false, indirect);
+                                   /*implicit=*/false);
 }
 
 // Take a declare target directive, and mark the globals and functions
@@ -1831,7 +1800,7 @@ static void markDeclareTargetWithDirective(
       continue;
 
     markDeclareTarget(op, converter, symClause.clause, clauseOps.deviceType,
-                      symClause.automap, symClause.indirect);
+                      symClause.automap);
   }
 }
 
@@ -2250,11 +2219,9 @@ static void genBodyOfTargetOp(
     ConstructQueue::const_iterator item, DataSharingProcessor &dsp) {
   fir::FirOpBuilder &firOpBuilder = converter.getFirOpBuilder();
   auto argIface = llvm::cast<mlir::omp::BlockArgOpenMPOpInterface>(*targetOp);
-  genEntryBlock(firOpBuilder, args.asEntryBlockArgs(), targetOp.getRegion());
 
-  if (!enableDelayedPrivatization)
-    dsp.processStep1();
-
+  mlir::Region &region = targetOp.getRegion();
+  genEntryBlock(firOpBuilder, args.asEntryBlockArgs(), region);
   mlir::SaveStateStack<OpenMPContextFrame> context{
       converter.getStateStack(), eval, llvm::omp::Directive::OMPD_target};
   bindEntryBlockArgs(converter, targetOp, args);
@@ -2651,6 +2618,7 @@ static void genSingleClauses(lower::AbstractConverter &converter,
   cp.processAllocate(clauseOps);
   cp.processCopyprivate(loc, clauseOps);
   cp.processNowait(clauseOps);
+  // TODO Support delayed privatization.
 }
 
 static void
@@ -3934,8 +3902,8 @@ genSectionsOp(lower::AbstractConverter &converter, lower::SymMap &symTable,
     }
 
     ConstructQueue sectionQueue{buildConstructQueue(
-        builder.getModule(), semaCtx, nestedEval, sectionConstruct->source,
-        llvm::omp::Directive::OMPD_section, {})};
+        converter.getFirOpBuilder().getModule(), semaCtx, nestedEval,
+        sectionConstruct->source, llvm::omp::Directive::OMPD_section, {})};
 
     builder.setInsertionPoint(terminator);
 
@@ -4370,10 +4338,11 @@ genTargetOp(lower::AbstractConverter &converter, lower::SymMap &symTable,
           return;
     }
 
-    // If we come across a symbol without a symbol address, we return as we
-    // cannot process it, this is intended as a catch all early exit for
-    // symbols that do not have a corresponding extended value. Such as
-    // subroutines, interfaces and named blocks.
+    // If we come across a symbol without a symbol address, we
+    // return as we cannot process it, this is intended as a
+    // catch all early exit for symbols that do not have a
+    // corresponding extended value. Such as subroutines,
+    // interfaces and named blocks.
     if (!converter.getSymbolAddress(sym))
       return;
 
@@ -5427,8 +5396,7 @@ static mlir::omp::ParallelOp genStandaloneParallel(
   parallelArgs.reduction.vars = parallelClauseOps.reductionVars;
   return genParallelOp(converter, symTable, semaCtx, eval, loc, queue, item,
                        parallelClauseOps, parallelArgs,
-                       enableDelayedPrivatization ? &dsp.value() : nullptr,
-                /*isComposite=*/false);
+                       enableDelayedPrivatization ? &dsp.value() : nullptr);
 }
 
 static mlir::omp::SimdOp genStandaloneSimd(
@@ -5776,7 +5744,6 @@ static mlir::omp::DistributeOp genCompositeDistributeSimd(
   llvm::SmallVector<const semantics::Symbol *> simdLinearSyms;
   genSimdClauses(converter, semaCtx, simdItem->clauses, loc, simdClauseOps,
                  simdReductionObjects, simdLinearSyms);
-
 
   DataSharingProcessor distributeItemDSP(
       converter, semaCtx, distributeItem->clauses, eval,
@@ -7249,10 +7216,11 @@ void Fortran::lower::materializeUserReduction(
   // enclosing the use that materializes it.
   mlir::SaveStateStack<OpenMPContextFrame> context{converter.getStateStack(),
                                                    OpenMPContextFrame::Reset{}};
-  for (const auto *decl : userDetails->GetSortedDirectives(semaCtx)) {
+  for (const auto *decl : userDetails->GetDeclList()) {
     const auto *reductionDecl =
         std::get_if<parser::OmpDeclareReductionDirective>(&decl->u);
-    assert(reductionDecl && "Expecting declare reduction directive");
+    if (!reductionDecl)
+      continue;
     // The combiner-in-clause form (OpenMP 6.0 `declare reduction(id:type)
     // combiner(...)`) is not lowered even in the same-file path; skip it so an
     // imported one does not abort. A referenced one still gets the clause TODO.
@@ -9140,7 +9108,7 @@ bool Fortran::lower::markOpenMPDeferredDeclareTargetFunctions(
       deviceCodeFound = true;
 
     markDeclareTarget(op, converter, declTar.declareTargetCaptureClause,
-                      devType, declTar.automap, declTar.indirect);
+                      devType, declTar.automap);
   }
 
   return deviceCodeFound;

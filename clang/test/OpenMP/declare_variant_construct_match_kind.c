@@ -16,7 +16,7 @@ int none_caller(void) { return none_base(); }
 // Under MATCH_ANY, the matching construct adds its weight: 2 against 1.
 #pragma omp declare variant(v1)                                               \
     match(construct = {parallel},                                             \
-          implementation = {vendor(amd), extension(match_any)})
+          implementation = {vendor(llvm), extension(match_any)})
 #pragma omp declare variant(v2) match(user = {condition(1)})
 int any_base(void);
 

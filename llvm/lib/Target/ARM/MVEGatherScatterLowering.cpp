@@ -66,13 +66,11 @@ public:
     AU.setPreservesCFG();
     AU.addRequired<TargetPassConfig>();
     AU.addRequired<LoopInfoWrapperPass>();
-    AU.addRequired<DominatorTreeWrapperPass>();
     FunctionPass::getAnalysisUsage(AU);
   }
 
 private:
   LoopInfo *LI = nullptr;
-  DominatorTree *DT = nullptr;
   const DataLayout *DL;
 
   // Check this is a valid gather with correct alignment
@@ -294,7 +292,7 @@ Value *MVEGatherScatterLowering::decomposeGEP(Value *&Offsets,
   if (Ty != Offsets->getType()) {
     if ((Ty->getElementType()->getScalarSizeInBits() <
          OffsetType->getElementType()->getScalarSizeInBits())) {
-      Offsets = Builder.CreateTrunc(Offsets, VectorType::getInteger(Ty));
+      Offsets = Builder.CreateTrunc(Offsets, Ty);
     } else {
       Offsets = Builder.CreateZExt(Offsets, VectorType::getInteger(Ty));
     }
@@ -725,8 +723,7 @@ Instruction *MVEGatherScatterLowering::tryCreateIncrementingGatScat(
     return nullptr;
   // Incrementing gathers are not beneficial outside of a loop
   Loop *L = LI->getLoopFor(I->getParent());
-  if (L == nullptr || !L->getLoopLatch() ||
-      !DT->dominates(I->getParent(), L->getLoopLatch()))
+  if (L == nullptr)
     return nullptr;
 
   // Decompose the GEP into Base and Offsets
@@ -1233,7 +1230,6 @@ bool MVEGatherScatterLowering::runOnFunction(Function &F) {
   if (!ST->getCLOpts().maskedgatscat || !ST->hasMVEIntegerOps())
     return false;
   LI = &getAnalysis<LoopInfoWrapperPass>().getLoopInfo();
-  DT = &getAnalysis<DominatorTreeWrapperPass>().getDomTree();
   DL = &F.getDataLayout();
   SmallVector<IntrinsicInst *, 4> Gathers;
   SmallVector<IntrinsicInst *, 4> Scatters;

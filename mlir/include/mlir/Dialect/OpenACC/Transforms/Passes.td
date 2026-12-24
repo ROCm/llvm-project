@@ -233,8 +233,7 @@ def ACCLegalizeSerial : OpenACCPass<"acc-legalize-serial", "mlir::func::FuncOp">
   let dependentDialects = ["mlir::arith::ArithDialect"];
 }
 
-def ACCEmitRemarksLoop
-    : OpenACCInterfacePass<"acc-emit-remarks-loop", "mlir::FunctionOpInterface"> {
+def ACCEmitRemarksLoop : OpenACCPass<"acc-emit-remarks-loop", "mlir::func::FuncOp"> {
   let summary = "Emit OpenACC loop parallelism mapping remarks";
   let description = [{
     This pass emits optimization remarks describing how loops inside OpenACC
@@ -252,8 +251,7 @@ def ACCEmitRemarksLoop
 }
 
 def ACCEmitRemarksPrivate
-    : OpenACCInterfacePass<"acc-emit-remarks-private",
-                           "mlir::FunctionOpInterface"> {
+    : OpenACCPass<"acc-emit-remarks-private", "mlir::func::FuncOp"> {
   let summary = "Emit OpenACC private and firstprivate remarks";
   let description = [{
     This pass emits optimization remarks describing the private and firstprivate
@@ -265,8 +263,7 @@ def ACCEmitRemarksPrivate
   }];
 }
 
-def ACCEmitRemarksData
-    : OpenACCInterfacePass<"acc-emit-remarks-data", "mlir::FunctionOpInterface"> {
+def ACCEmitRemarksData : OpenACCPass<"acc-emit-remarks-data", "mlir::func::FuncOp"> {
   let summary = "Emit OpenACC data-mapping remarks";
   let description = [{
     This pass emits remarks describing the data clauses associated
@@ -349,40 +346,6 @@ def ACCLoopCollapse : OpenACCPass<"acc-loop-collapse", "mlir::func::FuncOp"> {
     "mlir::affine::AffineDialect",
     "mlir::arith::ArithDialect",
     "mlir::scf::SCFDialect"
-  ];
-}
-
-def ACCParallelDimAssignment
-    : OpenACCInterfacePass<"acc-parallel-dim-assignment",
-                           "mlir::FunctionOpInterface"> {
-  let summary = "Assign parallel dimensions and launch widths to OpenACC loops";
-  let description = [{
-    Assigns GPU parallel dimensions (`acc.par_dims`) to `scf.parallel` loops
-    inside `acc.compute_region` operations and sizes their launch widths
-    (`acc.par_width`).
-  }];
-  let options = [
-    Option<"serializeUnsizedDims", "serialize-unsized-dims", "bool",
-           /*default=*/"false",
-           "Set the launch width of every dimension that has no given width "
-           "to 1">,
-    Option<"overrideRoutineThread", "override-routine-thread", "bool",
-           /*default=*/"true",
-           "Replace a given thread width with the default two-dimension width "
-           "for non-seq routine calls">,
-    Option<"fallbackGridDim", "fallback-grid-dim", "int64_t",
-           /*default=*/"0",
-           "Grid width for a loop whose trip count is not known: a positive "
-           "width, a negative value to leave it to the runtime, or 0 for the "
-           "default block width">,
-    Option<"preferredMaxBlocksX", "preferred-max-blocks-x", "int64_t",
-           /*default=*/"0",
-           "Largest gridDim.x sized from a trip count; zero or less leaves "
-           "the hardware limit">
-  ];
-  let dependentDialects = [
-    "mlir::acc::OpenACCDialect",
-    "mlir::arith::ArithDialect"
   ];
 }
 
@@ -582,9 +545,9 @@ def ACCRecipeMaterialization : OpenACCPass<"acc-recipe-materialization", "mlir::
   let description = [{
     Materializes OpenACC privatization, firstprivate and reduction recipes by
     cloning init, copy, combiner, and destroy into the construct. Replaces recipe
-    references with materialized values (including acc.reduction_init,
-    acc.reduction_combine_region and acc.reduction_destroy for reductions) and
-    removes unused recipe symbols.
+    references with materialized values (including acc.reduction_init and
+    acc.reduction_combine_region for reductions) and removes unused recipe
+    symbols.
   }];
   let dependentDialects = ["mlir::arith::ArithDialect"];
 }

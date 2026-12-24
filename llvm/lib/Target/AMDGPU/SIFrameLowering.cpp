@@ -103,10 +103,6 @@ void SIFrameLowering::emitDefCFA(MachineBasicBlock &MBB,
   const GCNSubtarget &ST = MF.getSubtarget<GCNSubtarget>();
   const SIRegisterInfo *TRI = ST.getRegisterInfo();
 
-  // For MIR test cases without MFI we just skip emitting. These
-  // shouldn't be testing CFI anyway.
-  if (StackPtrReg == AMDGPU::SP_REG)
-    return;
   int64_t DwarfStackPtrReg = TRI->getDwarfRegNum(StackPtrReg, false);
   MCCFIInstruction CFIInst =
       ST.hasFlatScratchEnabled()
@@ -1750,14 +1746,15 @@ void SIFrameLowering::processFunctionBeforeFrameFinalized(
     // To track the spill frame indices handled in this pass.
     BitVector SpillFIs(MFI.getObjectIndexEnd(), false);
     BitVector NonVGPRSpillFIs(MFI.getObjectIndexEnd(), false);
-    SmallVector<MachineInstr *> DbgInstrs;
+
+    bool SeenDbgInstr = false;
 
     for (MachineBasicBlock &MBB : MF) {
       for (MachineInstr &MI : llvm::make_early_inc_range(MBB)) {
-        if (MI.isDebugValue())
-          DbgInstrs.push_back(&MI);
-
         int FrameIndex;
+        if (MI.isDebugInstr())
+          SeenDbgInstr = true;
+
         if (TII->isVGPRSpill(MI)) {
           // Try to eliminate stack used by VGPR spills before frame
           // finalization.
@@ -1796,11 +1793,10 @@ void SIFrameLowering::processFunctionBeforeFrameFinalized(
         MBB.addLiveIn(Reg);
 
       MBB.sortUniqueLiveIns();
-    }
 
-    if (!SpillFIs.empty() && !DbgInstrs.empty())
-      for (MachineInstr *MI : DbgInstrs)
-        updateDbgValueForSISpill(MF, *MI, SpillFIs, SISpillKind::VGPRToAGPR);
+      if (!SpillFIs.empty() && SeenDbgInstr)
+        clearDebugInfoForSpillFIs(MFI, MBB, SpillFIs);
+    }
   }
 
   // At this point we've already allocated all spilled SGPRs to VGPRs if we
@@ -2326,7 +2322,8 @@ static bool isAnyRootLiveIn(const SparseBitVector<> &LiveInRoots,
 void SIFrameLowering::spillCalleeSavedRegisterWithoutBlockOps(
     MachineBasicBlock &MBB, MachineBasicBlock::iterator MI,
     const CalleeSavedInfo &CS, const SIInstrInfo *TII,
-    const SIRegisterInfo &TRI, const SparseBitVector<> &LiveInRoots) const {
+    const SIRegisterInfo &TRI,
+    const std::optional<SparseBitVector<>> &LiveInRoots) const {
   MCRegister Reg = CS.getReg();
 
   // We assume a sortUniqueLiveIns later
@@ -2337,11 +2334,13 @@ void SIFrameLowering::spillCalleeSavedRegisterWithoutBlockOps(
         .addReg(Reg, getKillRegState(true));
   } else {
     const TargetRegisterClass *RC = TRI.getMinimalPhysRegClass(Reg);
+    bool IsKill = true;
     // If this value was already livein, we probably have a direct use of
     // the incoming register value, so don't kill at the spill point. This
     // happens since we pass some special inputs (workgroup IDs) in the
     // callee saved range.
-    bool IsKill = !isAnyRootLiveIn(LiveInRoots, TRI, Reg);
+    if (LiveInRoots)
+      IsKill = !isAnyRootLiveIn(*LiveInRoots, TRI, Reg);
     TII->storeRegToStackSlotCFI(MBB, MI, Reg, IsKill, CS.getFrameIdx(), RC);
   }
 }
@@ -2354,13 +2353,16 @@ bool SIFrameLowering::spillCalleeSavedRegisters(
   const GCNSubtarget &ST = MF->getSubtarget<GCNSubtarget>();
   const SIInstrInfo *TII = ST.getInstrInfo();
 
-  SparseBitVector<> LiveInRoots = buildLiveInRoots(MBB, TRI);
+  std::optional<SparseBitVector<>> LiveInRoots;
+  if (MBB.getParent()->getRegInfo().tracksLiveness())
+    LiveInRoots = buildLiveInRoots(MBB, TRI);
 
   if (!ST.useVGPRBlockOpsForCSR()) {
     for (const CalleeSavedInfo &CS : CSI)
       spillCalleeSavedRegisterWithoutBlockOps(MBB, MI, CS, TII, TRI,
                                               LiveInRoots);
-    MBB.sortUniqueLiveIns();
+    if (LiveInRoots)
+      MBB.sortUniqueLiveIns();
     return true;
   }
 
@@ -2402,9 +2404,11 @@ bool SIFrameLowering::spillCalleeSavedRegisters(
     // VGPRs in the register block is reserved (e.g. if it's a WWM register),
     // then the whole block will be marked as reserved and `updateLiveness` will
     // skip it.
-    MBB.addLiveIn(Reg);
+    if (LiveInRoots)
+      MBB.addLiveIn(Reg);
   }
-  MBB.sortUniqueLiveIns();
+  if (LiveInRoots)
+    MBB.sortUniqueLiveIns();
 
   return true;
 }

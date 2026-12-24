@@ -67,6 +67,11 @@ foreach(p ${LLVM_EXTERNAL_PROJECTS})
 endforeach(p)
 set(CMAKE_INSTALL_DEFAULT_COMPONENT_NAME "${default_component}")
 
+# Upstream Clang invokes llvm-spirv. The ROCm translator builds amd-llvm-spirv.
+if(TARGET amd-llvm-spirv AND NOT TARGET llvm-spirv)
+  add_llvm_tool_symlink(llvm-spirv amd-llvm-spirv)
+endif()
+
 set(LLVM_COMMON_DEPENDS ${LLVM_COMMON_DEPENDS} PARENT_SCOPE)
 
 if (LLVM_TOOL_LLVM_DRIVER_BUILD)

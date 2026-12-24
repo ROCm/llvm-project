@@ -30,9 +30,9 @@ static cl::alias OutputA("o", cl::desc("Alias for --output"),
 
 static cl::opt<SampleProfileFormat> OutputFormat(
     "format", cl::desc("Format of output profile"), cl::init(SPF_Ext_Binary),
-    cl::values(clEnumValN(SPF_Binary, "binary", "Binary encoding"),
+    cl::values(clEnumValN(SPF_Binary, "binary", "Binary encoding (default)"),
                clEnumValN(SPF_Ext_Binary, "extbinary",
-                          "Extensible binary encoding (default)"),
+                          "Extensible binary encoding"),
                clEnumValN(SPF_Text, "text", "Text encoding"),
                clEnumValN(SPF_GCC, "gcc",
                           "GCC encoding (only meaningful for -sample)")),
@@ -162,12 +162,10 @@ ProfileGeneratorBase::create(ProfiledBinary *Binary, SampleProfileMap &Profiles,
 
 void ProfileGeneratorBase::write(std::unique_ptr<SampleProfileWriter> Writer,
                                  SampleProfileMap &ProfileMap) {
-  // Populate profile symbol list if extended binary format is used and the
-  // profile is non-empty.
+  // Populate profile symbol list if extended binary format is used.
   ProfileSymbolList SymbolList;
 
-  if (PopulateProfileSymbolList && OutputFormat == SPF_Ext_Binary &&
-      !ProfileMap.empty()) {
+  if (PopulateProfileSymbolList && OutputFormat == SPF_Ext_Binary) {
     Binary->populateSymbolListFromDWARF(SymbolList);
     Writer->setProfileSymbolList(&SymbolList);
   }
@@ -280,22 +278,24 @@ void ProfileGeneratorBase::findDisjointRanges(RangeSample &DisjointRanges,
   */
   struct BoundaryPoint {
     // Sum of sample counts beginning at this point
-    uint64_t BeginCount = 0;
+    uint64_t BeginCount = UINT64_MAX;
     // Sum of sample counts ending at this point
-    uint64_t EndCount = 0;
-    // Number of ranges beginning at this point.
-    uint64_t BeginRangeCount = 0;
-    // Number of ranges ending at this point.
-    uint64_t EndRangeCount = 0;
+    uint64_t EndCount = UINT64_MAX;
+    // Is the begin point of a zero range.
+    bool IsZeroRangeBegin = false;
+    // Is the end point of a zero range.
+    bool IsZeroRangeEnd = false;
 
     void addBeginCount(uint64_t Count) {
+      if (BeginCount == UINT64_MAX)
+        BeginCount = 0;
       BeginCount += Count;
-      BeginRangeCount++;
     }
 
     void addEndCount(uint64_t Count) {
+      if (EndCount == UINT64_MAX)
+        EndCount = 0;
       EndCount += Count;
-      EndRangeCount++;
     }
   };
 
@@ -350,38 +350,45 @@ void ProfileGeneratorBase::findDisjointRanges(RangeSample &DisjointRanges,
 
     BeginPoint.addBeginCount(Count);
     EndPoint.addEndCount(Count);
+    if (Count == 0) {
+      BeginPoint.IsZeroRangeBegin = true;
+      EndPoint.IsZeroRangeEnd = true;
+    }
   }
 
-  uint64_t BeginAddress = 0;
-  uint64_t ActiveRanges = 0;
+  // Use UINT64_MAX to indicate there is no existing range between BeginAddress
+  // and the next valid address
+  uint64_t BeginAddress = UINT64_MAX;
+  int ZeroRangeDepth = 0;
   uint64_t Count = 0;
-  for (const auto &[Address, Point] : Boundaries) {
-    if (Point.BeginRangeCount) {
-      // Avoid emitting an empty interval for byte-adjacent ranges or when no
-      // range is active.
-      if (ActiveRanges && BeginAddress < Address)
+  for (const auto &Item : Boundaries) {
+    uint64_t Address = Item.first;
+    const BoundaryPoint &Point = Item.second;
+    if (Point.BeginCount != UINT64_MAX) {
+      if (BeginAddress != UINT64_MAX)
         DisjointRanges[{BeginAddress, Address - 1}] = Count;
       Count += Point.BeginCount;
       BeginAddress = Address;
-      ActiveRanges += Point.BeginRangeCount;
+      ZeroRangeDepth += Point.IsZeroRangeBegin;
     }
-    if (Point.EndRangeCount) {
-      assert(ActiveRanges >= Point.EndRangeCount && "Mismatched live ranges");
-      assert(Count >= Point.EndCount && "Mismatched live ranges");
+    if (Point.EndCount != UINT64_MAX) {
+      assert((BeginAddress != UINT64_MAX) &&
+             "First boundary point cannot be 'end' point");
       DisjointRanges[{BeginAddress, Address}] = Count;
+      assert(Count >= Point.EndCount && "Mismatched live ranges");
       Count -= Point.EndCount;
-      ActiveRanges -= Point.EndRangeCount;
-      // Do not emit zero ranges for gaps after all ranges have ended. For
-      // example, supposing we have two non-overlapping ranges:
+      BeginAddress = Address + 1;
+      ZeroRangeDepth -= Point.IsZeroRangeEnd;
+      // If the remaining count is zero and it's no longer in a zero range, this
+      // means we consume all the ranges before, thus mark BeginAddress as
+      // UINT64_MAX. e.g. supposing we have two non-overlapping ranges:
       //  [<---- 10 ---->]
       //                       [<---- 20 ---->]
       //   A             B     C              D
-      // ActiveRanges reaches zero at B, so we won't emit the [B+1, C-1] zero
-      // range.
-      if (ActiveRanges)
-        BeginAddress = Address + 1;
-      else
-        assert(Count == 0 && "Mismatched live ranges");
+      // The BeginAddress(B+1) will reset to invalid(UINT64_MAX), so we won't
+      // have the [B+1, C-1] zero range.
+      if (Count == 0 && ZeroRangeDepth == 0)
+        BeginAddress = UINT64_MAX;
     }
   }
 }
@@ -709,19 +716,17 @@ void ProfileGenerator::populateBodySamplesForAllFunctions(
       continue;
 
     do {
-      const FrameLocationStack FrameStack =
+      const SampleContextFrameVector FrameVec =
           Binary->getFrameLocationStack(IP.Address);
-      if (!FrameStack.Frames.empty() &&
-          (FrameStack.HasValidLeafLoc || Count > 0)) {
+      if (!FrameVec.empty()) {
         // FIXME: As accumulating total count per instruction caused some
         // regression, we changed to accumulate total count per byte as a
         // workaround. Tuning hotness threshold on the compiler side might be
         // necessary in the future.
         FunctionSamples &FunctionProfile = getLeafProfileAndAddTotalSamples(
-            FrameStack.Frames, Count * Binary->getInstSize(IP.Address));
-        if (FrameStack.HasValidLeafLoc)
-          updateBodySamplesforFunctionProfile(FunctionProfile,
-                                              FrameStack.Frames.back(), Count);
+            FrameVec, Count * Binary->getInstSize(IP.Address));
+        updateBodySamplesforFunctionProfile(FunctionProfile, FrameVec.back(),
+                                            Count);
       }
     } while (IP.advance() && IP.Address <= RangeEnd);
   }
@@ -760,16 +765,14 @@ void ProfileGenerator::populateBoundarySamplesForAllFunctions(
     if (CalleeName.size() == 0)
       continue;
     // Record called target sample and its count.
-    const FrameLocationStack &FrameStack =
+    const SampleContextFrameVector &FrameVec =
         Binary->getCachedFrameLocationStack(SourceAddress);
-    if (FrameStack.HasValidLeafLoc) {
-      assert(!FrameStack.Frames.empty() &&
-             "Valid leaf location requires non-empty frame stack");
+    if (!FrameVec.empty()) {
       FunctionSamples &FunctionProfile =
-          getLeafProfileAndAddTotalSamples(FrameStack.Frames, 0);
+          getLeafProfileAndAddTotalSamples(FrameVec, 0);
       FunctionProfile.addCalledTargetSamples(
-          FrameStack.Frames.back().Location.LineOffset,
-          getBaseDiscriminator(FrameStack.Frames.back().Location.Discriminator),
+          FrameVec.back().Location.LineOffset,
+          getBaseDiscriminator(FrameVec.back().Location.Discriminator),
           FunctionId(CalleeName), Count);
     }
     // Add head samples for callee.
@@ -785,17 +788,15 @@ void ProfileGenerator::populateTypeSamplesForAllFunctions(
   // stack, and add the vtable counters to the function samples.
   for (const auto &[IpData, Count] : VTableAccessSamples) {
     uint64_t InstAddr = IpData.first;
-    const FrameLocationStack &FrameStack =
+    const SampleContextFrameVector &FrameVec =
         Binary->getCachedFrameLocationStack(InstAddr,
                                             /* UseProbeDiscriminator= */ false);
-    if (FrameStack.HasValidLeafLoc) {
-      assert(!FrameStack.Frames.empty() &&
-             "Valid leaf location requires non-empty frame stack");
+    if (!FrameVec.empty()) {
       FunctionSamples &FunctionProfile =
-          getLeafProfileAndAddTotalSamples(FrameStack.Frames, /* Count= */ 0);
-      LineLocation Loc(FrameStack.Frames.back().Location.LineOffset,
-                       getBaseDiscriminator(
-                           FrameStack.Frames.back().Location.Discriminator));
+          getLeafProfileAndAddTotalSamples(FrameVec, /* Count= */ 0);
+      LineLocation Loc(
+          FrameVec.back().Location.LineOffset,
+          getBaseDiscriminator(FrameVec.back().Location.Discriminator));
       FunctionProfile.addTypeSamplesAt(Loc, FunctionId(IpData.second), Count);
     }
   }
@@ -1072,13 +1073,10 @@ void CSProfileGenerator::populateBodySamplesForFunction(
       continue;
 
     do {
-      const FrameLocationStack &LocStack =
-          Binary->getCachedFrameLocationStack(IP.Address);
-      if (!LocStack.Frames.empty()) {
+      auto LeafLoc = Binary->getInlineLeafFrameLoc(IP.Address);
+      if (LeafLoc) {
         // Recording body sample for this specific context
-        if (LocStack.HasValidLeafLoc)
-          updateBodySamplesforFunctionProfile(FunctionProfile,
-                                              LocStack.Frames.back(), Count);
+        updateBodySamplesforFunctionProfile(FunctionProfile, *LeafLoc, Count);
         FunctionProfile.addTotalSamples(Count);
       }
     } while (IP.advance() && IP.Address <= RangeEnd);
@@ -1111,10 +1109,6 @@ void CSProfileGenerator::populateBoundarySamplesForFunction(
             Count);
         // Record head sample for called target(callee)
         CalleeCallSite = LeafLoc->Location;
-      } else {
-        // Drop the invalid callsite context and attribute head samples to the
-        // top-level callee context, matching getExpandedContext().
-        CallerNode = &getRootContext();
       }
     }
 

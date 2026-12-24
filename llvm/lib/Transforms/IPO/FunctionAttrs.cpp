@@ -1461,7 +1461,7 @@ static bool isFunctionMallocLike(Function *F, const SCCNodeSet &SCCNodes) {
     Value *RetVal = FlowsToReturn[i];
 
     if (Constant *C = dyn_cast<Constant>(RetVal)) {
-      if (!isa<ConstantPointerNull>(C) && !isa<UndefValue>(C))
+      if (!C->isNullValue() && !isa<UndefValue>(C))
         return false;
 
       continue;

@@ -68,14 +68,14 @@ mlir::LogicalResult AArch64ABIRewriteContext::expandVAArg(
   mlir::Type resultTy = op.getType();
   mlir::Value valist = op.getArgList();
 
-  switch (ac.getKind()) {
+  switch (ac.kind) {
   case ArgKind::Direct:
   case ArgKind::Extend:
-    if (ac.getDirectOffset())
+    if (ac.directOffset)
       return reportVAArgNYI(op, "a type read at an offset into its register");
     break;
   case ArgKind::Indirect:
-    if (ac.isByVal())
+    if (ac.byVal)
       return reportVAArgNYI(op, "a type passed byval");
     break;
   case ArgKind::IndirectAliased:
@@ -96,7 +96,7 @@ mlir::LogicalResult AArch64ABIRewriteContext::expandVAArg(
   llvm::ArrayRef<mlir::Type> vaFields = vaListRecTy.getMembers();
 
   cir::IntType byteTy = builder.getUIntNTy(8);
-  bool isIndirect = ac.getKind() == ArgKind::Indirect;
+  bool isIndirect = ac.kind == ArgKind::Indirect;
   bool isBigEndian = cirDataLayout.isBigEndian();
   bool isAggregate = isAAPCS64Aggregate(resultTy);
   uint64_t tySize = dl.getTypeAllocSize(resultTy).getFixedValue();
@@ -108,8 +108,8 @@ mlir::LogicalResult AArch64ABIRewriteContext::expandVAArg(
   mlir::Type baseTy = resultTy;
   if (isIndirect)
     baseTy = builder.getPointerTo(byteTy);
-  else if (ac.getCoercedType())
-    baseTy = ac.getCoercedType();
+  else if (ac.coercedType)
+    baseTy = ac.coercedType;
   unsigned numRegs = 1;
   if (auto arrTy = mlir::dyn_cast<cir::ArrayType>(baseTy)) {
     baseTy = arrTy.getElementType();

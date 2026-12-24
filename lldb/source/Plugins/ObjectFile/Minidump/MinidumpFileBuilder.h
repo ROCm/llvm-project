@@ -156,9 +156,8 @@ private:
   // We save by the end because we only take from the stack pointer up
   // So the saved off range base can differ from the memory region the stack
   // pointer is in.
-  std::map<lldb::addr_t, std::vector<llvm::minidump::Thread>>
-      m_threads_by_range_end;
-
+  std::unordered_map<lldb::addr_t, llvm::minidump::Thread>
+      m_thread_by_range_end;
   // Main data buffer consisting of data without the minidump header and
   // directories
   lldb_private::DataBufferHeap m_data;

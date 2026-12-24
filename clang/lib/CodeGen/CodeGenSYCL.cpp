@@ -101,7 +101,8 @@ llvm::Function *CodeGenModule::embedSYCLDeviceBinary() {
   if (llvm::Error Err = llvm::offloading::wrapSYCLBinaries(
           getModule(),
           ArrayRef<char>(Buffer->getBufferStart(), Buffer->getBufferSize()),
-          /*IsFinalizedImage=*/true, &RegistrationFunc)) {
+          llvm::offloading::SYCLJITOptions(), /*IsFinalizedImage=*/true,
+          &RegistrationFunc)) {
     getDiags().Report(diag::err_fe_error_backend)
         << llvm::toString(std::move(Err));
     return nullptr;

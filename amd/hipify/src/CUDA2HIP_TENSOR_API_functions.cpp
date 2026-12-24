@@ -22,7 +22,6 @@ THE SOFTWARE.
 
 #include "CUDA2HIP.h"
 
-// clang-format off
 const std::map<llvm::StringRef, hipCounter> CUDA_TENSOR_FUNCTION_MAP = [] {
   std::map<llvm::StringRef, hipCounter> m;
 
@@ -97,9 +96,7 @@ const std::map<llvm::StringRef, hipCounter> CUDA_TENSOR_FUNCTION_MAP = [] {
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, cudaAPIversions> CUDA_TENSOR_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIversions> m;
 
@@ -174,9 +171,7 @@ const std::map<llvm::StringRef, cudaAPIversions> CUDA_TENSOR_FUNCTION_VER_MAP = 
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, hipAPIversions> HIP_TENSOR_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, hipAPIversions> m;
 
@@ -225,9 +220,7 @@ const std::map<llvm::StringRef, hipAPIversions> HIP_TENSOR_FUNCTION_VER_MAP = []
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, cudaAPIChangedVersions> CUDA_TENSOR_FUNCTION_CHANGED_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIChangedVersions> m;
 
@@ -236,9 +229,7 @@ const std::map<llvm::StringRef, cudaAPIChangedVersions> CUDA_TENSOR_FUNCTION_CHA
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, hipAPIChangedVersions> HIP_TENSOR_FUNCTION_CHANGED_VER_MAP = [] {
   std::map<llvm::StringRef, hipAPIChangedVersions> m;
 
@@ -247,9 +238,7 @@ const std::map<llvm::StringRef, hipAPIChangedVersions> HIP_TENSOR_FUNCTION_CHANG
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<unsigned int, llvm::StringRef> CUDA_TENSOR_API_SECTION_MAP = [] {
   std::map<unsigned int, llvm::StringRef> m;
 
@@ -258,4 +247,3 @@ const std::map<unsigned int, llvm::StringRef> CUDA_TENSOR_API_SECTION_MAP = [] {
 
   return m;
 }();
-// clang-format on

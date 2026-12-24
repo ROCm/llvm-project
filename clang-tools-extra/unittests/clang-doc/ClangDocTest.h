@@ -70,7 +70,7 @@ protected:
 
   DiagnosticOptions DiagOpts;
   llvm::IntrusiveRefCntPtr<DiagnosticIDs> DiagID;
-  ThreadSafeDiagnosticsEngine Diags;
+  DiagnosticsEngine Diags;
 };
 
 } // namespace doc

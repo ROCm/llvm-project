@@ -53,8 +53,6 @@ LLVMInitializeSystemZDisassembler() {
   // Register the disassembler.
   TargetRegistry::RegisterMCDisassembler(getTheSystemZTarget(),
                                          createSystemZDisassembler);
-  TargetRegistry::RegisterMCDisassembler(getTheSystemZ32Target(),
-                                         createSystemZDisassembler);
 }
 
 /// tryAddingSymbolicOperand - trys to add a symbolic operand in place of the

@@ -82,7 +82,6 @@
 #include <cstdint>
 #include <iterator>
 #include <map>
-#include <numeric>
 #include <optional>
 #include <utility>
 
@@ -502,7 +501,7 @@ bool llvm::wouldInstructionBeTriviallyDead(const Instruction *I,
   if (auto *Call = dyn_cast<CallBase>(I)) {
     if (Value *FreedOp = getFreedOperand(Call))
       if (Constant *C = dyn_cast<Constant>(FreedOp))
-        return isa<ConstantPointerNull>(C) || isa<UndefValue>(C);
+        return C->isNullValue() || isa<UndefValue>(C);
     if (isMathLibCallNoop(Call, TLI))
       return true;
   }
@@ -1696,41 +1695,6 @@ static void insertDbgValueOrDbgVariableRecord(DIBuilder &Builder, Value *DV,
   Instr->getParent()->insertDbgRecordBefore(DVRec, Instr);
 }
 
-// \p In is an expression that takes a pointer argument. Attempt to create an
-// equivalent expression that takes a value by replacing the type field to the
-// DIOpArg and adding a DIOpAddrOf after it.
-static DIExpression *tryRemoveNewDIExpressionIndirection(DIExpression *In,
-                                                         Type *ArgType) {
-  if (!In->holdsNewElements())
-    return In;
-
-  auto Elements = In->getNewElementsRef();
-  DIExprBuilder ExprBuilder(In->getContext());
-  unsigned NumReplacedArgs = 0;
-  for (auto Iter = Elements->begin(), End = Elements->end(); Iter != End;
-       ++Iter) {
-    auto *Arg = std::get_if<DIOp::Arg>(&*Iter);
-    if (!Arg) {
-      ExprBuilder.append(*Iter);
-      continue;
-    }
-
-    ++NumReplacedArgs;
-    ExprBuilder.append<DIOp::Arg>(Arg->getIndex(), ArgType);
-    auto *PointerTy = dyn_cast<PointerType>(Arg->getResultType());
-    if (!PointerTy)
-      return nullptr;
-
-    auto Next = std::next(Iter);
-    if (Next == Elements->end() || !std::holds_alternative<DIOp::Deref>(*Next))
-      ExprBuilder.append<DIOp::AddrOf>(PointerTy->getAddressSpace());
-    else
-      Iter = Next;
-  }
-
-  return NumReplacedArgs == 1 ? ExprBuilder.intoExpression() : nullptr;
-}
-
 static DIExpression *dropInitialDeref(const DIExpression *DIExpr) {
   int NumEltDropped = DIExpr->getElements()[0] == dwarf::DW_OP_LLVM_arg ? 3 : 1;
   return DIExpression::get(DIExpr->getContext(),
@@ -1750,10 +1714,6 @@ void llvm::ConvertDebugDeclareToDebugValue(DbgVariableRecord *DVR,
 
   DebugLoc NewLoc = getDebugValueLoc(DVR);
 
-  DIExpr = tryRemoveNewDIExpressionIndirection(DIExpr, DV->getType());
-  if (!DIExpr)
-    return;
-
   // If the alloca describes the variable itself, i.e. the expression in the
   // dbg.declare doesn't start with a dereference, we can perform the
   // conversion if the value covers the entire fragment of DII.
@@ -1769,11 +1729,6 @@ void llvm::ConvertDebugDeclareToDebugValue(DbgVariableRecord *DVR,
   bool CanConvert =
       DIExpr->isDeref() || (!DIExpr->startsWithDeref() &&
                             valueCoversEntireFragment(DV->getType(), DVR));
-
-  // There are no such limitations on new DIExpressions.
-  if (DIExpr->holdsNewElements())
-    CanConvert = true;
-
   if (CanConvert) {
     insertDbgValueOrDbgVariableRecord(Builder, DV, DIVar, DIExpr, NewLoc,
                                       SI->getIterator());
@@ -1818,8 +1773,7 @@ void llvm::ConvertDebugDeclareToDebugValue(DbgVariableRecord *DVR, LoadInst *LI,
   auto *DIExpr = DVR->getExpression();
   assert(DIVar && "Missing variable");
 
-  if (!DIExpr->holdsNewElements() &&
-      !valueCoversEntireFragment(LI->getType(), DVR)) {
+  if (!valueCoversEntireFragment(LI->getType(), DVR)) {
     // FIXME: If only referring to a part of the variable described by the
     // dbg.declare, then we want to insert a DbgVariableRecord for the
     // corresponding fragment.
@@ -1827,10 +1781,6 @@ void llvm::ConvertDebugDeclareToDebugValue(DbgVariableRecord *DVR, LoadInst *LI,
                       << *DVR << '\n');
     return;
   }
-
-  DIExpr = tryRemoveNewDIExpressionIndirection(DIExpr, LI->getType());
-  if (!DIExpr)
-    return;
 
   DebugLoc NewLoc = getDebugValueLoc(DVR);
 
@@ -1885,15 +1835,10 @@ void llvm::ConvertDebugDeclareToDebugValue(DbgVariableRecord *DVR, PHINode *APN,
   auto *DIExpr = DVR->getExpression();
   assert(DIVar && "Missing variable");
 
-  DIExpr = tryRemoveNewDIExpressionIndirection(DIExpr, APN->getType());
-  if (!DIExpr)
-    return;
-
   if (PhiHasDebugValue(DIVar, DIExpr, APN))
     return;
 
-  if (!DIExpr->holdsNewElements() &&
-      !valueCoversEntireFragment(APN->getType(), DVR)) {
+  if (!valueCoversEntireFragment(APN->getType(), DVR)) {
     // FIXME: If only referring to a part of the variable described by the
     // dbg.declare, then we want to insert a DbgVariableRecord for the
     // corresponding fragment.
@@ -1976,29 +1921,15 @@ bool llvm::LowerDbgDeclare(Function &F) {
           // the variable by dereferencing the alloca.
           if (!CI->isLifetimeStartOrEnd()) {
             DebugLoc NewLoc = getDebugValueLoc(DDI);
-            if (DDI->getExpression()->holdsNewElements()) {
-              // In DIOp-based DIExpressions it's okay for a dbg.value to
-              // produce a memory location descriptor, so there isn't any need
-              // to change the expression.
-              insertDbgValueOrDbgVariableRecord(DIB, AI, DDI->getVariable(),
-                                                DDI->getExpression(), NewLoc,
-                                                CI->getIterator());
-            } else {
-              auto *DerefExpr = DIExpression::append(DDI->getExpression(),
-                                                     dwarf::DW_OP_deref);
-              insertDbgValueOrDbgVariableRecord(DIB, AI, DDI->getVariable(),
-                                                DerefExpr, NewLoc,
-                                                CI->getIterator());
-            }
+            auto *DerefExpr =
+                DIExpression::append(DDI->getExpression(), dwarf::DW_OP_deref);
+            insertDbgValueOrDbgVariableRecord(DIB, AI, DDI->getVariable(),
+                                              DerefExpr, NewLoc,
+                                              CI->getIterator());
           }
         } else if (BitCastInst *BI = dyn_cast<BitCastInst>(U)) {
           if (BI->getType()->isPointerTy())
             WorkList.push_back(BI);
-        } else if (auto *ASC = dyn_cast<AddrSpaceCastInst>(U)) {
-          // Only look through addrspacecasts if the declare uses new
-          // expressions (to avoid a difference with upstream).
-          if (DDI->getExpression()->holdsNewElements())
-            WorkList.push_back(ASC);
         }
       }
     }
@@ -2475,8 +2406,7 @@ using DbgValReplacement = std::optional<DIExpression *>;
 /// possibly moving/undefing users to prevent use-before-def. Returns true if
 /// changes are made.
 static bool rewriteDebugUsers(
-    Instruction &From, Value &To, Instruction &DomPoint,
-    const DominatorTree &DT,
+    Instruction &From, Value &To, Instruction &DomPoint, DominatorTree &DT,
     function_ref<DbgValReplacement(DbgVariableRecord &DVR)> RewriteDVRExpr) {
   // Find debug users of From.
   SmallVector<DbgVariableRecord *, 1> DPUsers;
@@ -2561,101 +2491,8 @@ static bool isBitCastSemanticsPreserving(const DataLayout &DL, Type *FromTy,
   return false;
 }
 
-/// Generate new DIOps for a conversion from \param SourceTy to \param DestTy.
-/// Returns true if the conversion was successful.
-static bool getNewDIConversionOps(const DataLayout &DL, Type *SourceTy,
-                                  Type *DestTy,
-                                  std::optional<DIBasicType::Signedness> Sign,
-                                  SmallVectorImpl<DIOp::Variant> &Ops) {
-  if (SourceTy == DestTy)
-    return true; // No conversion necessary.
-
-  TypeSize SourceBits = DL.getTypeSizeInBits(SourceTy);
-  TypeSize DestBits = DL.getTypeSizeInBits(DestTy);
-
-  if (SourceBits == DestBits && !DL.isNonIntegralPointerType(SourceTy) &&
-      !DL.isNonIntegralPointerType(DestTy) &&
-      ((SourceTy->isPointerTy() && DestTy->isIntegerTy()) ||
-       (SourceTy->isIntegerTy() && DestTy->isPointerTy()))) {
-    Ops.emplace_back(DIOp::Reinterpret(DestTy));
-    return true;
-  }
-
-  if (SourceTy->isPointerTy() && DestTy->isPointerTy()) {
-    Ops.emplace_back(DIOp::Convert(DestTy));
-    return true;
-  }
-
-  if (!SourceTy->isIntegerTy() || !DestTy->isIntegerTy())
-    return false;
-
-  if (SourceBits < DestBits) {
-    if (!Sign)
-      return false;
-
-    if (*Sign == DIBasicType::Signedness::Signed)
-      Ops.emplace_back(DIOp::SExt(DestTy));
-    else
-      Ops.emplace_back(DIOp::ZExt(DestTy));
-    return true;
-  }
-
-  Ops.emplace_back(DIOp::Convert(DestTy));
-  return true;
-}
-
-/// Convert the type of all DIOpArgs that refer to \param LocOp to \param NewTy.
-/// This is done by replacing the DIOpArg type and adding an appropriate
-/// conversion operator back to the original type. e.g, the following
-/// expression:
-///
-///   DIExpression(DIOpArg(ptr), DIOpDeref(i32))
-///
-/// Becomes:
-///
-///   DIExpression(DIOpArg(i64), DIOpReinterpret(ptr), DIOpDeref(i32))
-///
-/// If NewTy is i64. After this function returns, DII must be updated with a new
-/// value of the correct type.
-template <class IntrinsicOrRecord>
-static std::optional<DIExpression *>
-updateNewDIExpressionArgType(IntrinsicOrRecord &DII, Value *LocOp,
-                             Type *NewTy) {
-  DIExpression *Expr = DII.getExpression();
-  assert(Expr->holdsNewElements() && "expected a new DIExpression!");
-
-  // If the types are the same, then the expression is already correct.
-  if (LocOp->getType() == NewTy)
-    return Expr;
-
-  const DataLayout &DL = DII.getModule()->getDataLayout();
-  auto LocOps = DII.location_ops();
-  for (auto Iter = LocOps.begin(); Iter != LocOps.end(); ++Iter) {
-    Value *V = *Iter;
-    if (V != LocOp)
-      continue;
-
-    // Use the signedness of the variable to determine whether we should use
-    // ZExt/SExt for integer promotions. This isn't necessarily correct, but
-    // it's probably the best we can do given replaceAllDbgUsesWith()'s API.
-    SmallVector<DIOp::Variant, 1> ConversionOps;
-    if (!getNewDIConversionOps(DL, NewTy, LocOp->getType(),
-                               DII.getVariable()->getSignedness(),
-                               ConversionOps))
-      return std::nullopt;
-
-    unsigned LocNo = std::distance(LocOps.begin(), Iter);
-    Expr = DIExpression::appendNewOpsToArg(Expr, ConversionOps, LocNo, NewTy);
-    if (!Expr)
-      return std::nullopt;
-  }
-
-  return Expr;
-}
-
 bool llvm::replaceAllDbgUsesWith(Instruction &From, Value &To,
-                                 Instruction &DomPoint,
-                                 const DominatorTree &DT) {
+                                 Instruction &DomPoint, DominatorTree &DT) {
   // Exit early if From has no debug users.
   if (!From.isUsedByMetadata())
     return false;
@@ -2666,8 +2503,6 @@ bool llvm::replaceAllDbgUsesWith(Instruction &From, Value &To,
   Type *ToTy = To.getType();
 
   auto IdentityDVR = [&](DbgVariableRecord &DVR) -> DbgValReplacement {
-    if (DVR.getExpression()->holdsNewElements())
-      return updateNewDIExpressionArgType(DVR, &From, ToTy);
     return DVR.getExpression();
   };
 
@@ -2692,9 +2527,6 @@ bool llvm::replaceAllDbgUsesWith(Instruction &From, Value &To,
     // The width of the result has shrunk. Use sign/zero extension to describe
     // the source variable's high bits.
     auto SignOrZeroExtDVR = [&](DbgVariableRecord &DVR) -> DbgValReplacement {
-      if (DVR.getExpression()->holdsNewElements())
-        return updateNewDIExpressionArgType(DVR, &From, ToTy);
-
       DILocalVariable *Var = DVR.getVariable();
 
       // Without knowing signedness, sign/zero extension isn't possible.
@@ -2707,17 +2539,6 @@ bool llvm::replaceAllDbgUsesWith(Instruction &From, Value &To,
                                      Signed);
     };
     return rewriteDebugUsers(From, To, DomPoint, DT, SignOrZeroExtDVR);
-  }
-
-  if (FromTy->isPointerTy() && ToTy->isPointerTy()) {
-    // Non-bitcast address space conversions are only supported on
-    // DIOp-DIExpressions.
-    auto IdentityNewDVR = [&](DbgVariableRecord &DVR) -> DbgValReplacement {
-      if (DVR.getExpression()->holdsNewElements())
-        return updateNewDIExpressionArgType(DVR, &From, ToTy);
-      return std::nullopt;
-    };
-    return rewriteDebugUsers(From, To, DomPoint, DT, IdentityNewDVR);
   }
 
   // TODO: Floating-point conversions, vectors.
@@ -3540,10 +3361,15 @@ collectBitParts(Value *V, bool MatchBSwaps, bool MatchBitReversals,
     }
 
     // If this is a logical shift by a constant, recurse then shift the result.
-    uint64_t BitShift;
-    if (match(V, m_LogicalShift(m_Value(X), m_ShiftAmt(BitShift)))) {
+    if (match(V, m_LogicalShift(m_Value(X), m_APInt(C)))) {
+      const APInt &BitShift = *C;
+
+      // Ensure the shift amount is defined.
+      if (BitShift.uge(BitWidth))
+        return Result;
+
       // For bswap-only, limit shift amounts to whole bytes, for an early exit.
-      if (!MatchBitReversals && (BitShift % 8) != 0)
+      if (!MatchBitReversals && (BitShift.getZExtValue() % 8) != 0)
         return Result;
 
       const auto &Res = collectBitParts(X, MatchBSwaps, MatchBitReversals, BPS,
@@ -3555,11 +3381,11 @@ collectBitParts(Value *V, bool MatchBSwaps, bool MatchBitReversals,
       // Perform the "shift" on BitProvenance.
       auto &P = Result->Provenance;
       if (I->getOpcode() == Instruction::Shl) {
-        P.erase(std::prev(P.end(), BitShift), P.end());
-        P.insert(P.begin(), BitShift, BitPart::Unset);
+        P.erase(std::prev(P.end(), BitShift.getZExtValue()), P.end());
+        P.insert(P.begin(), BitShift.getZExtValue(), BitPart::Unset);
       } else {
-        P.erase(P.begin(), std::next(P.begin(), BitShift));
-        P.insert(P.end(), BitShift, BitPart::Unset);
+        P.erase(P.begin(), std::next(P.begin(), BitShift.getZExtValue()));
+        P.insert(P.end(), BitShift.getZExtValue(), BitPart::Unset);
       }
 
       return Result;
@@ -3990,35 +3816,6 @@ bool llvm::freezeUsesAfterDef(FreezeInst &FI, DominatorTree &DT,
   });
 
   return Changed;
-}
-
-/// Return true only if casting from one type to the other does not imply
-/// a provenance drop or poison to be spread across lanes.
-static bool isLosslessCast(Type *From, Type *To) {
-  if (From == To || To->isByteOrByteVectorTy())
-    return true;
-  if (From->isByteOrByteVectorTy() || From->isPtrOrPtrVectorTy() ||
-      To->isPtrOrPtrVectorTy())
-    return false;
-  // Casting from a smaller type to a larger one, would make poison spread.
-  return From->getScalarSizeInBits() % To->getScalarSizeInBits() == 0;
-}
-
-Type *llvm::getLosslessMergedType(Type *A, Type *B, const DataLayout &DL) {
-  if (isLosslessCast(B, A))
-    return A;
-  if (isLosslessCast(A, B))
-    return B;
-
-  // If no cast is lossless, fall back to a byte of the same size.
-  LLVMContext &Ctx = A->getContext();
-  TypeSize Bits = DL.getTypeSizeInBits(A);
-  if (!Bits.isScalable())
-    return ByteType::get(Ctx, Bits.getFixedValue());
-  unsigned EltBits =
-      std::lcm(A->getScalarSizeInBits(), B->getScalarSizeInBits());
-  return ScalableVectorType::get(ByteType::get(Ctx, EltBits),
-                                 Bits.getKnownMinValue() / EltBits);
 }
 
 bool llvm::inferAttributesFromOthers(Function &F) {

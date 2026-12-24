@@ -7,9 +7,7 @@
 // See https://github.com/google/sanitizers/issues/454
 
 // https://github.com/google/sanitizers/issues/1733
-// glibc 2.38 locks all stdio streams in exit(), which deadlocks this test;
-// RHEL 9 backported that change into glibc 2.34, so skip 2.34 too.
-// UNSUPPORTED: glibc-2.38, glibc-2.34 && !glibc-2.35
+// UNSUPPORTED: glibc-2.38
 
 #ifdef __FreeBSD__
 #define _WITH_GETLINE  // to declare getline()

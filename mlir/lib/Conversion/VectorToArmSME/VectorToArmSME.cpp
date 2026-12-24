@@ -12,7 +12,6 @@
 #include "mlir/Dialect/ArmSME/Utils/Utils.h"
 #include "mlir/Dialect/ArmSVE/IR/ArmSVEDialect.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
-#include "mlir/Dialect/Vector/Utils/VectorUtils.h"
 #include "mlir/IR/BuiltinTypes.h"
 #include "llvm/Support/Casting.h"
 
@@ -44,13 +43,11 @@ namespace {
 ///
 ///   arm_sme.tile_load ... layout<vertical>
 struct TransferReadToArmSMELowering
-    : public vector::MaskableOpRewritePattern<vector::TransferReadOp> {
-  using MaskableOpRewritePattern::MaskableOpRewritePattern;
+    : public OpRewritePattern<vector::TransferReadOp> {
+  using Base::Base;
 
-  FailureOr<Value>
-  matchAndRewriteMaskableOp(vector::TransferReadOp transferReadOp,
-                            vector::MaskingOpInterface maskingOp,
-                            PatternRewriter &rewriter) const override {
+  LogicalResult matchAndRewrite(vector::TransferReadOp transferReadOp,
+                                PatternRewriter &rewriter) const final {
     // The permutation map must have two results.
     if (transferReadOp.getTransferRank() != 2)
       return rewriter.notifyMatchFailure(transferReadOp,
@@ -64,9 +61,9 @@ struct TransferReadToArmSMELowering
     if (!llvm::isa<MemRefType>(transferReadOp.getBase().getType()))
       return rewriter.notifyMatchFailure(transferReadOp, "not a memref source");
 
-    if (maskingOp && maskingOp.hasPassthru())
+    if (transferReadOp.isMasked())
       return rewriter.notifyMatchFailure(transferReadOp,
-                                         "vector.mask with passthru");
+                                         "masked by an enclosing vector.mask");
 
     // Out-of-bounds dims are not supported.
     if (transferReadOp.hasOutOfBoundsDim())
@@ -88,13 +85,13 @@ struct TransferReadToArmSMELowering
     // Padding isn't optional for transfer_read, but is only used in the case
     // of out-of-bounds accesses (not supported here) and/or masking. Mask is
     // optional, if it's not present don't pass padding.
-    Value mask = maskingOp ? maskingOp.getMask() : transferReadOp.getMask();
+    auto mask = transferReadOp.getMask();
     auto padding = mask ? transferReadOp.getPadding() : nullptr;
-    return arm_sme::TileLoadOp::create(rewriter, transferReadOp.getLoc(),
-                                       vectorType, transferReadOp.getBase(),
-                                       transferReadOp.getIndices(), padding,
-                                       mask, layout)
-        .getResult();
+    rewriter.replaceOpWithNewOp<arm_sme::TileLoadOp>(
+        transferReadOp, vectorType, transferReadOp.getBase(),
+        transferReadOp.getIndices(), padding, mask, layout);
+
+    return success();
   }
 };
 
@@ -126,19 +123,21 @@ struct TransferReadToArmSMELowering
 ///   arm_sme.tile_store %vector, %source[%c0, %c0] layout<vertical>
 ///     : memref<?x?xi8>, vector<[16]x[16]xi8>
 struct TransferWriteToArmSMELowering
-    : public vector::MaskableOpRewritePattern<vector::TransferWriteOp> {
-  using MaskableOpRewritePattern::MaskableOpRewritePattern;
+    : public OpRewritePattern<vector::TransferWriteOp> {
+  using Base::Base;
 
-  FailureOr<Value>
-  matchAndRewriteMaskableOp(vector::TransferWriteOp writeOp,
-                            vector::MaskingOpInterface maskingOp,
-                            PatternRewriter &rewriter) const override {
+  LogicalResult matchAndRewrite(vector::TransferWriteOp writeOp,
+                                PatternRewriter &rewriter) const final {
     auto vType = writeOp.getVectorType();
     if (!arm_sme::isValidSMETileVectorType(vType))
       return failure();
 
     if (!llvm::isa<MemRefType>(writeOp.getBase().getType()))
       return failure();
+
+    if (writeOp.isMasked())
+      return rewriter.notifyMatchFailure(writeOp,
+                                         "masked by an enclosing vector.mask");
 
     // Out-of-bounds dims are not supported.
     if (writeOp.hasOutOfBoundsDim())
@@ -157,11 +156,10 @@ struct TransferWriteToArmSMELowering
         transposed ? arm_sme::TileSliceLayout::Vertical
                    : arm_sme::TileSliceLayout::Horizontal;
 
-    Value mask = maskingOp ? maskingOp.getMask() : writeOp.getMask();
-    arm_sme::TileStoreOp::create(rewriter, writeOp.getLoc(),
-                                 writeOp.getVector(), writeOp.getBase(),
-                                 writeOp.getIndices(), mask, layout);
-    return Value();
+    rewriter.replaceOpWithNewOp<arm_sme::TileStoreOp>(
+        writeOp, writeOp.getVector(), writeOp.getBase(), writeOp.getIndices(),
+        writeOp.getMask(), layout);
+    return success();
   }
 };
 
@@ -632,15 +630,17 @@ struct VectorPrintToArmSMELowering : public OpRewritePattern<vector::PrintOp> {
 ///             : memref<?x?xf32>, vector<[4]xi1>, vector<[4]x[4]xf32>
 ///  ```
 struct FoldTransferWriteOfExtractTileSlice
-    : public vector::MaskableOpRewritePattern<vector::TransferWriteOp> {
-  using MaskableOpRewritePattern::MaskableOpRewritePattern;
+    : public OpRewritePattern<vector::TransferWriteOp> {
+  using Base::Base;
 
-  FailureOr<Value>
-  matchAndRewriteMaskableOp(vector::TransferWriteOp writeOp,
-                            vector::MaskingOpInterface maskingOp,
-                            PatternRewriter &rewriter) const override {
+  LogicalResult matchAndRewrite(vector::TransferWriteOp writeOp,
+                                PatternRewriter &rewriter) const final {
     if (!isa<MemRefType>(writeOp.getBase().getType()))
       return rewriter.notifyMatchFailure(writeOp, "destination not a memref");
+
+    if (writeOp.isMasked())
+      return rewriter.notifyMatchFailure(writeOp,
+                                         "masked by an enclosing vector.mask");
 
     if (writeOp.hasOutOfBoundsDim())
       return rewriter.notifyMatchFailure(writeOp,
@@ -657,18 +657,18 @@ struct FoldTransferWriteOfExtractTileSlice
       return rewriter.notifyMatchFailure(writeOp,
                                          "unsupported permutation map");
 
-    Value mask = maskingOp ? maskingOp.getMask() : writeOp.getMask();
+    Value mask = writeOp.getMask();
     if (!mask) {
       auto maskType = writeOp.getVectorType().clone(rewriter.getI1Type());
       mask = arith::ConstantOp::create(rewriter, writeOp.getLoc(), maskType,
                                        DenseElementsAttr::get(maskType, true));
     }
 
-    arm_sme::StoreTileSliceOp::create(
-        rewriter, writeOp.getLoc(), extractTileSlice.getTile(),
+    rewriter.replaceOpWithNewOp<arm_sme::StoreTileSliceOp>(
+        writeOp, extractTileSlice.getTile(),
         extractTileSlice.getTileSliceIndex(), mask, writeOp.getBase(),
         writeOp.getIndices(), extractTileSlice.getLayout());
-    return Value();
+    return success();
   }
 };
 

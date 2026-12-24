@@ -58,7 +58,6 @@
 #include "CodeGenOptions.h"
 #include "llvm/ADT/BitVector.h"
 #include "llvm/ADT/DenseMap.h"
-#include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallSet.h"
 #include "llvm/ADT/Statistic.h"
 #include "llvm/ADT/Twine.h"
@@ -69,19 +68,17 @@
 #include "llvm/CGData/CodeGenDataReader.h"
 #include "llvm/CodeGen/LivePhysRegs.h"
 #include "llvm/CodeGen/LiveRegUnits.h"
-#include "llvm/CodeGen/MachineFunctionAnalysis.h"
 #include "llvm/CodeGen/MachineInstrBundle.h"
 #include "llvm/CodeGen/MachineModuleInfo.h"
 #include "llvm/CodeGen/MachineOptimizationRemarkEmitter.h"
-#include "llvm/CodeGen/MachineOutlinerPass.h"
 #include "llvm/CodeGen/Passes.h"
 #include "llvm/CodeGen/TargetInstrInfo.h"
+#include "llvm/CodeGen/TargetPassConfig.h"
 #include "llvm/CodeGen/TargetSubtargetInfo.h"
 #include "llvm/IR/DIBuilder.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/Mangler.h"
 #include "llvm/IR/Module.h"
-#include "llvm/IR/PassManager.h"
 #include "llvm/InitializePasses.h"
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/SuffixTree.h"
@@ -389,25 +386,13 @@ struct InstructionMapper {
 /// non-overlapping repeated sequence is then placed in its own
 /// \p MachineFunction and each instance is then replaced with a call to that
 /// function.
-struct MachineOutlinerImpl {
+struct MachineOutliner : public ModulePass {
+
+  static char ID;
+
   const CodeGenOptions *Opts = nullptr;
-
-  /// Returns the MachineFunction for a function if it exists, or nullptr.
-  function_ref<MachineFunction *(const Function &)> GetMF;
-  /// Returns the MachineFunction for a function if it exists, or creates one if
-  /// it does not.
-  function_ref<MachineFunction &(Function &)> GetOrCreateMF;
-  /// The ThinLTO summary index, or nullptr if not available.
-  const ModuleSummaryIndex *SummaryIndex = nullptr;
-
-  // These should only be used in PGO modes.
-  /// Returns the BlockFrequencyInfo for a function.
-  function_ref<BlockFrequencyInfo *(Function &)> GetBFI;
-  /// The ProfileSummaryInfo for the module.
-  ProfileSummaryInfo *PSI = nullptr;
-
-  /// The mode for whether to run the outliner.
-  RunOutliner RunOutlinerMode;
+  MachineModuleInfo *MMI = nullptr;
+  const TargetMachine *TM = nullptr;
 
   /// Set to true if the outliner should consider functions with
   /// linkonceodr linkage.
@@ -416,13 +401,18 @@ struct MachineOutlinerImpl {
   /// The current repeat number of machine outlining.
   unsigned OutlineRepeatedNum = 0;
 
+  /// The mode for whether to run the outliner
+  /// Set to always-outline by default for compatibility with llc's -run-pass
+  /// option.
+  RunOutliner RunOutlinerMode = RunOutliner::AlwaysOutline;
+
   /// This is a compact representation of hash sequences of outlined functions.
   /// It is used when OutlinerMode = CGDataMode::Write.
   /// The resulting hash tree will be emitted into __llvm_outlined section
   /// which will be dead-stripped not going to the final binary.
   /// A post-process using llvm-cgdata, lld, or ThinLTO can merge them into
   /// a global oulined hash tree for the subsequent codegen.
-  std::unique_ptr<MutableOutlinedHashTree> LocalHashTree;
+  std::unique_ptr<OutlinedHashTree> LocalHashTree;
 
   /// The mode of the outliner.
   /// When is's CGDataMode::None, candidates are populated with the suffix tree
@@ -438,15 +428,25 @@ struct MachineOutlinerImpl {
   /// invalidated by outlining. Their surviving sites are recounted at the end.
   SmallVector<SmallVector<stable_hash>> UnprofitableCandidates;
   // Terminals store one-based indices into UnprofitableCandidates.
-  MutableOutlinedHashTree UnprofitableCandidateHashTree;
+  OutlinedHashTree UnprofitableCandidateHashTree;
 
-  MachineOutlinerImpl(function_ref<MachineFunction *(const Function &)> GetMF,
-                      function_ref<MachineFunction &(Function &)> GetOrCreateMF,
-                      const ModuleSummaryIndex *SummaryIndex,
-                      function_ref<BlockFrequencyInfo *(Function &)> GetBFI,
-                      ProfileSummaryInfo *PSI, RunOutliner RunOutlinerMode)
-      : GetMF(GetMF), GetOrCreateMF(GetOrCreateMF), SummaryIndex(SummaryIndex),
-        GetBFI(GetBFI), PSI(PSI), RunOutlinerMode(RunOutlinerMode) {}
+  StringRef getPassName() const override { return "Machine Outliner"; }
+
+  void getAnalysisUsage(AnalysisUsage &AU) const override {
+    AU.addRequired<MachineModuleInfoWrapperPass>();
+    AU.addRequired<TargetPassConfig>();
+    AU.addPreserved<MachineModuleInfoWrapperPass>();
+    AU.addUsedIfAvailable<ImmutableModuleSummaryIndexWrapperPass>();
+    if (RunOutlinerMode == RunOutliner::OptimisticPGO ||
+        RunOutlinerMode == RunOutliner::ConservativePGO) {
+      AU.addRequired<BlockFrequencyInfoWrapperPass>();
+      AU.addRequired<ProfileSummaryInfoWrapperPass>();
+    }
+    AU.setPreservesAll();
+    ModulePass::getAnalysisUsage(AU);
+  }
+
+  MachineOutliner() : ModulePass(ID) {}
 
   /// Remark output explaining that not outlining a set of candidates would be
   /// better than outlining that set.
@@ -526,7 +526,7 @@ struct MachineOutlinerImpl {
   void emitOutlinedHashTree(Module &M);
 
   /// Calls 'doOutline()' 1 + OutlinerReruns times.
-  bool run(Module &M);
+  bool runOnModule(Module &M) override;
 
   /// Construct a suffix tree on the instructions in \p M and outline repeated
   /// strings from that tree.
@@ -561,48 +561,20 @@ struct MachineOutlinerImpl {
   emitInstrCountChangedRemark(const Module &M,
                               const StringMap<unsigned> &FunctionToInstrCount);
 };
-
-struct MachineOutlinerLegacy : public ModulePass {
-  static char ID;
-
-  /// The mode for whether to run the outliner
-  /// Set to always-outline by default for compatibility with llc's -run-pass
-  /// option.
-  RunOutliner RunOutlinerMode = RunOutliner::AlwaysOutline;
-
-  MachineOutlinerLegacy() : ModulePass(ID) {}
-
-  StringRef getPassName() const override { return "Machine Outliner"; }
-
-  void getAnalysisUsage(AnalysisUsage &AU) const override {
-    AU.addRequired<MachineModuleInfoWrapperPass>();
-    AU.addPreserved<MachineModuleInfoWrapperPass>();
-    AU.addUsedIfAvailable<ImmutableModuleSummaryIndexWrapperPass>();
-    if (RunOutlinerMode == RunOutliner::OptimisticPGO ||
-        RunOutlinerMode == RunOutliner::ConservativePGO) {
-      AU.addRequired<BlockFrequencyInfoWrapperPass>();
-      AU.addRequired<ProfileSummaryInfoWrapperPass>();
-    }
-    AU.setPreservesAll();
-    ModulePass::getAnalysisUsage(AU);
-  }
-
-  bool runOnModule(Module &M) override;
-};
 } // Anonymous namespace.
 
-char MachineOutlinerLegacy::ID = 0;
+char MachineOutliner::ID = 0;
 
 ModulePass *llvm::createMachineOutlinerPass(RunOutliner RunOutlinerMode) {
-  MachineOutlinerLegacy *OL = new MachineOutlinerLegacy();
+  MachineOutliner *OL = new MachineOutliner();
   OL->RunOutlinerMode = RunOutlinerMode;
   return OL;
 }
 
-INITIALIZE_PASS(MachineOutlinerLegacy, DEBUG_TYPE, "Machine Function Outliner",
-                false, false)
+INITIALIZE_PASS(MachineOutliner, DEBUG_TYPE, "Machine Function Outliner", false,
+                false)
 
-void MachineOutlinerImpl::emitNotOutliningCheaperRemark(
+void MachineOutliner::emitNotOutliningCheaperRemark(
     unsigned StringLen, std::vector<Candidate> &CandidatesForRepeatedSeq,
     OutlinedFunction &OF) {
   // FIXME: Right now, we arbitrarily choose some Candidate from the
@@ -636,7 +608,7 @@ void MachineOutlinerImpl::emitNotOutliningCheaperRemark(
   });
 }
 
-void MachineOutlinerImpl::emitOutlinedFunctionRemark(OutlinedFunction &OF) {
+void MachineOutliner::emitOutlinedFunctionRemark(OutlinedFunction &OF) {
   MachineBasicBlock *MBB = &*OF.MF->begin();
   MachineOptimizationRemarkEmitter MORE(*OF.MF, nullptr);
   MachineOptimizationRemark R(DEBUG_TYPE, "OutlinedFunction",
@@ -691,7 +663,7 @@ getMatchedEntries(InstructionMapper &Mapper, const OutlinedHashTree &HashTree) {
   SmallVector<MatchedEntry> MatchedEntries;
   auto Size = UnsignedVec.size();
 
-  auto RootCursor = HashTree.getRootCursor();
+  const auto *RootNode = HashTree.getRoot();
 
   auto getValidInstr = [&](unsigned Index) -> const MachineInstr * {
     if (UnsignedVec[Index] >= Mapper.LegalInstrNumber)
@@ -700,20 +672,19 @@ getMatchedEntries(InstructionMapper &Mapper, const OutlinedHashTree &HashTree) {
   };
 
   auto getStableHashAndFollow =
-      [&HashTree](const MachineInstr &MI,
-                  const OutlinedHashTree::HashNodeCursor &CurrNode)
-      -> std::optional<OutlinedHashTree::HashNodeCursor> {
+      [](const MachineInstr &MI, const HashNode *CurrNode) -> const HashNode * {
     stable_hash StableHash = hashInstruction(MI);
     if (!StableHash)
-      return std::nullopt;
-    return CurrNode.getSuccessor(HashTree, StableHash);
+      return nullptr;
+    auto It = CurrNode->Successors.find(StableHash);
+    return (It == CurrNode->Successors.end()) ? nullptr : It->second.get();
   };
 
   for (unsigned I = 0; I < Size; ++I) {
     const MachineInstr *MI = getValidInstr(I);
     if (!MI || MI->isDebugInstr())
       continue;
-    auto CurrNode = getStableHashAndFollow(*MI, RootCursor);
+    const HashNode *CurrNode = getStableHashAndFollow(*MI, RootNode);
     if (!CurrNode)
       continue;
 
@@ -724,12 +695,12 @@ getMatchedEntries(InstructionMapper &Mapper, const OutlinedHashTree &HashTree) {
       // Skip debug instructions as we did for the outlined function.
       if (MJ->isDebugInstr())
         continue;
-      CurrNode = getStableHashAndFollow(*MJ, *CurrNode);
+      CurrNode = getStableHashAndFollow(*MJ, CurrNode);
       if (!CurrNode)
         break;
       // Even with a match ending with a terminal, we continue finding
       // matches to populate all candidates.
-      if (auto Count = CurrNode->getTerminals(HashTree))
+      if (auto Count = CurrNode->Terminals)
         MatchedEntries.emplace_back(I, J, *Count);
     }
   }
@@ -737,7 +708,7 @@ getMatchedEntries(InstructionMapper &Mapper, const OutlinedHashTree &HashTree) {
   return MatchedEntries;
 }
 
-void MachineOutlinerImpl::findGlobalCandidates(
+void MachineOutliner::findGlobalCandidates(
     Module &M, InstructionMapper &Mapper,
     std::vector<std::unique_ptr<OutlinedFunction>> &FunctionList) {
   FunctionList.clear();
@@ -795,7 +766,7 @@ partitionCandidatesByInputSection(std::vector<Candidate> &Candidates) {
   return Partitions;
 }
 
-void MachineOutlinerImpl::createOutlinedFunctionIfBeneficial(
+void MachineOutliner::createOutlinedFunctionIfBeneficial(
     std::vector<Candidate> &Candidates, unsigned StringLen, unsigned MinRepeats,
     const TargetInstrInfo &TII,
     std::vector<std::unique_ptr<OutlinedFunction>> &FunctionList) {
@@ -820,7 +791,7 @@ void MachineOutlinerImpl::createOutlinedFunctionIfBeneficial(
   FunctionList.emplace_back(std::move(OF.value()));
 }
 
-void MachineOutlinerImpl::findCandidates(
+void MachineOutliner::findCandidates(
     InstructionMapper &Mapper,
     std::vector<std::unique_ptr<OutlinedFunction>> &FunctionList) {
   FunctionList.clear();
@@ -942,8 +913,8 @@ void MachineOutlinerImpl::findCandidates(
   }
 }
 
-void MachineOutlinerImpl::computeAndPublishHashSequence(MachineFunction &MF,
-                                                        unsigned CandSize) {
+void MachineOutliner::computeAndPublishHashSequence(MachineFunction &MF,
+                                                    unsigned CandSize) {
   // Compute the hash sequence for the outlined function.
   SmallVector<stable_hash> OutlinedHashSequence;
   for (auto &MBB : MF) {
@@ -976,7 +947,7 @@ void MachineOutlinerImpl::computeAndPublishHashSequence(MachineFunction &MF,
   }
 }
 
-void MachineOutlinerImpl::recordUnprofitableCandidate(OutlinedFunction &OF) {
+void MachineOutliner::recordUnprofitableCandidate(OutlinedFunction &OF) {
   if (!Opts->machine_outliner_publish_unprofitable_candidates ||
       OutlinerMode != CGDataMode::Write ||
       OF.getNumInstrs() >
@@ -1009,8 +980,7 @@ void MachineOutlinerImpl::recordUnprofitableCandidate(OutlinedFunction &OF) {
   UnprofitableCandidates.push_back(std::move(HashSequence));
 }
 
-bool MachineOutlinerImpl::publishUnprofitableCandidates(
-    InstructionMapper &Mapper) {
+bool MachineOutliner::publishUnprofitableCandidates(InstructionMapper &Mapper) {
   if (!Opts->machine_outliner_publish_unprofitable_candidates ||
       OutlinerMode != CGDataMode::Write || UnprofitableCandidates.empty())
     return false;
@@ -1091,7 +1061,7 @@ bool MachineOutlinerImpl::publishUnprofitableCandidates(
   return Published;
 }
 
-MachineFunction *MachineOutlinerImpl::createOutlinedFunction(
+MachineFunction *MachineOutliner::createOutlinedFunction(
     Module &M, OutlinedFunction &OF, InstructionMapper &Mapper, unsigned Name) {
 
   // Create the function name. This should be unique.
@@ -1145,7 +1115,8 @@ MachineFunction *MachineOutlinerImpl::createOutlinedFunction(
   IRBuilder<> Builder(EntryBB);
   Builder.CreateRetVoid();
 
-  MachineFunction &MF = GetOrCreateMF(*F);
+  MachineModuleInfo &MMI = getAnalysis<MachineModuleInfoWrapperPass>().getMMI();
+  MachineFunction &MF = MMI.getOrCreateMachineFunction(*F);
   MF.setIsOutlined(true);
   MachineBasicBlock &MBB = *MF.CreateMachineBasicBlock();
 
@@ -1245,7 +1216,7 @@ MachineFunction *MachineOutlinerImpl::createOutlinedFunction(
   return &MF;
 }
 
-bool MachineOutlinerImpl::outline(
+bool MachineOutliner::outline(
     Module &M, std::vector<std::unique_ptr<OutlinedFunction>> &FunctionList,
     InstructionMapper &Mapper, unsigned &OutlinedFunctionNum) {
   LLVM_DEBUG(dbgs() << "*** Outlining ***\n");
@@ -1307,8 +1278,7 @@ bool MachineOutlinerImpl::outline(
     for (Candidate &C : OF->Candidates) {
       for (MachineInstr &MI : C)
         MIs.insert(&MI);
-      NumRemovedLOHs +=
-          C.getMF()->getTarget().clearLinkerOptimizationHints(MIs);
+      NumRemovedLOHs += TM->clearLinkerOptimizationHints(MIs);
       MIs.clear();
     }
 
@@ -1386,15 +1356,23 @@ bool MachineOutlinerImpl::outline(
       LLVM_DEBUG(dbgs() << "   .. " << *CallInst);
 #endif
 
-      // Preserve liveness information in the caller.
+      // If the caller tracks liveness, then we need to make sure that
+      // anything we outline doesn't break liveness assumptions. The outlined
+      // functions themselves currently don't track liveness, but we should
+      // make sure that the ranges we yank things out of aren't wrong.
       if (MBB.getParent()->getProperties().hasTracksLiveness()) {
-        const TargetRegisterInfo &TRI =
-            *MBB.getParent()->getSubtarget().getRegisterInfo();
-        SmallSet<Register, 2> DefRegs;
-        LivePhysRegs LiveRegs(TRI);
-
-        // Collect the registers defined by the outlined instructions and the
-        // live-in registers they use.
+        // The following code is to add implicit def and use operands to the
+        // call instruction. It also updates call site information for moved
+        // code.
+        SmallSet<Register, 2> UseRegs, DefRegs;
+        LiveRegUnits LiveUnits(
+            *MBB.getParent()->getSubtarget().getRegisterInfo());
+        // Copy over the defs in the outlined range.
+        // First inst in outlined range <-- Anything that's defined in this
+        // ...                           .. range has to be added as an
+        // implicit Last inst in outlined range  <-- def to the call
+        // instruction. Also remove call site information for outlined block
+        // of code. The exposed uses need to be copied in the outlined range.
         for (MachineBasicBlock::reverse_iterator
                  Iter = EndIt.getReverse(),
                  Last = std::next(CallInst.getReverse());
@@ -1402,10 +1380,16 @@ bool MachineOutlinerImpl::outline(
           MachineInstr *MI = &*Iter;
           if (MI->isDebugInstr())
             continue;
-          LiveRegs.stepBackward(*MI);
-          for (const MachineOperand &MO : phys_regs_and_masks(*MI))
-            if (MO.isReg() && MO.isDef())
-              DefRegs.insert(MO.getReg());
+          LiveUnits.stepBackward(*MI);
+          for (MachineOperand &MOP : MI->operands()) {
+            if (!MOP.isReg() || !MOP.getReg())
+              continue;
+
+            if (MOP.isDef())
+              DefRegs.insert(MOP.getReg());
+            else if (MOP.readsReg() && MOP.getReg().isPhysical())
+              UseRegs.insert(MOP.getReg());
+          }
           if (MI->isCandidateForAdditionalCallInfo())
             MI->getMF()->eraseAdditionalCallInfo(MI);
         }
@@ -1416,17 +1400,12 @@ bool MachineOutlinerImpl::outline(
               MachineOperand::CreateReg(I, true, /* isDef = true */
                                         true /* isImp = true */));
 
-        // Add the input registers as implicit uses on the outlined call.
-        for (MCPhysReg Reg : LiveRegs) {
-          // A live super-register already covers its sub-registers.
-          if (llvm::any_of(TRI.superregs(Reg), [&](MCPhysReg Super) {
-                return LiveRegs.contains(Super);
-              }))
-            continue;
-          CallInst->addOperand(
-              MachineOperand::CreateReg(Reg, false, /* isDef = false */
-                                        true /* isImp = true */));
-        }
+        // If it's live into the range, add it to the call instruction.
+        for (const Register &I : UseRegs)
+          if (!LiveUnits.available(I.asMCReg()))
+            CallInst->addOperand(
+                MachineOperand::CreateReg(I, false, /* isDef = false */
+                                          true /* isImp = true */));
       }
 
       // Erase from the point after where the call was inserted up to, and
@@ -1482,13 +1461,17 @@ static bool allowPGOOutlining(RunOutliner RunOutlinerMode,
   return false;
 }
 
-void MachineOutlinerImpl::populateMapper(InstructionMapper &Mapper, Module &M) {
+void MachineOutliner::populateMapper(InstructionMapper &Mapper, Module &M) {
   // Build instruction mappings for each function in the module. Start by
   // iterating over each Function in M.
   LLVM_DEBUG(dbgs() << "*** Populating mapper ***\n");
   bool EnableProfileGuidedOutlining =
       RunOutlinerMode == RunOutliner::OptimisticPGO ||
       RunOutlinerMode == RunOutliner::ConservativePGO;
+  ProfileSummaryInfo *PSI = nullptr;
+  if (EnableProfileGuidedOutlining)
+    PSI = &getAnalysis<ProfileSummaryInfoWrapperPass>().getPSI();
+  auto GetMF = [this](const Function &F) { return MMI->getMachineFunction(F); };
   for (Function &F : M) {
     LLVM_DEBUG(dbgs() << "MAPPING FUNCTION: " << F.getName() << "\n");
 
@@ -1499,7 +1482,7 @@ void MachineOutlinerImpl::populateMapper(InstructionMapper &Mapper, Module &M) {
 
     // There's something in F. Check if it has a MachineFunction associated with
     // it.
-    MachineFunction *MF = GetMF(F);
+    MachineFunction *MF = MMI->getMachineFunction(F);
 
     // If it doesn't, then there's nothing to outline from. Move to the next
     // Function.
@@ -1528,7 +1511,7 @@ void MachineOutlinerImpl::populateMapper(InstructionMapper &Mapper, Module &M) {
     const TargetInstrInfo *TII = MF->getSubtarget().getInstrInfo();
     BlockFrequencyInfo *BFI = nullptr;
     if (EnableProfileGuidedOutlining && F.hasProfileData())
-      BFI = GetBFI(F);
+      BFI = &getAnalysis<BlockFrequencyInfoWrapperPass>(F).getBFI();
     if (RunOutlinerMode == RunOutliner::TargetDefault &&
         !TII->shouldOutlineFromFunctionByDefault(*MF)) {
       LLVM_DEBUG(dbgs() << "SKIP: Target does not want to outline from "
@@ -1589,12 +1572,12 @@ void MachineOutlinerImpl::populateMapper(InstructionMapper &Mapper, Module &M) {
   UnsignedVecSize = Mapper.UnsignedVec.size();
 }
 
-void MachineOutlinerImpl::initSizeRemarkInfo(
+void MachineOutliner::initSizeRemarkInfo(
     const Module &M, StringMap<unsigned> &FunctionToInstrCount) {
   // Collect instruction counts for every function. We'll use this to emit
   // per-function size remarks later.
   for (const Function &F : M) {
-    MachineFunction *MF = GetMF(F);
+    MachineFunction *MF = MMI->getMachineFunction(F);
 
     // We only care about MI counts here. If there's no MachineFunction at this
     // point, then there won't be after the outliner runs, so let's move on.
@@ -1604,13 +1587,13 @@ void MachineOutlinerImpl::initSizeRemarkInfo(
   }
 }
 
-void MachineOutlinerImpl::emitInstrCountChangedRemark(
+void MachineOutliner::emitInstrCountChangedRemark(
     const Module &M, const StringMap<unsigned> &FunctionToInstrCount) {
   // Iterate over each function in the module and emit remarks.
   // Note that we won't miss anything by doing this, because the outliner never
   // deletes functions.
   for (const Function &F : M) {
-    MachineFunction *MF = GetMF(F);
+    MachineFunction *MF = MMI->getMachineFunction(F);
 
     // The outliner never deletes functions. If we don't have a MF here, then we
     // didn't have one prior to outlining either.
@@ -1655,14 +1638,18 @@ void MachineOutlinerImpl::emitInstrCountChangedRemark(
   }
 }
 
-void MachineOutlinerImpl::initializeOutlinerMode(const Module &M) {
+void MachineOutliner::initializeOutlinerMode(const Module &M) {
   if (!Opts->global_outlining)
     return;
 
-  // (Full)LTO module does not have functions added to the index.
-  // In this case, we run the outliner without using codegen data as usual.
-  if (SummaryIndex && !SummaryIndex->hasExportedFunctions(M))
-    return;
+  if (auto *IndexWrapperPass =
+          getAnalysisIfAvailable<ImmutableModuleSummaryIndexWrapperPass>()) {
+    auto *TheIndex = IndexWrapperPass->getIndex();
+    // (Full)LTO module does not have functions added to the index.
+    // In this case, we run the outliner without using codegen data as usual.
+    if (TheIndex && !TheIndex->hasExportedFunctions(M))
+      return;
+  }
 
   // When codegen data write is enabled, we want to write the local outlined
   // hash tree to the custom section, `__llvm_outline`.
@@ -1673,13 +1660,13 @@ void MachineOutlinerImpl::initializeOutlinerMode(const Module &M) {
   if (cgdata::emitCGData(LibraryOptions)) {
     OutlinerMode = CGDataMode::Write;
     // Create a local outlined hash tree to be published.
-    LocalHashTree = std::make_unique<MutableOutlinedHashTree>();
+    LocalHashTree = std::make_unique<OutlinedHashTree>();
     // We don't need to read the outlined hash tree from the previous codegen
   } else if (cgdata::hasOutlinedHashTree(LibraryOptions))
     OutlinerMode = CGDataMode::Read;
 }
 
-void MachineOutlinerImpl::emitOutlinedHashTree(Module &M) {
+void MachineOutliner::emitOutlinedHashTree(Module &M) {
   assert(LocalHashTree);
   if (!LocalHashTree->empty()) {
     LLVM_DEBUG({
@@ -1703,7 +1690,10 @@ void MachineOutlinerImpl::emitOutlinedHashTree(Module &M) {
   }
 }
 
-bool MachineOutlinerImpl::run(Module &M) {
+bool MachineOutliner::runOnModule(Module &M) {
+  if (skipModule(M))
+    return false;
+
   // Check if there's anything in the module. If it's empty, then there's
   // nothing to outline.
   if (M.empty())
@@ -1713,6 +1703,9 @@ bool MachineOutlinerImpl::run(Module &M) {
 
   // Initialize the outliner mode.
   initializeOutlinerMode(M);
+
+  MMI = &getAnalysis<MachineModuleInfoWrapperPass>().getMMI();
+  TM = &getAnalysis<TargetPassConfig>().getTM<TargetMachine>();
 
   // Number to append to the current outlined function.
   unsigned OutlinedFunctionNum = 0;
@@ -1753,9 +1746,9 @@ bool MachineOutlinerImpl::run(Module &M) {
   return true;
 }
 
-bool MachineOutlinerImpl::doOutline(Module &M,
-                                    std::optional<InstructionMapper> &Mapper,
-                                    unsigned &OutlinedFunctionNum) {
+bool MachineOutliner::doOutline(Module &M,
+                                std::optional<InstructionMapper> &Mapper,
+                                unsigned &OutlinedFunctionNum) {
   // If the user passed -enable-machine-outliner=always or
   // -enable-machine-outliner, the pass will run on all functions in the module.
   // Otherwise, if the target supports default outlining, it will run on all
@@ -1828,68 +1821,4 @@ bool MachineOutlinerImpl::doOutline(Module &M,
   });
 
   return OutlinedSomething;
-}
-
-bool MachineOutlinerLegacy::runOnModule(Module &M) {
-  if (skipModule(M))
-    return false;
-
-  MachineModuleInfo &MMI = getAnalysis<MachineModuleInfoWrapperPass>().getMMI();
-  auto GetMF = [&MMI](const Function &F) { return MMI.getMachineFunction(F); };
-  auto GetOrCreateMF = [&MMI](Function &F) -> MachineFunction & {
-    return MMI.getOrCreateMachineFunction(F);
-  };
-  auto GetBFI = [this](Function &F) {
-    return &getAnalysis<BlockFrequencyInfoWrapperPass>(F).getBFI();
-  };
-
-  const ModuleSummaryIndex *SummaryIndex = nullptr;
-  if (auto *IndexWrapperPass =
-          getAnalysisIfAvailable<ImmutableModuleSummaryIndexWrapperPass>())
-    SummaryIndex = IndexWrapperPass->getIndex();
-
-  ProfileSummaryInfo *PSI = nullptr;
-  if (RunOutlinerMode == RunOutliner::OptimisticPGO ||
-      RunOutlinerMode == RunOutliner::ConservativePGO)
-    PSI = &getAnalysis<ProfileSummaryInfoWrapperPass>().getPSI();
-
-  MachineOutlinerImpl Impl(GetMF, GetOrCreateMF, SummaryIndex, GetBFI, PSI,
-                           RunOutlinerMode);
-  return Impl.run(M);
-}
-
-PreservedAnalyses MachineOutlinerPass::run(Module &M,
-                                           ModuleAnalysisManager &MAM) {
-  FunctionAnalysisManager &FAM =
-      MAM.getResult<FunctionAnalysisManagerModuleProxy>(M).getManager();
-  auto GetMF = [&FAM](const Function &F) -> MachineFunction * {
-    auto *MFA =
-        FAM.getCachedResult<MachineFunctionAnalysis>(const_cast<Function &>(F));
-    return MFA ? &MFA->getMF() : nullptr;
-  };
-  auto GetOrCreateMF = [&FAM](Function &F) -> MachineFunction & {
-    return FAM.getResult<MachineFunctionAnalysis>(F).getMF();
-  };
-  auto GetBFI = [&FAM](Function &F) {
-    return &FAM.getResult<BlockFrequencyAnalysis>(F);
-  };
-
-  ProfileSummaryInfo *PSI = nullptr;
-  if (RunOutlinerMode == RunOutliner::OptimisticPGO ||
-      RunOutlinerMode == RunOutliner::ConservativePGO)
-    PSI = &MAM.getResult<ProfileSummaryAnalysis>(M);
-
-  const ModuleSummaryIndex *SummaryIndex = nullptr;
-  if (auto *IndexResult =
-          MAM.getCachedResult<ImmutableModuleSummaryIndexAnalysis>(M))
-    SummaryIndex = IndexResult->getIndex();
-
-  MachineOutlinerImpl Impl(GetMF, GetOrCreateMF, SummaryIndex, GetBFI, PSI,
-                           RunOutlinerMode);
-  if (!Impl.run(M))
-    return PreservedAnalyses::all();
-
-  PreservedAnalyses PA;
-  PA.preserve<FunctionAnalysisManagerModuleProxy>();
-  return PA;
 }

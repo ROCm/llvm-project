@@ -62,11 +62,11 @@ private:
   static uint32_t s_default_flag_values; // These are the default flag values
                                          // for the ThreadPlanStepThrough.
 
-  ProcessAddress m_step_from_insn;
+  lldb::addr_t m_step_from_insn;
   StackID m_step_out_to_id;
   StackID m_immediate_step_from_id;
   lldb::break_id_t m_return_bp_id;
-  ProcessAddress m_return_addr;
+  lldb::addr_t m_return_addr;
   bool m_stop_others;
   lldb::ThreadPlanSP m_step_out_to_inline_plan_sp; // This plan implements step
                                                    // out to the real function

@@ -167,9 +167,6 @@ static void printCommonGlobalAndAlias(OpAsmPrinter &p, OpType op) {
   StringRef visibility = stringifyVisibility(op.getVisibility_());
   if (!visibility.empty())
     p << visibility << ' ';
-  StringRef dllStorageClass = stringifyDLLStorageClass(op.getDllStorageClass());
-  if (!dllStorageClass.empty())
-    p << dllStorageClass << ' ';
 
   if (ThreadLocalMode mode = op.getTlsMode();
       mode != ThreadLocalMode::NotThreadLocal) {
@@ -212,8 +209,7 @@ void GlobalOp::print(OpAsmPrinter &p) {
           .getAttrs(),
       {getSymNameAttrName(), getGlobalTypeAttrName(), getConstantAttrName(),
        getValueAttrName(), getLinkageAttrName(), getUnnamedAddrAttrName(),
-       getTlsModeAttrName(), getVisibility_AttrName(),
-       getDllStorageClassAttrName(), getComdatAttrName()});
+       getTlsModeAttrName(), getVisibility_AttrName(), getComdatAttrName()});
 
   // Print the trailing type unless it's a string global.
   if (llvm::dyn_cast_or_null<StringAttr>(getValueOrNull()))
@@ -277,12 +273,6 @@ static ParseResult parseCommonGlobalAndAlias(OpAsmParser &parser,
                       parser.getBuilder().getI64IntegerAttr(
                           parseOptionalLLVMKeyword<LLVM::Visibility, int64_t>(
                               parser, LLVM::Visibility::Default)));
-
-  result.addAttribute(
-      OpType::getDllStorageClassAttrName(result.name),
-      parser.getBuilder().getI64IntegerAttr(
-          parseOptionalLLVMKeyword<LLVM::DLLStorageClass, int64_t>(
-              parser, LLVM::DLLStorageClass::Default)));
 
   if (succeeded(parser.parseOptionalKeyword("thread_local"))) {
     ThreadLocalMode threadModel = ThreadLocalMode::GeneralDynamic;
@@ -404,33 +394,6 @@ LogicalResult GlobalOp::verifySymbolUses(SymbolTableCollection &symbolTable) {
   return verifyComdat(*this, getComdat(), symbolTable);
 }
 
-static LogicalResult verifyDLLStorageClass(Operation *op, Linkage linkage,
-                                           Visibility visibility, bool dsoLocal,
-                                           bool isDeclaration,
-                                           DLLStorageClass storageClass) {
-  if (storageClass == DLLStorageClass::Default)
-    return success();
-  if (linkage == Linkage::Private || linkage == Linkage::Internal)
-    return op->emitOpError() << "local linkage cannot have '" << storageClass
-                             << "' storage class";
-  if (storageClass == DLLStorageClass::DLLExport &&
-      visibility == Visibility::Hidden)
-    return op->emitOpError("'dllexport' symbol cannot have hidden visibility");
-  if (storageClass == DLLStorageClass::DLLImport) {
-    if (visibility != Visibility::Default)
-      return op->emitOpError("'dllimport' symbol must have default visibility");
-    if (dsoLocal)
-      return op->emitOpError("'dllimport' symbol cannot be dso_local");
-    if (!(isDeclaration &&
-          (linkage == Linkage::External || linkage == Linkage::ExternWeak)) &&
-        linkage != Linkage::AvailableExternally)
-      return op->emitOpError(
-          "'dllimport' symbol must be an external declaration or have "
-          "'available_externally' linkage");
-  }
-  return success();
-}
-
 LogicalResult GlobalOp::verify() {
   bool validType = isCompatibleOuterType(getType())
                        ? !llvm::isa<LLVMVoidType, TokenType, LLVMMetadataType,
@@ -508,11 +471,6 @@ LogicalResult GlobalOp::verify() {
         return emitOpError("absolute_symbol range pair types must match");
     }
   }
-
-  if (failed(verifyDLLStorageClass(*this, getLinkage(), getVisibility_(),
-                                   getDsoLocal(), !hasInitializer(),
-                                   getDllStorageClass())))
-    return failure();
 
   return success();
 }
@@ -636,8 +594,8 @@ void AliasOp::print(OpAsmPrinter &p) {
                           {getDsoLocalAttrName(), getSymVisibilityAttrName()})
           .getAttrs(),
       {getSymNameAttrName(), getAliasTypeAttrName(), getLinkageAttrName(),
-       getUnnamedAddrAttrName(), getTlsModeAttrName(), getVisibility_AttrName(),
-       getDllStorageClassAttrName()});
+       getUnnamedAddrAttrName(), getTlsModeAttrName(),
+       getVisibility_AttrName()});
 
   // Print the trailing type.
   p << " : " << getType() << ' ';
@@ -705,11 +663,6 @@ LogicalResult AliasOp::verify() {
               "internal, linkonce, weak, linkonce_odr, weak_odr, external or "
               "available_externally";
   }
-
-  if (failed(verifyDLLStorageClass(*this, getLinkage(), getVisibility_(),
-                                   getDsoLocal(), /*isDeclaration=*/false,
-                                   getDllStorageClass())))
-    return failure();
 
   return success();
 }
@@ -921,12 +874,6 @@ ParseResult LLVMFuncOp::parse(OpAsmParser &parser, OperationState &result) {
                           parseOptionalLLVMKeyword<LLVM::Visibility, int64_t>(
                               parser, LLVM::Visibility::Default)));
 
-  result.addAttribute(
-      getDllStorageClassAttrName(result.name),
-      parser.getBuilder().getI64IntegerAttr(
-          parseOptionalLLVMKeyword<LLVM::DLLStorageClass, int64_t>(
-              parser, LLVM::DLLStorageClass::Default)));
-
   // Parse optional UnnamedAddr, default to None.
   result.addAttribute(getUnnamedAddrAttrName(result.name),
                       parser.getBuilder().getI64IntegerAttr(
@@ -1009,9 +956,6 @@ void LLVMFuncOp::print(OpAsmPrinter &p) {
   StringRef visibility = stringifyVisibility(getVisibility_());
   if (!visibility.empty())
     p << visibility << ' ';
-  StringRef dllStorageClass = stringifyDLLStorageClass(getDllStorageClass());
-  if (!dllStorageClass.empty())
-    p << dllStorageClass << ' ';
   if (auto unnamedAddr = getUnnamedAddr()) {
     StringRef str = stringifyUnnamedAddr(*unnamedAddr);
     if (!str.empty())
@@ -1049,8 +993,8 @@ void LLVMFuncOp::print(OpAsmPrinter &p) {
       p, *this,
       {getFunctionTypeAttrName(), getArgAttrsAttrName(), getResAttrsAttrName(),
        getLinkageAttrName(), getCConvAttrName(), getVisibility_AttrName(),
-       getDllStorageClassAttrName(), getComdatAttrName(),
-       getUnnamedAddrAttrName(), getVscaleRangeAttrName()});
+       getComdatAttrName(), getUnnamedAddrAttrName(),
+       getVscaleRangeAttrName()});
 
   // Print the body if this is not an external function.
   Region &body = getBody();
@@ -1074,11 +1018,6 @@ LogicalResult LLVMFuncOp::verify() {
     return emitOpError() << "functions cannot have '"
                          << stringifyLinkage(LLVM::Linkage::Common)
                          << "' linkage";
-
-  if (failed(verifyDLLStorageClass(*this, getLinkage(), getVisibility_(),
-                                   getDsoLocal(), isExternal(),
-                                   getDllStorageClass())))
-    return failure();
 
   if (isExternal()) {
     if (getFunctionEntryCountAttr())

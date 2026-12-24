@@ -122,16 +122,24 @@ LogicalResult NVVMTargetAttr::verifyTarget(Operation *gpuModule) {
                      "NVVM target attribute must be attached to a GPU module");
   }
 
-  llvm::NVPTX::GPUKind targetArch = parseTargetArch(getChip());
-  if (targetArch == llvm::NVPTX::GK_NONE)
+  std::optional<unsigned> targetFullSmVersion =
+      NVVMCheckSMVersion::getTargetFullSmVersionFromStr(getChip());
+  if (!targetFullSmVersion)
     return emitError(gpuModule->getLoc())
            << "invalid NVVM target chip \"" << getChip()
-           << "\", expected a known sm_<version>[a|f] architecture";
+           << "\", expected sm_<version>[a|f]";
+
+  if (!NVVMCheckSMVersion::isMinimumSMVersion(*targetFullSmVersion)) {
+    return emitError(gpuModule->getLoc(),
+                     "Minimum NVVM target SM version is sm_20");
+  }
 
   if (gpuModuleOp
           ->walk([&](Operation *op) {
             if (auto reqOp = llvm::dyn_cast<NVVM::RequiresSMInterface>(op)) {
-              if (!reqOp.getSupportedArchs().test(targetArch)) {
+              const NVVMCheckSMVersion requirement =
+                  reqOp.getRequiredMinSMVersion();
+              if (!requirement.isCompatibleWith(*targetFullSmVersion)) {
                 op->emitOpError() << "is not supported on " << getChip();
                 return WalkResult::interrupt();
               }

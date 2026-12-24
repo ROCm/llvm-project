@@ -5,17 +5,17 @@
 // RUN:    -fvisibility=hidden -fno-autolink -fexceptions -fcolor-diagnostics
 
 // COM: Compile SPIR-V source to a relocatable
-// RUN: env AMD_COMGR_EMIT_VERBOSE_LOGS=1 AMD_COMGR_REDIRECT_LOGS=stdout \
-// RUN:   spirv-to-reloc %t.spv %t.o | %FileCheck %s
+// RUN: env AMD_COMGR_EMIT_VERBOSE_LOGS=1 AMD_COMGR_REDIRECT_LOGS=spirv-flags.txt \
+// RUN:   spirv-to-reloc %t.spv %t.o
 
-// COM: Check the code generation defaults and the flags extracted from SPIR-V.
-// CHECK: Compilation Args:
-// CHECK-SAME: "-c" "-mllvm" "-amdgpu-internalize-symbols"
-// CHECK-DAG: -fvisibility=hidden
-// CHECK-DAG: -fno-autolink
-// CHECK-DAG: -fexceptions
-// CHECK-DAG: -fcolor-diagnostics
-// CHECK-DAG: -O3
+// COM: Check that SPIR-V flags are correctly extracted
+// RUN: grep '\-fvisibility=hidden' spirv-flags.txt
+// RUN: grep '\-fno-autolink' spirv-flags.txt
+// RUN: grep '\-fexceptions' spirv-flags.txt
+// RUN: grep '\-fcolor-diagnostics' spirv-flags.txt
+// RUN: grep '\-O3' spirv-flags.txt
+
+// RUN: rm spirv-flags.txt
 
 #include <cstdlib>
 

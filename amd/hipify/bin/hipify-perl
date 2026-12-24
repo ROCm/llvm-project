@@ -1715,8 +1715,6 @@ my %removed_funcs = (
 );
 
 my %experimental_funcs = (
-    "cusolverDnXtrtri_bufferSize" => "10.2.0",
-    "cusolverDnXtrtri" => "10.2.0",
     "cudaKernelSetAttributeForDevice" => "10.2.0",
     "cudaFlushGPUDirectRDMAWritesToOwner" => "10.2.0",
     "cudaFlushGPUDirectRDMAWritesToAllDevices" => "10.2.0",
@@ -6314,6 +6312,8 @@ my %hash_HipOnlyUnsupportedFunctions = (
     'cusolverDnXsygvdx_bufferSize' => 1,
     'cusolverDnXsytrs' => 1,
     'cusolverDnXsytrs_bufferSize' => 1,
+    'cusolverDnXtrtri' => 1,
+    'cusolverDnXtrtri_bufferSize' => 1,
     'cusolverDnZCgels' => 1,
     'cusolverDnZCgels_bufferSize' => 1,
     'cusolverDnZCgesv' => 1,
@@ -16596,8 +16596,6 @@ my %map_experimental = (
     'cudaFlushGPUDirectRDMAWritesToAllDevices' => ['hipFlushGPUDirectRDMAWritesToAllDevices', 'numeric_literal'],
     'cudaFlushGPUDirectRDMAWritesToOwner' => ['hipFlushGPUDirectRDMAWritesToOwner', 'numeric_literal'],
     'cudaKernelSetAttributeForDevice' => ['hipKernelSetAttributeForDevice', 'library'],
-    'cusolverDnXtrtri' => ['hipsolverDnXtrtri', 'library'],
-    'cusolverDnXtrtri_bufferSize' => ['hipsolverDnXtrtri_bufferSize', 'library'],
 );
 
 my %map_roc = (

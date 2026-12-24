@@ -3340,15 +3340,15 @@ static bool isRightShiftBitTestKnownToTerminate(Value *X, Value *BitPos,
                                                 DominatorTree *DT) {
   using namespace PatternMatch;
 
-  uint64_t Pos;
+  auto *Pos = dyn_cast<ConstantInt>(BitPos);
   unsigned Bitwidth = X->getType()->getScalarSizeInBits();
-  if (Bitwidth == 1 || !match(BitPos, m_ShiftAmt(Pos)))
+  if (!Pos || Bitwidth == 1 || Pos->getValue().uge(Bitwidth))
     return false;
 
   SimplifyQuery SQ(DL, DT, /*AC=*/nullptr, Preheader->getTerminator());
   if (!isKnownNonZero(X, SQ))
     return false;
-  if (Pos == 0)
+  if (Pos->isZero())
     return true;
 
   // The guard must rule out set bits below BitPos; those bits can never
@@ -3375,7 +3375,7 @@ static bool isRightShiftBitTestKnownToTerminate(Value *X, Value *BitPos,
   if (ZeroSuccessor != Preheader)
     return false;
 
-  return Mask->countr_one() >= Pos;
+  return Mask->countr_one() >= Pos->getZExtValue();
 }
 
 /// Look for the following loop:

@@ -97,12 +97,10 @@ void Propagator::process(mlir::Operation *op) {
         continue;
       }
       mlir::TypeSwitch<mlir::Operation *, void>(useOp)
-          .Case([&](fir::ConvertOp op) {
-            if (fir::convertPreservesContinuity(op))
-              workList.push_back(op.getOperation());
-          })
+          .Case(
+              [&](fir::ConvertOp op) { workList.push_back(op.getOperation()); })
           .Case([&](fir::EmboxOp op) {
-            if (op.getMemref() == use.get() && fir::isContiguousEmbox(op))
+            if (op.getMemref() == use.get())
               workList.push_back(op.getOperation());
           })
           .Case([&](fir::ReboxOp op) {

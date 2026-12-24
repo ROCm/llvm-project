@@ -341,8 +341,8 @@ public:
     return std::make_unique<Language::MethodName>(name.str());
   }
 
-  virtual std::pair<lldb::FunctionNameType, std::optional<std::string>>
-  GetFunctionNameInfo(llvm::StringRef name) const {
+  virtual std::pair<lldb::FunctionNameType, std::optional<ConstString>>
+  GetFunctionNameInfo(ConstString name) const {
     return std::pair{lldb::eFunctionNameTypeNone, std::nullopt};
   };
 
@@ -371,7 +371,7 @@ public:
 
   /// Demangle \p mangled, a name mangled with \p scheme, a scheme that this
   /// language registered with Mangled::RegisterManglingScheme().
-  virtual DemangledName DemangleSymbol(llvm::StringRef mangled,
+  virtual DemangledName DemangleSymbol(ConstString mangled,
                                        Mangled::ManglingScheme scheme,
                                        const DemangleOptions &options) const {
     return {};
@@ -421,7 +421,7 @@ public:
   // user is specifying a truncated path, not a truncated set of characters.
   // This function does a language-aware comparison for those purposes.
   virtual bool DemangledNameContainsPath(llvm::StringRef path,
-                                         llvm::StringRef demangled) const;
+                                         ConstString demangled) const;
 
   // if a language has a custom format for printing variable declarations that
   // it wants LLDB to honor it should return an appropriate closure here
@@ -455,16 +455,16 @@ public:
     return false;
   }
 
-  virtual std::string
+  virtual ConstString
   GetDemangledFunctionNameWithoutArguments(Mangled mangled) const {
     if (ConstString demangled = mangled.GetDemangledName())
-      return demangled.GetString();
+      return demangled;
 
-    return mangled.GetMangledName().GetString();
+    return mangled.GetMangledName();
   }
 
-  virtual std::string GetDisplayDemangledName(Mangled mangled) const {
-    return mangled.GetDemangledName().GetString();
+  virtual ConstString GetDisplayDemangledName(Mangled mangled) const {
+    return mangled.GetDemangledName();
   }
 
   virtual void GetExceptionResolverDescription(bool catch_on, bool throw_on,
@@ -535,16 +535,15 @@ public:
 
   // Given a mangled function name, calculates some alternative manglings since
   // the compiler mangling may not line up with the symbol we are expecting.
-  virtual std::vector<std::string>
-  GenerateAlternateFunctionManglings(llvm::StringRef mangled) const {
-    return {};
+  virtual std::vector<ConstString>
+  GenerateAlternateFunctionManglings(const ConstString mangled) const {
+    return std::vector<ConstString>();
   }
 
-  /// Returns the best alternate mangled name, or an empty string if none.
-  virtual std::string
+  virtual ConstString
   FindBestAlternateFunctionMangledName(const Mangled mangled,
                                        const SymbolContext &sym_ctx) const {
-    return {};
+    return ConstString();
   }
 
   virtual llvm::StringRef GetInstanceName() { return {}; }

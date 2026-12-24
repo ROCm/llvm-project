@@ -312,155 +312,155 @@ define float @test_fmax_pos_subnorm_nan_xorsign_abs_f() {
 }
 
 ;###############################################################
-;#                   FMax(+Subnormal, poison)                  #
+;#                   FMax(+Subnormal, undef)                   #
 ;###############################################################
 
-define double @test_fmax_subnorm_poison_d() {
-; CHECK-LABEL: define double @test_fmax_subnorm_poison_d() {
-; CHECK-NEXT:    ret double poison
+define double @test_fmax_subnorm_undef_d() {
+; CHECK-LABEL: define double @test_fmax_subnorm_undef_d() {
+; CHECK-NEXT:    ret double f0x380FFFFFC0000000
 ;
-  %res = call double @llvm.nvvm.fmax.d(double f0x380FFFFFC0000000, double poison)
+  %res = call double @llvm.nvvm.fmax.d(double f0x380FFFFFC0000000, double undef)
   ret double %res
 }
 
-define float @test_fmax_subnorm_poison_f() {
-; CHECK-LABEL: define float @test_fmax_subnorm_poison_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_subnorm_undef_f() {
+; CHECK-LABEL: define float @test_fmax_subnorm_undef_f() {
+; CHECK-NEXT:    ret float f0x007FFFFF
 ;
-  %res = call float @llvm.nvvm.fmax.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmax.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmax_subnorm_poison_ftz_f() {
-; CHECK-LABEL: define float @test_fmax_subnorm_poison_ftz_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_subnorm_undef_ftz_f() {
+; CHECK-LABEL: define float @test_fmax_subnorm_undef_ftz_f() {
+; CHECK-NEXT:    ret float 0.000000e+00
 ;
-  %res = call float @llvm.nvvm.fmax.ftz.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmax.ftz.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmax_subnorm_poison_ftz_nan_f() {
-; CHECK-LABEL: define float @test_fmax_subnorm_poison_ftz_nan_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_subnorm_undef_ftz_nan_f() {
+; CHECK-LABEL: define float @test_fmax_subnorm_undef_ftz_nan_f() {
+; CHECK-NEXT:    ret float 0.000000e+00
 ;
-  %res = call float @llvm.nvvm.fmax.ftz.nan.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmax.ftz.nan.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmax_subnorm_poison_ftz_nan_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmax_subnorm_poison_ftz_nan_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_subnorm_undef_ftz_nan_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmax_subnorm_undef_ftz_nan_xorsign_abs_f() {
+; CHECK-NEXT:    ret float 0.000000e+00
 ;
-  %res = call float @llvm.nvvm.fmax.ftz.nan.xorsign.abs.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmax.ftz.nan.xorsign.abs.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmax_subnorm_poison_ftz_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmax_subnorm_poison_ftz_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_subnorm_undef_ftz_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmax_subnorm_undef_ftz_xorsign_abs_f() {
+; CHECK-NEXT:    ret float 0.000000e+00
 ;
-  %res = call float @llvm.nvvm.fmax.ftz.xorsign.abs.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmax.ftz.xorsign.abs.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmax_subnorm_poison_nan_f() {
-; CHECK-LABEL: define float @test_fmax_subnorm_poison_nan_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_subnorm_undef_nan_f() {
+; CHECK-LABEL: define float @test_fmax_subnorm_undef_nan_f() {
+; CHECK-NEXT:    ret float f0x007FFFFF
 ;
-  %res = call float @llvm.nvvm.fmax.nan.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmax.nan.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmax_subnorm_poison_nan_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmax_subnorm_poison_nan_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_subnorm_undef_nan_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmax_subnorm_undef_nan_xorsign_abs_f() {
+; CHECK-NEXT:    ret float f0x007FFFFF
 ;
-  %res = call float @llvm.nvvm.fmax.nan.xorsign.abs.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmax.nan.xorsign.abs.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmax_subnorm_poison_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmax_subnorm_poison_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_subnorm_undef_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmax_subnorm_undef_xorsign_abs_f() {
+; CHECK-NEXT:    ret float f0x007FFFFF
 ;
-  %res = call float @llvm.nvvm.fmax.xorsign.abs.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmax.xorsign.abs.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
 ;###############################################################
-;#                      FMax(NaN, poison)                      #
+;#                      FMax(NaN, undef)                       #
 ;###############################################################
 ; Ensure we canonicalize the NaNs for f32
 
-define double @test_fmax_nan_poison_d() {
-; CHECK-LABEL: define double @test_fmax_nan_poison_d() {
-; CHECK-NEXT:    ret double poison
+define double @test_fmax_nan_undef_d() {
+; CHECK-LABEL: define double @test_fmax_nan_undef_d() {
+; CHECK-NEXT:    ret double +snan(0x4444400000000)
 ;
-  %res = call double @llvm.nvvm.fmax.d(double 0x7ff4444400000000, double poison)
+  %res = call double @llvm.nvvm.fmax.d(double 0x7ff4444400000000, double undef)
   ret double %res
 }
 
-define float @test_fmax_nan_poison_f() {
-; CHECK-LABEL: define float @test_fmax_nan_poison_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_nan_undef_f() {
+; CHECK-LABEL: define float @test_fmax_nan_undef_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmax.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmax.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmax_nan_poison_ftz_f() {
-; CHECK-LABEL: define float @test_fmax_nan_poison_ftz_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_nan_undef_ftz_f() {
+; CHECK-LABEL: define float @test_fmax_nan_undef_ftz_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmax.ftz.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmax.ftz.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmax_nan_poison_ftz_nan_f() {
-; CHECK-LABEL: define float @test_fmax_nan_poison_ftz_nan_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_nan_undef_ftz_nan_f() {
+; CHECK-LABEL: define float @test_fmax_nan_undef_ftz_nan_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmax.ftz.nan.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmax.ftz.nan.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmax_nan_poison_ftz_nan_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmax_nan_poison_ftz_nan_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_nan_undef_ftz_nan_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmax_nan_undef_ftz_nan_xorsign_abs_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmax.ftz.nan.xorsign.abs.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmax.ftz.nan.xorsign.abs.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmax_nan_poison_ftz_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmax_nan_poison_ftz_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_nan_undef_ftz_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmax_nan_undef_ftz_xorsign_abs_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmax.ftz.xorsign.abs.f(float 0x7ffff4ff00000000, float poison)
+  %res = call float @llvm.nvvm.fmax.ftz.xorsign.abs.f(float 0x7ffff4ff00000000, float undef)
   ret float %res
 }
 
-define float @test_fmax_nan_poison_nan_f() {
-; CHECK-LABEL: define float @test_fmax_nan_poison_nan_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_nan_undef_nan_f() {
+; CHECK-LABEL: define float @test_fmax_nan_undef_nan_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmax.nan.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmax.nan.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmax_nan_poison_nan_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmax_nan_poison_nan_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_nan_undef_nan_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmax_nan_undef_nan_xorsign_abs_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmax.nan.xorsign.abs.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmax.nan.xorsign.abs.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmax_nan_poison_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmax_nan_poison_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmax_nan_undef_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmax_nan_undef_xorsign_abs_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmax.xorsign.abs.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmax.xorsign.abs.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
@@ -773,154 +773,154 @@ define float @test_fmin_pos_subnorm_nan_xorsign_abs_f() {
 }
 
 ;###############################################################
-;#                   FMin(+Subnormal, poison)                  #
+;#                   FMin(+Subnormal, undef)                   #
 ;###############################################################
 
-define double @test_fmin_subnorm_poison_d() {
-; CHECK-LABEL: define double @test_fmin_subnorm_poison_d() {
-; CHECK-NEXT:    ret double poison
+define double @test_fmin_subnorm_undef_d() {
+; CHECK-LABEL: define double @test_fmin_subnorm_undef_d() {
+; CHECK-NEXT:    ret double f0x380FFFFFC0000000
 ;
-  %res = call double @llvm.nvvm.fmin.d(double f0x380FFFFFC0000000, double poison)
+  %res = call double @llvm.nvvm.fmin.d(double f0x380FFFFFC0000000, double undef)
   ret double %res
 }
 
-define float @test_fmin_subnorm_poison_f() {
-; CHECK-LABEL: define float @test_fmin_subnorm_poison_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_subnorm_undef_f() {
+; CHECK-LABEL: define float @test_fmin_subnorm_undef_f() {
+; CHECK-NEXT:    ret float f0x007FFFFF
 ;
-  %res = call float @llvm.nvvm.fmin.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmin.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmin_subnorm_poison_ftz_f() {
-; CHECK-LABEL: define float @test_fmin_subnorm_poison_ftz_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_subnorm_undef_ftz_f() {
+; CHECK-LABEL: define float @test_fmin_subnorm_undef_ftz_f() {
+; CHECK-NEXT:    ret float 0.000000e+00
 ;
-  %res = call float @llvm.nvvm.fmin.ftz.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmin.ftz.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmin_subnorm_poison_ftz_nan_f() {
-; CHECK-LABEL: define float @test_fmin_subnorm_poison_ftz_nan_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_subnorm_undef_ftz_nan_f() {
+; CHECK-LABEL: define float @test_fmin_subnorm_undef_ftz_nan_f() {
+; CHECK-NEXT:    ret float 0.000000e+00
 ;
-  %res = call float @llvm.nvvm.fmin.ftz.nan.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmin.ftz.nan.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmin_subnorm_poison_ftz_nan_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmin_subnorm_poison_ftz_nan_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_subnorm_undef_ftz_nan_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmin_subnorm_undef_ftz_nan_xorsign_abs_f() {
+; CHECK-NEXT:    ret float 0.000000e+00
 ;
-  %res = call float @llvm.nvvm.fmin.ftz.nan.xorsign.abs.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmin.ftz.nan.xorsign.abs.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmin_subnorm_poison_ftz_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmin_subnorm_poison_ftz_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_subnorm_undef_ftz_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmin_subnorm_undef_ftz_xorsign_abs_f() {
+; CHECK-NEXT:    ret float 0.000000e+00
 ;
-  %res = call float @llvm.nvvm.fmin.ftz.xorsign.abs.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmin.ftz.xorsign.abs.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmin_subnorm_poison_nan_f() {
-; CHECK-LABEL: define float @test_fmin_subnorm_poison_nan_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_subnorm_undef_nan_f() {
+; CHECK-LABEL: define float @test_fmin_subnorm_undef_nan_f() {
+; CHECK-NEXT:    ret float f0x007FFFFF
 ;
-  %res = call float @llvm.nvvm.fmin.nan.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmin.nan.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmin_subnorm_poison_nan_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmin_subnorm_poison_nan_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_subnorm_undef_nan_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmin_subnorm_undef_nan_xorsign_abs_f() {
+; CHECK-NEXT:    ret float f0x007FFFFF
 ;
-  %res = call float @llvm.nvvm.fmin.nan.xorsign.abs.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmin.nan.xorsign.abs.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
-define float @test_fmin_subnorm_poison_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmin_subnorm_poison_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_subnorm_undef_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmin_subnorm_undef_xorsign_abs_f() {
+; CHECK-NEXT:    ret float f0x007FFFFF
 ;
-  %res = call float @llvm.nvvm.fmin.xorsign.abs.f(float f0x007FFFFF, float poison)
+  %res = call float @llvm.nvvm.fmin.xorsign.abs.f(float f0x007FFFFF, float undef)
   ret float %res
 }
 
 ;###############################################################
-;#                      FMin(NaN, poison)                      #
+;#                      FMin(NaN, undef)                       #
 ;###############################################################
 ; Ensure we canonicalize the NaNs for f32
 
-define double @test_fmin_nan_poison_d() {
-; CHECK-LABEL: define double @test_fmin_nan_poison_d() {
-; CHECK-NEXT:    ret double poison
+define double @test_fmin_nan_undef_d() {
+; CHECK-LABEL: define double @test_fmin_nan_undef_d() {
+; CHECK-NEXT:    ret double +snan(0x4444400000000)
 ;
-  %res = call double @llvm.nvvm.fmin.d(double 0x7ff4444400000000, double poison)
+  %res = call double @llvm.nvvm.fmin.d(double 0x7ff4444400000000, double undef)
   ret double %res
 }
 
-define float @test_fmin_nan_poison_f() {
-; CHECK-LABEL: define float @test_fmin_nan_poison_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_nan_undef_f() {
+; CHECK-LABEL: define float @test_fmin_nan_undef_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmin.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmin.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmin_nan_poison_ftz_f() {
-; CHECK-LABEL: define float @test_fmin_nan_poison_ftz_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_nan_undef_ftz_f() {
+; CHECK-LABEL: define float @test_fmin_nan_undef_ftz_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmin.ftz.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmin.ftz.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmin_nan_poison_ftz_nan_f() {
-; CHECK-LABEL: define float @test_fmin_nan_poison_ftz_nan_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_nan_undef_ftz_nan_f() {
+; CHECK-LABEL: define float @test_fmin_nan_undef_ftz_nan_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmin.ftz.nan.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmin.ftz.nan.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmin_nan_poison_ftz_nan_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmin_nan_poison_ftz_nan_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_nan_undef_ftz_nan_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmin_nan_undef_ftz_nan_xorsign_abs_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmin.ftz.nan.xorsign.abs.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmin.ftz.nan.xorsign.abs.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmin_nan_poison_ftz_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmin_nan_poison_ftz_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_nan_undef_ftz_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmin_nan_undef_ftz_xorsign_abs_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmin.ftz.xorsign.abs.f(float 0x7ffff4ff00000000, float poison)
+  %res = call float @llvm.nvvm.fmin.ftz.xorsign.abs.f(float 0x7ffff4ff00000000, float undef)
   ret float %res
 }
 
-define float @test_fmin_nan_poison_nan_f() {
-; CHECK-LABEL: define float @test_fmin_nan_poison_nan_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_nan_undef_nan_f() {
+; CHECK-LABEL: define float @test_fmin_nan_undef_nan_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmin.nan.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmin.nan.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmin_nan_poison_nan_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmin_nan_poison_nan_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_nan_undef_nan_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmin_nan_undef_nan_xorsign_abs_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmin.nan.xorsign.abs.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmin.nan.xorsign.abs.f(float 0x7fff444400000000, float undef)
   ret float %res
 }
 
-define float @test_fmin_nan_poison_xorsign_abs_f() {
-; CHECK-LABEL: define float @test_fmin_nan_poison_xorsign_abs_f() {
-; CHECK-NEXT:    ret float poison
+define float @test_fmin_nan_undef_xorsign_abs_f() {
+; CHECK-LABEL: define float @test_fmin_nan_undef_xorsign_abs_f() {
+; CHECK-NEXT:    ret float +nan(0x3FFFFF)
 ;
-  %res = call float @llvm.nvvm.fmin.xorsign.abs.f(float 0x7fff444400000000, float poison)
+  %res = call float @llvm.nvvm.fmin.xorsign.abs.f(float 0x7fff444400000000, float undef)
   ret float %res
 }

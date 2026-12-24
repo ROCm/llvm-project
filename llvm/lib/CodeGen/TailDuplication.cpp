@@ -129,7 +129,5 @@ PreservedAnalyses TailDuplicatePassBase<DerivedT, PreRegAlloc>::run(
   return getMachineFunctionPassPreservedAnalyses();
 }
 
-template class LLVM_EXPORT_TEMPLATE
-    llvm::TailDuplicatePassBase<TailDuplicatePass, false>;
-template class LLVM_EXPORT_TEMPLATE
-    llvm::TailDuplicatePassBase<EarlyTailDuplicatePass, true>;
+template class llvm::TailDuplicatePassBase<TailDuplicatePass, false>;
+template class llvm::TailDuplicatePassBase<EarlyTailDuplicatePass, true>;

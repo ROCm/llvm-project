@@ -73,14 +73,10 @@ char ARCDAGToDAGISelLegacy::ID;
 
 INITIALIZE_PASS(ARCDAGToDAGISelLegacy, DEBUG_TYPE, PASS_NAME, false, false)
 
-ARCISelDAGToDAGPass::ARCISelDAGToDAGPass(ARCTargetMachine &TM,
-                                         CodeGenOptLevel OptLevel)
-    : SelectionDAGISelPass(std::make_unique<ARCDAGToDAGISel>(TM, OptLevel)) {}
-
 /// This pass converts a legalized DAG into a ARC-specific DAG, ready for
 /// instruction scheduling.
-FunctionPass *llvm::createARCISelDagLegacyPass(ARCTargetMachine &TM,
-                                               CodeGenOptLevel OptLevel) {
+FunctionPass *llvm::createARCISelDag(ARCTargetMachine &TM,
+                                     CodeGenOptLevel OptLevel) {
   return new ARCDAGToDAGISelLegacy(TM, OptLevel);
 }
 

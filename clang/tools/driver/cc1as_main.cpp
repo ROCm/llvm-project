@@ -569,9 +569,7 @@ executeAssemblerImpl(const cl::LibraryOptionsContext &LibraryOptions,
   MCOptions.MCNoWarn = Opts.NoWarn;
   MCOptions.MCFatalWarnings = Opts.FatalWarnings;
   MCOptions.MCNoTypeCheck = Opts.NoTypeCheck;
-  // TODO: Expose --show-inst=compact in cc1as.
-  MCOptions.ShowMCInst =
-      Opts.ShowInst ? ShowMCInstMode::Full : ShowMCInstMode::None;
+  MCOptions.ShowMCInst = Opts.ShowInst;
   MCOptions.AsmVerbose = true;
   MCOptions.MCUseDwarfDirectory = MCTargetOptions::EnableDwarfDirectory;
   MCOptions.ABIName = Opts.TargetABI;

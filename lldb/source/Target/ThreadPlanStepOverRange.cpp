@@ -141,8 +141,12 @@ bool ThreadPlanStepOverRange::ShouldStop(Event *event_ptr) {
   Log *log = GetLog(LLDBLog::Step);
   Thread &thread = GetThread();
 
-  LLDB_LOG(log, "ThreadPlanStepOverRange reached {0}.",
-           thread.GetRegisterContext()->GetPCProcessAddress());
+  if (log) {
+    StreamString s;
+    DumpAddress(s.AsRawOstream(), thread.GetRegisterContext()->GetPC(),
+                GetTarget().GetArchitecture().GetAddressByteSize());
+    LLDB_LOGF(log, "ThreadPlanStepOverRange reached %s.", s.GetData());
+  }
   ClearNextBranchBreakpointExplainedStop();
 
   // If we're out of the range but in the same frame or in our caller's frame
@@ -298,24 +302,13 @@ bool ThreadPlanStepOverRange::ShouldStop(Event *event_ptr) {
                             SupportFile::eEqualFileSpecAndChecksumIfSet)) {
                       const bool abort_other_plans = false;
                       const RunMode stop_other_threads = RunMode::eAllThreads;
-                      const ProcessAddress cur_pc =
-                          thread.GetStackFrameAtIndex(0)
-                              ->GetRegisterContext()
-                              ->GetPCProcessAddress();
-                      const ProcessAddress next_line_pc =
-                          next_line_address.GetProcessAddress(&GetTarget());
-                      if (next_line_pc.GetAddressSpace() !=
-                          cur_pc.GetAddressSpace())
-                        break;
-                      // An address without a section cannot say which address
-                      // space it is in, so resolve a pc outside the default
-                      // one.
-                      Address cur_pc_address(cur_pc.GetValue());
-                      if (!cur_pc.IsInDefaultAddressSpace())
-                        cur_pc_address.SetLoadAddress(cur_pc, &GetTarget());
-                      AddressRange step_range(cur_pc_address,
-                                              next_line_pc.GetValue() -
-                                                  cur_pc.GetValue());
+                      lldb::addr_t cur_pc = thread.GetStackFrameAtIndex(0)
+                                                ->GetRegisterContext()
+                                                ->GetPC();
+                      AddressRange step_range(
+                          cur_pc,
+                          next_line_address.GetLoadAddress(&GetTarget()) -
+                              cur_pc);
 
                       new_plan_sp = thread.QueueThreadPlanForStepOverRange(
                           abort_other_plans, step_range, sc, stop_other_threads,
@@ -416,8 +409,7 @@ bool ThreadPlanStepOverRange::DoWillResume(lldb::StateType resume_state,
         StackFrameSP stack_sp = thread.GetStackFrameAtIndex(0);
         if (stack_sp) {
           Block *frame_block = stack_sp->GetFrameBlock();
-          ProcessAddress curr_pc =
-              thread.GetRegisterContext()->GetPCProcessAddress();
+          lldb::addr_t curr_pc = thread.GetRegisterContext()->GetPC();
           AddressRange my_range;
           if (frame_block->GetRangeContainingLoadAddress(
                   curr_pc, m_process.GetTarget(), my_range)) {

@@ -727,8 +727,6 @@ bool MachineCSEImpl::ProcessBlockCSE(MachineBasicBlock *MBB) {
         ++NumCrossBBCSEs;
       }
 
-      CSMI->setFlags(CSMI->intersectFlagsWith(MI));
-
       MI.eraseFromParent();
       ++NumCSEs;
       if (!PhysRefs.empty())

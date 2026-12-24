@@ -76,10 +76,12 @@ static void findReturnsToZap(Function &F,
                                 SCCPSolver::isOverdefined);
                }
 
-               // We don't consider uses in llvm.assume to be actual address
+               // We don't consider assume-like intrinsics to be actual address
                // captures.
-               if (isa<AssumeInst>(U))
-                 return true;
+               if (auto *II = dyn_cast<IntrinsicInst>(U)) {
+                 if (II->isAssumeLikeIntrinsic())
+                   return true;
+               }
 
                return !SCCPSolver::isOverdefined(Solver.getLatticeValueFor(U));
              }) &&
@@ -308,7 +310,9 @@ static bool runIPSCCP(
       CallBase *CB = dyn_cast<CallBase>(U.getUser());
       if (!CB) {
         assert(isa<Constant>(U.getUser()) &&
-               all_of(U.getUser()->users(), IsaPred<AssumeInst>));
+               all_of(U.getUser()->users(), [](const User *UserUser) {
+                 return cast<IntrinsicInst>(UserUser)->isAssumeLikeIntrinsic();
+               }));
         continue;
       }
 

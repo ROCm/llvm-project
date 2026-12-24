@@ -29,7 +29,6 @@
 #include "llvm/Support/CodeGen.h"
 #include "llvm/Support/Path.h"
 #include "llvm/Support/VirtualFileSystem.h"
-#include "llvm/TargetParser/Host.h"
 #include "llvm/TargetParser/RISCVISAInfo.h"
 #include <system_error>
 
@@ -402,8 +401,7 @@ void tools::gnutools::Linker::ConstructJob(Compilation &C, const JobAction &JA,
 
     if (IsIAMCU)
       CmdArgs.push_back(Args.MakeArgString(ToolChain.GetFilePath("crt0.o")));
-    else if (ToolChain.GetRuntimeLibType(Args) != ToolChain::RLT_None &&
-             HasCRTBeginEndFiles) {
+    else if (HasCRTBeginEndFiles) {
       std::string P;
       if (ToolChain.GetRuntimeLibType(Args) == ToolChain::RLT_CompilerRT &&
           !isAndroid) {
@@ -434,13 +432,6 @@ void tools::gnutools::Linker::ConstructJob(Compilation &C, const JobAction &JA,
                                   options::OPT_fno_android_pad_segment, false))
       CmdArgs.push_back(
           Args.MakeArgString(ToolChain.GetFilePath("crt_pad_segment.o")));
-  }
-
-  // Make sure openmp finds it libomp.so before all others.
-  if (Args.hasArg(options::OPT_fopenmp) ||
-      JA.isHostOffloading(Action::OFK_OpenMP)) {
-    addDirectoryList(Args, CmdArgs, "-L", "LIBRARY_PATH");
-    CmdArgs.push_back(Args.MakeArgString("-L" + D.Dir + "/../lib"));
   }
 
   Args.addAllArgs(CmdArgs, {options::OPT_L});
@@ -578,8 +569,7 @@ void tools::gnutools::Linker::ConstructJob(Compilation &C, const JobAction &JA,
     }
 
     if (!Args.hasArg(options::OPT_nostartfiles) && !IsIAMCU) {
-      if (ToolChain.GetRuntimeLibType(Args) != ToolChain::RLT_None &&
-          HasCRTBeginEndFiles) {
+      if (HasCRTBeginEndFiles) {
         std::string P;
         if (ToolChain.GetRuntimeLibType(Args) == ToolChain::RLT_CompilerRT &&
             !isAndroid) {
@@ -611,7 +601,6 @@ void tools::gnutools::Linker::ConstructJob(Compilation &C, const JobAction &JA,
   Args.addAllArgs(CmdArgs, {options::OPT_T});
 
   const char *Exec = Args.MakeArgString(ToolChain.GetLinkerPath());
-
   C.addCommand(std::make_unique<Command>(JA, *this,
                                          ResponseFileSupport::AtFileCurCP(),
                                          Exec, CmdArgs, Inputs, Output));
@@ -2333,8 +2322,6 @@ void Generic_GCC::GCCInstallationDetector::AddDefaultGCCPrefixes(
       D.getVFS().exists("/opt/rh")) {
     // TODO: We may want to remove this, since the functionality
     //   can be achieved using config files.
-    Prefixes.push_back("/opt/rh/gcc-toolset-15/root/usr");
-    Prefixes.push_back("/opt/rh/gcc-toolset-14/root/usr");
     Prefixes.push_back("/opt/rh/gcc-toolset-13/root/usr");
     Prefixes.push_back("/opt/rh/gcc-toolset-12/root/usr");
     Prefixes.push_back("/opt/rh/gcc-toolset-11/root/usr");

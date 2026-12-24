@@ -1,11 +1,11 @@
 ; RUN: llc -mtriple=amdgpu9.0a-amd-amdhsa -O3 -stress-regalloc=8 \
-; RUN:     -filetype=null < %s
+; RUN:     -greedy-compact-slot-indexes -filetype=null < %s
 
-; SlotIndexes compaction unlinks the entries of erased instructions, so
-; LiveDebugVariables must not hold an index to one, or emitting its DBG_VALUEs
-; crashes. AMDGPU runs greedy three times (SGPR, WWM, VGPR) against one
-; LiveDebugVariables, and -stress-regalloc=8 makes some debug values point at
-; instructions erased in between.
+; -greedy-compact-slot-indexes unlinks the SlotIndexes entries of erased
+; instructions, so LiveDebugVariables must not hold an index to one, or
+; emitting its DBG_VALUEs crashes. AMDGPU runs greedy three times (SGPR, WWM,
+; VGPR) against one LiveDebugVariables, and -stress-regalloc=8 makes some debug
+; values point at instructions erased in between.
 
 define amdgpu_kernel void @sdiv_i32_pow2_shl_denom(ptr addrspace(1) %out, i32 %x, i32 %y) !dbg !5 {
   %shl.y = shl i32 4096, %y, !dbg !12

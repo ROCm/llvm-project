@@ -1812,8 +1812,7 @@ void DeclContext::removeDecl(Decl *D) {
             Map->erase(Pos);
         }
       }
-    } while ((DC->isTransparentContext() || DC->isInlineNamespace()) &&
-             (DC = DC->getParent()));
+    } while (DC->isTransparentContext() && (DC = DC->getParent()));
   }
 }
 
@@ -2304,10 +2303,8 @@ DependentDiagnostic *DependentDiagnostic::Create(ASTContext &C,
   // Allocate the copy of the PartialDiagnostic via the ASTContext's
   // BumpPtrAllocator, rather than the ASTContext itself.
   DiagnosticStorage *DiagStorage = nullptr;
-  if (PDiag.hasStorage()) {
+  if (PDiag.hasStorage())
     DiagStorage = new (C) DiagnosticStorage;
-    C.addDestruction(DiagStorage);
-  }
 
   auto *DD = new (C) DependentDiagnostic(PDiag, DiagStorage);
 

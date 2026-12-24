@@ -271,7 +271,7 @@ static Type getElementPtrType(Type type, ValueRange indices, Location baseLoc) {
 
   auto resultType = ptrType.getPointeeType();
   auto resultStorageClass = ptrType.getStorageClass();
-  int64_t index = 0;
+  int32_t index = 0;
 
   for (auto indexSSA : indices) {
     auto cType = dyn_cast<spirv::CompositeType>(resultType);
@@ -292,6 +292,8 @@ static Type getElementPtrType(Type type, ValueRange indices, Location baseLoc) {
         return nullptr;
       }
 
+      // TODO: this should be relaxed to allow
+      // integer literals of other bitwidths.
       if (failed(spirv::extractValueFromConstOp(op, index))) {
         emitError(
             baseLoc,

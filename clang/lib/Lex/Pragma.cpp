@@ -149,7 +149,8 @@ struct TokenCollector {
     std::copy(Tokens.begin() + 1, Tokens.end(), Toks.get());
     Toks[Tokens.size() - 1] = Tok;
     Self.EnterTokenStream(std::move(Toks), Tokens.size(),
-                          TokenStreamMode::Reinject);
+                          /*DisableMacroExpansion*/ true,
+                          /*IsReinject*/ true);
 
     // ... and return the pragma token unchanged.
     Tok = *Tokens.begin();
@@ -398,8 +399,8 @@ void Preprocessor::HandleMicrosoft__pragma(Token &Tok) {
   std::copy(PragmaToks.begin(), PragmaToks.end(), TokArray);
 
   // Push the tokens onto the stack.
-  EnterTokenStream(TokArray, PragmaToks.size(),
-                   TokenStreamMode::DisableMacroExpansion, /*OwnsTokens=*/true);
+  EnterTokenStream(TokArray, PragmaToks.size(), true, true,
+                   /*IsReinject*/ false);
 
   // With everything set up, lex this as a #pragma directive.
   HandlePragmaDirective({PIK___pragma, PragmaLoc});
@@ -628,12 +629,8 @@ IdentifierInfo *Preprocessor::ParsePragmaPushOrPopMacro(Token &Tok) {
   MacroTok.setKind(tok::raw_identifier);
   CreateString(StringRef(&StrVal[1], StrVal.size() - 2), MacroTok);
 
-  // Unlike a lexed identifier, the string literal bypasses HandleIdentifier.
-  // Refresh any imported macro definition before pushing or popping it.
-  IdentifierInfo *II = LookUpIdentifierInfo(MacroTok);
-  if (II->isOutOfDate())
-    updateOutOfDateIdentifier(*II);
-  return II;
+  // Get the IdentifierInfo of MacroToPushTok.
+  return LookUpIdentifierInfo(MacroTok);
 }
 
 /// Handle \#pragma push_macro.
@@ -719,13 +716,14 @@ void Preprocessor::HandlePragmaIncludeAlias(Token &Tok) {
     return;
 
   StringRef SourceFileName;
-  SmallString<128> SourceBuffer;
+  SmallString<128> FileNameBuffer;
   if (SourceFilenameTok.is(tok::header_name)) {
-    SourceFileName = getSpelling(SourceFilenameTok, SourceBuffer);
+    SourceFileName = getSpelling(SourceFilenameTok, FileNameBuffer);
   } else {
     Diag(Tok, diag::warn_pragma_include_alias_expected_filename);
     return;
   }
+  FileNameBuffer.clear();
 
   // Now we expect a comma, followed by another include name
   Lex(Tok);
@@ -739,9 +737,8 @@ void Preprocessor::HandlePragmaIncludeAlias(Token &Tok) {
     return;
 
   StringRef ReplaceFileName;
-  SmallString<128> ReplaceBuffer;
   if (ReplaceFilenameTok.is(tok::header_name)) {
-    ReplaceFileName = getSpelling(ReplaceFilenameTok, ReplaceBuffer);
+    ReplaceFileName = getSpelling(ReplaceFilenameTok, FileNameBuffer);
   } else {
     Diag(Tok, diag::warn_pragma_include_alias_expected_filename);
     return;
@@ -1296,7 +1293,8 @@ struct PragmaDebugHandler : public PragmaHandler {
         PP.getPreprocessorAllocator().Allocate<Token>(1), 1);
     Toks[0] = Token::createAnnotation(tok::annot_pragma_captured, NameLoc);
 
-    PP.EnterTokenStream(Toks, TokenStreamMode::DisableMacroExpansion);
+    PP.EnterTokenStream(Toks, /*DisableMacroExpansion=*/true,
+                        /*IsReinject=*/false);
   }
 
 // Disable MSVC warning about runtime stack overflow.
@@ -1819,7 +1817,7 @@ struct PragmaModuleBeginHandler : public PragmaHandler {
     // be loaded or implicitly loadable.
     auto &HSI = PP.getHeaderSearchInfo();
     auto &MM = HSI.getModuleMap();
-    Module *M = HSI.lookupModule(Current);
+    Module *M = HSI.lookupModule(Current, ModuleName.front().getLoc());
     if (!M) {
       PP.Diag(ModuleName.front().getLoc(),
               diag::err_pp_module_begin_no_module_map)

@@ -22,12 +22,6 @@ namespace clang {
 class ObjCRuntime;
 namespace driver {
 
-/// Is -Ofast used?
-bool isOFastUsed(const llvm::opt::ArgList &Args);
-
-/// Is -fopenmp-target-fast or -Ofast used
-bool isTargetFastUsed(const llvm::opt::ArgList &Args);
-
 namespace tools {
 
 /// Clang compiler tool.
@@ -63,8 +57,6 @@ private:
                         const llvm::opt::ArgList &Args,
                         llvm::opt::ArgStringList &CmdArgs,
                         bool KernelOrKext) const;
-  void AddCSKYTargetArgs(const llvm::opt::ArgList &Args,
-                         llvm::opt::ArgStringList &CmdArgs) const;
   void AddLoongArchTargetArgs(const llvm::opt::ArgList &Args,
                               llvm::opt::ArgStringList &CmdArgs) const;
   void AddMIPSTargetArgs(const llvm::opt::ArgList &Args,

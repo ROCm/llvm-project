@@ -23,7 +23,6 @@ THE SOFTWARE.
 #include "CUDA2HIP.h"
 
 // Maps CUDA device function names to HIP device function names
-// clang-format off
 const std::map<llvm::StringRef, hipCounter> CUDA_DEVICE_FUNCTION_MAP = [] {
   std::map<llvm::StringRef, hipCounter> m;
 
@@ -990,9 +989,7 @@ const std::map<llvm::StringRef, hipCounter> CUDA_DEVICE_FUNCTION_MAP = [] {
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, cudaAPIversions> CUDA_DEVICE_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIversions> m;
 
@@ -1235,9 +1232,7 @@ const std::map<llvm::StringRef, cudaAPIversions> CUDA_DEVICE_FUNCTION_VER_MAP = 
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, hipAPIversions> HIP_DEVICE_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, hipAPIversions> m;
 
@@ -1870,9 +1865,7 @@ const std::map<llvm::StringRef, hipAPIversions> HIP_DEVICE_FUNCTION_VER_MAP = []
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<llvm::StringRef, cudaAPIChangedVersions> CUDA_DEVICE_FUNCTION_CHANGED_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIChangedVersions> m;
 
@@ -1893,9 +1886,7 @@ const std::map<llvm::StringRef, cudaAPIChangedVersions> CUDA_DEVICE_FUNCTION_CHA
 
   return m;
 }();
-// clang-format on
 
-// clang-format off
 const std::map<unsigned int, llvm::StringRef> CUDA_DEVICE_FUNCTION_API_SECTION_MAP = [] {
   std::map<unsigned int, llvm::StringRef> m;
 
@@ -1904,4 +1895,3 @@ const std::map<unsigned int, llvm::StringRef> CUDA_DEVICE_FUNCTION_API_SECTION_M
 
   return m;
 }();
-// clang-format on

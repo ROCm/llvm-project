@@ -71,8 +71,7 @@ public:
     auto It = llvm::find(*this, I);
     assert(It != end() && "Instruction not in the bundle!");
     auto Idx = It - begin();
-    if (!isUsed(Idx))
-      setUsed(Idx, 1, /*VerifyUnused=*/false);
+    setUsed(Idx, 1, /*VerifyUnused=*/false);
   }
 
   void setUsed(unsigned ElementIdx, unsigned Sz = 1, bool VerifyUnused = true) {
@@ -161,8 +160,6 @@ public:
     auto DiffOpt = Utils::getPointerDiffInBytes(
         cast<LoadOrStoreT>(Seeds.back()), cast<LoadOrStoreT>(I), SE);
     if (!DiffOpt)
-      return false;
-    if (*DiffOpt == 0)
       return false;
 
     auto Cmp = [&SE](Instruction *I0, Instruction *I1) {

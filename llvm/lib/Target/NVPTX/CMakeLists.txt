@@ -38,6 +38,7 @@ set(NVPTXCodeGen_sources
   NVPTXLowerArgs.cpp
   NVPTXLowerUnreachable.cpp
   NVPTXMCExpr.cpp
+  NVPTXMarkKernelPtrsGlobal.cpp
   NVPTXPeephole.cpp
   NVPTXPrologEpilogPass.cpp
   NVPTXPromoteParamAlign.cpp

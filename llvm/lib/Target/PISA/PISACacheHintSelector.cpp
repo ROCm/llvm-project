@@ -35,26 +35,25 @@ using namespace llvm;
 using namespace llvm::PISA;
 
 namespace {
-class PISACacheHintSelectorLegacy : public llvm::MachineFunctionPass {
+class PISACacheHintSelector : public llvm::MachineFunctionPass {
 public:
   static char ID;
 
-  PISACacheHintSelectorLegacy() : MachineFunctionPass(ID) {}
+  PISACacheHintSelector() : MachineFunctionPass(ID) {}
   StringRef getPassName() const override { return DEBUG_NAME; }
   void getAnalysisUsage(AnalysisUsage &AU) const override;
   bool runOnMachineFunction(MachineFunction &MF) override;
 };
 } // namespace
 
-char PISACacheHintSelectorLegacy::ID = 0;
-INITIALIZE_PASS(PISACacheHintSelectorLegacy, DEBUG_TYPE, DEBUG_NAME, false,
-                false)
+char PISACacheHintSelector::ID = 0;
+INITIALIZE_PASS(PISACacheHintSelector, DEBUG_TYPE, DEBUG_NAME, false, false)
 
-MachineFunctionPass *llvm::createPISACacheHintSelectorLegacyPass() {
-  return new PISACacheHintSelectorLegacy();
+MachineFunctionPass *llvm::createPISACacheHintSelectorPass() {
+  return new PISACacheHintSelector();
 }
 
-void PISACacheHintSelectorLegacy::getAnalysisUsage(AnalysisUsage &AU) const {
+void PISACacheHintSelector::getAnalysisUsage(AnalysisUsage &AU) const {
   AU.setPreservesCFG();
   MachineFunctionPass::getAnalysisUsage(AU);
 }
@@ -69,9 +68,8 @@ static unsigned getLoadCacheHintsFromFlags(MachineMemOperand::Flags F) {
   return (static_cast<unsigned>(F) >> 6) & 0xFU;
 }
 
-static bool selectCacheHints(MachineFunction &MF) {
+bool PISACacheHintSelector::runOnMachineFunction(MachineFunction &MF) {
   LLVM_DEBUG(dbgs() << "Running PISA Cache Hint Selector\n");
-  bool Changed = false;
   for (MachineBasicBlock &MBB : MF) {
     for (MachineInstr &MI : MBB) {
       if (MI.memoperands_empty())
@@ -100,30 +98,12 @@ static bool selectCacheHints(MachineFunction &MF) {
         continue;
 
       unsigned int CacheHint = getLoadCacheHintsFromFlags(MMO->getFlags());
-      if (CacheHint != 0 && CacheHint != 1 &&
-          (MMO->isStore() || CacheHint != 15)) {
+      if (CacheHint != 1 && (MMO->isStore() || CacheHint != 15))
         MI.getOperand(CacheHintIdx).setImm(CacheHint);
-        Changed = true;
-      }
 
       LLVM_DEBUG(dbgs() << "Updated MI: " << MI);
     }
   }
 
-  return Changed;
-}
-
-bool PISACacheHintSelectorLegacy::runOnMachineFunction(MachineFunction &MF) {
-  return selectCacheHints(MF);
-}
-
-PreservedAnalyses
-PISACacheHintSelectorPass::run(MachineFunction &MF,
-                               MachineFunctionAnalysisManager &) {
-  if (!selectCacheHints(MF))
-    return PreservedAnalyses::all();
-
-  PreservedAnalyses PA = getMachineFunctionPassPreservedAnalyses();
-  PA.preserveSet<CFGAnalyses>();
-  return PA;
+  return false;
 }

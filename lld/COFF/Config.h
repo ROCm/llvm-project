@@ -348,7 +348,6 @@ struct Configuration {
   bool warnLongSectionNames = true;
   bool warnStdcallFixup = true;
   bool warnImportedDllMain = true;
-  bool warnLargeImage = true;
   bool incremental = true;
   bool integrityCheck = false;
   bool killAt = false;

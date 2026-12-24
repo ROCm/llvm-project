@@ -975,6 +975,16 @@ void DebugTypeInfoRemoval::traverse(MDNode *N) {
 bool llvm::stripNonLineTableDebugInfo(Module &M) {
   bool Changed = false;
 
+  // Delete non-CU debug info named metadata nodes.
+  for (auto NMI = M.named_metadata_begin(), NME = M.named_metadata_end();
+       NMI != NME;) {
+    NamedMDNode *NMD = &*NMI;
+    ++NMI;
+    // Specifically keep dbg.cu around.
+    if (NMD->getName() == "llvm.dbg.cu")
+      continue;
+  }
+
   // Drop all dbg attachments from global variables.
   for (auto &GV : M.globals())
     GV.eraseMetadata(LLVMContext::MD_dbg);
@@ -1041,9 +1051,6 @@ bool llvm::stripNonLineTableDebugInfo(Module &M) {
   // Create a new llvm.dbg.cu, which is equivalent to the one
   // -gline-tables-only would have created.
   for (auto &NMD : M.named_metadata()) {
-    if (!NMD.getName().starts_with("llvm.dbg.") && NMD.getName() != "llvm.gcov")
-      continue;
-
     SmallVector<MDNode *, 8> Ops;
     for (MDNode *Op : NMD.operands())
       Ops.push_back(remap(Op));
@@ -1165,21 +1172,6 @@ static DINode::DIFlags map_from_llvmDIFlags(LLVMDIFlags Flags) {
 
 static LLVMDIFlags map_to_llvmDIFlags(DINode::DIFlags Flags) {
   return static_cast<LLVMDIFlags>(Flags);
-}
-
-static MemorySpace map_to_llvmMSPACE(LLVMDWARFMemorySpace MS) {
-  switch (MS) {
-#define HANDLE_DW_MSPACE(ID, NAME)                                             \
-  case ID:                                                                     \
-    return DW_MSPACE_LLVM_##NAME;
-#include "llvm/BinaryFormat/Dwarf.def"
-  default:
-    if (MemorySpace::DW_MSPACE_LLVM_lo_user <= MS &&
-        MS <= MemorySpace::DW_MSPACE_LLVM_hi_user)
-      return static_cast<MemorySpace>(MS);
-    break;
-  }
-  llvm_unreachable("LLVMDWARFMemorySpace out-of-range");
 }
 
 static DISubprogram::DISPFlags
@@ -1585,12 +1577,12 @@ LLVMDIBuilderCreateBasicType(LLVMDIBuilderRef Builder, const char *Name,
 }
 
 LLVMMetadataRef LLVMDIBuilderCreatePointerType(
-    LLVMDIBuilderRef Builder, LLVMMetadataRef PointeeTy, uint64_t SizeInBits,
-    uint32_t AlignInBits, unsigned AddressSpace, LLVMDWARFMemorySpace MS,
+    LLVMDIBuilderRef Builder, LLVMMetadataRef PointeeTy,
+    uint64_t SizeInBits, uint32_t AlignInBits, unsigned AddressSpace,
     const char *Name, size_t NameLen) {
   return wrap(unwrap(Builder)->createPointerType(
       unwrapDI<DIType>(PointeeTy), SizeInBits, AlignInBits, AddressSpace,
-      map_to_llvmMSPACE(MS), {Name, NameLen}));
+      {Name, NameLen}));
 }
 
 LLVMMetadataRef LLVMDIBuilderCreateStructType(
@@ -1724,13 +1716,11 @@ LLVMDIBuilderCreateQualifiedType(LLVMDIBuilderRef Builder, unsigned Tag,
                                                    unwrapDI<DIType>(Type)));
 }
 
-LLVMMetadataRef LLVMDIBuilderCreateReferenceType(LLVMDIBuilderRef Builder,
-                                                 unsigned Tag,
-                                                 LLVMMetadataRef Type,
-                                                 unsigned AddressSpace,
-                                                 LLVMDWARFMemorySpace MS) {
-  return wrap(unwrap(Builder)->createReferenceType(
-      Tag, unwrapDI<DIType>(Type), 0, 0, AddressSpace, map_to_llvmMSPACE(MS)));
+LLVMMetadataRef
+LLVMDIBuilderCreateReferenceType(LLVMDIBuilderRef Builder, unsigned Tag,
+                                 LLVMMetadataRef Type) {
+  return wrap(unwrap(Builder)->createReferenceType(Tag,
+                                                   unwrapDI<DIType>(Type)));
 }
 
 LLVMMetadataRef
@@ -1857,13 +1847,12 @@ LLVMMetadataRef LLVMDIBuilderCreateGlobalVariableExpression(
     LLVMDIBuilderRef Builder, LLVMMetadataRef Scope, const char *Name,
     size_t NameLen, const char *Linkage, size_t LinkLen, LLVMMetadataRef File,
     unsigned LineNo, LLVMMetadataRef Ty, LLVMBool LocalToUnit,
-    LLVMMetadataRef Expr, LLVMMetadataRef Decl, LLVMDWARFMemorySpace MS,
-    uint32_t AlignInBits) {
+    LLVMMetadataRef Expr, LLVMMetadataRef Decl, uint32_t AlignInBits) {
   return wrap(unwrap(Builder)->createGlobalVariableExpression(
       unwrapDI<DIScope>(Scope), {Name, NameLen}, {Linkage, LinkLen},
-      unwrapDI<DIFile>(File), LineNo, unwrapDI<DIType>(Ty), LocalToUnit, true,
-      unwrap<DIExpression>(Expr), unwrapDI<MDNode>(Decl), nullptr,
-      map_to_llvmMSPACE(MS), AlignInBits));
+      unwrapDI<DIFile>(File), LineNo, unwrapDI<DIType>(Ty), LocalToUnit,
+      true, unwrap<DIExpression>(Expr), unwrapDI<MDNode>(Decl),
+      nullptr, AlignInBits));
 }
 
 LLVMMetadataRef LLVMDIGlobalVariableExpressionGetVariable(LLVMMetadataRef GVE) {
@@ -1908,11 +1897,11 @@ LLVMMetadataRef LLVMDIBuilderCreateTempGlobalVariableFwdDecl(
     LLVMDIBuilderRef Builder, LLVMMetadataRef Scope, const char *Name,
     size_t NameLen, const char *Linkage, size_t LnkLen, LLVMMetadataRef File,
     unsigned LineNo, LLVMMetadataRef Ty, LLVMBool LocalToUnit,
-    LLVMMetadataRef Decl, LLVMDWARFMemorySpace MS, uint32_t AlignInBits) {
+    LLVMMetadataRef Decl, uint32_t AlignInBits) {
   return wrap(unwrap(Builder)->createTempGlobalVariableFwdDecl(
       unwrapDI<DIScope>(Scope), {Name, NameLen}, {Linkage, LnkLen},
       unwrapDI<DIFile>(File), LineNo, unwrapDI<DIType>(Ty), LocalToUnit,
-      unwrapDI<MDNode>(Decl), nullptr, map_to_llvmMSPACE(MS), AlignInBits));
+      unwrapDI<MDNode>(Decl), nullptr, AlignInBits));
 }
 
 LLVMDbgRecordRef LLVMDIBuilderInsertDeclareRecordBefore(
@@ -1959,12 +1948,11 @@ LLVMDbgRecordRef LLVMDIBuilderInsertDbgValueRecordAtEnd(
 LLVMMetadataRef LLVMDIBuilderCreateAutoVariable(
     LLVMDIBuilderRef Builder, LLVMMetadataRef Scope, const char *Name,
     size_t NameLen, LLVMMetadataRef File, unsigned LineNo, LLVMMetadataRef Ty,
-    LLVMBool AlwaysPreserve, LLVMDIFlags Flags, LLVMDWARFMemorySpace MS,
-    uint32_t AlignInBits) {
+    LLVMBool AlwaysPreserve, LLVMDIFlags Flags, uint32_t AlignInBits) {
   return wrap(unwrap(Builder)->createAutoVariable(
-      unwrap<DIScope>(Scope), {Name, NameLen}, unwrap<DIFile>(File), LineNo,
-      unwrap<DIType>(Ty), AlwaysPreserve, map_from_llvmDIFlags(Flags),
-      map_to_llvmMSPACE(MS), AlignInBits));
+                  unwrap<DIScope>(Scope), {Name, NameLen}, unwrap<DIFile>(File),
+                  LineNo, unwrap<DIType>(Ty), AlwaysPreserve,
+                  map_from_llvmDIFlags(Flags), AlignInBits));
 }
 
 LLVMMetadataRef LLVMDIBuilderCreateParameterVariable(

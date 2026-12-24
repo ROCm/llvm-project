@@ -7,8 +7,7 @@
 ; CHECK-SPIRV: %[[#float:]] = OpTypeFloat 32
 ; CHECK-SPIRV: %[[#float2:]] = OpTypeVector %[[#float]] 2
 
-; CHECK-SPIRV: %[[#clamped:]] = OpExtInst %[[#]] %[[#]] u_min %[[#index]] %[[#]]
-; CHECK-SPIRV: %[[#res:]] = OpVectorExtractDynamic %[[#float]] %[[#vec]] %[[#clamped]]
+; CHECK-SPIRV: %[[#res:]] = OpVectorExtractDynamic %[[#float]] %[[#vec]] %[[#index]]
 
 define spir_kernel void @test(ptr addrspace(1) nocapture %out, <2 x float> %vec, i32 %index) {
 entry:

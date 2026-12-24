@@ -14,10 +14,10 @@
 #include <vector>
 
 namespace lld {
-// Split one array into small pieces.
-template <class T>
-std::vector<llvm::ArrayRef<T>> split(llvm::ArrayRef<T> arr, size_t chunkSize) {
-  std::vector<llvm::ArrayRef<T>> ret;
+// Split one uint8 array into small pieces of uint8 arrays.
+inline std::vector<llvm::ArrayRef<uint8_t>> split(llvm::ArrayRef<uint8_t> arr,
+                                                  size_t chunkSize) {
+  std::vector<llvm::ArrayRef<uint8_t>> ret;
   while (arr.size() > chunkSize) {
     ret.push_back(arr.take_front(chunkSize));
     arr = arr.drop_front(chunkSize);
@@ -26,6 +26,7 @@ std::vector<llvm::ArrayRef<T>> split(llvm::ArrayRef<T> arr, size_t chunkSize) {
     ret.push_back(arr);
   return ret;
 }
+
 } // namespace lld
 
 #endif

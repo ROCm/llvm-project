@@ -94,7 +94,6 @@
 #include "llvm/Transforms/Instrumentation/NumericalStabilitySanitizer.h"
 #include "llvm/Transforms/Instrumentation/PGOInstrumentation.h"
 #include "llvm/Transforms/Instrumentation/RealtimeSanitizer.h"
-#include "llvm/Transforms/Instrumentation/RegionEncodedAddressSanitizer.h"
 #include "llvm/Transforms/Instrumentation/SanitizerBinaryMetadata.h"
 #include "llvm/Transforms/Instrumentation/SanitizerCoverage.h"
 #include "llvm/Transforms/Instrumentation/ThreadSanitizer.h"
@@ -697,13 +696,6 @@ static void addSanitizers(const CodeGen::CodeGenCLOptions &CLOpts,
 
     if (LangOpts.Sanitize.has(SanitizerKind::Realtime))
       MPM.addPass(RealtimeSanitizerPass());
-
-    if (LangOpts.Sanitize.has(SanitizerKind::RegionEncodedAddress)) {
-      RegionEncodedAddressSanitizerOptions Opts;
-      Opts.Recover =
-          CodeGenOpts.SanitizeRecover.has(SanitizerKind::RegionEncodedAddress);
-      MPM.addPass(RegionEncodedAddressSanitizerPass(Opts));
-    }
 
     auto ASanPass = [&](SanitizerMask Mask, bool CompileKernel) {
       if (LangOpts.Sanitize.has(Mask)) {
@@ -1403,7 +1395,6 @@ runThinLTOBackend(CompilerInstance &CI, ModuleSummaryIndex *CombinedIndex,
   Conf.ProfileRemapping = std::move(ProfileRemapping);
   Conf.DebugPassManager = CGOpts.DebugPassManager;
   Conf.VerifyEach = CGOpts.VerifyEach;
-  Conf.DisableVerify = !CGOpts.VerifyModule;
   Conf.RemarksWithHotness = CGOpts.DiagnosticsWithHotness;
   Conf.RemarksFilename = CGOpts.OptRecordFile;
   Conf.RemarksPasses = CGOpts.OptRecordPasses;
@@ -1446,8 +1437,9 @@ runThinLTOBackend(CompilerInstance &CI, ModuleSummaryIndex *CombinedIndex,
           ModuleToDefinedGVSummaries[M->getModuleIdentifier()],
           /*ModuleMap=*/nullptr, Conf.CodeGenOnly, /*BitcodeLibFuncs=*/{},
           /*IRAddStream=*/nullptr, CGOpts.CmdArgs, FS)) {
-    Diags.Report(diag::err_fe_error_backend)
-        << "Error running ThinLTO backend: " + toString(std::move(E));
+    handleAllErrors(std::move(E), [&](ErrorInfoBase &EIB) {
+      errs() << "Error running ThinLTO backend: " << EIB.message() << '\n';
+    });
   }
 }
 

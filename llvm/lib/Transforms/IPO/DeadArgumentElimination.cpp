@@ -245,11 +245,6 @@ bool DeadArgumentEliminationPass::removeDeadArgumentsFromCallers(Function &F) {
   if (!F.hasExactDefinition())
     return false;
 
-  // Prevent the allocsize argument from being replaced with poison
-  if (F.hasFnAttribute(Attribute::AllocKind) &&
-      F.hasFnAttribute(Attribute::AllocSize))
-    return false;
-
   // Functions with local linkage should already have been handled, except if
   // they are fully alive (e.g., called indirectly) and except for the fragile
   // (variadic) ones. In these cases, we may still be able to improve their
@@ -492,13 +487,6 @@ void DeadArgumentEliminationPass::surveyFunction(const Function &F) {
 
   // Ensure function definition is available for interprocedural analysis.
   if (!F.isDefinitionExact()) {
-    markFrozen(F);
-    return;
-  }
-
-  // Prevent allocsize from being deleted
-  if (F.hasFnAttribute(Attribute::AllocKind) &&
-      F.hasFnAttribute(Attribute::AllocSize)) {
     markFrozen(F);
     return;
   }

@@ -134,7 +134,7 @@ public:
   void ActOnVariableDeclarator(VarDecl *VD);
   bool ActOnUninitializedVarDecl(VarDecl *D);
   void ActOnEndOfTranslationUnit(TranslationUnitDecl *TU);
-  bool CheckResourceArrayAccess(const Expr *E);
+  bool ActOnResourceMemberAccessExpr(MemberExpr *ME);
   void CheckEntryPoint(FunctionDecl *FD);
 
   // Return true if everything is ok; returns false if there was an error.
@@ -342,8 +342,7 @@ private:
                                    unsigned ElementCount);
 
   void diagnoseSemanticType(const Decl *D, const HLSLAppliedSemanticAttr *A,
-                            llvm::dxbc::PSV::SemanticKind SemanticKind,
-                            llvm::hlsl::IOType CurrentIOType);
+                            llvm::dxbc::PSV::SemanticKind SemanticKind);
 
   void diagnoseSemanticShaderModel(const HLSLAppliedSemanticAttr *A,
                                    llvm::dxbc::PSV::SemanticKind SemanticKind);

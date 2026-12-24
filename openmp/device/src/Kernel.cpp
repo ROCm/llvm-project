@@ -29,10 +29,9 @@ enum OMPTgtExecModeFlags : unsigned char {
   OMP_TGT_EXEC_MODE_BARE = 0,
   OMP_TGT_EXEC_MODE_GENERIC = 1 << 0,
   OMP_TGT_EXEC_MODE_SPMD = 1 << 1,
-  OMP_TGT_EXEC_MODE_GENERIC_SPMD = OMP_TGT_EXEC_MODE_GENERIC |
-      OMP_TGT_EXEC_MODE_SPMD,
-  OMP_TGT_EXEC_MODE_SPMD_NO_LOOP = 1 << 2 | OMP_TGT_EXEC_MODE_SPMD,
-  OMP_TGT_EXEC_MODE_SPMD_GRID_STRIDE_LOOP = 1 << 3 | OMP_TGT_EXEC_MODE_SPMD
+  OMP_TGT_EXEC_MODE_GENERIC_SPMD =
+      OMP_TGT_EXEC_MODE_GENERIC | OMP_TGT_EXEC_MODE_SPMD,
+  OMP_TGT_EXEC_MODE_SPMD_NO_LOOP = 1 << 2 | OMP_TGT_EXEC_MODE_SPMD
 };
 
 static void
@@ -172,8 +171,6 @@ void __kmpc_target_deinit() {
     ASSERT(WorkFn == nullptr, nullptr);
   }
 }
-
-void __kmpc_specialized_kernel_init() { mapping::init(/*IsSPMD=*/true); }
 
 int8_t __kmpc_is_spmd_exec_mode() { return mapping::isSPMDMode(); }
 

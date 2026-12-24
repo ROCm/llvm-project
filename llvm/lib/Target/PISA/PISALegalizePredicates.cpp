@@ -58,11 +58,11 @@ namespace {
 
 // =====================  Pass boilerplate  =====================
 
-class PISALegalizePredicatesLegacy : public MachineFunctionPass {
+class PISALegalizePredicates : public MachineFunctionPass {
 public:
   static char ID;
 
-  PISALegalizePredicatesLegacy() : MachineFunctionPass(ID) {}
+  PISALegalizePredicates() : MachineFunctionPass(ID) {}
   StringRef getPassName() const override { return DEBUG_NAME; }
   void getAnalysisUsage(AnalysisUsage &AU) const override;
   bool runOnMachineFunction(MachineFunction &MF) override;
@@ -975,12 +975,12 @@ void PISALegalizePredicatesImpl::eraseDeadOriginals() {
 // Pass plumbing.
 // -----------------------------------------------------------------------------
 
-void PISALegalizePredicatesLegacy::getAnalysisUsage(AnalysisUsage &AU) const {
+void PISALegalizePredicates::getAnalysisUsage(AnalysisUsage &AU) const {
   AU.setPreservesCFG();
   MachineFunctionPass::getAnalysisUsage(AU);
 }
 
-bool PISALegalizePredicatesLegacy::runOnMachineFunction(MachineFunction &MF) {
+bool PISALegalizePredicates::runOnMachineFunction(MachineFunction &MF) {
   if (skipFunction(MF.getFunction()))
     return false;
   // No FailedISel guard: this pass runs in addPreLegalizeMachineIR(), before
@@ -991,22 +991,9 @@ bool PISALegalizePredicatesLegacy::runOnMachineFunction(MachineFunction &MF) {
   return Impl.run();
 }
 
-char PISALegalizePredicatesLegacy::ID = 0;
-INITIALIZE_PASS(PISALegalizePredicatesLegacy, DEBUG_TYPE, DEBUG_NAME, false,
-                false)
+char PISALegalizePredicates::ID = 0;
+INITIALIZE_PASS(PISALegalizePredicates, DEBUG_TYPE, DEBUG_NAME, false, false)
 
-MachineFunctionPass *llvm::createPISALegalizePredicatesLegacyPass() {
-  return new PISALegalizePredicatesLegacy();
-}
-
-PreservedAnalyses
-PISALegalizePredicatesPass::run(MachineFunction &MF,
-                                MachineFunctionAnalysisManager &) {
-  PISALegalizePredicatesImpl Impl(MF);
-  if (!Impl.run())
-    return PreservedAnalyses::all();
-
-  PreservedAnalyses PA = getMachineFunctionPassPreservedAnalyses();
-  PA.preserveSet<CFGAnalyses>();
-  return PA;
+MachineFunctionPass *llvm::createPISALegalizePredicatesPass() {
+  return new PISALegalizePredicates();
 }

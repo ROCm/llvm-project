@@ -983,10 +983,6 @@ bool mlirRegionEqual(MlirRegion region, MlirRegion other) {
   return unwrap(region) == unwrap(other);
 }
 
-MlirOperation mlirRegionGetParentOperation(MlirRegion region) {
-  return wrap(unwrap(region)->getParentOp());
-}
-
 MlirBlock mlirRegionGetFirstBlock(MlirRegion region) {
   Region *cppRegion = unwrap(region);
   if (cppRegion->empty())

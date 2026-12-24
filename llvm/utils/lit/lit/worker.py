@@ -5,30 +5,22 @@ Exception: in single process mode _execute is called directly.
 For efficiency, we copy all data needed to execute all tests into each worker
 and store it in global variables. This reduces the cost of each task.
 """
-
-from __future__ import annotations
-
 import contextlib
 import os
 import signal
 import time
 import traceback
-from collections.abc import Generator, Mapping
-from contextlib import AbstractContextManager
 
-import lit.LitConfig
 import lit.Test
 import lit.util
 from lit.TestRunner import TestUpdaterException
 
-_lit_config: lit.LitConfig.LitConfig | None = None
-_parallelism_semaphores: Mapping[str, AbstractContextManager[bool | None]] | None = None
+
+_lit_config = None
+_parallelism_semaphores = None
 
 
-def initialize(
-    lit_config: lit.LitConfig.LitConfig,
-    parallelism_semaphores: Mapping[str, AbstractContextManager[bool | None]],
-) -> None:
+def initialize(lit_config, parallelism_semaphores):
     """Copy data shared by all test executions into worker processes"""
     global _lit_config
     global _parallelism_semaphores
@@ -41,7 +33,7 @@ def initialize(
     signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
-def execute(test: lit.Test.Test) -> lit.Test.Test:
+def execute(test):
     """Run one test in a multiprocessing.Pool
 
     Side effects in this function and functions it calls are not visible in the
@@ -57,7 +49,7 @@ def execute(test: lit.Test.Test) -> lit.Test.Test:
     return test
 
 
-def execute_batch(tests: list[lit.Test.Test]) -> list[lit.Test.Test]:
+def execute_batch(tests):
     """Run a batch of tests in a worker process.
 
     Batching multiple tests per task dispatch reduces inter-process IPC round-trips,
@@ -72,13 +64,11 @@ def execute_batch(tests: list[lit.Test.Test]) -> list[lit.Test.Test]:
 
 # TODO(python3): replace with contextlib.nullcontext
 @contextlib.contextmanager
-def NopSemaphore() -> Generator[None, None, None]:
+def NopSemaphore():
     yield
 
 
-def _get_parallelism_semaphore(
-    test: lit.Test.Test,
-) -> AbstractContextManager[bool | None]:
+def _get_parallelism_semaphore(test):
     pg = test.config.parallelism_group
     if callable(pg):
         pg = pg(test)
@@ -86,9 +76,7 @@ def _get_parallelism_semaphore(
 
 
 # Do not inline! Directly used by LitTestCase.py
-def _execute(
-    test: lit.Test.Test, lit_config: lit.LitConfig.LitConfig
-) -> lit.Test.Result:
+def _execute(test, lit_config):
     start = time.time()
     result = _execute_test_handle_errors(test, lit_config)
     result.elapsed = time.time() - start
@@ -97,9 +85,7 @@ def _execute(
     return result
 
 
-def _execute_test_handle_errors(
-    test: lit.Test.Test, lit_config: lit.LitConfig.LitConfig
-) -> lit.Test.Result:
+def _execute_test_handle_errors(test, lit_config):
     try:
         result = test.config.test_format.execute(test, lit_config)
         return _adapt_result(result)
@@ -118,9 +104,7 @@ def _execute_test_handle_errors(
 
 # Support deprecated result from execute() which returned the result
 # code and additional output as a tuple.
-def _adapt_result(
-    result: lit.Test.Result | tuple[lit.Test.ResultCode, str],
-) -> lit.Test.Result:
+def _adapt_result(result):
     if isinstance(result, lit.Test.Result):
         return result
     assert isinstance(result, tuple)

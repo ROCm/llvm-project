@@ -40,7 +40,6 @@ write_file(
 cc_library(
     name = "vcs_version",
     hdrs = ["Common/VCSVersion.inc"],
-    features = ["-header_modules"],
     strip_include_prefix = "Common",
 )
 

@@ -175,7 +175,7 @@ bool SBTypeEnumMember::GetDescription(
   if (m_opaque_sp.get()) {
     if (m_opaque_sp->GetIntegerType()->GetDescription(strm,
                                                       description_level)) {
-      strm << " " << m_opaque_sp->GetName();
+      strm.Printf(" %s", m_opaque_sp->GetName().GetCString());
     }
   } else {
     strm.PutCString("No value");

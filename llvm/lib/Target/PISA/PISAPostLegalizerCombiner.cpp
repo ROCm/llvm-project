@@ -28,10 +28,7 @@
 #include "llvm/CodeGen/GlobalISel/MachineIRBuilder.h"
 #include "llvm/CodeGen/GlobalISel/Utils.h"
 #include "llvm/CodeGen/MachineDominators.h"
-#include "llvm/CodeGen/MachineFunctionAnalysisManager.h"
-#include "llvm/CodeGen/MachinePassManager.h"
 #include "llvm/CodeGen/TargetPassConfig.h"
-#include "llvm/IR/Analysis.h"
 #include "llvm/IR/IntrinsicsPISA.h"
 #include "llvm/IR/PISAIntrinsicUtils.h"
 #include "llvm/Support/AtomicOrdering.h"
@@ -1976,11 +1973,13 @@ bool PISAPostLegalizerCombinerImpl::matchMinMaxIdentityFold(
 // Pass boilerplate
 // ================
 
-class PISAPostLegalizerCombinerLegacy : public MachineFunctionPass {
+class PISAPostLegalizerCombiner : public MachineFunctionPass {
+  PISAPostLegalizerCombinerImplRuleConfig RuleConfig;
+
 public:
   static char ID;
 
-  PISAPostLegalizerCombinerLegacy();
+  PISAPostLegalizerCombiner();
 
   StringRef getPassName() const override { return "PISAPostLegalizerCombiner"; }
 
@@ -1990,8 +1989,7 @@ public:
 };
 } // end anonymous namespace
 
-void PISAPostLegalizerCombinerLegacy::getAnalysisUsage(
-    AnalysisUsage &AU) const {
+void PISAPostLegalizerCombiner::getAnalysisUsage(AnalysisUsage &AU) const {
   AU.setPreservesCFG();
   getSelectionDAGFallbackAnalysisUsage(AU);
   AU.addRequired<GISelValueTrackingAnalysisLegacy>();
@@ -2001,29 +1999,26 @@ void PISAPostLegalizerCombinerLegacy::getAnalysisUsage(
   MachineFunctionPass::getAnalysisUsage(AU);
 }
 
-PISAPostLegalizerCombinerLegacy::PISAPostLegalizerCombinerLegacy()
+PISAPostLegalizerCombiner::PISAPostLegalizerCombiner()
     : MachineFunctionPass(ID) {
-  initializePISAPostLegalizerCombinerLegacyPass(
-      *PassRegistry::getPassRegistry());
+  initializePISAPostLegalizerCombinerPass(*PassRegistry::getPassRegistry());
+  if (!RuleConfig.parseCommandLineOption())
+    report_fatal_error("Invalid rule identifier");
 }
 
-static bool
-runPostLegalizerCombiner(MachineFunction &MF, function_ref<bool()> ShouldSkip,
-                         function_ref<GISelValueTracking *()> GetKB,
-                         function_ref<MachineDominatorTree *()> GetMDT) {
-  if (MF.getProperties().hasFailedISel())
+bool PISAPostLegalizerCombiner::runOnMachineFunction(MachineFunction &MF) {
+  if (MF.getProperties().hasProperty(
+          MachineFunctionProperties::Property::FailedISel))
     return false;
-
-  PISAPostLegalizerCombinerImplRuleConfig RuleConfig;
-  if (!RuleConfig.parseCommandLineOption())
-    reportFatalUsageError("invalid rule identifier");
 
   const Function &F = MF.getFunction();
   bool EnableOpt =
-      MF.getTarget().getOptLevel() != CodeGenOptLevel::None && !ShouldSkip();
+      MF.getTarget().getOptLevel() != CodeGenOptLevel::None && !skipFunction(F);
 
-  GISelValueTracking *KB = GetKB();
-  MachineDominatorTree *MDT = GetMDT();
+  GISelValueTracking *KB =
+      &getAnalysis<GISelValueTrackingAnalysisLegacy>().get(MF);
+  MachineDominatorTree *MDT =
+      &getAnalysis<MachineDominatorTreeWrapperPass>().getDomTree();
   CombinerInfo CInfo(
       /*AllowIllegalOps=*/true, /*ShouldLegalizeIllegal=*/false,
       /*LegalizerInfo=*/nullptr, EnableOpt, F.hasOptSize(), F.hasMinSize());
@@ -2035,48 +2030,18 @@ runPostLegalizerCombiner(MachineFunction &MF, function_ref<bool()> ShouldSkip,
   return Impl.combineMachineInstrs();
 }
 
-char PISAPostLegalizerCombinerLegacy::ID = 0;
-INITIALIZE_PASS_BEGIN(PISAPostLegalizerCombinerLegacy, DEBUG_TYPE,
+char PISAPostLegalizerCombiner::ID = 0;
+INITIALIZE_PASS_BEGIN(PISAPostLegalizerCombiner, DEBUG_TYPE,
                       "Combine PISA machine instrs after legalization", false,
                       false)
 INITIALIZE_PASS_DEPENDENCY(GISelValueTrackingAnalysisLegacy)
 INITIALIZE_PASS_DEPENDENCY(MachineDominatorTreeWrapperPass)
-INITIALIZE_PASS_END(PISAPostLegalizerCombinerLegacy, DEBUG_TYPE,
+INITIALIZE_PASS_END(PISAPostLegalizerCombiner, DEBUG_TYPE,
                     "Combine PISA machine instrs after legalization", false,
                     false)
 
 namespace llvm {
-FunctionPass *createPISAPostLegalizerCombinerLegacyPass() {
-  return new PISAPostLegalizerCombinerLegacy();
+FunctionPass *createPISAPostLegalizerCombiner() {
+  return new PISAPostLegalizerCombiner();
 }
 } // end namespace llvm
-
-bool PISAPostLegalizerCombinerLegacy::runOnMachineFunction(
-    MachineFunction &MF) {
-  return runPostLegalizerCombiner(
-      MF, [&]() { return skipFunction(MF.getFunction()); },
-      [&]() {
-        return &getAnalysis<GISelValueTrackingAnalysisLegacy>().get(MF);
-      },
-      [&]() {
-        return &getAnalysis<MachineDominatorTreeWrapperPass>().getDomTree();
-      });
-}
-
-PreservedAnalyses
-PISAPostLegalizerCombinerPass::run(MachineFunction &MF,
-                                   MachineFunctionAnalysisManager &MFAM) {
-  bool Changed = runPostLegalizerCombiner(
-      MF,
-      [&]() {
-        return MF.getFunction().hasOptNone() ||
-               shouldSkipOptimizationForOptBisect(MF.getFunction());
-      },
-      [&]() { return &MFAM.getResult<GISelValueTrackingAnalysis>(MF); },
-      [&]() { return &MFAM.getResult<MachineDominatorTreeAnalysis>(MF); });
-  if (!Changed)
-    return PreservedAnalyses::all();
-  return getMachineFunctionPassPreservedAnalyses()
-      .preserveSet<CFGAnalyses>()
-      .preserve<GISelValueTrackingAnalysis>();
-}

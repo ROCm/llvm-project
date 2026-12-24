@@ -57,8 +57,7 @@ static HWEvents getExpertSchedulingEventType(const MachineInstr &Inst,
 }
 
 HWEvents getSimplifiedVMEMEventsFor(const MachineInstr &Inst,
-                                    const GCNSubtarget &ST) {
-  const SIInstrInfo &TII = *ST.getInstrInfo();
+                                    const SIInstrInfo &TII) {
   switch (Inst.getOpcode()) {
   case AMDGPU::GLOBAL_INV:
   case AMDGPU::BUFFER_INV:
@@ -81,8 +80,6 @@ HWEvents getSimplifiedVMEMEventsFor(const MachineInstr &Inst,
       (!Inst.mayLoad() || SIInstrInfo::isAtomicNoRet(Inst))) {
     if (TII.mayAccessScratch(Inst))
       return HWEvents::SCRATCH_WRITE_ACCESS;
-    if (ST.hasOutOfOrderImageStores() && SIInstrInfo::isImage(Inst))
-      return HWEvents::IMAGE_WRITE_ACCESS;
     return HWEvents::VMEM_WRITE_ACCESS;
   }
 
@@ -102,17 +99,7 @@ HWEvents getSimplifiedVMEMEventsFor(const MachineInstr &Inst,
     // instructions for the purposes of e.g. waitcnt.
     if (BaseInfo->Sampler || BaseInfo->MSAA || SIInstrInfo::isVSAMPLE(Inst))
       return HWEvents::VMEM_SAMPLER_READ_ACCESS;
-
-    if (ST.hasOutOfOrderImageAndFormatLoads())
-      return HWEvents::VMEM_IMAGE_ACCESS;
-    return HWEvents::VMEM_READ_ACCESS;
   }
-
-  if (ST.hasOutOfOrderImageAndFormatLoads() &&
-      (SIInstrInfo::isMTBUF(Inst) ||
-       (SIInstrInfo::isMUBUF(Inst) &&
-        AMDGPU::getMUBUFIsFormat(Inst.getOpcode()))))
-    return HWEvents::VMEM_FORMAT_ACCESS;
 
   return HWEvents::VMEM_READ_ACCESS;
 }
@@ -140,7 +127,7 @@ static HWEvents getEventsForImpl(const MachineInstr &Inst,
         Inst.getOpcode() != AMDGPU::TENSOR_STOP)
       E |= HWEvents::VMEM_GROUP;
     if (TII.mayAccessVMEMThroughFlat(Inst))
-      E |= getSimplifiedVMEMEventsFor(Inst, ST);
+      E |= getSimplifiedVMEMEventsFor(Inst, TII);
 
     if (TII.mayAccessLDSThroughFlat(Inst, TgSplit))
       E |= HWEvents::LDS_ACCESS;
@@ -161,7 +148,7 @@ static HWEvents getEventsForImpl(const MachineInstr &Inst,
        Inst.getOpcode() == AMDGPU::BUFFER_WBL2)) {
     // BUFFER_INV increments VM_CNT. BUFFER_WBL2 also needs tracking because an
     // S_WAITCNT vmcnt(0) must follow it to ensure the writeback has completed.
-    HWEvents E = getSimplifiedVMEMEventsFor(Inst, ST);
+    HWEvents E = getSimplifiedVMEMEventsFor(Inst, TII);
     if (ST.hasWaitXcnt() && ST.isXNACKEnabled())
       E |= HWEvents::VMEM_GROUP;
     if (ST.vmemWriteNeedsExpWaitcnt() &&

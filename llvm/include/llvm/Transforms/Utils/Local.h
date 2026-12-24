@@ -50,7 +50,6 @@ class PHINode;
 class StoreInst;
 class TargetLibraryInfo;
 class TargetTransformInfo;
-class Type;
 
 //===----------------------------------------------------------------------===//
 //  Local constant propagation.
@@ -186,15 +185,14 @@ LLVM_ABI bool simplifyCFG(BasicBlock *BB, const TargetTransformInfo &TTI,
 /// identical statements.
 LLVM_ABI bool FlattenCFG(BasicBlock *BB, AAResults *AA = nullptr);
 
-/// If the BasicBlock corresponding to \p BI is simple enough, and if a
-/// predecessor branches to us and one of our successors, fold the branching \p
-/// BI into the predecessor, cloning any necessary instructions, and pick the
-/// right destination for the branches. Returns true on success.
-LLVM_ABI bool
-foldBranchingIntoPredecessor(CondBrInst *BI, MemorySSAUpdater *MSSAU = nullptr,
-                             const TargetTransformInfo *TTI = nullptr,
-                             AssumptionCache *AC = nullptr,
-                             unsigned BonusInstThreshold = 1);
+/// If this basic block is ONLY a setcc and a branch, and if a predecessor
+/// branches to us and one of our successors, fold the setcc into the
+/// predecessor and use logical operations to pick the right destination.
+LLVM_ABI bool foldBranchToCommonDest(CondBrInst *BI,
+                                     MemorySSAUpdater *MSSAU = nullptr,
+                                     const TargetTransformInfo *TTI = nullptr,
+                                     AssumptionCache *AC = nullptr,
+                                     unsigned BonusInstThreshold = 1);
 
 /// This function takes a virtual register computed by an Instruction and
 /// replaces it with a slot in the stack frame, allocated via alloca.
@@ -363,7 +361,7 @@ salvageDebugInfoImpl(Instruction &I, uint64_t CurrentLocOps,
 /// introducing a use-before-def, it is either salvaged (\ref salvageDebugInfo)
 /// or deleted. Returns true if any debug users were updated.
 LLVM_ABI bool replaceAllDbgUsesWith(Instruction &From, Value &To,
-                                    Instruction &DomPoint, const DominatorTree &DT);
+                                    Instruction &DomPoint, DominatorTree &DT);
 
 /// If a terminator in an unreachable basic block has an operand of type
 /// Instruction, transform it into poison. Return true if any operands
@@ -541,11 +539,6 @@ LLVM_ABI Value *invertCondition(Value *Condition);
 /// not the case if there is no position to move \p FI to.
 LLVM_ABI bool freezeUsesAfterDef(FreezeInst &FI, DominatorTree &DT,
                                  SmallVectorImpl<User *> *Users = nullptr);
-
-/// Return a type to which both values can be safely cast without dropping
-/// provenance or spreading poison across lanes. If both directions are
-/// lossless, \p A is preferred.
-LLVM_ABI Type *getLosslessMergedType(Type *A, Type *B, const DataLayout &DL);
 
 //===----------------------------------------------------------------------===//
 //  Assorted

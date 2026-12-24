@@ -13,35 +13,19 @@
 #include "llvm/IR/ConstantRange.h"
 #include "llvm/IR/InstrTypes.h"
 
-namespace llvm {
-
-enum class BAProperty {
-  None = 0,
-
-  // Bundles with this property are on a single value, which is the first
-  // argument. For example, this is not the case when the bundle describes a
-  // relationship between two values (like `separate_storage`).
-  SingleValue = 1 << 0,
-  LLVM_BITMASK_LARGEST_ENUMERATOR = SingleValue,
-};
-
 enum class BundleAttr {
   None,
-#define ATTR(Name, String, Properties) Name,
+#define ATTR(Name, String) Name,
 #include "BundleAttributes.def"
 };
+
+namespace llvm {
 
 LLVM_ABI StringRef getNameFromBundleAttr(BundleAttr);
 LLVM_ABI BundleAttr getBundleAttrFromID(uint32_t);
 
 inline BundleAttr getBundleAttrFromOBU(OperandBundleUse OBU) {
   return getBundleAttrFromID(OBU.getTagID());
-}
-
-LLVM_ABI bool bundleAttrHasProperties(BundleAttr, BAProperty);
-
-inline bool isSingleValueBundleAttr(BundleAttr BA) {
-  return bundleAttrHasProperties(BA, BAProperty::SingleValue);
 }
 
 struct AssumeAlignInfo {

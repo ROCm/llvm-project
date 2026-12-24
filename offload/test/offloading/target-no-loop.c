@@ -1,7 +1,7 @@
 // clang-format off
 // C counterpart of fortran/target-no-loop.f90.
 
-// RUN: %libomptarget-compile-generic -O3 -fopenmp-assume-threads-oversubscription -fopenmp-assume-teams-oversubscription -fno-openmp-target-no-loop -fno-openmp-target-big-jump-loop
+// RUN: %libomptarget-compile-generic -O3 -fopenmp-assume-threads-oversubscription -fopenmp-assume-teams-oversubscription
 // RUN: env LIBOMPTARGET_INFO=16 OMP_NUM_TEAMS=16 OMP_TEAMS_THREAD_LIMIT=16 %libomptarget-run-generic 2>&1 | %fcheck-generic
 // REQUIRES: amdgpu
 
@@ -29,7 +29,7 @@ int main(void) {
     array[i] = i + 1;
   errors += check_errors(array);
 
-  // Grid-stride loop kernel (num_teams clause blocks promotion to no-loop)
+  // SPMD kernel (num_teams clause blocks promotion to no-loop)
   for (int i = 0; i < 1024; ++i)
     array[i] = 1;
 #pragma omp target teams distribute parallel for num_teams(3)
@@ -113,8 +113,7 @@ int main(void) {
 
 // CHECK:  omptarget device {{[0-9]+}} info: Launching kernel {{.*}} SPMD-No-Loop mode
 // CHECK:  info: #Args: 2 Teams x Thrds:   64x  16
-// CHECK:  omptarget device {{[0-9]+}} info: Launching kernel
-// CHECK-NOT: No-Loop
+// CHECK:  omptarget device {{[0-9]+}} info: Launching kernel {{.*}} SPMD mode
 // CHECK:  info: #Args: 2 Teams x Thrds:   3x  16 {{.*}}
 // CHECK:  omptarget device {{[0-9]+}} info: Launching kernel {{.*}} SPMD-No-Loop mode
 // CHECK:  info: #Args: 2 Teams x Thrds:   64x  16 {{.*}}

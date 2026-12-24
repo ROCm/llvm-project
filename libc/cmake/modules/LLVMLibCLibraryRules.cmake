@@ -173,36 +173,18 @@ function(create_header_library fq_target_name)
   add_library(${fq_target_name} INTERFACE)
   target_sources(${fq_target_name} INTERFACE ${ADD_HEADER_HDRS})
   if(ADD_HEADER_DEPENDS)
-    # `*.__copied_hdr__`, `*.__generated_hdr__`, and other UTILITY targets
-    # cannot be linked against; record only those with add_dependencies and rely
-    # on target_link_libraries(INTERFACE) for library ordering and usage
-    # requirements (avoiding exponential memory usage during generation in
-    # CMake 3.31).
-    #
-    # TODO(lntue): Clean this up when refactoring our cmake build system.
+    add_dependencies(${fq_target_name} ${ADD_HEADER_DEPENDS})
+
+    # `*.__copied_hdr__` is created only to copy the header files to the target
+    # location, not to be linked against.
     set(link_lib "")
-    set(util_deps "")
     foreach(dep ${ADD_HEADER_DEPENDS})
-      if(dep MATCHES "__copied_hdr__$|__generated_hdr__$")
-        list(APPEND util_deps ${dep})
-      elseif(TARGET ${dep})
-        get_target_property(dep_type ${dep} TYPE)
-        if(dep_type STREQUAL "UTILITY")
-          list(APPEND util_deps ${dep})
-        else()
-          list(APPEND link_lib ${dep})
-        endif()
-      else()
+      if(NOT dep MATCHES "__copied_hdr__")
         list(APPEND link_lib ${dep})
       endif()
     endforeach()
 
-    if(util_deps)
-      add_dependencies(${fq_target_name} ${util_deps})
-    endif()
-    if(link_lib)
-      target_link_libraries(${fq_target_name} INTERFACE ${link_lib})
-    endif()
+    target_link_libraries(${fq_target_name} INTERFACE ${link_lib})
   endif()
   if(ADD_HEADER_COMPILE_OPTIONS)
     target_compile_options(${fq_target_name} INTERFACE ${ADD_HEADER_COMPILE_OPTIONS})

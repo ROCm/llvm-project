@@ -207,7 +207,7 @@ void InvalidPtrChecker::postPreviousReturnInvalidatingCall(
 
   // Function call will return a pointer to the new symbolic region.
   DefinedOrUnknownSVal RetVal =
-      C.getSValBuilder().conjureSymbolVal(Call.getResultType());
+      C.getSValBuilder().conjureSymbolVal(Call, C.blockCount());
   State = State->BindExpr(CE, SF, RetVal);
 
   const auto *SymRegOfRetVal =

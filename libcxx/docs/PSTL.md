@@ -86,10 +86,10 @@ The following table shows which algorithms can run in parallel if the
 | std::partition | ❌ |
 | std::partition_copy | ✅ |
 | std::reduce | ✅ |
-| std::remove | ✅ |
+| std::remove | Planned |
 | std::remove_copy | ✅ |
 | std::remove_copy_if | ✅ |
-| std::remove_if | ✅ |
+| std::remove_if | Planned |
 | std::replace | ✅ |
 | std::replace_copy | ✅ |
 | std::replace_copy_if | ✅ |

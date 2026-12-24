@@ -42,9 +42,9 @@ Error CodeGenDataReader::mergeFromObjectFile(
       getCodeGenDataSectionName(CG_merge, OF, /*AddSegmentInfo=*/false);
 
   auto processSectionContents = [&](const StringRef &Name,
-                                    const StringRef &Contents) -> Error {
+                                    const StringRef &Contents) {
     if (Name != CGOutlineName && Name != CGMergeName)
-      return Error::success();
+      return;
     if (CombinedHash)
       *CombinedHash = stable_hash_combine(*CombinedHash, xxh3_64bits(Contents));
     auto *Data = reinterpret_cast<const unsigned char *>(Contents.data());
@@ -56,8 +56,7 @@ Error CodeGenDataReader::mergeFromObjectFile(
     if (Name == CGOutlineName) {
       while (Data != EndData) {
         OutlinedHashTreeRecord LocalOutlineRecord;
-        if (Error E = LocalOutlineRecord.deserialize(Data, EndData))
-          return E;
+        LocalOutlineRecord.deserialize(Data);
         GlobalOutlineRecord.merge(LocalOutlineRecord);
       }
     } else if (Name == CGMergeName) {
@@ -67,7 +66,6 @@ Error CodeGenDataReader::mergeFromObjectFile(
         GlobalFunctionMapRecord.merge(LocalFunctionMapRecord);
       }
     }
-    return Error::success();
   };
 
   for (auto &Section : Obj->sections()) {
@@ -77,8 +75,7 @@ Error CodeGenDataReader::mergeFromObjectFile(
     Expected<StringRef> ContentsOrErr = Section.getContents();
     if (!ContentsOrErr)
       return ContentsOrErr.takeError();
-    if (Error E = processSectionContents(*NameOrErr, *ContentsOrErr))
-      return E;
+    processSectionContents(*NameOrErr, *ContentsOrErr);
   }
 
   return Error::success();
@@ -87,7 +84,10 @@ Error CodeGenDataReader::mergeFromObjectFile(
 Error IndexedCodeGenDataReader::read() {
   using namespace support;
 
-  if (DataBuffer->getBufferSize() < sizeof(IndexedCGData::Header))
+  // The smallest header with the version 1 is 24 bytes.
+  // Do not update this value even with the new version of the header.
+  const unsigned MinHeaderSize = 24;
+  if (DataBuffer->getBufferSize() < MinHeaderSize)
     return error(cgdata_error::bad_header);
 
   auto *Start =
@@ -97,21 +97,15 @@ Error IndexedCodeGenDataReader::read() {
   if (auto E = IndexedCGData::Header::readFromBuffer(Start).moveInto(Header))
     return E;
 
-  // Keep the buffer alive via a shared_ptr so records can be read from it on
-  // demand and outlive this reader.
-  std::shared_ptr<MemoryBuffer> SharedDataBuffer = std::move(DataBuffer);
-
   if (hasOutlinedHashTree()) {
     const unsigned char *Ptr = Start + Header.OutlinedHashTreeOffset;
     if (Ptr >= End)
       return error(cgdata_error::eof);
-    if (Error E = LazyLoading
-                      ? HashTreeRecord.lazyDeserialize(
-                            SharedDataBuffer, Header.OutlinedHashTreeOffset)
-                      : HashTreeRecord.deserialize(Ptr, End))
-      return error(std::move(E));
+    HashTreeRecord.deserialize(Ptr);
   }
 
+  // TODO: lazy loading support for outlined hash tree.
+  std::shared_ptr<MemoryBuffer> SharedDataBuffer = std::move(DataBuffer);
   if (hasStableFunctionMap()) {
     const unsigned char *Ptr = Start + Header.StableFunctionMapOffset;
     if (Ptr >= End)

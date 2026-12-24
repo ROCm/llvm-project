@@ -1,5 +1,5 @@
 // clang-format off
-// RUN: %libomptarget-compileopt-generic -fno-openmp-target-big-jump-loop
+// RUN: %libomptarget-compileopt-generic
 // RUN: env LIBOMPTARGET_INFO=16 \
 // RUN:   %libomptarget-run-generic 2>&1 | %fcheck-generic
 // RUN: env LIBOMPTARGET_INFO=16 OMP_NUM_TEAMS=8 \
@@ -29,7 +29,7 @@ int main() {
     map(tofrom : A)
   for (int I = 0; I < N; ++I)
     A[I] = 1;
-  // CHECK: Launching kernel {{.*}} with [[[#BLK4:]],1,1] blocks and [256,1,1] threads in SPMD-Grid-Stride-Loop mode
+  // CHECK: Launching kernel {{.*}} with [[[#BLK4:]],1,1] blocks and [256,1,1] threads in SPMD mode
 
 #pragma omp target teams distribute thread_limit(256) map(tofrom : A)
   for (int I = 0; I < N / M; ++I) {

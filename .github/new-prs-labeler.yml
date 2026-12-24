@@ -627,8 +627,6 @@ debuginfo:
       - llvm/test/tools/llvm-dwp/**
       - llvm/test/tools/llvm-gsymutil/**
       - llvm/test/tools/llvm-pdbuti/**
-      - llvm/include/llvm/ToolDrivers/dsymutil/**
-      - llvm/lib/ToolDrivers/dsymutil/**
       - llvm/tools/dsymutil/**
       - llvm/tools/llvm-debuginfo-analyzer/**
       - llvm/tools/llvm-debuginfod/**
@@ -1357,7 +1355,7 @@ backend:WebAssembly:
       - clang/include/clang/Basic/BuiltinsWebAssembly.def
       - clang/include/clang/Basic/WebAssemblyReferenceTypes.def
       - clang/lib/CodeGen/Targets/WebAssembly*
-      - llvm/include/llvm/IR/IntrinsicsWebAssembly.td
+      - llvm/include/llvm/IR/IntinsicsWebAssembly.td
       - llvm/include/llvm/Object/Wasm*
       - llvm/lib/CodeGen/AsmPrinter/Wasm*
       - llvm/lib/CodeGen/Wasm*
@@ -1365,7 +1363,7 @@ backend:WebAssembly:
       - llvm/lib/MC/Wasm*
       - llvm/lib/ObjCopy/wasm/**
       - llvm/lib/Object/Wasm*
-      - clang/lib/Driver/ToolChains/WebAssembly*
+      - clang/lib/Driver/Toolchains/WebAssembly*
       - clang/lib/Headers/wasm_simd128.h
       - clang/test/CodeGen/WebAssembly/**
       - clang/test/SemaCXX/*wasm*
@@ -1375,7 +1373,7 @@ backend:WebAssembly:
       - llvm/test/DebugInfo/WebAssembly/**
       - llvm/test/MC/WebAssembly/**
       - clang/include/clang/Sema/SemaWasm.h
-      - clang/lib/Sema/SemaWasm.cpp
+      - clang/lib/Sema/SemaLoongWasm.cpp
 
 backend:X86:
   - changed-files:

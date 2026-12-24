@@ -56,11 +56,11 @@
 // RUN: cmp %t.miss.3.bc %t.bad.3.bc
 // RUN: cmp %t.miss.4.bc %t.bad.4.bc
 
-// GFX900: "target-cpu"="gfx900"
-// GFX906: "target-cpu"="gfx906"
-// GFX908: "target-cpu"="gfx908"
-// GFX90A: "target-cpu"="gfx90a"
-// GFX1030: "target-cpu"="gfx1030"
+// GFX900: target triple = "amdgpu9.00-amd-amdhsa"
+// GFX906: target triple = "amdgpu9.06-amd-amdhsa"
+// GFX908: target triple = "amdgpu9.08-amd-amdhsa"
+// GFX90A: target triple = "amdgpu9.0a-amd-amdhsa"
+// GFX1030: target triple = "amdgpu10.30-amd-amdhsa"
 
 __attribute__((device))
 void add_value(float* a, float* b, float* res) {

@@ -78,18 +78,18 @@ CompilerType ValueObjectSynthetic::GetCompilerTypeImpl() {
   return m_parent->GetCompilerType();
 }
 
-std::string ValueObjectSynthetic::GetTypeName() {
+ConstString ValueObjectSynthetic::GetTypeName() {
   return m_parent->GetTypeName();
 }
 
-std::string ValueObjectSynthetic::GetQualifiedTypeName() {
+ConstString ValueObjectSynthetic::GetQualifiedTypeName() {
   return m_parent->GetQualifiedTypeName();
 }
 
-std::string ValueObjectSynthetic::GetDisplayTypeName() {
+ConstString ValueObjectSynthetic::GetDisplayTypeName() {
   const std::string synth_name = m_synth_filter_up->GetSyntheticTypeName();
   if (!synth_name.empty())
-    return synth_name;
+    return ConstString(synth_name);
 
   return m_parent->GetDisplayTypeName();
 }
@@ -180,13 +180,13 @@ bool ValueObjectSynthetic::UpdateValue() {
 
   // Regenerate the synthetic filter if our typename changes. When the (dynamic)
   // type of an object changes, so does their synthetic filter of choice.
-  std::string new_parent_type_name = m_parent->GetTypeName();
+  ConstString new_parent_type_name = m_parent->GetTypeName();
   if (new_parent_type_name != m_parent_type_name) {
     LLDB_LOG(log,
              "[ValueObjectSynthetic::UpdateValue] name={0}, type changed "
              "from {1} to {2}, recomputing synthetic filter",
              GetName(), m_parent_type_name, new_parent_type_name);
-    m_parent_type_name = std::move(new_parent_type_name);
+    m_parent_type_name = new_parent_type_name;
     CreateSynthFilter();
   }
 

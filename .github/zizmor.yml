@@ -1,4 +1,0 @@
-rules:
-  self-repository:
-    disable: true
-

@@ -1,4 +1,4 @@
-; REQUIRES: xcore-registered-target
+; REQUIRES: webassembly-registered-target
 ; RUN: opt -S -passes=declare-runtime-libcalls -mtriple=xcore < %s | FileCheck %s
 
 ; CHECK: declare noundef i32 @fiprintf(ptr noundef captures(none), ptr noundef readonly captures(none), ...) [[PRINTF_ATTRS:#[0-9]+]]

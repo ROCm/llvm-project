@@ -175,13 +175,8 @@ private:
   /// A queue of (optional) vtables to consider emitting.
   std::vector<const CXXRecordDecl *> deferredVTables;
 
-  /// Caches of type ids for types and virtual member function pointer types.
-  llvm::DenseMap<QualType, mlir::StringAttr> metadataIdMap;
+  /// Cache of type ids for virtual member function pointer types.
   llvm::DenseMap<QualType, mlir::StringAttr> virtualMetadataIdMap;
-
-  mlir::StringAttr
-  getTypeIdImpl(QualType t, llvm::DenseMap<QualType, mlir::StringAttr> &map,
-                llvm::StringRef suffix);
 
   /// A queue of (optional) vtables that may be emitted opportunistically.
   std::vector<const CXXRecordDecl *> opportunisticVTables;
@@ -684,8 +679,6 @@ public:
     deferredDeclsToEmit.emplace_back(GD);
   }
 
-  std::vector<clang::GlobalDecl> aliases;
-
   void emitTopLevelDecl(clang::Decl *decl);
 
   /// Determine whether the definition must be emitted; if this returns \c
@@ -737,8 +730,6 @@ public:
   /// can be marked unnamed_addr.
   bool mayVTableBeDuplicated(cir::GlobalLinkageKind linkage) const;
 
-  bool hasHiddenLTOVisibility(const CXXRecordDecl *rd) const;
-
   /// Attach !type metadata to \p vtable.
   void emitVTableTypeMetadata(const CXXRecordDecl *rd, cir::GlobalOp vtable,
                               const VTableLayout &vtLayout);
@@ -746,9 +737,6 @@ public:
   /// Type metadata entry \p typeId for \p t at \p offset.
   cir::TypeMetadataAttr createTypeMetadata(QualType t, CharUnits offset,
                                            mlir::StringAttr typeId);
-
-  /// Type id of \p t.
-  mlir::StringAttr getTypeId(QualType t);
 
   /// Type id of the virtual member function pointer type \p t.
   mlir::StringAttr getVirtualMemPtrTypeId(QualType t);

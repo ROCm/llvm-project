@@ -19,8 +19,6 @@
 #include "MCTargetDesc/M68kMemOperandPrinter.h"
 
 #include "llvm/CodeGen/AsmPrinter.h"
-#include "llvm/CodeGen/MachineFunctionAnalysisManager.h"
-#include "llvm/IR/PassManager.h"
 #include "llvm/MC/MCStreamer.h"
 #include "llvm/Support/Compiler.h"
 #include "llvm/Target/TargetMachine.h"
@@ -76,24 +74,6 @@ public:
   void emitFunctionBodyStart() override;
   void emitFunctionBodyEnd() override;
   void emitEndOfAsmFile(Module &M) override;
-};
-
-class M68kAsmPrinterBeginPass
-    : public RequiredPassInfoMixin<M68kAsmPrinterBeginPass> {
-public:
-  PreservedAnalyses run(Module &M, ModuleAnalysisManager &MAM);
-};
-
-class M68kAsmPrinterPass : public RequiredPassInfoMixin<M68kAsmPrinterPass> {
-public:
-  PreservedAnalyses run(MachineFunction &MF,
-                        MachineFunctionAnalysisManager &MFAM);
-};
-
-class M68kAsmPrinterEndPass
-    : public RequiredPassInfoMixin<M68kAsmPrinterEndPass> {
-public:
-  PreservedAnalyses run(Module &M, ModuleAnalysisManager &MAM);
 };
 } // namespace llvm
 

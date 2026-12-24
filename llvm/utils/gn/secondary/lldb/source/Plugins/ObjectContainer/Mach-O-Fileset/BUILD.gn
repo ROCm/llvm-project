@@ -8,8 +8,5 @@ static_library("Mach-O-Fileset") {
     "//lldb/source/Target",
     "//lldb/source/Utility",
   ]
-
-  # Reaches into Plugins/ObjectFile/Mach-O.
-  include_dirs = [ "//lldb/source" ]
   sources = [ "ObjectContainerMachOFileset.cpp" ]
 }

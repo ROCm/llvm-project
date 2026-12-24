@@ -2802,8 +2802,7 @@ Constant *ConstantExpr::getGetElementPtr(const DataLayout &DL, Type *Ty,
                                          std::optional<ConstantRange> InRange,
                                          Type *OnlyIfReducedTy) {
   // Handle already canonical GEP.
-  if (Ty->isIntegerTy(8) && Idxs.size() == 1 &&
-      Idxs[0]->getType() == DL.getIndexType(C->getType()))
+  if (Ty->isIntegerTy(8) && Idxs[0]->getType() == DL.getIndexType(C->getType()))
     return getPtrAdd(C, Idxs[0], NW, InRange, OnlyIfReducedTy);
 
   // Some API require an ArrayRef of Value * instead of Constant *.

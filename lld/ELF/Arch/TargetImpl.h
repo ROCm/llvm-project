@@ -53,12 +53,14 @@ inline void applyBranchToBranchOptImpl(
           !target->section ||
           !(target->section->flags & llvm::ELF::SHF_EXECINSTR) ||
           (target->section->flags & llvm::ELF::SHF_WRITE) ||
-          target->section->kind() != InputSection::Regular)
+          target->section->kind() != SectionBase::Regular)
         return {nullptr, 0};
-      return getBranchInfoAtTarget(*target->section, target->value + addend);
+      return getBranchInfoAtTarget(*cast<InputSection>(target->section),
+                                   target->value + addend);
     };
-    for (InputSection *s : f->getSections()) {
-      if (!s || !s->isDirectToOS())
+    for (InputSectionBase *sb : f->getSections()) {
+      auto *s = dyn_cast_or_null<InputSection>(sb);
+      if (!s)
         continue;
       for (Relocation &r : s->relocations) {
         std::optional<uint64_t> addend = getControlTransferAddend(*s, r);

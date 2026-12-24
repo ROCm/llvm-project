@@ -23,6 +23,9 @@
 #include "llvm/IR/PassManager.h"
 #include "llvm/Support/Discriminator.h"
 
+#include <cassert>
+#include <cstdint>
+
 namespace llvm {
 class MachineFunction;
 

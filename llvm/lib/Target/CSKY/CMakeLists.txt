@@ -22,7 +22,6 @@ add_public_tablegen_target(CSKYCommonTableGen)
 
 add_llvm_target(CSKYCodeGen
   CSKYAsmPrinter.cpp
-  CSKYCodeGenPassBuilder.cpp
   CSKYConstantIslandPass.cpp
   CSKYConstantPoolValue.cpp
   CSKYFrameLowering.cpp
@@ -45,7 +44,6 @@ add_llvm_target(CSKYCodeGen
   CodeGenTypes
   Core
   MC
-  Passes
   SelectionDAG
   Support
   Target

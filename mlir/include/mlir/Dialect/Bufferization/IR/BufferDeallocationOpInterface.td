@@ -55,9 +55,8 @@ def BufferDeallocationOpInterface :
           ownership indicator when needed, it should be implemented using this
           method (which is especially important if operations are created that
           cannot be easily canonicalized away anymore).
-          Fails if a clone is needed and cannot be built.
         }],
-        /*retType=*/"FailureOr<std::pair<Value, Value>>",
+        /*retType=*/"std::pair<Value, Value>",
         /*methodName=*/"materializeUniqueOwnershipForMemref",
         /*args=*/(ins "DeallocationState &":$state,
                       "const DeallocationOptions &":$options,

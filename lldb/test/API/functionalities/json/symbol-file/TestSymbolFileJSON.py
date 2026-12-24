@@ -1,5 +1,4 @@
-"""Testing symbol loading via JSON file."""
-
+""" Testing symbol loading via JSON file. """
 import lldb
 from lldbsuite.test.decorators import *
 from lldbsuite.test.lldbtest import *

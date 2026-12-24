@@ -52,13 +52,13 @@ void ValueObjectList::SetValueObjectAtIndex(size_t idx,
   m_value_objects[idx] = valobj_sp;
 }
 
-ValueObjectSP
-ValueObjectList::FindValueObjectByValueName(llvm::StringRef name) {
+ValueObjectSP ValueObjectList::FindValueObjectByValueName(const char *name) {
+  llvm::StringRef name_ref = name;
   ValueObjectSP val_obj_sp;
   collection::iterator pos, end = m_value_objects.end();
   for (pos = m_value_objects.begin(); pos != end; ++pos) {
     ValueObject *valobj = (*pos).get();
-    if (valobj && valobj->GetName() == name) {
+    if (valobj && valobj->GetName() == name_ref) {
       val_obj_sp = *pos;
       break;
     }

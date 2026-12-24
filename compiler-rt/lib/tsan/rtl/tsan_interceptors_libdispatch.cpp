@@ -11,14 +11,13 @@
 // Support for intercepting libdispatch (GCD).
 //===----------------------------------------------------------------------===//
 
-#include "tsan_interceptors_libdispatch.h"
-
-#include "BlocksRuntime/Block.h"
-#include "interception/interception.h"
 #include "sanitizer_common/sanitizer_common.h"
-#include "tsan_dispatch_defs.h"
+#include "interception/interception.h"
 #include "tsan_interceptors.h"
 #include "tsan_rtl.h"
+
+#include "BlocksRuntime/Block.h"
+#include "tsan_dispatch_defs.h"
 
 #if SANITIZER_APPLE
 # include <Availability.h>
@@ -26,6 +25,16 @@
 
 namespace __tsan {
   typedef u16 uint16_t;
+
+typedef struct {
+  dispatch_queue_t queue;
+  void *orig_context;
+  dispatch_function_t orig_work;
+  bool free_context_in_callback;
+  bool submitted_synchronously;
+  bool is_barrier_block;
+  uptr non_queue_sync_object;
+} block_context_t;
 
 // The offsets of different fields of the dispatch_queue_t structure, exported
 // by libdispatch.dylib.
@@ -121,7 +130,7 @@ static void dispatch_sync_post_execute(ThreadState *thr, uptr pc,
   } while (q);
 }
 
-void dispatch_callback_wrap(void* param) {
+static void dispatch_callback_wrap(void *param) {
   SCOPED_INTERCEPTOR_RAW(dispatch_callback_wrap);
   block_context_t *context = (block_context_t *)param;
 
@@ -136,7 +145,7 @@ void dispatch_callback_wrap(void* param) {
   if (context->free_context_in_callback) user_free(thr, pc, context);
 }
 
-void invoke_block(void* param) {
+static void invoke_block(void *param) {
   dispatch_block_t block = (dispatch_block_t)param;
   block();
 }

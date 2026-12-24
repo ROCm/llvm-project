@@ -2,7 +2,8 @@
 Test lldb-dap variables request
 """
 
-from typing import Optional
+import os
+from typing import List, Optional
 
 from lldbsuite.test import lldbplatformutil
 from lldbsuite.test.decorators import *
@@ -13,7 +14,6 @@ from lldbsuite.test.tools.lldb_dap.types import (
     VariablesArgs,
 )
 from lldbsuite.test.tools.lldb_dap import DAPTestCaseBase, ExpectEval, ExpectVar
-from lldbsuite.test.tools.lldb_dap.session_helpers import auto_summary_pattern
 
 
 def make_expected_buffer(start_idx, count, offset=0):
@@ -24,6 +24,42 @@ def make_expected_buffer(start_idx, count, offset=0):
 
 
 class TestDAP_variables(DAPTestCaseBase):
+    SHARED_BUILD_TESTCASE = False
+
+    def darwin_dwarf_missing_obj(self, initCommands: Optional[List[str]]):
+        self.build(debug_info="dwarf")
+        program = self.getBuildArtifact("a.out")
+        main_obj = self.getBuildArtifact("main.o")
+        self.assertTrue(os.path.exists(main_obj))
+
+        # Delete the main.o file that contains the debug info so we force an
+        # error when we run to main and try to get variables.
+        os.unlink(main_obj)
+        self.assertTrue(os.path.exists(program), "executable must exist")
+
+        session = self.create_session()
+        with session.configure(
+            LaunchArgs(program=program, initCommands=initCommands)
+        ) as ctx:
+            breakpoint_ids = session.resolve_function_breakpoints(["main"])
+            self.assertEqual(len(breakpoint_ids), 1, "expect one breakpoint")
+
+        stop_event = session.verify_stopped_on_breakpoint(
+            breakpoint_ids, after=ctx.process_event
+        )
+        thread_id = self.expect_not_none(stop_event.body.threadId)
+        frame = session.thread_context_from(thread_id).top_frame()
+
+        var_args = VariablesArgs(variablesReference=frame.locals.variablesReference)
+        error_response = session.send_request(var_args).error()
+        error_body = self.expect_not_none(error_response.body)
+        error_message = self.expect_not_none(error_body.error)
+        self.assertEqual(
+            f'debug map object file "{main_obj}" containing debug info does not exist, debug info will not be loaded',
+            error_message.format,
+        )
+        self.assertTrue(error_message.showUser)
+
     def do_test_scopes_variables_setVariable_evaluate(
         self, enableAutoVariableSummaries: bool
     ):
@@ -113,10 +149,8 @@ class TestDAP_variables(DAPTestCaseBase):
 
         # Test evaluate.
         if enableAutoVariableSummaries:
-            pt_match = auto_summary_pattern(["x:11", "y:22", r"buffer:\{\.\.\.\}"])
-
-            buf_children = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
-            buf_match = auto_summary_pattern(buf_children, has_more_children=True)
+            pt_match = r"^\{x:11, y:22, buffer:\{\.\.\.\}\}"
+            buf_match = r"^\{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, \.\.\.\}"
         else:
             # Verify that without a summary the value is empty.
             pt_match = "^$"
@@ -316,7 +350,7 @@ class TestDAP_variables(DAPTestCaseBase):
 
         expandable_name = "pt"
         if enableAutoVariableSummaries:
-            pt_match = auto_summary_pattern(["x:11", "y:22", r"buffer:\{\.\.\.\}"])
+            pt_match = r"^\{x:11, y:22, buffer:\{\.\.\.\}\}"
         else:
             pt_match = "^$"
         repl_result = """(PointType) $0 = {
@@ -405,15 +439,14 @@ class TestDAP_variables(DAPTestCaseBase):
         session.continue_to_breakpoint(bp6)
         frame = session.top_frame_from(thread_id)
         if enableAutoVariableSummaries:
-            my_var_children = [r'name:"hello world!"', "x:42", "y:7"]
-            my_var_match = auto_summary_pattern(my_var_children)
+            my_var_value = '{name:"hello world!", x:42, y:7}'
         else:
-            my_var_match = "^$"
+            my_var_value = ""
         session.verify_variable(
             frame.locals["my_var"].variable,
             ExpectVar(
                 type="(unnamed struct)",
-                matches=my_var_match,
+                value=my_var_value,
                 evaluate_name="my_var",
                 read_only=True,
             ),
@@ -435,7 +468,7 @@ class TestDAP_variables(DAPTestCaseBase):
 
         anon_var = home_var["(anonymous)"]
         if enableAutoVariableSummaries:
-            anon_value_re = auto_summary_pattern(["ipv4:.*", "ipv6:.*"])
+            anon_value_re = r"{ipv4:.*, ipv6:.*}"
         else:
             anon_value_re = r"^$"
         session.verify_variable(
@@ -468,15 +501,15 @@ class TestDAP_variables(DAPTestCaseBase):
         frame = session.top_frame_from(thread_id)
 
         if enableAutoVariableSummaries:
-            e_match = auto_summary_pattern(["lo:10", "hi:11"])
+            e_value = "{lo:10, hi:11}"
         else:
-            e_match = "^$"
+            e_value = ""
         e_var = frame.locals["e"]
         session.verify_variable(
             e_var.variable,
             ExpectVar(
                 type="example",
-                matches=e_match,
+                value=e_value,
                 evaluate_name="e",
                 read_only=True,
             ),
@@ -687,6 +720,31 @@ class TestDAP_variables(DAPTestCaseBase):
         self.assertTrue(pc_reg.value.startswith("0x"))
         self.assertIn("a.out`main + ", pc_reg.value)
         self.assertIn("at main.cpp:", pc_reg.value)
+
+    @no_debug_info_test
+    @requireDarwin
+    def test_darwin_dwarf_missing_obj(self):
+        """
+        Test that if we build a binary with DWARF in .o files and we remove
+        the .o file for main.cpp, that we get a variable named "<error>"
+        whose value matches the appropriate error. Errors when getting
+        variables are returned in the LLDB API when the user should be
+        notified of issues that can easily be solved by rebuilding or
+        changing compiler options and are designed to give better feedback
+        to the user.
+        """
+        self.darwin_dwarf_missing_obj(None)
+
+    @no_debug_info_test
+    @requireDarwin
+    def test_darwin_dwarf_missing_obj_with_symbol_ondemand_enabled(self):
+        """
+        Test that if we build a binary with DWARF in .o files and we remove
+        the .o file for main.cpp, that we get a variable named "<error>"
+        whose value matches the appropriate error. Test with symbol.load-on-demand enabled.
+        """
+        initCommands = ["settings set symbols.load-on-demand true"]
+        self.darwin_dwarf_missing_obj(initCommands)
 
     @no_debug_info_test
     @skipIfWindows

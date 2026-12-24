@@ -880,8 +880,6 @@ void CommandObjectRaw::Execute(const char *args_string,
   }
   if (!handled) {
     if (CheckRequirements(result)) {
-      if (!ExpandsToCommand())
-        m_interpreter.IncreaseCommandUsage(*this);
       DoExecuteStatusCheck check(result);
       DoExecute(args_string, result);
     }

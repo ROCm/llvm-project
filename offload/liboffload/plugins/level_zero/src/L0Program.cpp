@@ -10,8 +10,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "L0Program.h"
 #include "L0Plugin.h"
+#include "L0Program.h"
 
 #include "llvm/Object/OffloadBinary.h"
 
@@ -184,13 +184,9 @@ Error L0ProgramBuilderTy::linkModules() {
 
   ze_module_build_log_handle_t LinkLog = nullptr;
   ze_result_t RC;
-  {
-    // The link covers the modules of every image loaded so far.
-    std::lock_guard<std::mutex> Lock(L0Device.getMutex());
-    CALL_ZE(RC, zeModuleDynamicLink,
-            static_cast<uint32_t>(L0Device.getNumGlobalModules()),
-            L0Device.getGlobalModulesArray(), &LinkLog);
-  }
+  CALL_ZE(RC, zeModuleDynamicLink,
+          static_cast<uint32_t>(L0Device.getNumGlobalModules()),
+          L0Device.getGlobalModulesArray(), &LinkLog);
   if (LinkLog) {
     const bool LinkFailed = RC != ZE_RESULT_SUCCESS;
     const bool ShowBuildLog =
@@ -305,15 +301,33 @@ Error L0ProgramBuilderTy::buildModules(const std::string_view BuildOptions) {
                            static_cast<int>(ImageKind));
 
     // Load module into Level Zero
-    return addModule(ImageData.size(), ImgBegin, Options, ModuleFormat);
+    auto Err = addModule(ImageData.size(), ImgBegin, Options, ModuleFormat);
+    if (Err)
+      return Err;
+
+    if (RequiresModuleLink) {
+      ODBG(OLDT_Module) << "Linking modules after adding OffloadBinary image";
+      if (auto Err = linkModules())
+        return Err;
+    }
+    return Plugin::success();
   }
 
   if (identify_magic(Image.getBuffer()) == file_magic::spirv_object) {
     ODBG(OLDT_Module) << "Processing raw SPIR-V image";
     const uint8_t *ImgBegin =
         reinterpret_cast<const uint8_t *>(Image.getBufferStart());
-    return addModule(Image.getBufferSize(), ImgBegin, BuildOptions,
-                     ZE_MODULE_FORMAT_IL_SPIRV);
+    auto Err = addModule(Image.getBufferSize(), ImgBegin, BuildOptions,
+                         ZE_MODULE_FORMAT_IL_SPIRV);
+    if (Err)
+      return Err;
+
+    if (RequiresModuleLink) {
+      ODBG(OLDT_Module) << "Linking modules after adding SPIR-V image";
+      if (auto Err = linkModules())
+        return Err;
+    }
+    return Plugin::success();
   }
 
   return Plugin::error(ErrorCode::INVALID_BINARY,

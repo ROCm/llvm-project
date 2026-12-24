@@ -15,6 +15,7 @@
 
 namespace clang {
 class DiagnosticOptions;
+class LangOptions;
 
 class LogDiagnosticPrinter : public DiagnosticConsumer {
   struct DiagEntry {
@@ -48,6 +49,7 @@ class LogDiagnosticPrinter : public DiagnosticConsumer {
   // ownership eventually - it seems to pop up often enough.
   raw_ostream &OS;
   std::unique_ptr<raw_ostream> StreamOwner;
+  const LangOptions *LangOpts;
 
   SmallVector<DiagEntry, 8> Entries;
 
@@ -60,6 +62,10 @@ public:
 
   void setDwarfDebugFlags(StringRef Value) {
     DwarfDebugFlags = std::string(Value);
+  }
+
+  void BeginSourceFile(const LangOptions &LO, const Preprocessor *PP) override {
+    LangOpts = &LO;
   }
 
   void EndSourceFile() override;

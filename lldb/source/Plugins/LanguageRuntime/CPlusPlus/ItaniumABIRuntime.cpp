@@ -81,15 +81,16 @@ TypeAndOrName ItaniumABIRuntime::FindTypeInfoWithClangVTable(
                "{0:x}: Found __clang_vtable at {1:x} for '{2}' which is not a "
                "CXXClassType. Ignoring",
                in_value.GetPointerValue().address, valobj->GetLoadAddress(),
-               type_sp->GetQualifiedName());
+               type_sp->GetQualifiedName().AsCString(""));
       continue;
     }
 
     LLDB_LOG(log,
              "{0:x}: static-type = '{1}' has dynamic type: uid={2:x}, "
              "type-name='{3}'",
-             in_value.GetPointerValue().address, in_value.GetTypeName(),
-             type_sp->GetID(), type_sp->GetName());
+             in_value.GetPointerValue().address,
+             in_value.GetTypeName().AsCString(""), type_sp->GetID(),
+             type_sp->GetName().GetCString());
 
     return TypeAndOrName(type_sp);
   }
@@ -137,7 +138,7 @@ TypeAndOrName ItaniumABIRuntime::FindTypeInfoWithDemangling(
                 "0x%16.16" PRIx64
                 ": static-type = '%s' has vtable symbol '%s'\n",
                 in_value.GetPointerValue().address,
-                in_value.GetTypeName().c_str(), symbol_name.str().c_str());
+                in_value.GetTypeName().GetCString(), symbol_name.str().c_str());
 
       // We are a C++ class, that's good.  Get the class name and look it
       // up:
@@ -148,7 +149,7 @@ TypeAndOrName ItaniumABIRuntime::FindTypeInfoWithDemangling(
       std::string lookup_name("::");
       lookup_name.append(class_name.data(), class_name.size());
 
-      type_info.SetName(class_name.str());
+      type_info.SetName(class_name);
       bool any_found = false;
       TypeSP type_sp = LookupTypeByName(
           class_name, vtable_info.symbol->CalculateSymbolContextModule(),
@@ -162,8 +163,8 @@ TypeAndOrName ItaniumABIRuntime::FindTypeInfoWithDemangling(
                   ": static-type = '%s' has dynamic type: uid={0x%" PRIx64
                   "}, type-name='%s'\n",
                   in_value.GetPointerValue().address,
-                  in_value.GetTypeName().c_str(), type_sp->GetID(),
-                  type_sp->GetName().c_str());
+                  in_value.GetTypeName().AsCString(""), type_sp->GetID(),
+                  type_sp->GetName().GetCString());
         type_info.SetTypeSP(std::move(type_sp));
       }
       return type_info;

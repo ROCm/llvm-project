@@ -13,7 +13,6 @@
 #include <cfenv>
 #include <cstdio>
 #include <cstdlib>
-#include <thread>
 
 static void ConfigureFloatingPoint() {
 #ifdef feclearexcept // a macro in some environments; omit std::
@@ -28,18 +27,11 @@ static void ConfigureFloatingPoint() {
 #endif
 }
 
-std::thread::id _main_thread_id = std::this_thread::get_id();
-std::thread::id RTNAME(GetMainThreadId)() { return _main_thread_id; }
-
 extern "C" {
 void RTNAME(ProgramStart)(int argc, const char *argv[], const char *envp[],
     const EnvironmentDefaultList *envDefaults) {
   Fortran::runtime::executionEnvironment.Configure(
       argc, argv, envp, envDefaults);
-#ifdef FLANG_RT_HAVE_CSIGNAL
-  if (Fortran::runtime::executionEnvironment.backtrace)
-    Fortran::runtime::InstallFatalBacktraceHandlers();
-#endif
   ConfigureFloatingPoint();
   Fortran::runtime::io::RegisterRPCHandlers();
   // I/O is initialized on demand so that it works for non-Fortran main().

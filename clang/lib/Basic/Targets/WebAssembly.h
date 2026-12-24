@@ -38,6 +38,7 @@ class LLVM_LIBRARY_VISIBILITY WebAssemblyTargetInfo : public TargetInfo {
   bool HasBulkMemory = false;
   bool HasBulkMemoryOpt = false;
   bool HasCallIndirectOverlong = false;
+  bool HasCooperativeThreading = false;
   bool HasCompactImports = false;
   bool HasExceptionHandling = false;
   bool HasExtendedConst = false;
@@ -85,8 +86,10 @@ public:
       PtrDiffType = SignedLong;
       IntPtrType = SignedLong;
     }
-    if (T.getOS() == llvm::Triple::WASIp3)
+    if (T.getOS() == llvm::Triple::WASIp3) {
       HasLibcallThreadContext = true;
+      HasCooperativeThreading = true;
+    }
   }
 
   StringRef getABI() const override;

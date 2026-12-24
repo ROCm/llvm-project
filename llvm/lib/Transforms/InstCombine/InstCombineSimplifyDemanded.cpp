@@ -1373,14 +1373,15 @@ Value *InstCombinerImpl::SimplifyMultipleUseDemandedBits(
     // amount, this is probably a zero/sign extension, which may be unnecessary,
     // if we do not demand any of the new sign bits. So, return the original
     // operand instead.
-    uint64_t ShiftRC, ShiftLC;
+    const APInt *ShiftRC;
+    const APInt *ShiftLC;
     Value *X;
     unsigned BitWidth = DemandedMask.getBitWidth();
-    if (match(I, m_AShr(m_Shl(m_Value(X), m_ShiftAmt(ShiftLC)),
-                        m_ShiftAmt(ShiftRC))) &&
-        ShiftLC == ShiftRC &&
-        DemandedMask.isSubsetOf(
-            APInt::getLowBitsSet(BitWidth, BitWidth - ShiftRC))) {
+    if (match(I,
+              m_AShr(m_Shl(m_Value(X), m_APInt(ShiftLC)), m_APInt(ShiftRC))) &&
+        ShiftLC == ShiftRC && ShiftLC->ult(BitWidth) &&
+        DemandedMask.isSubsetOf(APInt::getLowBitsSet(
+            BitWidth, BitWidth - ShiftRC->getZExtValue()))) {
       return X;
     }
 

@@ -13,7 +13,6 @@
 #include "MCTargetDesc/HexagonMCInstrInfo.h"
 #include "MCTargetDesc/HexagonMCTargetDesc.h"
 #include "llvm/ADT/Statistic.h"
-#include "llvm/MC/MCAsmInfo.h"
 #include "llvm/MC/MCContext.h"
 #include "llvm/MC/MCExpr.h"
 #include "llvm/MC/MCFixup.h"
@@ -718,16 +717,8 @@ unsigned HexagonMCCodeEmitter::getExprOpValue(const MCInst &MI,
       FixupKind = FindVK->second[FixupWidth];
   }
 
-  if (FixupKind == fixup_Invalid) {
-    if (VarKind == HexagonMCExpr::VK_None)
-      MCT.reportError(MI.getLoc(), "invalid fixup for instruction");
-    else
-      MCT.reportError(MI.getLoc(),
-                      "invalid fixup for instruction: relocation specifier '" +
-                          MCT.getAsmInfo().getSpecifierName(VarKind) +
-                          "' cannot be used here");
-    return 0;
-  }
+  if (FixupKind == fixup_Invalid)
+    raise_relocation_error(FixupWidth, VarKind);
 
   const MCExpr *FixupExpr = MO.getExpr();
   if (State.Addend != 0 && isPCRel(FixupKind)) {

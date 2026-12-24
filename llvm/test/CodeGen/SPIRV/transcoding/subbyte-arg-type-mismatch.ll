@@ -13,8 +13,7 @@
 ; CHECK: %[[#A:]] = OpFunctionParameter %[[#CharTy]]
 ; CHECK: %[[#B:]] = OpFunctionParameter %[[#CharTy]]
 ; CHECK: %[[#Res:]] = OpIAdd %[[#CharTy]] %[[#A]] %[[#B]]
-; CHECK: %[[#Masked:]] = OpBitwiseAnd %[[#CharTy]] %[[#Res]] %[[#]]
-; CHECK: OpReturnValue %[[#Masked]]
+; CHECK: OpReturnValue %[[#Res]]
 
 define spir_func i2 @add_i2(i2 %a, i2 %b) {
 entry:

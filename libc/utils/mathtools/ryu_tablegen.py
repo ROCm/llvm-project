@@ -111,10 +111,7 @@ def ceil_log10_pow2(e):
 
 def length_for_num(idx, index_size=IDX_SIZE):
     return (
-        ceil_log10_pow2(idx * index_size)
-        + ceil_log10_pow2(MANT_WIDTH + 1)
-        + BLOCK_SIZE
-        - 1
+        ceil_log10_pow2(idx * index_size) + ceil_log10_pow2(MANT_WIDTH) + BLOCK_SIZE - 1
     ) // BLOCK_SIZE
 
 
@@ -175,11 +172,7 @@ if MOD_SIZE > (2**MID_INT_SIZE):
         MOD_SIZE // (2**MID_INT_SIZE),
     )
 else:
-    print(
-        "LIBC_INLINE_VAR constexpr uint64_t POW10_SPLIT[]["
-        + str(MID_INT_SIZE // 64)
-        + "] = {"
-    )
+    print("static const uint64_t POW10_SPLIT[][" + str(MID_INT_SIZE // 64) + "] = {")
     for idx in range(0, POSITIVE_ARR_SIZE + 1):
         num_size = print_positive_table_for_idx(idx)
         positive_size_arr[idx] = acc
@@ -187,19 +180,12 @@ else:
     print("};")
 
     print(
-        "LIBC_INLINE_VAR constexpr uint32_t POW10_OFFSET["
-        + str(len(positive_size_arr))
-        + "] = {",
-        str(positive_size_arr)[1:-1],
+        "static const uint32_t POW10_OFFSET_2[" + str(len(positive_size_arr)) + "] = {",
+        str(positive_size_arr)[1:-2],
         "};",
     )
 
-    acc = 0
-    print(
-        "LIBC_INLINE_VAR constexpr uint64_t POW10_SPLIT_2[]["
-        + str(MID_INT_SIZE // 64)
-        + "] = {"
-    )
+    print("static const uint64_t POW10_SPLIT_2[][" + str(MID_INT_SIZE // 64) + "] = {")
     for idx in range(0, NEGATIVE_ARR_SIZE):
         num_size, min_block = print_negative_table_for_idx(idx)
         acc += num_size
@@ -207,16 +193,12 @@ else:
         min_block_arr[idx] = min_block
     print("};")
     print(
-        "LIBC_INLINE_VAR constexpr uint32_t POW10_OFFSET_2["
-        + str(len(negative_size_arr))
-        + "] = {",
-        str(negative_size_arr)[1:-1],
+        "static const uint32_t POW10_OFFSET_2[" + str(len(negative_size_arr)) + "] = {",
+        str(negative_size_arr)[1:-2],
         "};",
     )
     print(
-        "LIBC_INLINE_VAR constexpr uint16_t MIN_BLOCK_2["
-        + str(len(min_block_arr))
-        + "] = {",
-        str(min_block_arr)[1:-1],
+        "static const uint16_t MIN_BLOCK_2[" + str(len(min_block_arr)) + "] = {",
+        str(min_block_arr)[1:-2],
         "};",
     )

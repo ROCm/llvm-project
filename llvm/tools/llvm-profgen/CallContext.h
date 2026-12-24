@@ -16,11 +16,8 @@
 namespace llvm {
 namespace sampleprof {
 
-inline std::string getCallSite(const SampleContextFrame &Callsite,
-                               bool IncludeLineLocation = true) {
+inline std::string getCallSite(const SampleContextFrame &Callsite) {
   std::string CallsiteStr = Callsite.Func.str();
-  if (!IncludeLineLocation)
-    return CallsiteStr;
   CallsiteStr += ":";
   CallsiteStr += Twine(Callsite.Location.LineOffset).str();
   if (Callsite.Location.Discriminator > 0) {
@@ -45,15 +42,12 @@ inline std::string getLocWithContext(const SampleContextFrameVector &Context) {
 // Reverse call context, i.e., in the order of callee frames to caller frames,
 // is useful during instruction printing or pseudo probe printing.
 inline std::string
-getReversedLocWithContext(const SampleContextFrameVector &Context,
-                          bool HasValidLeafLoc = true) {
+getReversedLocWithContext(const SampleContextFrameVector &Context) {
   std::ostringstream OContextStr;
-  bool IsLeaf = true;
   for (const auto &Callsite : reverse(Context)) {
     if (OContextStr.str().size())
       OContextStr << " @ ";
-    OContextStr << getCallSite(Callsite, !IsLeaf || HasValidLeafLoc);
-    IsLeaf = false;
+    OContextStr << getCallSite(Callsite);
   }
   return OContextStr.str();
 }

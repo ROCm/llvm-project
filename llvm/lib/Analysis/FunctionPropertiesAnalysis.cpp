@@ -76,8 +76,7 @@ void FunctionPropertiesInfo::updateForBB(const BasicBlock &BB,
       StoreInstCount += Direction;
     }
   }
-  size_t BBSize = BB.size();
-  TotalInstructionCount += Direction * BBSize;
+  TotalInstructionCount += Direction * BB.size();
 
   if (DetailedOpts) {
     const AnalysisOptions &Opts = *DetailedOpts;
@@ -96,9 +95,10 @@ void FunctionPropertiesInfo::updateForBB(const BasicBlock &BB,
     else if (BB.hasNPredecessorsOrMore(3))
       BasicBlocksWithMoreThanTwoPredecessors += Direction;
 
-    if (BBSize > Opts.big_basic_block_instruction_threshold)
+    if (TotalInstructionCount > Opts.big_basic_block_instruction_threshold)
       BigBasicBlocks += Direction;
-    else if (BBSize > Opts.medium_basic_block_instruction_threshold)
+    else if (TotalInstructionCount >
+             Opts.medium_basic_block_instruction_threshold)
       MediumBasicBlocks += Direction;
     else
       SmallBasicBlocks += Direction;
@@ -139,7 +139,7 @@ void FunctionPropertiesInfo::updateForBB(const BasicBlock &BB,
         IntegerInstructionCount += Direction;
 
       if (isa<IntrinsicInst>(I))
-        IntrinsicCount += Direction;
+        ++IntrinsicCount;
 
       if (const auto *Call = dyn_cast<CallInst>(&I)) {
         if (Call->doesNotReturn())

@@ -1,6 +1,5 @@
 ; PR 19261
 
-; XFAIL: padded-dwarf-in-goff
 ; RUN: %llc_dwarf -fast-isel=false -O0 -filetype=obj %s -o %t
 ; RUN: llvm-dwarfdump -a %t | FileCheck %s
 

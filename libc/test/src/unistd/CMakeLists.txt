@@ -553,9 +553,6 @@ add_libc_test(
     setdomainname_test.cpp
   DEPENDS
     libc.hdr.errno_macros
-    libc.hdr.stdint_proxy
-    libc.hdr.types.size_t
-    libc.src.__support.CPP.limits
     libc.src.unistd.setdomainname
     libc.test.UnitTest.ErrnoCheckingTest
     libc.test.UnitTest.ErrnoSetterMatcher

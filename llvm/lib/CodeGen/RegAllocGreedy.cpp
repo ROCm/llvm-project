@@ -110,6 +110,11 @@ static cl::opt<bool> ExhaustiveSearch(
              "and interference cutoffs of last chance recoloring"),
     cl::Hidden);
 
+static cl::opt<bool> CompactSlotIndexes(
+    "greedy-compact-slot-indexes", cl::Hidden, cl::init(false),
+    cl::desc("Drop SlotIndexes entries for erased instructions before "
+             "allocating, so live range sizes reflect real code distance"));
+
 // This option should be deprecated!
 // FIXME: Find a good default for this flag and remove the flag.
 static cl::opt<unsigned>
@@ -3084,11 +3089,18 @@ bool RAGreedy::run(MachineFunction &mf) {
   DebugVars->canonicalizeIndexes(*Indexes);
 
   // Renumber to get accurate and consistent results from
-  // SlotIndexes::getApproxInstrDistance. Compaction unlinks what it erases,
-  // so drop unreferenced intervals and canonicalize LiveStacks first.
-  LIS->removeUnreferencedIntervals();
-  LSS->canonicalizeIndexes(*Indexes);
-  Indexes->compactIndexes();
+  // SlotIndexes::getApproxInstrDistance.
+  bool Compact = CompactSlotIndexes.getNumOccurrences()
+                     ? CompactSlotIndexes
+                     : TRI->shouldCompactSlotIndexes(*MF);
+  if (Compact) {
+    // Compaction unlinks what it erases; this is what makes that safe.
+    LIS->removeUnreferencedIntervals();
+    LSS->canonicalizeIndexes(*Indexes);
+    Indexes->compactIndexes();
+  } else {
+    Indexes->packIndexes();
+  }
 
   initializeCSRCost();
 

@@ -2,9 +2,6 @@ include(CheckSymbolExists)
 include(CMakePushCheckState)
 
 add_lldb_unittest(ProcessElfCoreTests
-  # HAVE_GETTID is defined below, which conflicts the PCH.
-  DISABLE_PCH_REUSE
-
   ThreadElfCoreTest.cpp
 
   LINK_COMPONENTS

@@ -57,7 +57,6 @@
 // CHECK-SAME: {{^}}, gfx1250-strict
 // CHECK-SAME: {{^}}, gfx1250
 // CHECK-SAME: {{^}}, gfx1251
-// CHECK-SAME: {{^}}, gfx1260
 // CHECK-SAME: {{^}}, gfx1310
 // CHECK-SAME: {{^}}, gfx9-generic
 // CHECK-SAME: {{^}}, gfx9-4-generic

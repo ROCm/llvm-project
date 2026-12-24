@@ -31,59 +31,39 @@ using namespace llvm;
 
 namespace {
 
-class PISAMarkConvergentNoMergeLegacy : public MachineFunctionPass {
+class PISAMarkConvergentNoMerge : public MachineFunctionPass {
 public:
   static char ID;
 
-  PISAMarkConvergentNoMergeLegacy() : MachineFunctionPass(ID) {
-    initializePISAMarkConvergentNoMergeLegacyPass(
-        *PassRegistry::getPassRegistry());
+  PISAMarkConvergentNoMerge() : MachineFunctionPass(ID) {
+    initializePISAMarkConvergentNoMergePass(*PassRegistry::getPassRegistry());
   }
 
   StringRef getPassName() const override { return DEBUG_NAME; }
   void getAnalysisUsage(AnalysisUsage &AU) const override {
-    AU.setPreservesCFG();
+    AU.setPreservesAll();
     MachineFunctionPass::getAnalysisUsage(AU);
   }
 
-  bool runOnMachineFunction(MachineFunction &MF) override;
+  bool runOnMachineFunction(MachineFunction &MF) override {
+    bool Changed = false;
+    for (MachineBasicBlock &MBB : MF) {
+      for (MachineInstr &MI : MBB) {
+        if (MI.isConvergent() && !MI.getFlag(MachineInstr::NoMerge)) {
+          MI.setFlag(MachineInstr::NoMerge);
+          Changed = true;
+        }
+      }
+    }
+    return Changed;
+  }
 };
 
 } // end anonymous namespace
 
-static bool markConvergentNoMerge(MachineFunction &MF) {
-  bool Changed = false;
-  for (MachineBasicBlock &MBB : MF) {
-    for (MachineInstr &MI : MBB) {
-      if (MI.isConvergent() && !MI.getFlag(MachineInstr::NoMerge)) {
-        MI.setFlag(MachineInstr::NoMerge);
-        Changed = true;
-      }
-    }
-  }
-  return Changed;
-}
+char PISAMarkConvergentNoMerge::ID = 0;
+INITIALIZE_PASS(PISAMarkConvergentNoMerge, DEBUG_TYPE, DEBUG_NAME, false, false)
 
-bool PISAMarkConvergentNoMergeLegacy::runOnMachineFunction(
-    MachineFunction &MF) {
-  return markConvergentNoMerge(MF);
-}
-
-char PISAMarkConvergentNoMergeLegacy::ID = 0;
-INITIALIZE_PASS(PISAMarkConvergentNoMergeLegacy, DEBUG_TYPE, DEBUG_NAME, false,
-                false)
-
-FunctionPass *llvm::createPISAMarkConvergentNoMergeLegacyPass() {
-  return new PISAMarkConvergentNoMergeLegacy();
-}
-
-PreservedAnalyses
-PISAMarkConvergentNoMergePass::run(MachineFunction &MF,
-                                   MachineFunctionAnalysisManager &) {
-  if (!markConvergentNoMerge(MF))
-    return PreservedAnalyses::all();
-
-  PreservedAnalyses PA = getMachineFunctionPassPreservedAnalyses();
-  PA.preserveSet<CFGAnalyses>();
-  return PA;
+FunctionPass *llvm::createPISAMarkConvergentNoMerge() {
+  return new PISAMarkConvergentNoMerge();
 }

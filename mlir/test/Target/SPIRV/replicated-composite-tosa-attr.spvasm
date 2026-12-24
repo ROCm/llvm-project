@@ -1,5 +1,4 @@
-; REQUIRES: spirv-tools
-; RUN: spirv-as --target-env spv1.6 %s -o - | mlir-translate --deserialize-spirv - -o - | FileCheck %s
+; RUN: %if spirv-tools %{ spirv-as --target-env spv1.6 %s -o - | mlir-translate --deserialize-spirv - -o - | FileCheck %s %}
 
 ; CHECK:      spirv.Tosa.Conv2D
 ; CHECK-SAME: pad = [0, 0, 0, 0]

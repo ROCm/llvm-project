@@ -12,7 +12,6 @@
 #include "TargetInfo/AVRTargetInfo.h"
 
 #include "llvm/ADT/APInt.h"
-#include "llvm/ADT/ScopeExit.h"
 #include "llvm/MC/MCContext.h"
 #include "llvm/MC/MCExpr.h"
 #include "llvm/MC/MCInst.h"
@@ -67,8 +66,6 @@ class AVRAsmParser : public MCTargetAsmParser {
   bool parseInstruction(ParseInstructionInfo &Info, StringRef Name,
                         SMLoc NameLoc, OperandVector &Operands) override;
 
-  bool parsePrimaryExpr(const MCExpr *&Res, SMLoc &EndLoc) override;
-
   ParseStatus parseDirective(AsmToken DirectiveID) override;
 
   ParseStatus parseMemriOperand(OperandVector &Operands);
@@ -78,15 +75,9 @@ class AVRAsmParser : public MCTargetAsmParser {
   MCRegister parseRegisterName();
   MCRegister parseRegister(bool RestoreOnFailure = false);
   bool tryParseRegisterOperand(OperandVector &Operands);
-  bool tryParseExpression(OperandVector &Operands);
+  bool tryParseExpression(OperandVector &Operands, int64_t offset);
   bool tryParseRelocExpression(OperandVector &Operands);
   void eatComma();
-
-  /// The symbol for '.' in the instruction being parsed. AVR evaluates '.' in
-  /// instruction operands to the location after the instruction, so the
-  /// symbol is defined once the instruction has been emitted.
-  MCSymbol *DotSymbol = nullptr;
-  bool ParsingInstructionOperands = false;
 
   unsigned validateTargetOperandClass(const MCParsedAsmOperand &Op,
                                       unsigned Kind) override;
@@ -342,18 +333,9 @@ bool AVRAsmParser::matchAndEmitInstruction(SMLoc Loc, unsigned &Opcode,
   unsigned MatchResult =
       MatchInstructionImpl(Operands, Inst, ErrorInfo, MatchingInlineAsm);
 
-  if (MatchResult == Match_Success) {
-    bool Result = emit(Inst, Loc, Out);
-    if (DotSymbol) {
-      Out.emitLabel(DotSymbol);
-      DotSymbol = nullptr;
-    }
-    return Result;
-  }
-
-  DotSymbol = nullptr;
-
   switch (MatchResult) {
+  case Match_Success:
+    return emit(Inst, Loc, Out);
   case Match_MissingFeature:
     return missingFeature(Loc, ErrorInfo);
   case Match_InvalidOperand:
@@ -442,19 +424,7 @@ bool AVRAsmParser::tryParseRegisterOperand(OperandVector &Operands) {
   return false;
 }
 
-bool AVRAsmParser::parsePrimaryExpr(const MCExpr *&Res, SMLoc &EndLoc) {
-  if (ParsingInstructionOperands && getLexer().is(AsmToken::Dot)) {
-    if (!DotSymbol)
-      DotSymbol = getContext().createTempSymbol();
-    Res = MCSymbolRefExpr::create(DotSymbol, getContext());
-    EndLoc = getLexer().getTok().getEndLoc();
-    Parser.Lex(); // Eat the token.
-    return false;
-  }
-  return getParser().parsePrimaryExpr(Res, EndLoc, nullptr);
-}
-
-bool AVRAsmParser::tryParseExpression(OperandVector &Operands) {
+bool AVRAsmParser::tryParseExpression(OperandVector &Operands, int64_t offset) {
   SMLoc S = Parser.getTok().getLoc();
 
   if (!tryParseRelocExpression(Operands))
@@ -472,6 +442,11 @@ bool AVRAsmParser::tryParseExpression(OperandVector &Operands) {
   MCExpr const *Expression;
   if (getParser().parseExpression(Expression))
     return true;
+
+  if (offset) {
+    Expression = MCBinaryExpr::createAdd(
+        Expression, MCConstantExpr::create(offset, getContext()), getContext());
+  }
 
   SMLoc E = SMLoc::getFromPointer(Parser.getTok().getLoc().getPointer() - 1);
   Operands.push_back(AVROperand::CreateImm(Expression, S, E, MRI));
@@ -565,8 +540,9 @@ bool AVRAsmParser::parseOperand(OperandVector &Operands, bool maybeReg) {
     [[fallthrough]];
   case AsmToken::LParen:
   case AsmToken::Integer:
+    return tryParseExpression(Operands, 0);
   case AsmToken::Dot:
-    return tryParseExpression(Operands);
+    return tryParseExpression(Operands, 2);
   case AsmToken::Plus:
   case AsmToken::Minus: {
     // If the sign preceeds a number, parse the number,
@@ -576,8 +552,7 @@ bool AVRAsmParser::parseOperand(OperandVector &Operands, bool maybeReg) {
     case AsmToken::BigNum:
     case AsmToken::Identifier:
     case AsmToken::Real:
-    case AsmToken::Dot:
-      if (!tryParseExpression(Operands))
+      if (!tryParseExpression(Operands, 0))
         return false;
       break;
     default:
@@ -658,10 +633,6 @@ bool AVRAsmParser::parseInstruction(ParseInstructionInfo &Info,
                                     StringRef Mnemonic, SMLoc NameLoc,
                                     OperandVector &Operands) {
   Operands.push_back(AVROperand::CreateToken(Mnemonic, NameLoc));
-
-  DotSymbol = nullptr;
-  ParsingInstructionOperands = true;
-  llvm::scope_exit Reset([this] { ParsingInstructionOperands = false; });
 
   int OperandNum = -1;
   while (getLexer().isNot(AsmToken::EndOfStatement)) {

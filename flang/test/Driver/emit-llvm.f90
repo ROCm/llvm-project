@@ -5,7 +5,7 @@
 
 ! RUN: %flang_fc1 -emit-llvm %s -o - | FileCheck %s
 
-! CHECK: ; ModuleID = '{{.*}}emit-llvm.f90'
+! CHECK: ; ModuleID = 'FIRModule'
 ! CHECK: target datalayout =
 ! CHECK: define void @_QQmain()
 ! CHECK-NEXT:  ret void

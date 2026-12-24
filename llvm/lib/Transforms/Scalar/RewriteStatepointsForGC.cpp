@@ -659,18 +659,6 @@ static bool areBothVectorOrScalar(Value *First, Value *Second) {
          isa<VectorType>(Second->getType());
 }
 
-/// Returns true if some mask element of \p SV selects an element of operand
-/// \p OpIdx.
-static bool readsOperand(const ShuffleVectorInst &SV, unsigned OpIdx) {
-  assert((OpIdx == 0 || OpIdx == 1) && "Invalid shufflevector operand index");
-  int NumSrcElts = cast<VectorType>(SV.getOperand(0)->getType())
-                       ->getElementCount()
-                       .getKnownMinValue();
-  return any_of(SV.getShuffleMask(), [&](int M) {
-    return M != PoisonMaskElem && (M >= NumSrcElts) == (OpIdx == 1);
-  });
-}
-
 namespace {
 
 /// Models the state of a single base defining value in the findBasePointer
@@ -855,10 +843,11 @@ static Value *findBasePointer(Value *I, DefiningValueMapTy &Cache,
       F(IE->getOperand(0));
       F(IE->getOperand(1));
     } else if (auto *SV = dyn_cast<ShuffleVectorInst>(BDV)) {
-      // Visit only the operands that are accessed according to the mask.
-      for (unsigned OpIdx : {0, 1})
-        if (readsOperand(*SV, OpIdx))
-          F(SV->getOperand(OpIdx));
+      // For a canonical broadcast, ignore the undef argument
+      // (without this, we insert a parallel base shuffle for every broadcast)
+      F(SV->getOperand(0));
+      if (!SV->isZeroEltSplat())
+        F(SV->getOperand(1));
     } else {
       llvm_unreachable("unexpected BDV type");
     }
@@ -1221,14 +1210,13 @@ static Value *findBasePointer(Value *I, DefiningValueMapTy &Cache,
         Value *Base = getBaseForInput(InVal, BaseSV);
         BaseSV->setOperand(OperandIdx, Base);
       };
-      for (unsigned OpIdx : {0, 1}) {
-        if (readsOperand(*BdvSV, OpIdx)) {
-          UpdateOperand(OpIdx); // vector operand
-        } else {
-          // Never read, so just use poison
-          Value *InVal = BdvSV->getOperand(OpIdx);
-          BaseSV->setOperand(OpIdx, PoisonValue::get(InVal->getType()));
-        }
+      UpdateOperand(0); // vector operand
+      if (!BdvSV->isZeroEltSplat())
+        UpdateOperand(1); // vector operand
+      else {
+        // Never read, so just use poison
+        Value *InVal = BdvSV->getOperand(1);
+        BaseSV->setOperand(1, PoisonValue::get(InVal->getType()));
       }
     }
   }
@@ -1987,7 +1975,7 @@ relocationViaAlloca(const ScalarOptions &Opts, Function &F, DominatorTree &DT,
 
   // TODO-PERF: change data structures, reserve
   DenseMap<Value *, AllocaInst *> AllocaMap;
-  SmallVector<Instruction *, 200> PromotableAllocas;
+  SmallVector<AllocaInst *, 200> PromotableAllocas;
   // Used later to chack that we have enough allocas to store all values
   std::size_t NumRematerializedValues = 0;
   PromotableAllocas.reserve(Live.size());

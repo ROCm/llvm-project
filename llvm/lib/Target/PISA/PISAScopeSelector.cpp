@@ -34,25 +34,25 @@ using namespace llvm;
 using namespace llvm::PISA;
 
 namespace {
-class PISAScopeSelectorLegacy : public llvm::MachineFunctionPass {
+class PISAScopeSelector : public llvm::MachineFunctionPass {
 public:
   static char ID;
 
-  PISAScopeSelectorLegacy() : MachineFunctionPass(ID) {}
+  PISAScopeSelector() : MachineFunctionPass(ID) {}
   StringRef getPassName() const override { return DEBUG_NAME; }
   void getAnalysisUsage(AnalysisUsage &AU) const override;
   bool runOnMachineFunction(MachineFunction &MF) override;
 };
 } // namespace
 
-char PISAScopeSelectorLegacy::ID = 0;
-INITIALIZE_PASS(PISAScopeSelectorLegacy, DEBUG_TYPE, DEBUG_NAME, false, false)
+char PISAScopeSelector::ID = 0;
+INITIALIZE_PASS(PISAScopeSelector, DEBUG_TYPE, DEBUG_NAME, false, false)
 
-MachineFunctionPass *llvm::createPISAScopeSelectorLegacyPass() {
-  return new PISAScopeSelectorLegacy();
+MachineFunctionPass *llvm::createPISAScopeSelectorPass() {
+  return new PISAScopeSelector();
 }
 
-void PISAScopeSelectorLegacy::getAnalysisUsage(AnalysisUsage &AU) const {
+void PISAScopeSelector::getAnalysisUsage(AnalysisUsage &AU) const {
   AU.setPreservesCFG();
   MachineFunctionPass::getAnalysisUsage(AU);
 }
@@ -68,7 +68,7 @@ constexpr std::pair<StringLiteral, unsigned> ScopeName2Encoding[] = {
 };
 } // namespace
 
-static bool selectScopes(MachineFunction &MF) {
+bool PISAScopeSelector::runOnMachineFunction(MachineFunction &MF) {
   // SyncScopeID are dynamically assigned during parsing, so
   // we need to map them back to AtomicScopeControl definitions
   LLVMContext &Ctx = MF.getFunction().getContext();
@@ -80,7 +80,6 @@ static bool selectScopes(MachineFunction &MF) {
   ScopeID2Encoding.emplace_or_assign(SyncScope::System,
                                      AtomicScopeControl_SYSTEM);
 
-  bool Changed = false;
   for (MachineBasicBlock &MBB : MF) {
     for (MachineInstr &MI : MBB) {
       if (MI.memoperands_empty())
@@ -116,22 +115,7 @@ static bool selectScopes(MachineFunction &MF) {
         continue;
       }
       MI.getOperand(OpIdx).setImm(Entry->second);
-      Changed = true;
     }
   }
-  return Changed;
-}
-
-bool PISAScopeSelectorLegacy::runOnMachineFunction(MachineFunction &MF) {
-  return selectScopes(MF);
-}
-
-PreservedAnalyses PISAScopeSelectorPass::run(MachineFunction &MF,
-                                             MachineFunctionAnalysisManager &) {
-  if (!selectScopes(MF))
-    return PreservedAnalyses::all();
-
-  PreservedAnalyses PA = getMachineFunctionPassPreservedAnalyses();
-  PA.preserveSet<CFGAnalyses>();
-  return PA;
+  return false;
 }

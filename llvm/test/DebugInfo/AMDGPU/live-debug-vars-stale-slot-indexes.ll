@@ -1,7 +1,6 @@
 ; RUN: llc -mtriple=amdgpu9.0a-amd-amdhsa -stop-after=virt-reg-rewriter,2 < %s \
 ; RUN:   | FileCheck %s --implicit-check-not=DBG_VALUE
-; New test
-; XFAIL: *   
+
 ; Check that each variable gets one DBG_VALUE per location it occupies and no
 ; more. LiveDebugVariables is built before the SGPR allocator and still holds
 ; SlotIndexes when the VGPR allocator spills %v1 several passes later. The two

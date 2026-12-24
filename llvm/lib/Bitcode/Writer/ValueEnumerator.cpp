@@ -424,16 +424,10 @@ ValueEnumerator::ValueEnumerator(const Module &M,
       EnumerateType(A.getType());
 
     // Enumerate metadata attached to this function.
-    // !kcfi_type is written as a module-level attachment even for definitions
-    // (see ModuleBitcodeWriter::writeModuleMetadata), so its node must be
-    // module-level too.
     MDs.clear();
     F.getAllMetadata(MDs);
     for (const auto &I : MDs)
-      EnumerateMetadata(
-          F.isDeclaration() || I.first == LLVMContext::MD_kcfi_type ? nullptr
-                                                                    : &F,
-          I.second);
+      EnumerateMetadata(F.isDeclaration() ? nullptr : &F, I.second);
 
     for (const BasicBlock &BB : F)
       for (const Instruction &I : BB) {
@@ -803,36 +797,6 @@ const MDNode *ValueEnumerator::enumerateMetadataImpl(unsigned F, const Metadata 
     if (Entry.hasDifferentFunction(F))
       dropFunctionFromMetadata(*Insertion.first);
     return nullptr;
-  }
-
-  auto enumerateDIOp = [this](DIOp::Variant Op) {
-    std::visit(
-        makeVisitor(
-#define HANDLE_OP0(NAME) [](DIOp::NAME) {},
-#include "llvm/IR/DIExprOps.def"
-            [&](DIOp::Referrer R) { EnumerateType(R.getResultType()); },
-            [&](DIOp::Arg A) { EnumerateType(A.getResultType()); },
-            [&](DIOp::TypeObject T) { EnumerateType(T.getResultType()); },
-            [&](DIOp::Constant C) { EnumerateValue(C.getLiteralValue()); },
-            [&](DIOp::Convert C) { EnumerateType(C.getResultType()); },
-            [&](DIOp::ZExt C) { EnumerateType(C.getResultType()); },
-            [&](DIOp::SExt C) { EnumerateType(C.getResultType()); },
-            [&](DIOp::Reinterpret R) { EnumerateType(R.getResultType()); },
-            [&](DIOp::BitOffset B) { EnumerateType(B.getResultType()); },
-            [&](DIOp::ByteOffset B) { EnumerateType(B.getResultType()); },
-            [&](DIOp::Composite C) { EnumerateType(C.getResultType()); },
-            [&](DIOp::Extend) {}, [&](DIOp::AddrOf) {},
-            [&](DIOp::Deref D) { EnumerateType(D.getResultType()); },
-            [&](DIOp::PushLane P) { EnumerateType(P.getResultType()); },
-            [&](DIOp::Fragment) {}),
-        Op);
-  };
-
-  if (auto *E = dyn_cast<DIExpression>(MD)) {
-    if (auto Elems = E->getNewElementsRef()) {
-      for (const auto &Op : *Elems)
-        enumerateDIOp(Op);
-    }
   }
 
   // Don't assign IDs to metadata nodes.

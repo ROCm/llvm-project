@@ -168,36 +168,65 @@ DefinedOrUnknownSVal SValBuilder::conjureSymbolVal(const void *SymbolTag,
   if (Ex->isGLValue())
     T = SF->getAnalysisDeclContext()->getASTContext().getPointerType(ExType);
 
-  return conjureSymbolVal(T, SymbolTag);
+  return conjureSymbolVal(SymbolTag, elem, SF, T, Count);
 }
 
-DefinedOrUnknownSVal SValBuilder::conjureSymbolVal(QualType T,
-                                                   const void *Tag) {
-  if (T->isNullPtrType())
-    return makeZeroVal(T);
+DefinedOrUnknownSVal SValBuilder::conjureSymbolVal(const void *symbolTag,
+                                                   ConstCFGElementRef elem,
+                                                   const StackFrame *SF,
+                                                   QualType type,
+                                                   unsigned count) {
+  if (type->isNullPtrType())
+    return makeZeroVal(type);
 
-  if (!SymbolManager::canSymbolicate(T))
+  if (!SymbolManager::canSymbolicate(type))
     return UnknownVal();
 
-  SymbolRef Sym = SymMgr.conjureSymbol(T, Tag);
+  SymbolRef sym = SymMgr.conjureSymbol(elem, SF, type, count, symbolTag);
 
-  if (Loc::isLocType(T))
-    return loc::MemRegionVal(MemMgr.getSymbolicRegion(Sym));
+  if (Loc::isLocType(type))
+    return loc::MemRegionVal(MemMgr.getSymbolicRegion(sym));
 
-  return nonloc::SymbolVal(Sym);
+  return nonloc::SymbolVal(sym);
 }
 
-DefinedSVal SValBuilder::getConjuredHeapSymbolVal(QualType T) {
-  assert(Loc::isLocType(T));
-  assert(SymbolManager::canSymbolicate(T));
-  if (T->isNullPtrType()) {
+DefinedOrUnknownSVal SValBuilder::conjureSymbolVal(ConstCFGElementRef elem,
+                                                   const StackFrame *SF,
+                                                   QualType type,
+                                                   unsigned visitCount) {
+  return conjureSymbolVal(/*symbolTag=*/nullptr, elem, SF, type, visitCount);
+}
+
+DefinedOrUnknownSVal SValBuilder::conjureSymbolVal(const CallEvent &call,
+                                                   unsigned visitCount,
+                                                   const void *symbolTag) {
+  return conjureSymbolVal(symbolTag, call.getCFGElementRef(),
+                          call.getStackFrame(), call.getResultType(),
+                          visitCount);
+}
+
+DefinedOrUnknownSVal SValBuilder::conjureSymbolVal(const CallEvent &call,
+                                                   QualType type,
+                                                   unsigned visitCount,
+                                                   const void *symbolTag) {
+  return conjureSymbolVal(symbolTag, call.getCFGElementRef(),
+                          call.getStackFrame(), type, visitCount);
+}
+
+DefinedSVal SValBuilder::getConjuredHeapSymbolVal(ConstCFGElementRef elem,
+                                                  const StackFrame *SF,
+                                                  QualType type,
+                                                  unsigned VisitCount) {
+  assert(Loc::isLocType(type));
+  assert(SymbolManager::canSymbolicate(type));
+  if (type->isNullPtrType()) {
     // makeZeroVal() returns UnknownVal only in case of FP number, which
     // is not the case.
-    return makeZeroVal(T).castAs<DefinedSVal>();
+    return makeZeroVal(type).castAs<DefinedSVal>();
   }
 
-  SymbolRef Sym = SymMgr.conjureSymbol(T);
-  return loc::MemRegionVal(MemMgr.getSymbolicHeapRegion(Sym));
+  SymbolRef sym = SymMgr.conjureSymbol(elem, SF, type, VisitCount);
+  return loc::MemRegionVal(MemMgr.getSymbolicHeapRegion(sym));
 }
 
 loc::MemRegionVal SValBuilder::getAllocaRegionVal(const Expr *E,
@@ -648,12 +677,6 @@ public:
                                     Context.getPointerType(OriginalTy)))
           return V;
     }
-
-    // Reading a nullptr_t always yields null, whatever bits it was cast from.
-    // Keep undefined values, so uninitialized uses are still reported.
-    if (CastTy->isNullPtrType() && !V.isUndef())
-      return VB.makeNullWithType(CastTy);
-
     return SValVisitor::Visit(V);
   }
   SVal VisitUndefinedVal(UndefinedVal V) { return V; }

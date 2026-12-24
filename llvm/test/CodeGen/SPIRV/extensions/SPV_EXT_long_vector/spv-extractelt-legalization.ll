@@ -11,7 +11,6 @@
 ; CHECK-DAG: %[[#Const40:]] = OpConstant %[[#Int]] 40
 ; CHECK-DAG: %[[#Const50:]] = OpConstant %[[#Int]] 50
 ; CHECK-DAG: %[[#Const60:]] = OpConstant %[[#Int]] 60
-; CHECK-DAG: %[[#Sixteen:]] = OpConstant %[[#Int]] 16
 
 @G = internal addrspace(1) global i32 0, align 4
 
@@ -41,8 +40,7 @@ entry:
 ; CHECK: %[[#V6:]] = OpCompositeInsert %[[#Vec17]] %[[#Const60]]
   %vec6 = insertelement <17 x i32> %vec5, i32 60, i64 5
 
-; CHECK: %[[#Clamped:]] = OpExtInst %[[#Int]] %[[#]] u_min %[[#Idx]] %[[#Sixteen]]
-; CHECK: %[[#Res:]] = OpVectorExtractDynamic %[[#Int]] %[[#V6]] %[[#Clamped]]
+; CHECK: %[[#Res:]] = OpVectorExtractDynamic %[[#Int]] %[[#V6]] %[[#Idx]]
   %res = extractelement <17 x i32> %vec6, i32 %idx
 
 ; CHECK: OpStore {{.*}} %[[#Res]]

@@ -628,29 +628,6 @@ struct ConvertSelect final : OpConversionPattern<arith::SelectOp> {
 // ConvertShLI
 //===----------------------------------------------------------------------===//
 
-/// Math adopted from LLVM's `TargetLowering::expandShiftParts` and
-/// `TargetLowering::expandFunnelShift`.
-///
-/// Because `newBitWidth` is a power of two >= 2 (enforced by
-/// `WideIntEmulationConverter`), masking `rhsElem0` with `newBitWidth - 1`
-/// yields `safeShAmt` in `[0, newBitWidth)` for both `rhsElem0 < newBitWidth`
-/// and `newBitWidth <= rhsElem0 < 2 * newBitWidth`, allowing a single shifted
-/// half to be reused across both arms:
-///
-/// safeShAmt = rhsElem0 & (newBitWidth - 1)
-/// invShAmt  = safeShAmt ^ (newBitWidth - 1) // == (newBitWidth - 1) -
-/// safeShAmt shiftedLo = lhsElem0 << safeShAmt carryHi   = (lhsElem1 <<
-/// safeShAmt) | ((lhsElem0 >>u 1) >>u invShAmt) if rhsElem0 < newBitWidth:
-///   lo = shiftedLo
-///   hi = carryHi
-/// else:
-///   lo = 0
-///   hi = shiftedLo
-///
-/// Every shift amount (`safeShAmt`, `1`, `invShAmt`) is strictly less than
-/// `newBitWidth`, so neither arm produces shift-out-of-bounds poison. Because
-/// shifts by values >= `2 * newBitWidth` are poison, we ignore the high half of
-/// RHS.
 struct ConvertShLI final : OpConversionPattern<arith::ShLIOp> {
   using Base::Base;
 
@@ -673,87 +650,83 @@ struct ConvertShLI final : OpConversionPattern<arith::ShLIOp> {
         extractLastDimHalves(rewriter, loc, adaptor.getLhs());
     Value rhsElem0 = extractLastDimSlice(rewriter, loc, adaptor.getRhs(), 0);
 
+    // Assume that the shift amount is < 2 * newBitWidth. Calculate the low and
+    // high halves of the results separately:
+    //   1. low := LHS.low shli RHS
+    //
+    //   2. high := a or b or c, where:
+    //     a) Bits from LHS.high, shifted by the RHS.
+    //     b) Bits from LHS.low, shifted right. These come into play when
+    //        RHS < newBitWidth, e.g.:
+    //         [0000][llll] shli 3 --> [0lll][l000]
+    //                                    ^
+    //                                    |
+    //                           [llll] shrui (4 - 3)
+    //     c) Bits from LHS.low, shifted left. These matter when
+    //        RHS > newBitWidth, e.g.:
+    //         [0000][llll] shli 7 --> [l000][0000]
+    //                                   ^
+    //                                   |
+    //                          [llll] shli (7 - 4)
+    //
+    // Because shifts by values >= newBitWidth are undefined, we ignore the high
+    // half of RHS, and introduce 'bounds checks' to account for
+    // RHS.low > newBitWidth.
+    //
+    // TODO: Explore possible optimizations.
     Value zeroCst = createScalarOrSplatConstant(rewriter, loc, newOperandTy, 0);
-    Value oneCst = createScalarOrSplatConstant(rewriter, loc, newOperandTy, 1);
     Value elemBitWidth =
         createScalarOrSplatConstant(rewriter, loc, newOperandTy, newBitWidth);
-    Value elemBitWidthMinusOne = createScalarOrSplatConstant(
-        rewriter, loc, newOperandTy, newBitWidth - 1);
 
-    // Mask the shift amount into [0, newBitWidth) so all shifts are in-bounds
-    // and `shiftedLow` can be reused for both arms.
-    Value safeShAmt =
-        arith::AndIOp::create(rewriter, loc, rhsElem0, elemBitWidthMinusOne);
-    Value invShAmt =
-        arith::XOrIOp::create(rewriter, loc, safeShAmt, elemBitWidthMinusOne);
+    Value illegalElemShift = arith::CmpIOp::create(
+        rewriter, loc, arith::CmpIPredicate::uge, rhsElem0, elemBitWidth);
 
-    Value shiftedLow =
-        arith::ShLIOp::create(rewriter, loc, lhsElem0, safeShAmt);
-    Value shiftLeftHigh =
-        arith::ShLIOp::create(rewriter, loc, lhsElem1, safeShAmt);
-    Value shiftRightOneLow =
-        arith::ShRUIOp::create(rewriter, loc, lhsElem0, oneCst);
-    Value shiftRightLow =
-        arith::ShRUIOp::create(rewriter, loc, shiftRightOneLow, invShAmt);
-    Value highInBounds =
-        arith::OrIOp::create(rewriter, loc, shiftLeftHigh, shiftRightLow);
+    Value shiftedElem0 =
+        arith::ShLIOp::create(rewriter, loc, lhsElem0, rhsElem0);
+    Value resElem0 = arith::SelectOp::create(rewriter, loc, illegalElemShift,
+                                             zeroCst, shiftedElem0);
 
-    // Select the low and high bits based on `rhsElem0 < newBitWidth`.
-    Value isInBounds = arith::CmpIOp::create(
-        rewriter, loc, arith::CmpIPredicate::ult, rhsElem0, elemBitWidth);
-    Value resultLow =
-        arith::SelectOp::create(rewriter, loc, isInBounds, shiftedLow, zeroCst);
-    Value resultHigh = arith::SelectOp::create(rewriter, loc, isInBounds,
-                                               highInBounds, shiftedLow);
+    Value cappedShiftAmount = arith::SelectOp::create(
+        rewriter, loc, illegalElemShift, elemBitWidth, rhsElem0);
+    Value rightShiftAmount =
+        arith::SubIOp::create(rewriter, loc, elemBitWidth, cappedShiftAmount);
+    Value shiftedRight =
+        arith::ShRUIOp::create(rewriter, loc, lhsElem0, rightShiftAmount);
+    Value overshotShiftAmount =
+        arith::SubIOp::create(rewriter, loc, rhsElem0, elemBitWidth);
+    Value shiftedLeft =
+        arith::ShLIOp::create(rewriter, loc, lhsElem0, overshotShiftAmount);
+
+    Value shiftedElem1 =
+        arith::ShLIOp::create(rewriter, loc, lhsElem1, rhsElem0);
+    Value resElem1High = arith::SelectOp::create(
+        rewriter, loc, illegalElemShift, zeroCst, shiftedElem1);
+    Value resElem1Low = arith::SelectOp::create(rewriter, loc, illegalElemShift,
+                                                shiftedLeft, shiftedRight);
+    Value resElem1 =
+        arith::OrIOp::create(rewriter, loc, resElem1Low, resElem1High);
 
     Value resultVec =
-        constructResultVector(rewriter, loc, newTy, {resultLow, resultHigh});
+        constructResultVector(rewriter, loc, newTy, {resElem0, resElem1});
     rewriter.replaceOp(op, resultVec);
     return success();
   }
 };
 
 //===----------------------------------------------------------------------===//
-// ConvertShR
+// ConvertShRUI
 //===----------------------------------------------------------------------===//
 
-/// Math adopted from LLVM's `TargetLowering::expandShiftParts` and
-/// `TargetLowering::expandFunnelShift`.
-///
-/// Because `newBitWidth` is a power of two >= 2 (enforced by
-/// `WideIntEmulationConverter`), masking `rhsElem0` with `newBitWidth - 1`
-/// yields `safeShAmt` in `[0, newBitWidth)` for both `rhsElem0 < newBitWidth`
-/// and `newBitWidth <= rhsElem0 < 2 * newBitWidth`, allowing a single shifted
-/// half to be reused across both arms:
-///
-/// safeShAmt = rhsElem0 & (newBitWidth - 1)
-/// invShAmt  = safeShAmt ^ (newBitWidth - 1) // == (newBitWidth - 1) -
-/// safeShAmt shiftedHi = lhsElem1 >>(s/u) safeShAmt carryLo   = (lhsElem0 >>u
-/// safeShAmt) | ((lhsElem1 << 1) << invShAmt) fillHi    = (lhsElem1 >>s
-/// (newBitWidth - 1)) [shrsi] or 0 [shrui] if rhsElem0 < newBitWidth:
-///   lo = carryLo
-///   hi = shiftedHi
-/// else:
-///   lo = shiftedHi
-///   hi = fillHi
-///
-/// Every shift amount (`safeShAmt`, `1`, `invShAmt`, `newBitWidth - 1`) is
-/// strictly less than `newBitWidth`, so neither arm produces
-/// shift-out-of-bounds poison. Because shifts by values >= `2 * newBitWidth`
-/// are poison, we ignore the high half of RHS.
-template <typename ShROp>
-struct ConvertShR final : OpConversionPattern<ShROp> {
-  using OpConversionPattern<ShROp>::OpConversionPattern;
-  using OpAdaptor = typename OpConversionPattern<ShROp>::OpAdaptor;
+struct ConvertShRUI final : OpConversionPattern<arith::ShRUIOp> {
+  using Base::Base;
 
   LogicalResult
-  matchAndRewrite(ShROp op, OpAdaptor adaptor,
+  matchAndRewrite(arith::ShRUIOp op, OpAdaptor adaptor,
                   ConversionPatternRewriter &rewriter) const override {
     Location loc = op->getLoc();
 
     Type oldTy = op.getType();
-    auto newTy =
-        this->getTypeConverter()->template convertType<VectorType>(oldTy);
+    auto newTy = getTypeConverter()->convertType<VectorType>(oldTy);
     if (!newTy)
       return rewriter.notifyMatchFailure(
           loc, llvm::formatv("unsupported type: {0}", op.getType()));
@@ -766,48 +739,128 @@ struct ConvertShR final : OpConversionPattern<ShROp> {
         extractLastDimHalves(rewriter, loc, adaptor.getLhs());
     Value rhsElem0 = extractLastDimSlice(rewriter, loc, adaptor.getRhs(), 0);
 
-    Value oneCst = createScalarOrSplatConstant(rewriter, loc, newOperandTy, 1);
+    // Assume that the shift amount is < 2 * newBitWidth. Calculate the low and
+    // high halves of the results separately:
+    //   1. low := a or b or c, where:
+    //     a) Bits from LHS.low, shifted by the RHS.
+    //     b) Bits from LHS.high, shifted left. These matter when
+    //        RHS < newBitWidth, e.g.:
+    //         [hhhh][0000] shrui 3 --> [000h][hhh0]
+    //                                          ^
+    //                                          |
+    //                                 [hhhh] shli (4 - 1)
+    //     c) Bits from LHS.high, shifted right. These come into play when
+    //        RHS > newBitWidth, e.g.:
+    //         [hhhh][0000] shrui 7 --> [0000][000h]
+    //                                          ^
+    //                                          |
+    //                                 [hhhh] shrui (7 - 4)
+    //
+    //   2. high := LHS.high shrui RHS
+    //
+    // Because shifts by values >= newBitWidth are undefined, we ignore the high
+    // half of RHS, and introduce 'bounds checks' to account for
+    // RHS.low > newBitWidth.
+    //
+    // TODO: Explore possible optimizations.
+    Value zeroCst = createScalarOrSplatConstant(rewriter, loc, newOperandTy, 0);
     Value elemBitWidth =
         createScalarOrSplatConstant(rewriter, loc, newOperandTy, newBitWidth);
-    Value elemBitWidthMinusOne = createScalarOrSplatConstant(
-        rewriter, loc, newOperandTy, newBitWidth - 1);
 
-    // Mask the shift amount into [0, newBitWidth) so all shifts are in-bounds
-    // and `shiftedHigh` can be reused for both arms.
-    Value safeShAmt =
-        arith::AndIOp::create(rewriter, loc, rhsElem0, elemBitWidthMinusOne);
-    Value invShAmt =
-        arith::XOrIOp::create(rewriter, loc, safeShAmt, elemBitWidthMinusOne);
+    Value illegalElemShift = arith::CmpIOp::create(
+        rewriter, loc, arith::CmpIPredicate::uge, rhsElem0, elemBitWidth);
 
-    Value shiftRightLow =
-        arith::ShRUIOp::create(rewriter, loc, lhsElem0, safeShAmt);
-    Value shiftLeftHighOne =
-        arith::ShLIOp::create(rewriter, loc, lhsElem1, oneCst);
-    Value shiftLeftHigh =
-        arith::ShLIOp::create(rewriter, loc, shiftLeftHighOne, invShAmt);
-    Value lowInBounds =
-        arith::OrIOp::create(rewriter, loc, shiftRightLow, shiftLeftHigh);
-    Value shiftedHigh = ShROp::create(rewriter, loc, lhsElem1, safeShAmt);
+    Value shiftedElem0 =
+        arith::ShRUIOp::create(rewriter, loc, lhsElem0, rhsElem0);
+    Value resElem0Low = arith::SelectOp::create(rewriter, loc, illegalElemShift,
+                                                zeroCst, shiftedElem0);
+    Value shiftedElem1 =
+        arith::ShRUIOp::create(rewriter, loc, lhsElem1, rhsElem0);
+    Value resElem1 = arith::SelectOp::create(rewriter, loc, illegalElemShift,
+                                             zeroCst, shiftedElem1);
 
-    Value fillHigh{};
-    if constexpr (std::is_same_v<ShROp, arith::ShRSIOp>) {
-      fillHigh =
-          arith::ShRSIOp::create(rewriter, loc, lhsElem1, elemBitWidthMinusOne);
-    } else {
-      fillHigh = createScalarOrSplatConstant(rewriter, loc, newOperandTy, 0);
-    }
+    Value cappedShiftAmount = arith::SelectOp::create(
+        rewriter, loc, illegalElemShift, elemBitWidth, rhsElem0);
+    Value leftShiftAmount =
+        arith::SubIOp::create(rewriter, loc, elemBitWidth, cappedShiftAmount);
+    Value shiftedLeft =
+        arith::ShLIOp::create(rewriter, loc, lhsElem1, leftShiftAmount);
+    Value overshotShiftAmount =
+        arith::SubIOp::create(rewriter, loc, rhsElem0, elemBitWidth);
+    Value shiftedRight =
+        arith::ShRUIOp::create(rewriter, loc, lhsElem1, overshotShiftAmount);
 
-    // Select the low and high bits based on `rhsElem0 < newBitWidth`.
-    Value isInBounds = arith::CmpIOp::create(
-        rewriter, loc, arith::CmpIPredicate::ult, rhsElem0, elemBitWidth);
-    Value resultLow = arith::SelectOp::create(rewriter, loc, isInBounds,
-                                              lowInBounds, shiftedHigh);
-    Value resultHigh = arith::SelectOp::create(rewriter, loc, isInBounds,
-                                               shiftedHigh, fillHigh);
+    Value resElem0High = arith::SelectOp::create(
+        rewriter, loc, illegalElemShift, shiftedRight, shiftedLeft);
+    Value resElem0 =
+        arith::OrIOp::create(rewriter, loc, resElem0Low, resElem0High);
 
     Value resultVec =
-        constructResultVector(rewriter, loc, newTy, {resultLow, resultHigh});
+        constructResultVector(rewriter, loc, newTy, {resElem0, resElem1});
     rewriter.replaceOp(op, resultVec);
+    return success();
+  }
+};
+
+//===----------------------------------------------------------------------===//
+// ConvertShRSI
+//===----------------------------------------------------------------------===//
+
+struct ConvertShRSI final : OpConversionPattern<arith::ShRSIOp> {
+  using Base::Base;
+
+  LogicalResult
+  matchAndRewrite(arith::ShRSIOp op, OpAdaptor adaptor,
+                  ConversionPatternRewriter &rewriter) const override {
+    Location loc = op->getLoc();
+
+    Type oldTy = op.getType();
+    auto newTy = getTypeConverter()->convertType<VectorType>(oldTy);
+    if (!newTy)
+      return rewriter.notifyMatchFailure(
+          loc, llvm::formatv("unsupported type: {0}", op.getType()));
+
+    Value lhsElem1 = extractLastDimSlice(rewriter, loc, adaptor.getLhs(), 1);
+    Value rhsElem0 = extractLastDimSlice(rewriter, loc, adaptor.getRhs(), 0);
+
+    Type narrowTy = rhsElem0.getType();
+    int64_t origBitwidth = newTy.getElementTypeBitWidth() * 2;
+
+    // Rewrite this as an bitwise or of `arith.shrui` and sign extension bits.
+    // Perform as many ops over the narrow integer type as possible and let the
+    // other emulation patterns convert the rest.
+    Value elemZero = createScalarOrSplatConstant(rewriter, loc, narrowTy, 0);
+    Value signBit = arith::CmpIOp::create(
+        rewriter, loc, arith::CmpIPredicate::slt, lhsElem1, elemZero);
+    signBit = dropTrailingX1Dim(rewriter, loc, signBit);
+
+    // Create a bit pattern of either all ones or all zeros. Then shift it left
+    // to calculate the sign extension bits created by shifting the original
+    // sign bit right.
+    Value allSign = arith::ExtSIOp::create(rewriter, loc, oldTy, signBit);
+    Value maxShift =
+        createScalarOrSplatConstant(rewriter, loc, narrowTy, origBitwidth);
+    Value numNonSignExtBits =
+        arith::SubIOp::create(rewriter, loc, maxShift, rhsElem0);
+    numNonSignExtBits = dropTrailingX1Dim(rewriter, loc, numNonSignExtBits);
+    numNonSignExtBits =
+        arith::ExtUIOp::create(rewriter, loc, oldTy, numNonSignExtBits);
+    Value signBits =
+        arith::ShLIOp::create(rewriter, loc, allSign, numNonSignExtBits);
+
+    // Use original arguments to create the right shift.
+    Value shrui =
+        arith::ShRUIOp::create(rewriter, loc, op.getLhs(), op.getRhs());
+    Value shrsi = arith::OrIOp::create(rewriter, loc, shrui, signBits);
+
+    // Handle shifting by zero. This is necessary when the `signBits` shift is
+    // invalid.
+    Value isNoop = arith::CmpIOp::create(
+        rewriter, loc, arith::CmpIPredicate::eq, rhsElem0, elemZero);
+    isNoop = dropTrailingX1Dim(rewriter, loc, isNoop);
+    rewriter.replaceOpWithNewOp<arith::SelectOp>(op, isNoop, op.getLhs(),
+                                                 shrsi);
+
     return success();
   }
 };
@@ -1238,8 +1291,7 @@ void arith::populateArithWideIntEmulationPatterns(
       // Misc ops.
       ConvertConstant, ConvertCmpI, ConvertSelect, ConvertVectorPrint,
       // Binary ops.
-      ConvertAddI, ConvertMulI, ConvertShLI, ConvertShR<arith::ShRUIOp>,
-      ConvertShR<arith::ShRSIOp>,
+      ConvertAddI, ConvertMulI, ConvertShLI, ConvertShRSI, ConvertShRUI,
       ConvertMaxMin<arith::MaxUIOp, arith::CmpIPredicate::ugt>,
       ConvertMaxMin<arith::MaxSIOp, arith::CmpIPredicate::sgt>,
       ConvertMaxMin<arith::MinUIOp, arith::CmpIPredicate::ult>,

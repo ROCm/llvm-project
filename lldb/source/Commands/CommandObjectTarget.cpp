@@ -869,7 +869,7 @@ public:
   ~CommandObjectTargetVariable() override = default;
 
   void DumpValueObject(Stream &s, VariableSP &var_sp, ValueObjectSP &valobj_sp,
-                       llvm::StringRef root_name) {
+                       const char *root_name) {
     DumpValueObjectOptions options(m_varobj_options.GetAsDumpOptions());
 
     if (!valobj_sp->GetTargetSP()->GetDisplayRuntimeSupportValues() &&
@@ -917,7 +917,7 @@ public:
     if (format != eFormatDefault)
       options.SetFormat(format);
 
-    options.SetRootValueObjectName(root_name.str());
+    options.SetRootValueObjectName(root_name);
 
     if (llvm::Error error = valobj_sp->Dump(s, options))
       s << "error: " << toString(std::move(error));
@@ -962,7 +962,7 @@ protected:
 
       if (valobj_sp) {
         result.GetValueObjectList().Append(valobj_sp);
-        DumpValueObject(s, var_sp, valobj_sp, var_sp->GetName());
+        DumpValueObject(s, var_sp, valobj_sp, var_sp->GetName().GetCString());
       }
     }
   }
@@ -1012,7 +1012,8 @@ protected:
 
               if (valobj_sp)
                 DumpValueObject(result.GetOutputStream(), var_sp, valobj_sp,
-                                use_var_name ? var_sp->GetName() : arg.ref());
+                                use_var_name ? var_sp->GetName().GetCString()
+                                             : arg.c_str());
             }
           }
         }
@@ -1850,7 +1851,8 @@ static size_t LookupTypeInModule(Target *target,
       TypeSP typedefed_type_sp(typedef_type_sp->GetTypedefType());
       while (typedefed_type_sp) {
         strm.EOL();
-        strm.Printf("     typedef '%s': ", typedef_type_sp->GetName().c_str());
+        strm.Printf("     typedef '%s': ",
+                    typedef_type_sp->GetName().GetCString());
         typedefed_type_sp->GetFullCompilerType();
         typedefed_type_sp->GetDescription(&strm, eDescriptionLevelFull, true,
                                           target);
@@ -1893,7 +1895,8 @@ static size_t LookupTypeHere(Target *target, CommandInterpreter &interpreter,
     TypeSP typedefed_type_sp(typedef_type_sp->GetTypedefType());
     while (typedefed_type_sp) {
       strm.EOL();
-      strm.Printf("     typedef '%s': ", typedef_type_sp->GetName().c_str());
+      strm.Printf("     typedef '%s': ",
+                  typedef_type_sp->GetName().GetCString());
       typedefed_type_sp->GetFullCompilerType();
       typedefed_type_sp->GetDescription(&strm, eDescriptionLevelFull, true,
                                         target);

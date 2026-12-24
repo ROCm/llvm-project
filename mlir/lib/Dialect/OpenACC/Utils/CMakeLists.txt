@@ -2,11 +2,9 @@ add_mlir_dialect_library(MLIROpenACCUtils
   OpenACCUtils.cpp
   OpenACCUtilsCG.cpp
   OpenACCParallelNest.cpp
-  OpenACCLaunchPlan.cpp
   OpenACCParallelPlan.cpp
   OpenACCUtilsGPU.cpp
   OpenACCUtilsLoop.cpp
-  OpenACCUtilsPrivatization.cpp
   OpenACCUtilsReduction.cpp
   OpenACCUtilsTiling.cpp
   OpenACCUtilsType.cpp
@@ -18,10 +16,8 @@ add_mlir_dialect_library(MLIROpenACCUtils
   LINK_LIBS PUBLIC
   MLIRArithDialect
   MLIRArithUtils
-  MLIRCallInterfaces
   MLIRComplexDialect
   MLIRDataLayoutInterfaces
-  MLIRFunctionInterfaces
   MLIRGPUDialect
   MLIRLLVMDialect
   MLIRMemRefDialect
@@ -29,8 +25,6 @@ add_mlir_dialect_library(MLIROpenACCUtils
   MLIRIR
   MLIRSCFDialect
   MLIRSCFUtils
-  MLIRSideEffectInterfaces
   MLIRSupport
   MLIRTransformUtils
-  MLIRViewLikeInterface
 )

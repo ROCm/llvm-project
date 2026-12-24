@@ -14,7 +14,6 @@
 #include <__concepts/copyable.h>
 #include <__config>
 #include <__iterator/common_iterator.h>
-#include <__iterator/distance.h>
 #include <__iterator/iterator_traits.h>
 #include <__ranges/access.h>
 #include <__ranges/all.h>
@@ -77,7 +76,7 @@ public:
 
   [[nodiscard]] constexpr auto end() {
     if constexpr (random_access_range<_View> && sized_range<_View>)
-      return ranges::begin(__base_) + ranges::distance(__base_);
+      return ranges::begin(__base_) + ranges::size(__base_);
     else
       return common_iterator<iterator_t<_View>, sentinel_t<_View>>(ranges::end(__base_));
   }
@@ -86,7 +85,7 @@ public:
     requires range<const _View>
   {
     if constexpr (random_access_range<const _View> && sized_range<const _View>)
-      return ranges::begin(__base_) + ranges::distance(__base_);
+      return ranges::begin(__base_) + ranges::size(__base_);
     else
       return common_iterator<iterator_t<const _View>, sentinel_t<const _View>>(ranges::end(__base_));
   }

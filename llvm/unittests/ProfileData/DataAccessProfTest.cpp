@@ -75,8 +75,9 @@ TEST(MemProf, DataAccessProfile) {
 
   {
     // Test that symbol names and file names are stored in the input order.
-    EXPECT_THAT(Data.getStrings(), ElementsAre("foo", "sym2", "bar.__uniq.321",
-                                               "file2", "sym1", "file1"));
+    EXPECT_THAT(
+        llvm::to_vector(llvm::make_first_range(Data.getStrToIndexMapRef())),
+        ElementsAre("foo", "sym2", "bar.__uniq.321", "file2", "sym1", "file1"));
     EXPECT_THAT(Data.getKnownColdSymbols(), ElementsAre("sym2", "sym1"));
     EXPECT_THAT(Data.getKnownColdHashes(), ElementsAre(789, 678));
 
@@ -126,11 +127,14 @@ TEST(MemProf, DataAccessProfile) {
 
     const unsigned char *p =
         reinterpret_cast<const unsigned char *>(serializedData.data());
-    ASSERT_THAT(deserializedData.getStrings(), IsEmpty());
+    ASSERT_THAT(llvm::to_vector(llvm::make_first_range(
+                    deserializedData.getStrToIndexMapRef())),
+                IsEmpty());
     EXPECT_FALSE(deserializedData.deserialize(p));
 
     EXPECT_THAT(
-        deserializedData.getStrings(),
+        llvm::to_vector(
+            llvm::make_first_range(deserializedData.getStrToIndexMapRef())),
         ElementsAre("foo", "sym2", "bar.__uniq.321", "file2", "sym1", "file1"));
     EXPECT_THAT(deserializedData.getKnownColdSymbols(),
                 ElementsAre("sym2", "sym1"));

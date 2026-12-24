@@ -156,6 +156,10 @@ void NVPTXCodeGenPassBuilder::addIRPasses(PassManagerWrapper &PMW) {
 
   // NVPTXLowerArgs is required for correctness and should be run right
   // before the address space inference passes.
+  if (getTM().getDrvInterface() == NVPTX::CUDA) {
+    addFunctionPass(NVPTXMarkKernelPtrsGlobalPass(), PMW);
+    flushFPMsToMPM(PMW);
+  }
   addModulePass(NVPTXPromoteParamAlignPass(), PMW);
   addModulePass(NVPTXLowerArgsPass(TM), PMW);
   if (getOptLevel() != CodeGenOptLevel::None) {

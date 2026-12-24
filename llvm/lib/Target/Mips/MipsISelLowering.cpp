@@ -428,20 +428,18 @@ MipsTargetLowering::MipsTargetLowering(const MipsTargetMachine &TM,
   // Sink shifts into their users' blocks to expose extract patterns.
   setHasExtractBitsInsn(Subtarget.hasExtractInsert());
 
-  setAtomicLoadExtAction(ISD::SEXTLOAD, MVT::i32, {MVT::i8, MVT::i16}, Legal);
+  // MIPS I and the R5900 have no LL/SC instructions for atomic operations.
+  bool HasLLSC = Subtarget.hasMips2() && !Subtarget.isR5900();
+  bool HasAtomics = HasLLSC || Subtarget.hasForcedAtomics();
+  if (HasAtomics && Subtarget.isGP64bit())
+    setMaxAtomicSizeInBitsSupported(64);
+  else if (HasAtomics)
+    setMaxAtomicSizeInBitsSupported(32);
+  else
+    setMaxAtomicSizeInBitsSupported(0);
 
-  // Without llsc, atomic operations are libcalls unless forced-atomics is
-  // given. The R5900 has no LLD/SCD even with llsc.
-  bool UseLLSC = Subtarget.useLLSC();
-  unsigned AtomicBits = 0;
-  if (UseLLSC && Subtarget.isR5900())
-    AtomicBits = 32;
-  else if (UseLLSC || Subtarget.hasForcedAtomics())
-    AtomicBits = Subtarget.isGP64bit() ? 64 : 32;
-  setMaxAtomicSizeInBitsSupported(AtomicBits);
-
-  if (!UseLLSC && Subtarget.hasForcedAtomics()) {
-    // Without llsc, use __sync libcalls for everything but atomic loads,
+  if (!HasLLSC && Subtarget.hasForcedAtomics()) {
+    // Without LL/SC, use __sync libcalls for everything but atomic loads,
     // stores and fences.
     setOperationAction(
         {ISD::ATOMIC_CMP_SWAP, ISD::ATOMIC_SWAP, ISD::ATOMIC_LOAD_ADD,
@@ -461,6 +459,8 @@ MipsTargetLowering::MipsTargetLowering(const MipsTargetMachine &TM,
   setStackPointerRegisterToSaveRestore(ABI.IsN64() ? Mips::SP_64 : Mips::SP);
 
   MaxStoresPerMemcpy = 16;
+
+  isMicroMips = Subtarget.inMicroMipsMode();
 
   // Constrained FP operations are lowered explicitly instead of being mutated
   // to the non-strict ones.
@@ -3068,16 +3068,15 @@ SDValue MipsTargetLowering::lowerATOMIC_FENCE(SDValue Op,
   SyncScope::ID FenceSSID =
       static_cast<SyncScope::ID>(Op.getConstantOperandVal(2));
 
-  // Without sync, fences are only compiler barriers, as GCC does.
-  bool UseSync = Subtarget.useSync();
-  if (UseSync && FenceSSID == SyncScope::System)
+  if (Subtarget.hasMips2() && FenceSSID == SyncScope::System)
     return DAG.getNode(MipsISD::Sync, DL, MVT::Other, Op.getOperand(0),
                        DAG.getTargetConstant(SType, DL, MVT::i32));
 
   // singlethread fences only synchronize with signal handlers on the same
   // thread and thus only need to preserve instruction order, not actually
   // enforce memory ordering.
-  if (!UseSync || FenceSSID == SyncScope::SingleThread) {
+  if ((Subtarget.hasMips1() && !Subtarget.hasMips2()) ||
+      FenceSSID == SyncScope::SingleThread) {
     // MEMBARRIER is a compiler barrier; it codegens to a no-op.
     return DAG.getNode(ISD::MEMBARRIER, DL, MVT::Other, Op.getOperand(0));
   }
@@ -3823,24 +3822,20 @@ MipsTargetLowering::LowerCall(TargetLowering::CallLoweringInfo &CLI,
   setTypeIdForCallsiteInfo(CB, MF, CSInfo);
 
   // Check if it's really possible to do a tail call.
-  // A lazy binding stub needs $gp to point to the caller's GOT, but N32/N64
-  // restore the callee-saved $gp before a tail call. In N32/N64 PIC code, only
-  // tail call functions that bind locally, and treat libcalls as preemptible.
+  // For non-musttail calls, restrict to functions that won't require $gp
+  // restoration. In PIC mode, calling external functions via tail call can
+  // cause issues with $gp register handling (see D24763).
   bool IsMustTail = CLI.CB && CLI.CB->isMustTailCall();
   bool CalleeIsLocal = true;
-  if (IsPIC && !ABI.IsO32()) {
-    if (auto *G = dyn_cast<GlobalAddressSDNode>(Callee)) {
-      const GlobalValue *GV = G->getGlobal();
-      bool HasLocalLinkage = GV->hasLocalLinkage() || GV->hasPrivateLinkage();
-      bool HasHiddenVisibility =
-          GV->hasHiddenVisibility() || GV->hasProtectedVisibility();
-      if (GV->isDeclarationForLinker())
-        CalleeIsLocal = HasLocalLinkage || HasHiddenVisibility;
-      else
-        CalleeIsLocal = GV->isDSOLocal();
-    } else if (isa<ExternalSymbolSDNode>(Callee)) {
-      CalleeIsLocal = false;
-    }
+  if (GlobalAddressSDNode *G = dyn_cast<GlobalAddressSDNode>(Callee)) {
+    const GlobalValue *GV = G->getGlobal();
+    bool HasLocalLinkage = GV->hasLocalLinkage() || GV->hasPrivateLinkage();
+    bool HasHiddenVisibility =
+        GV->hasHiddenVisibility() || GV->hasProtectedVisibility();
+    if (GV->isDeclarationForLinker())
+      CalleeIsLocal = HasLocalLinkage || HasHiddenVisibility;
+    else
+      CalleeIsLocal = GV->isDSOLocal();
   }
 
   // -mips-tail-calls only controls whether other calls are turned into tail

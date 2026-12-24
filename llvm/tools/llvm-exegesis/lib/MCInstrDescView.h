@@ -79,12 +79,6 @@ struct Operand {
   unsigned getVariableIndex() const;
   MCRegister getImplicitReg() const;
   const RegisterAliasingTracker &getRegisterAliasing() const;
-
-  unsigned getExplicitRegClassID() const {
-    assert(RegClassID >= 0);
-    return RegClassID;
-  }
-
   const MCOperandInfo &getExplicitOperandInfo() const;
 
   // Please use the accessors above and not the following fields.
@@ -92,7 +86,6 @@ struct Operand {
   bool IsDef = false;
   bool IsEarlyClobber = false;
   const RegisterAliasingTracker *Tracker = nullptr; // Set for Register Op.
-  int16_t RegClassID = -1;                          // Set for Reg&Explicit Op.
   const MCOperandInfo *Info = nullptr;              // Set for Explicit Op.
   std::optional<uint8_t> TiedToIndex;               // Set for Reg&Explicit Op.
   MCRegister ImplicitReg;                           // Non-0 for Implicit Op.
@@ -118,7 +111,7 @@ struct Instruction {
   static std::unique_ptr<Instruction>
   create(const MCInstrInfo &InstrInfo, const RegisterAliasingTrackerCache &RATC,
          const BitVectorCache &BVC, unsigned Opcode,
-         const MCSubtargetInfo &STI);
+         const MCSubtargetInfo *STI = nullptr);
 
   // Prevent copy or move, instructions are allocated once and cached.
   Instruction(const Instruction &) = delete;
@@ -195,7 +188,7 @@ private:
 struct InstructionsCache {
   InstructionsCache(const MCInstrInfo &InstrInfo,
                     const RegisterAliasingTrackerCache &RATC,
-                    const MCSubtargetInfo &STI);
+                    const MCSubtargetInfo *STI = nullptr);
 
   // Returns the Instruction object corresponding to this Opcode.
   const Instruction &getInstr(unsigned Opcode) const;
@@ -203,7 +196,7 @@ struct InstructionsCache {
 private:
   const MCInstrInfo &InstrInfo;
   const RegisterAliasingTrackerCache &RATC;
-  const MCSubtargetInfo &STI;
+  const MCSubtargetInfo *STI;
   mutable DenseMap<unsigned, std::unique_ptr<Instruction>> Instructions;
   const BitVectorCache BVC;
 };

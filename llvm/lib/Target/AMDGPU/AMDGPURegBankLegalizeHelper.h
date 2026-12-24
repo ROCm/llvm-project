@@ -126,8 +126,7 @@ private:
 
   unsigned setBufferOffsets(MachineIRBuilder &B, Register CombinedOffset,
                             Register &VOffsetReg, Register &SOffsetReg,
-                            int64_t &InstOffsetVal, unsigned MaxExtraImm,
-                            Align Alignment);
+                            int64_t &InstOffsetVal, Align Alignment);
 
   bool splitLoad(MachineInstr &MI, ArrayRef<LLT> LLTBreakdown,
                  LLT MergeTy = LLT());

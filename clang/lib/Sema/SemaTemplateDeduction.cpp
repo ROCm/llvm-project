@@ -5908,7 +5908,7 @@ static bool isAtLeastAsSpecializedAs(
 
   TemplateParameterList *TemplateParams = FT2->getTemplateParameters();
   SmallVector<DeducedTemplateArgument, 4> Deduced(TemplateParams->size());
-  TemplateDeductionInfo Info(Loc, TemplateParams->getDepth());
+  TemplateDeductionInfo Info(Loc);
 
   bool HasDeducedAnyParamFromReturnType = false;
   if (TPOC != TPOC_Call) {

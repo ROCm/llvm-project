@@ -624,19 +624,17 @@ let Class = PropertyTypeCase<APValue, "Reflection"> in {
   def : Property<"reflectionType", QualType> {
     let Conditional = [{ reflectionKind == ReflectionKind::Type }];
     let Read = [{
-      static_cast<const TypeSourceInfo *>(node.getReflectionOpaqueOperand())
-          ->getType()
+      QualType::getFromOpaquePtr(node.getReflectionOpaqueOperand())
     }];
   }
   def : Creator<[{
     switch (reflectionKind) {
-    // TODO(Reflection): Add support for NamespaceReference,
+    // TODO(Reflection): Add support for TypeSourceInfo, NamespaceReference
     // TemplateReference and DeclRefExpr
     case ReflectionKind::Null:
       return APValue(reflectionKind, nullptr);
     case ReflectionKind::Type:
-      return APValue(reflectionKind,
-                     ctx.getTrivialTypeSourceInfo(*reflectionType));
+      return APValue(reflectionKind, (*reflectionType).getAsOpaquePtr());
     }
     llvm_unreachable("unimplemented or unknow reflection entities");
   }]>;

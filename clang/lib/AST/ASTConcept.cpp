@@ -20,14 +20,45 @@
 
 using namespace clang;
 
+static void
+CreateUnsatisfiedConstraintRecord(const ASTContext &C,
+                                  const UnsatisfiedConstraintRecord &Detail,
+                                  UnsatisfiedConstraintRecord *TrailingObject) {
+  if (Detail.isNull())
+    new (TrailingObject) UnsatisfiedConstraintRecord(nullptr);
+  else if (const auto *E = llvm::dyn_cast<const Expr *>(Detail))
+    new (TrailingObject) UnsatisfiedConstraintRecord(E);
+  else if (const auto *Concept =
+               llvm::dyn_cast<const ConceptReference *>(Detail))
+    new (TrailingObject) UnsatisfiedConstraintRecord(Concept);
+  else {
+    auto &SubstitutionDiagnostic =
+        *cast<const clang::ConstraintSubstitutionDiagnostic *>(Detail);
+    StringRef Message = C.backupStr(SubstitutionDiagnostic.second);
+    auto *NewSubstDiag = new (C) clang::ConstraintSubstitutionDiagnostic(
+        SubstitutionDiagnostic.first, Message);
+    new (TrailingObject) UnsatisfiedConstraintRecord(NewSubstDiag);
+  }
+}
+
 ASTConstraintSatisfaction::ASTConstraintSatisfaction(
-    const ConstraintSatisfaction &Satisfaction)
+    const ASTContext &C, const ConstraintSatisfaction &Satisfaction)
     : NumRecords(Satisfaction.Details.size()),
       IsSatisfied(Satisfaction.IsSatisfied),
       ContainsErrors(Satisfaction.ContainsErrors) {
   for (unsigned I = 0; I < NumRecords; ++I)
-    new (getTrailingObjects() + I)
-        UnsatisfiedConstraintRecord(Satisfaction.Details[I]);
+    CreateUnsatisfiedConstraintRecord(C, Satisfaction.Details[I],
+                                      getTrailingObjects() + I);
+}
+
+ASTConstraintSatisfaction::ASTConstraintSatisfaction(
+    const ASTContext &C, const ASTConstraintSatisfaction &Satisfaction)
+    : NumRecords(Satisfaction.NumRecords),
+      IsSatisfied(Satisfaction.IsSatisfied),
+      ContainsErrors(Satisfaction.ContainsErrors) {
+  for (unsigned I = 0; I < NumRecords; ++I)
+    CreateUnsatisfiedConstraintRecord(C, *(Satisfaction.begin() + I),
+                                      getTrailingObjects() + I);
 }
 
 ASTConstraintSatisfaction *
@@ -37,7 +68,15 @@ ASTConstraintSatisfaction::Create(const ASTContext &C,
       totalSizeToAlloc<UnsatisfiedConstraintRecord>(
           Satisfaction.Details.size());
   void *Mem = C.Allocate(size, alignof(ASTConstraintSatisfaction));
-  return new (Mem) ASTConstraintSatisfaction(Satisfaction);
+  return new (Mem) ASTConstraintSatisfaction(C, Satisfaction);
+}
+
+ASTConstraintSatisfaction *ASTConstraintSatisfaction::Rebuild(
+    const ASTContext &C, const ASTConstraintSatisfaction &Satisfaction) {
+  std::size_t size =
+      totalSizeToAlloc<UnsatisfiedConstraintRecord>(Satisfaction.NumRecords);
+  void *Mem = C.Allocate(size, alignof(ASTConstraintSatisfaction));
+  return new (Mem) ASTConstraintSatisfaction(C, Satisfaction);
 }
 
 void ConstraintSatisfaction::Profile(llvm::FoldingSetNodeID &ID,

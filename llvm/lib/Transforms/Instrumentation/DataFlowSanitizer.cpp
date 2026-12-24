@@ -175,10 +175,10 @@ struct MemoryMapParams {
 // NOLINTBEGIN(readability-identifier-naming)
 // aarch64 Linux
 const MemoryMapParams Linux_AArch64_MemoryMapParams = {
-    0,                  // AndMask (not used)
-    0x600000000000,     // XorMask
-    0,                  // ShadowBase (not used)
-    -0x5C0000000000ULL, // OriginBase (origin is below shadow)
+    0,               // AndMask (not used)
+    0x0B00000000000, // XorMask
+    0,               // ShadowBase (not used)
+    0x0200000000000, // OriginBase
 };
 
 // x86_64 Linux
@@ -1642,20 +1642,27 @@ bool DataFlowSanitizer::runImpl(
       // Instructions inserted below all precede this one.
       Instruction *FirstOrigInst = &F->getEntryBlock().front();
 
-      // Load all argument shadows and origins from TLS first, before any
-      // callback call can invoke instrumented code that overwrites TLS.
-      for (auto &FArg : F->args()) {
-        Value *FArgShadow = DFSF.getShadow(&FArg);
-        if (!isZeroShadow(FArgShadow) && shouldTrackOrigins())
-          DFSF.getOrigin(&FArg);
-      }
-
       // Add callback for arguments reaching this function.
-      IRBuilder<> IRB(FirstOrigInst);
       for (auto &FArg : F->args()) {
-        if (isZeroShadow(DFSF.getShadow(&FArg)))
+        Instruction *Next = &F->getEntryBlock().front();
+        Value *FArgShadow = DFSF.getShadow(&FArg);
+        if (isZeroShadow(FArgShadow))
           continue;
-        DFSF.addReachesFunctionCallbacksIfEnabled(IRB, *FirstOrigInst, &FArg);
+        if (Instruction *FArgShadowInst = dyn_cast<Instruction>(FArgShadow)) {
+          Next = FArgShadowInst->getNextNode();
+        }
+        if (shouldTrackOrigins()) {
+          if (Instruction *Origin =
+                  dyn_cast<Instruction>(DFSF.getOrigin(&FArg))) {
+            // Ensure IRB insertion point is after loads for shadow and origin.
+            Instruction *OriginNext = Origin->getNextNode();
+            if (Next->comesBefore(OriginNext)) {
+              Next = OriginNext;
+            }
+          }
+        }
+        IRBuilder<> IRB(Next);
+        DFSF.addReachesFunctionCallbacksIfEnabled(IRB, *Next, &FArg);
       }
 
       // Don't instrument the instrumentation inserted above; e.g. the callback

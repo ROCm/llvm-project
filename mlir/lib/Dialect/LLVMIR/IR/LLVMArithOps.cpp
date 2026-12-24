@@ -125,7 +125,7 @@ OpFoldResult LLVM::ShlOp::fold(FoldAdaptor adaptor) {
     return {};
 
   if (rhs.getValue().uge(getLhs().getType().getIntOrFloatBitWidth()))
-    return LLVM::PoisonAttr::get(getContext());
+    return {}; // TODO: Fold into poison.
 
   auto lhs = dyn_cast_or_null<IntegerAttr>(adaptor.getLhs());
   if (!lhs)
@@ -165,29 +165,17 @@ Speculation::Speculatability UDivOp::getSpeculatability() {
 //===----------------------------------------------------------------------===//
 // SDivOp
 //===----------------------------------------------------------------------===//
-/// Shared by signed division and remainder. Both are undefined for a zero
-/// divisor and for INT_MIN / -1.
-static Speculation::Speculatability getSignedDivSpeculatability(Value dividend,
-                                                                Value divisor) {
+Speculation::Speculatability SDivOp::getSpeculatability() {
+  // This function conservatively assumes that all signed division by -1 are
+  // not speculatable.
   // X / 0 => UB
-  if (!matchPattern(divisor, m_IntRangeWithoutZeroS()))
-    return Speculation::NotSpeculatable;
-
-  // The divisor can never be -1, so INT_MIN / -1 cannot happen.
-  if (matchPattern(divisor, m_IntRangeWithoutNegOneS()))
-    return Speculation::Speculatable;
-
-  // The divisor may be -1: safe only if the dividend is a known constant that
-  // is not INT_MIN.
-  APInt lhs;
-  if (matchPattern(dividend, m_ConstantInt(&lhs)) && !lhs.isMinSignedValue())
+  // INT_MIN / -1 => UB
+  Value divisor = getRhs();
+  if (matchPattern(divisor, m_IntRangeWithoutZeroS()) &&
+      matchPattern(divisor, m_IntRangeWithoutNegOneS()))
     return Speculation::Speculatable;
 
   return Speculation::NotSpeculatable;
-}
-
-Speculation::Speculatability SDivOp::getSpeculatability() {
-  return getSignedDivSpeculatability(getLhs(), getRhs());
 }
 
 //===----------------------------------------------------------------------===//
@@ -208,7 +196,14 @@ Speculation::Speculatability URemOp::getSpeculatability() {
 //===----------------------------------------------------------------------===//
 
 Speculation::Speculatability SRemOp::getSpeculatability() {
-  return getSignedDivSpeculatability(getLhs(), getRhs());
+  // srem(x, 0) => UB
+  // srem(INT_MIN, -1) => UB
+  Value divisor = getRhs();
+  if (matchPattern(divisor, m_IntRangeWithoutZeroS()) &&
+      matchPattern(divisor, m_IntRangeWithoutNegOneS()))
+    return Speculation::Speculatable;
+
+  return Speculation::NotSpeculatable;
 }
 
 #define GET_OP_CLASSES

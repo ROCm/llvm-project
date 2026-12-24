@@ -193,10 +193,24 @@ public:
   DefinedOrUnknownSVal conjureSymbolVal(const void *symbolTag,
                                         ConstCFGElementRef elem,
                                         const StackFrame *SF, unsigned count);
-  DefinedOrUnknownSVal conjureSymbolVal(QualType T, const void *Tag = nullptr);
+  DefinedOrUnknownSVal conjureSymbolVal(const void *symbolTag,
+                                        ConstCFGElementRef elem,
+                                        const StackFrame *SF, QualType type,
+                                        unsigned count);
+  DefinedOrUnknownSVal conjureSymbolVal(ConstCFGElementRef elem,
+                                        const StackFrame *SF, QualType type,
+                                        unsigned visitCount);
+  DefinedOrUnknownSVal conjureSymbolVal(const CallEvent &call, QualType type,
+                                        unsigned visitCount,
+                                        const void *symbolTag = nullptr);
+  DefinedOrUnknownSVal conjureSymbolVal(const CallEvent &call,
+                                        unsigned visitCount,
+                                        const void *symbolTag = nullptr);
 
   /// Conjure a symbol representing heap allocated memory region.
-  DefinedSVal getConjuredHeapSymbolVal(QualType T);
+  DefinedSVal getConjuredHeapSymbolVal(ConstCFGElementRef elem,
+                                       const StackFrame *SF, QualType type,
+                                       unsigned Count);
 
   /// Create an SVal representing the result of an alloca()-like call, that is,
   /// an AllocaRegion on the stack.

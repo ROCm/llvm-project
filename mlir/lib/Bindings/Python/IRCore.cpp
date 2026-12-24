@@ -2575,8 +2575,8 @@ static MlirLogicalResult verifyTraitByMethod(MlirOperation op, void *userData,
   return success ? mlirLogicalResultSuccess() : mlirLogicalResultFailure();
 };
 
-static MlirDynamicOpDefinition
-lookupDynamicOpDefinition(const nb::object &opName, PyMlirContext &context) {
+static bool attachOpTrait(const nb::object &opName, MlirDynamicOpTrait trait,
+                          PyMlirContext &context) {
   std::string opNameStr;
   if (opName.is_type()) {
     opNameStr = nb::cast<std::string>(opName.attr("OPERATION_NAME"));
@@ -2586,12 +2586,8 @@ lookupDynamicOpDefinition(const nb::object &opName, PyMlirContext &context) {
     throw nb::type_error("the root argument must be a type or a string");
   }
 
-  MlirDynamicOpDefinition opDef =
-      mlirDynamicOpDefinitionLookup(toMlirStringRef(opNameStr), context.get());
-  if (mlirDynamicOpDefinitionIsNull(opDef))
-    throw nb::value_error(
-        ("expected a registered dynamic operation: " + opNameStr).c_str());
-  return opDef;
+  return mlirDynamicOpTraitAttach(
+      trait, MlirStringRef{opNameStr.data(), opNameStr.size()}, context.get());
 }
 
 bool PyDynamicOpTrait::attach(const nb::object &opName,
@@ -2603,7 +2599,6 @@ bool PyDynamicOpTrait::attach(const nb::object &opName,
         "the target object must have at least one of 'verify_invariants' or "
         "'verify_region_invariants' methods");
 
-  MlirDynamicOpDefinition opDef = lookupDynamicOpDefinition(opName, context);
   MlirDynamicOpTraitCallbacks callbacks;
   callbacks.construct = [](void *userData) {
     nb::handle(static_cast<PyObject *>(userData)).inc_ref();
@@ -2630,7 +2625,7 @@ bool PyDynamicOpTrait::attach(const nb::object &opName,
   MlirDynamicOpTrait trait = mlirDynamicOpTraitCreate(
       nb::cast<PyTypeID>(target.attr(typeIDAttr)).get(), callbacks,
       static_cast<void *>(target.ptr()));
-  return mlirDynamicOpDefinitionAddTrait(opDef, trait);
+  return attachOpTrait(opName, trait, context);
 }
 
 void PyDynamicOpTrait::bind(nb::module_ &m) {
@@ -2651,9 +2646,8 @@ void PyDynamicOpTrait::bind(nb::module_ &m) {
 
 bool PyDynamicOpTraits::IsTerminator::attach(const nb::object &opName,
                                              PyMlirContext &context) {
-  MlirDynamicOpDefinition opDef = lookupDynamicOpDefinition(opName, context);
-  return mlirDynamicOpDefinitionAddTrait(
-      opDef, mlirDynamicOpTraitIsTerminatorCreate());
+  MlirDynamicOpTrait trait = mlirDynamicOpTraitIsTerminatorCreate();
+  return attachOpTrait(opName, trait, context);
 }
 
 void PyDynamicOpTraits::IsTerminator::bind(nb::module_ &m) {
@@ -2675,9 +2669,8 @@ void PyDynamicOpTraits::IsTerminator::bind(nb::module_ &m) {
 
 bool PyDynamicOpTraits::NoTerminator::attach(const nb::object &opName,
                                              PyMlirContext &context) {
-  MlirDynamicOpDefinition opDef = lookupDynamicOpDefinition(opName, context);
-  return mlirDynamicOpDefinitionAddTrait(
-      opDef, mlirDynamicOpTraitNoTerminatorCreate());
+  MlirDynamicOpTrait trait = mlirDynamicOpTraitNoTerminatorCreate();
+  return attachOpTrait(opName, trait, context);
 }
 
 void PyDynamicOpTraits::NoTerminator::bind(nb::module_ &m) {
@@ -2699,9 +2692,8 @@ void PyDynamicOpTraits::NoTerminator::bind(nb::module_ &m) {
 
 bool PyDynamicOpTraits::IsIsolatedFromAbove::attach(const nb::object &opName,
                                                     PyMlirContext &context) {
-  MlirDynamicOpDefinition opDef = lookupDynamicOpDefinition(opName, context);
-  return mlirDynamicOpDefinitionAddTrait(
-      opDef, mlirDynamicOpTraitIsIsolatedFromAboveCreate());
+  MlirDynamicOpTrait trait = mlirDynamicOpTraitIsIsolatedFromAboveCreate();
+  return attachOpTrait(opName, trait, context);
 }
 
 void PyDynamicOpTraits::IsIsolatedFromAbove::bind(nb::module_ &m) {
@@ -2725,9 +2717,8 @@ void PyDynamicOpTraits::IsIsolatedFromAbove::bind(nb::module_ &m) {
 
 bool PyDynamicOpTraits::RecursiveMemoryEffects::attach(const nb::object &opName,
                                                        PyMlirContext &context) {
-  MlirDynamicOpDefinition opDef = lookupDynamicOpDefinition(opName, context);
-  return mlirDynamicOpDefinitionAddTrait(
-      opDef, mlirDynamicOpTraitRecursiveMemoryEffectsCreate());
+  MlirDynamicOpTrait trait = mlirDynamicOpTraitRecursiveMemoryEffectsCreate();
+  return attachOpTrait(opName, trait, context);
 }
 
 void PyDynamicOpTraits::RecursiveMemoryEffects::bind(nb::module_ &m) {

@@ -162,8 +162,12 @@ public:
   /// Floating-point classes the value could be one of.
   FPClassTest getKnownFPClasses() const { return toFPClassTest(KnownFPMask); }
 
+  void setKnownFPClasses(FPClassTest Classes) {
+    KnownFPMask = toFPClassMask(Classes);
+  }
+
   /// std::nullopt if the sign bit is unknown, true if the sign bit is
-  /// definitely set, or false if the sign bit is definitely unset.
+  /// definitely set or false if the sign bit is definitely unset.
   /// By convention, returns false for kfcNone/poison.
   std::optional<bool> getSignBit() const {
     if (KnownFPMask == FPClassMask::kfcNone)
@@ -208,16 +212,16 @@ public:
 
   bool isUnknown() const { return KnownFPMask == FPClassMask::kfcAllFlags; }
 
-  /// Return true if it's known this can never be a NaN.
+  /// Return true if it's known this can never be a nan.
   bool isKnownNeverNaN() const { return isKnownNever(fcNan); }
 
-  /// Return true if it's known this must always be a NaN.
+  /// Return true if it's known this must always be a nan.
   bool isKnownAlwaysNaN() const { return isKnownAlways(fcNan); }
 
   /// Return true if it's known this can never be an infinity.
   bool isKnownNeverInfinity() const { return isKnownNever(fcInf); }
 
-  /// Return true if it's known this can never be an infinity or NaN.
+  /// Return true if it's known this can never be an infinity or nan
   bool isKnownNeverInfOrNaN() const { return isKnownNever(fcInf | fcNan); }
 
   /// Return true if it's known this can never be +infinity.
@@ -287,7 +291,7 @@ public:
     return isKnownNever(fcNegative) && isKnownNeverLogicalPosZero(Mode);
   }
 
-  /// Return true if it's known this can never be a negative value or a logical
+  /// Return true if it's know this can never be a negative value or a logical
   /// 0.
   ///
   ///      NaN --> true
@@ -454,10 +458,18 @@ public:
   LLVM_ABI static KnownFPClass fdiv(const KnownFPClass &LHS,
                                     const KnownFPClass &RHS, DenormalMode Mode);
 
+  /// Report known values for fdiv x, x
+  LLVM_ABI static KnownFPClass fdiv_self(const KnownFPClass &Src,
+                                         DenormalMode Mode);
+
   /// Report known values for frem. Valid for all rounding modes, since frem is
   /// always exact.
   LLVM_ABI static KnownFPClass frem(const KnownFPClass &LHS,
                                     const KnownFPClass &RHS, DenormalMode Mode);
+
+  /// Report known values for frem x, x. Valid for all rounding modes.
+  LLVM_ABI static KnownFPClass frem_self(const KnownFPClass &Src,
+                                         DenormalMode Mode);
 
   /// Report known values for fma
   LLVM_ABI static KnownFPClass fma(const KnownFPClass &LHS,
@@ -523,8 +535,7 @@ public:
                                      bool IsMultiUnitFPType);
 
   /// Report known values for tan
-  LLVM_ABI static KnownFPClass tan(const KnownFPClass &Src,
-                                   const fltSemantics &Flt);
+  LLVM_ABI static KnownFPClass tan(const KnownFPClass &Src);
 
   /// Report known values for sinh
   LLVM_ABI static KnownFPClass sinh(const KnownFPClass &Src);
@@ -548,7 +559,7 @@ public:
   LLVM_ABI static KnownFPClass
   atan2(const KnownFPClass &LHS, const KnownFPClass &RHS, DenormalMode Mode);
 
-  /// Return true if the sign bit must be 0, ignoring the sign of NaNs.
+  /// Return true if the sign bit must be 0, ignoring the sign of nans.
   bool signBitIsZeroOrNaN() const { return isKnownNever(fcNegative); }
 
   /// Assume the sign bit is zero.
@@ -600,7 +611,7 @@ public:
   }
 
   // Propagate knowledge that a non-NaN source implies the result can also not
-  // be a NaN. For unconstrained operations, signaling NaNs are not guaranteed
+  // be a NaN. For unconstrained operations, signaling nans are not guaranteed
   // to be quieted but cannot be introduced.
   void propagateNonNaN(const KnownFPClass &Src) {
     propagateNonSNaN(Src);
@@ -691,4 +702,4 @@ inline KnownFPClass operator|(const KnownFPClass &LHS, KnownFPClass &&RHS) {
 
 } // namespace llvm
 
-#endif // LLVM_SUPPORT_KNOWNFPCLASS_H
+#endif

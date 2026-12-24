@@ -33,11 +33,11 @@ extern "C" LLVM_EXTERNAL_VISIBILITY void LLVMInitializeXtensaTarget() {
   initializeXtensaAsmPrinterPass(PR);
 }
 
-static Reloc::Model getEffectiveRelocModel(const Triple &TT, bool JIT,
+static Reloc::Model getEffectiveRelocModel(bool JIT,
                                            std::optional<Reloc::Model> RM) {
-  if (JIT)
-    return Reloc::Static;
-  return RM ? *RM : TT.getDefaultRelocModel();
+  if (!RM || JIT)
+     return Reloc::Static;
+  return *RM;
 }
 
 XtensaTargetMachine::XtensaTargetMachine(const Target &T, const Triple &TT,
@@ -48,7 +48,7 @@ XtensaTargetMachine::XtensaTargetMachine(const Target &T, const Triple &TT,
                                          CodeGenOptLevel OL, bool JIT,
                                          bool IsLittle)
     : CodeGenTargetMachineImpl(T, TT, CPU, FS, Options,
-                               getEffectiveRelocModel(TT, JIT, RM),
+                               getEffectiveRelocModel(JIT, RM),
                                getEffectiveCodeModel(CM, CodeModel::Small), OL),
       TLOF(std::make_unique<TargetLoweringObjectFileELF>()) {
   initAsmInfo();

@@ -936,11 +936,9 @@ bool AMDGPURegisterBankInfo::executeInWaterfallLoop(
   BuildMI(MBB, MBB.end(), DL, TII->get(LMC.MovOpc), SaveExecReg)
       .addReg(LMC.ExecReg);
 
-  // Restore the EXEC mask after the loop. Not a terminator: the loop leaves
-  // EXEC zero, and register allocation puts spill and split code before a
-  // block's terminators.
+  // Restore the EXEC mask after the loop.
   B.setMBB(*RestoreExecBB);
-  B.buildInstr(LMC.MovOpc).addDef(LMC.ExecReg).addReg(SaveExecReg);
+  B.buildInstr(LMC.MovTermOpc).addDef(LMC.ExecReg).addReg(SaveExecReg);
 
   // Set the insert point after the original instruction, so any new
   // instructions will be in the remainder.
@@ -1235,21 +1233,17 @@ bool AMDGPURegisterBankInfo::applyMappingImage(
 }
 
 // Analyze a combined offset from an llvm.amdgcn.s.buffer intrinsic and store
-// the three offsets (voffset, soffset and instoffset). `MaxExtraImm` indicates
-// the largest value the caller will add to `InstOffsetVal` if it's splitting a
-// large load, and `Align` constrains the alignment of each component.
+// the three offsets (voffset, soffset and instoffset)
 unsigned AMDGPURegisterBankInfo::setBufferOffsets(
     MachineIRBuilder &B, Register CombinedOffset, Register &VOffsetReg,
-    Register &SOffsetReg, int64_t &InstOffsetVal, unsigned MaxExtraImm,
-    Align Alignment) const {
+    Register &SOffsetReg, int64_t &InstOffsetVal, Align Alignment) const {
   const LLT S32 = LLT::scalar(32);
   MachineRegisterInfo *MRI = B.getMRI();
 
   if (std::optional<int64_t> Imm =
           getIConstantVRegSExtVal(CombinedOffset, *MRI)) {
     uint32_t SOffset, ImmOffset;
-    if (TII->splitMUBUFOffset(*Imm, SOffset, ImmOffset, MaxExtraImm,
-                              Alignment)) {
+    if (TII->splitMUBUFOffset(*Imm, SOffset, ImmOffset, Alignment)) {
       VOffsetReg = B.buildConstant(S32, 0).getReg(0);
       SOffsetReg = B.buildConstant(S32, SOffset).getReg(0);
       InstOffsetVal = ImmOffset;
@@ -1271,8 +1265,7 @@ unsigned AMDGPURegisterBankInfo::setBufferOffsets(
 
   uint32_t SOffset, ImmOffset;
   if (static_cast<int32_t>(Offset) > 0 &&
-      TII->splitMUBUFOffset(Offset, SOffset, ImmOffset, MaxExtraImm,
-                            Alignment)) {
+      TII->splitMUBUFOffset(Offset, SOffset, ImmOffset, Alignment)) {
     if (getRegBank(Base, *MRI, *TRI) == &AMDGPU::VGPRRegBank) {
       VOffsetReg = Base;
       SOffsetReg = B.buildConstant(S32, SOffset).getReg(0);
@@ -1373,16 +1366,18 @@ bool AMDGPURegisterBankInfo::applyMappingSBufferLoad(
     Ty = Ty.divide(NumLoads);
   }
 
+  // Use the alignment to ensure that the required offsets will fit into the
+  // immediate offsets.
+  const Align Alignment = NumLoads > 1 ? Align(16 * NumLoads) : Align(1);
+
   MachineFunction &MF = B.getMF();
 
   Register SOffset;
   Register VOffset;
   int64_t ImmOffset = 0;
 
-  // Vbuffer instructions don't separately constrain the immediate's alignment.
-  unsigned MMOOffset = setBufferOffsets(
-      B, MI.getOperand(2).getReg(), VOffset, SOffset, ImmOffset,
-      /*MaxExtraImm=*/(NumLoads - 1) * 16, Align(1));
+  unsigned MMOOffset = setBufferOffsets(B, MI.getOperand(2).getReg(), VOffset,
+                                        SOffset, ImmOffset, Alignment);
 
   // TODO: 96-bit loads were widened to 128-bit results. Shrink the result if we
   // can, but we need to track an MMO for that.
@@ -4706,6 +4701,7 @@ AMDGPURegisterBankInfo::getInstrMapping(const MachineInstr &MI) const {
     case Intrinsic::amdgcn_fdot2_bf16_bf16:
     case Intrinsic::amdgcn_fdot2_f16_f16:
     case Intrinsic::amdgcn_fdot2_f32_bf16:
+    case Intrinsic::amdgcn_fdot2c_f32_bf16:
     case Intrinsic::amdgcn_sudot4:
     case Intrinsic::amdgcn_sudot8:
     case Intrinsic::amdgcn_dot4_f32_fp8_bf8:
@@ -5603,9 +5599,6 @@ AMDGPURegisterBankInfo::getInstrMapping(const MachineInstr &MI) const {
     case Intrinsic::amdgcn_flat_prefetch:
     case Intrinsic::amdgcn_global_prefetch:
       return getDefaultMappingVOP(MI);
-    case Intrinsic::amdgcn_global_load_b128:
-    case Intrinsic::amdgcn_global_store_b128:
-      return getDefaultMappingAllVGPR(MI);
     default:
       return getInvalidInstructionMapping();
     }

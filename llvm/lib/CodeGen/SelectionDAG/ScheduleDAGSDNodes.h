@@ -176,10 +176,8 @@ class InstrItineraryData;
 
   private:
     /// ClusterNeighboringLoads - Cluster loads from "near" addresses into
-    /// combined SUnits. Loads in \p Considered are skipped, and the loads
-    /// found that need no scan of their own are added to it.
-    void ClusterNeighboringLoads(SDNode *Node,
-                                 SmallPtrSetImpl<SDNode *> &Considered);
+    /// combined SUnits.
+    void ClusterNeighboringLoads(SDNode *Node);
     /// ClusterNodes - Cluster certain nodes which should be scheduled together.
     ///
     void ClusterNodes();

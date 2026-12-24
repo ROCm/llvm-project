@@ -21,7 +21,7 @@ LibcallLoweringInfo::LibcallLoweringInfo(
     if (RTLCI.isAvailable(Impl)) {
       RTLIB::Libcall LC = RTLCI.getLibcallFromImpl(Impl);
       // FIXME: Hack, assume the first available libcall wins.
-      if (RTLIB::isEmittableLibcall(LC) &&
+      if (LC != RTLIB::UNKNOWN_LIBCALL &&
           LibcallImpls[LC] == RTLIB::Unsupported)
         LibcallImpls[LC] = Impl;
     }

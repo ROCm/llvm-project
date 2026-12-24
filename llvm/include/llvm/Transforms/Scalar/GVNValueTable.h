@@ -57,10 +57,9 @@ private:
   // Value number to PHINode mapping. Used for phi-translate in scalarpre.
   DenseMap<uint32_t, PHINode *> NumberingPhi;
 
-  // Unique identifier for memory states, used when an Expression needs to
-  // track the memory state it depends on. Allocated from the same set as
-  // value numbers.
-  DenseMap<Value *, uint32_t> MemoryStateID;
+  // Value number to BasicBlock mapping. Used for phi-translate across
+  // MemoryPhis.
+  DenseMap<uint32_t, BasicBlock *> NumberingBB;
 
   // Cache for phi-translate in scalarpre.
   using PhiTranslateMap =
@@ -82,7 +81,7 @@ private:
   Expression createExtractValueExpr(ExtractValueInst *EI);
   Expression createGEPExpr(GetElementPtrInst *GEP);
   uint32_t lookupOrAddCall(CallInst *C);
-  uint32_t computeLoadStoreVN(Instruction *I, bool IsLoad);
+  uint32_t computeLoadStoreVN(Instruction *I);
   uint32_t phiTranslateImpl(const BasicBlock *BB, const BasicBlock *PhiBlock,
                             uint32_t Num, GVNLeaderMap &LeaderTable);
   bool areCallValsEqual(uint32_t Num, uint32_t NewNum, const BasicBlock *Pred,

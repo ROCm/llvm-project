@@ -35,10 +35,10 @@
 #include "llvm/Support/ErrorHandling.h"
 #include "llvm/Transforms/InstCombine/InstCombiner.h"
 #include "llvm/Transforms/Utils/BuildLibCalls.h"
-#include "llvm/Transforms/Utils/InstructionWorklist.h"
 #include <cassert>
 
 #define DEBUG_TYPE "instcombine"
+#include "llvm/Transforms/Utils/InstructionWorklist.h"
 
 using namespace llvm;
 using namespace PatternMatch;
@@ -177,9 +177,7 @@ static Value *foldMulShl1(BinaryOperator &Mul, bool CommuteOperands,
   BinaryOperator *Shift;
   if (match(Y, m_OneUse(m_Add(m_BinOp(Shift), m_One()))) &&
       match(Shift, m_OneUse(m_Shl(m_One(), m_Value(Z))))) {
-    // In i2 (and i1), (1 << Z) + 1 can wrap to a negative value.
-    bool PropagateNSW = HasNSW && Shift->hasNoSignedWrap() &&
-                        Mul.getType()->getScalarSizeInBits() > 2;
+    bool PropagateNSW = HasNSW && Shift->hasNoSignedWrap();
     Value *FrX = X;
     if (!isGuaranteedNotToBeUndef(X))
       FrX = Builder.CreateFreeze(X, X->getName() + ".fr");
@@ -1501,11 +1499,12 @@ Instruction *InstCombinerImpl::commonIDivTransforms(BinaryOperator &I) {
       }
     }
 
-    uint64_t ShiftAmt;
-    if ((IsSigned && match(Op0, m_NSWShl(m_Value(X), m_ShiftAmt(ShiftAmt))) &&
-         ShiftAmt < C2->getBitWidth() - 1) ||
-        (!IsSigned && match(Op0, m_NUWShl(m_Value(X), m_ShiftAmt(ShiftAmt))))) {
-      APInt C1Shifted = APInt::getOneBitSet(C2->getBitWidth(), ShiftAmt);
+    if ((IsSigned && match(Op0, m_NSWShl(m_Value(X), m_APInt(C1))) &&
+         C1->ult(C1->getBitWidth() - 1)) ||
+        (!IsSigned && match(Op0, m_NUWShl(m_Value(X), m_APInt(C1))) &&
+         C1->ult(C1->getBitWidth()))) {
+      APInt C1Shifted = APInt::getOneBitSet(
+          C1->getBitWidth(), static_cast<unsigned>(C1->getZExtValue()));
 
       // (X << C1) / C2 -> X / (C2 >> C1) if C2 is a multiple of 1 << C1.
       if (isMultiple(*C2, C1Shifted, Quotient, IsSigned)) {
@@ -1528,7 +1527,8 @@ Instruction *InstCombinerImpl::commonIDivTransforms(BinaryOperator &I) {
       // (X << C1) / C2 -> (X << (C1 - K)) / (C2 / (1 << K))
       // Where K = min(C1, countr_zero(C2)), the shared power of 2.
       if (Op0->hasOneUse()) {
-        unsigned K = std::min<uint64_t>(C2->countr_zero(), ShiftAmt);
+        unsigned ShiftAmt = static_cast<unsigned>(C1->getZExtValue());
+        unsigned K = std::min(C2->countr_zero(), ShiftAmt);
         if (K > 0) {
           unsigned NewShiftAmt = ShiftAmt - K;
           APInt NewC2 = IsSigned ? C2->ashr(K) : C2->lshr(K);

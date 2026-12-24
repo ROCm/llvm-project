@@ -235,9 +235,8 @@ static void AddKeyword(StringRef Keyword,
     // Objective-C because @ effectively introduces a custom grammar where C++
     // keywords can be used (and similar for selectors). We could enable this
     // for Objective-C, but it would require more logic to ensure we do not
-    // issue compatibility diagnostics in these cases. Keywords have no meaning
-    // in assembly.
-    if (!LangOpts.ObjC && !LangOpts.AsmPreprocessor && IsKeywordInCpp(Flags))
+    // issue compatibility diagnostics in these cases.
+    if (!LangOpts.ObjC && IsKeywordInCpp(Flags))
       MarkIdentifierAsKeywordInCpp(Table, Keyword);
     return;
   }
@@ -245,9 +244,7 @@ static void AddKeyword(StringRef Keyword,
   IdentifierInfo &Info =
       Table.get(Keyword, AddResult == KS_Future ? tok::identifier : TokenCode);
   Info.setIsExtensionToken(AddResult == KS_Extension);
-  // Keywords have no meaning in assembly.
-  Info.setIsFutureCompatKeyword(AddResult == KS_Future &&
-                                !LangOpts.AsmPreprocessor);
+  Info.setIsFutureCompatKeyword(AddResult == KS_Future);
 }
 
 /// AddCXXOperatorKeyword - Register a C++ operator keyword alternative
@@ -290,7 +287,7 @@ void IdentifierTable::AddKeywords(const LangOptions &LangOpts) {
 #define CXX_KEYWORD_OPERATOR(NAME, ALIAS)                                      \
   if (LangOpts.CXXOperatorNames)                                               \
     AddCXXOperatorKeyword(StringRef(#NAME), tok::ALIAS, *this);                \
-  else if (!LangOpts.ObjC && !LangOpts.AsmPreprocessor)                        \
+  else                                                                         \
     MarkIdentifierAsKeywordInCpp(*this, StringRef(#NAME));
 #define OBJC_AT_KEYWORD(NAME)  \
   if (LangOpts.ObjC)           \
