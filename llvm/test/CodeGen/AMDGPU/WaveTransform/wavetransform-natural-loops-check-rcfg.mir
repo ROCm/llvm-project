@@ -1,5 +1,5 @@
 # REQUIRES: asserts
-# RUN: llc -march=amdgcn -mcpu=gfx1010 -amdgpu-late-wave-transform=1 -run-pass=amdgpu-wave-transform -amdgpu-wave-transform-print-final=1 -o - %S%{fs-sep}wavetransform-natural-loops.mir 2>&1 | FileCheck -check-prefixes=CFG %s
+# RUN: llc -march=amdgcn -mcpu=gfx1010 -amdgpu-enable-wave-transform=1 -run-pass=amdgpu-wave-transform -amdgpu-wave-transform-print-final=1 -o - %S%{fs-sep}wavetransform-natural-loops.mir 2>&1 | FileCheck -check-prefixes=CFG %s
 
 
 # CFG-LABEL: Wave CFG for simple_divergent:

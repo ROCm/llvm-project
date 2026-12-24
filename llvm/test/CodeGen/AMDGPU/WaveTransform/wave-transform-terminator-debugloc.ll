@@ -1,4 +1,4 @@
-; RUN: llc -O0 -mtriple=amdgpu9.0a-amd-amdhsa -amdgpu-late-wave-transform=1 < %s | FileCheck %s
+; RUN: llc -O0 -mtriple=amdgpu9.0a-amd-amdhsa -amdgpu-enable-wave-transform=1 < %s | FileCheck %s
 
 ; The wave transform replaces the original branches with new terminators,
 ; which must keep the debug location of the original branch. The branches at

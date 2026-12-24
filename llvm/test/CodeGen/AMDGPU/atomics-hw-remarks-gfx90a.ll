@@ -1,4 +1,4 @@
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu9.0a --pass-remarks='si-lower|atomic-expand' %s -o - 2>&1 | FileCheck --check-prefix=GFX90A-HW %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu9.0a --pass-remarks='si-lower|atomic-expand' %s -o - 2>&1 | FileCheck --check-prefix=GFX90A-HW %s
 
 ; GFX90A-HW: hardware instruction generated for atomic fadd at agent scope since memory is not fine-grained (!amdgpu.no.fine.grained.memory), and the floating-point environment flushes denormals
 ; GFX90A-HW: hardware instruction generated for atomic fadd at workgroup scope since memory is not fine-grained (!amdgpu.no.fine.grained.memory), and the floating-point environment flushes denormals

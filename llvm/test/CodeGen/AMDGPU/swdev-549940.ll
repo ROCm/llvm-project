@@ -1,4 +1,4 @@
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu12.01-amd-amdhsa < %s | FileCheck %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu12.01-amd-amdhsa < %s | FileCheck %s
 ; CHECK: Occupancy: 16
 
 %struct.zot = type { ptr }

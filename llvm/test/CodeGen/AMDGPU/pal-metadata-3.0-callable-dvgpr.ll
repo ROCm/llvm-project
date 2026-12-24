@@ -1,4 +1,4 @@
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu12.00--amdpal < %s | FileCheck %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu12.00--amdpal < %s | FileCheck %s
 
 ; CHECK:           .amdgpu_pal_metadata
 ; CHECK-NEXT: ---

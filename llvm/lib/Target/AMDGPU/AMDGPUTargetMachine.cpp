@@ -281,12 +281,12 @@ static cl::opt<WWMRegisterRegAlloc::FunctionPassCtor, false,
                 cl::init(&useDefaultRegisterAllocator),
                 cl::desc("Register allocator to use for WWM registers"));
 
-// Option to enable the late wave-transform Machine Function pass instead of the
-// early transform using the IR level structurizer pass.
-static cl::opt<bool, true> LateWaveTransform(
-    "amdgpu-late-wave-transform",
+// Option to enable the wave-transform pipeline: the AMDGPUWaveTransform machine
+// function pass instead of the IR-level structurizer pipeline.
+static cl::opt<bool, true> EnableWaveTransform(
+    "amdgpu-enable-wave-transform",
     cl::desc("Enable wave transform control flow implementation"),
-    cl::location(AMDGPUTargetMachine::EnableLateWaveTransform), cl::init(false),
+    cl::location(AMDGPUTargetMachine::EnableWaveTransform), cl::init(false),
     cl::Hidden);
 // New pass manager register allocator options for AMDGPU
 static cl::opt<RegAllocType, false, RegAllocTypeParser> SGPRRegAllocNPM(
@@ -758,7 +758,7 @@ AMDGPUTargetMachine::AMDGPUTargetMachine(const Target &T, const Triple &TT,
 bool AMDGPUTargetMachine::EnableFunctionCalls = false;
 bool AMDGPUTargetMachine::EnableObjectLinking = false;
 bool AMDGPUTargetMachine::EnableLowerModuleLDS = true;
-bool AMDGPUTargetMachine::EnableLateWaveTransform = false;
+bool AMDGPUTargetMachine::EnableWaveTransform = false;
 
 AMDGPUTargetMachine::~AMDGPUTargetMachine() = default;
 
@@ -1572,21 +1572,21 @@ bool GCNPassConfig::addPreISel() {
   // TODO: Unify should be intergrated into AMDGPUWaveTransform
   addPass(&AMDGPUUnifyDivergentExitNodesID);
 
-  // In late wave-transform mode, we still want to run the following two passes.
-  // That should help simplify the control-flow that wave-transform has to
-  // deal with.
+  // In the wave-transform pipeline, we still want to run the following two
+  // passes. That should help simplify the control-flow that wave-transform has
+  // to deal with.
   // TODO-WAVETRANSFORM: these two passes need to understand where we expect
   // the divergent control-flow to converge.
   addPass(createFixIrreduciblePass());
   addPass(createUnifyLoopExitsPass());
-  if (!LateWaveTransform)
-  addPass(createStructurizeCFGPass(/*SkipUniformRegions=*/true));
+  if (!EnableWaveTransform)
+    addPass(createStructurizeCFGPass(/*SkipUniformRegions=*/true));
   if (getOptLevel() != CodeGenOptLevel::None)
     addPass(createHoistZeroCostConditionalValuesPass());
 
   addPass(createAMDGPUAnnotateUniformValuesLegacy());
 
-  if (!LateWaveTransform) {
+  if (!EnableWaveTransform) {
     addPass(createSIAnnotateControlFlowLegacyPass());
     // TODO: Move this right after structurizeCFG to avoid extra divergence
     // analysis. This depends on stopping SIAnnotateControlFlow from making
@@ -1644,7 +1644,7 @@ bool GCNPassConfig::addILPOpts() {
 bool GCNPassConfig::addInstSelector() {
   AMDGPUPassConfig::addInstSelector();
   addPass(&SIFixSGPRCopiesLegacyID);
-  if (!LateWaveTransform)
+  if (!EnableWaveTransform)
     addPass(createSILowerI1CopiesLegacyPass());
   else
     addPass(&AMDGPUFinalizeISelWaveTransformID);
@@ -1670,8 +1670,8 @@ bool GCNPassConfig::addLegalizeMachineIR() {
 void GCNPassConfig::addPreRegBankSelect() {
   bool IsOptNone = getOptLevel() == CodeGenOptLevel::None;
   addPass(createAMDGPUPostLegalizeCombinerLegacy(IsOptNone));
-  // This pass behaves differently with late wave-transform flow.
-  addPass(createAMDGPUGlobalISelDivergenceLoweringPass(LateWaveTransform));
+  // This pass behaves differently in the wave-transform pipeline.
+  addPass(createAMDGPUGlobalISelDivergenceLoweringPass(EnableWaveTransform));
 }
 
 bool GCNPassConfig::addRegBankSelect() {
@@ -1694,7 +1694,7 @@ void GCNPassConfig::addFastRegAlloc() {
   // FIXME: We have to disable the verifier here because of PHIElimination +
   // TwoAddressInstructions disabling it.
 
-  if (!LateWaveTransform) {
+  if (!EnableWaveTransform) {
     // This must be run immediately after phi elimination and before
     // TwoAddressInstructions, otherwise the processing of the tied operand of
     // SI_ELSE will introduce a copy of the tied operand source after the else.
@@ -1712,7 +1712,7 @@ void GCNPassConfig::addFastRegAlloc() {
 }
 
 void GCNPassConfig::addPreRegAlloc() {
-  if (!LateWaveTransform && (getOptLevel() != CodeGenOptLevel::None))
+  if (!EnableWaveTransform && (getOptLevel() != CodeGenOptLevel::None))
     addPass(&AMDGPUPrepareAGPRAllocLegacyID);
 }
 
@@ -1723,7 +1723,7 @@ void GCNPassConfig::addOptimizedRegAlloc() {
   if (CLOpts.opt_vgpr_liverange)
     insertPass(&MachineLoopInfoID, &SIOptimizeVGPRLiveRangeLegacyID);
 
-  if (!LateWaveTransform) {
+  if (!EnableWaveTransform) {
     // This must be run immediately after phi elimination and before
     // TwoAddressInstructions, otherwise the processing of the tied operand of
     // SI_ELSE will introduce a copy of the tied operand source after the else.
@@ -2383,14 +2383,14 @@ void AMDGPUCodeGenPassBuilder::addPreISel(PassManagerWrapper &PMW) {
   addFunctionPass(AMDGPUUnifyDivergentExitNodesPass(), PMW);
   addFunctionPass(FixIrreduciblePass(), PMW);
   addFunctionPass(UnifyLoopExitsPass(), PMW);
-  if (!LateWaveTransform)
-  addFunctionPass(StructurizeCFGPass(/*SkipUniformRegions=*/true), PMW);
+  if (!EnableWaveTransform)
+    addFunctionPass(StructurizeCFGPass(/*SkipUniformRegions=*/true), PMW);
   if (getOptLevel() != CodeGenOptLevel::None)
     addFunctionPass(HoistZeroCostConditionalValuesPass(), PMW);
 
   addFunctionPass(AMDGPUAnnotateUniformValuesPass(), PMW);
 
-  if (!LateWaveTransform) {
+  if (!EnableWaveTransform) {
     addFunctionPass(SIAnnotateControlFlowPass(getTM()), PMW);
 
     // TODO: Move this right after structurizeCFG to avoid extra divergence
@@ -2433,7 +2433,7 @@ void AMDGPUCodeGenPassBuilder::addAsmPrinterEnd(PassManagerWrapper &PMW) {
 Error AMDGPUCodeGenPassBuilder::addInstSelector(PassManagerWrapper &PMW) {
   addMachineFunctionPass(AMDGPUISelDAGToDAGPass(TM), PMW);
   addMachineFunctionPass(SIFixSGPRCopiesPass(), PMW);
-  if (!LateWaveTransform)
+  if (!EnableWaveTransform)
     addMachineFunctionPass(SILowerI1CopiesPass(), PMW);
   else
     addMachineFunctionPass(AMDGPUFinalizeISelWaveTransformPass(), PMW);
@@ -2507,7 +2507,7 @@ void AMDGPUCodeGenPassBuilder::addMachineSSAOptimization(
 }
 
 Error AMDGPUCodeGenPassBuilder::addFastRegAlloc(PassManagerWrapper &PMW) {
-  if (!LateWaveTransform) {
+  if (!EnableWaveTransform) {
     insertPass<PHIEliminationPass>(SILowerControlFlowPass());
   } else {
     // WaveTransform replaces the Structurizer + SILowerControlFlow.
@@ -2567,7 +2567,7 @@ Error AMDGPUCodeGenPassBuilder::addOptimizedRegAlloc(PassManagerWrapper &PMW) {
     insertPass<RequireAnalysisPass<MachineLoopAnalysis, MachineFunction>>(
         SIOptimizeVGPRLiveRangePass());
 
-  if (!LateWaveTransform) {
+  if (!EnableWaveTransform) {
     // This must be run immediately after phi elimination and before
     // TwoAddressInstructions, otherwise the processing of the tied operand of
     // SI_ELSE will introduce a copy of the tied operand source after the else.
@@ -2611,7 +2611,7 @@ Error AMDGPUCodeGenPassBuilder::addOptimizedRegAlloc(PassManagerWrapper &PMW) {
 }
 
 void AMDGPUCodeGenPassBuilder::addPreRegAlloc(PassManagerWrapper &PMW) {
-  if (!LateWaveTransform && (getOptLevel() != CodeGenOptLevel::None))
+  if (!EnableWaveTransform && (getOptLevel() != CodeGenOptLevel::None))
     addMachineFunctionPass(AMDGPUPrepareAGPRAllocPass(), PMW);
 }
 

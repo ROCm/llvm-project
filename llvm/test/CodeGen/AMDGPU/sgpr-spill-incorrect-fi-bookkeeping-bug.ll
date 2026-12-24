@@ -1,4 +1,4 @@
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu9.00--amdhsa < %s | FileCheck %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu9.00--amdhsa < %s | FileCheck %s
 
 ; This tests for a bug that caused a crash in SIRegisterInfo::spillSGPR()
 ; which was due to incorrect book-keeping of removed dead frame indices.

@@ -1,7 +1,7 @@
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu6.00 < %s | FileCheck --check-prefix=CHECK %s
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu8.02 -mattr=-flat-for-global < %s | FileCheck  --check-prefix=CHECK %s
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu6.00 < %s | llvm-mc -triple=amdgpu6.00 -filetype=obj -o /dev/null
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu8.02 -mattr=-flat-for-global < %s | llvm-mc -triple=amdgpu8.02 -filetype=obj -o /dev/null
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu6.00 < %s | FileCheck --check-prefix=CHECK %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu8.02 -mattr=-flat-for-global < %s | FileCheck  --check-prefix=CHECK %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu6.00 < %s | llvm-mc -triple=amdgpu6.00 -filetype=obj -o /dev/null
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu8.02 -mattr=-flat-for-global < %s | llvm-mc -triple=amdgpu8.02 -filetype=obj -o /dev/null
 
 ; CHECK-LABEL: {{^}}inline_asm:
 ; CHECK: s_endpgm

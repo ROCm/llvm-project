@@ -7,7 +7,8 @@
 //===----------------------------------------------------------------------===//
 //
 /// \file
-/// This pass runs at the end of DAG-ISel in late wave-transform mode.
+/// This pass runs at the end of DAG-ISel in the wave-transform enabled
+/// pipeline.
 ///
 //===----------------------------------------------------------------------===//
 
@@ -109,11 +110,11 @@ Vreg1WideningHelper::Vreg1WideningHelper(MachineFunction &MF,
 //
 // The only possible scenario for such PHIs is when all incoming edges carry
 // either undef/poison (IMPLICIT_DEF) or the same uniquely defined value.
-// This case is only observable in -O0 mode for the late wave-transform
+// This case is only observable in -O0 mode for the wave-transform
 // pipeline (for other modes, codegen would already have optimized such PHIs
-// before ISel).  As for the early structurizer-enabled pipeline, the structurizer pass would
-// optimize such PHIs after restructurizing the CFG, irrespective of the
-// optimization level.
+// before ISel).  As for the early structurizer-enabled pipeline, the
+// structurizer pass would optimize such PHIs after restructurizing the CFG,
+// irrespective of the optimization level.
 //
 // Only SGPR (scalar) PHIs are candidates: every source and destination
 // register must reside in an SGPR register class.

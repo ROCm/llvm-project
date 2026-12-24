@@ -1,6 +1,6 @@
-; RUN: llc -amdgpu-late-wave-transform=1 -stress-early-ifcvt -amdgpu-early-ifcvt=1 -mtriple=amdgpu6.01 < %s | FileCheck -check-prefixes=GCN,SI %s
-; RUN: llc -amdgpu-late-wave-transform=1 -stress-early-ifcvt -amdgpu-early-ifcvt=1 -mtriple=amdgpu7.00 < %s | FileCheck -check-prefixes=GCN,GCNX3 %s
-; RUN: llc -amdgpu-late-wave-transform=1 -stress-early-ifcvt -amdgpu-early-ifcvt=1 -mtriple=amdgpu6.01 -stop-before=machine-scheduler < %s | FileCheck -check-prefix=MIR %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -stress-early-ifcvt -amdgpu-early-ifcvt=1 -mtriple=amdgpu6.01 < %s | FileCheck -check-prefixes=GCN,SI %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -stress-early-ifcvt -amdgpu-early-ifcvt=1 -mtriple=amdgpu7.00 < %s | FileCheck -check-prefixes=GCN,GCNX3 %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -stress-early-ifcvt -amdgpu-early-ifcvt=1 -mtriple=amdgpu6.01 -stop-before=machine-scheduler < %s | FileCheck -check-prefix=MIR %s
 
 ; FIXME: Most of these cases that don't trigger because of broken cost
 ; heuristics. Should not need -stress-early-ifcvt

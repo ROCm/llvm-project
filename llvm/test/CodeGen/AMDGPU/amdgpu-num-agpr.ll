@@ -1,4 +1,4 @@
-; RUN: llc -amdgpu-late-wave-transform=0 -mtriple=amdgpu9.0a-amd-amdhsa -filetype=null %s 2>&1 | FileCheck --implicit-check-not=warning -check-prefix=WARN %s
+; RUN: llc -amdgpu-enable-wave-transform=0 -mtriple=amdgpu9.0a-amd-amdhsa -filetype=null %s 2>&1 | FileCheck --implicit-check-not=warning -check-prefix=WARN %s
 
 ; Check the effect that amdgpu-agpr-alloc has on register reservations.
 ;
@@ -10,8 +10,8 @@
 ; the register budget with asm.
 
 ; TODO-WAVETRANSFORM: This test crashes with the error of not finding enough VGPRs
-; for the WWM-Regs allocation during the late wave transform flow(LWT),
-; making it complex for porting to the LWT flow. So, we need to re-visit 
+; for the WWM-Regs allocation during the wave transform flow (WT),
+; making it complex for porting to the WT flow. So, we need to re-visit 
 ; this test to modify it to accomodate for the wave-transform later.   
 
 ; WARN: warning: inline asm clobber list contains reserved registers: a0 at line 1

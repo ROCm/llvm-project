@@ -19712,7 +19712,7 @@ SDValue SITargetLowering::performSelectCombine(SDNode *N,
 }
 
 /// Fold a NOT-style i1 BRCOND condition into the branch by swapping edges with
-/// the sibling unconditional branch (thread-CFG / late wave transform only):
+/// the sibling unconditional branch (thread-CFG / wave transform only):
 ///
 ///   brcond (not x), T ; br F   ==>   brcond x, F ; br T
 ///

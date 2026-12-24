@@ -1,9 +1,9 @@
 ; NOTE: Do not autogenerate. The checks target the scenario described below;
 ; regenerated full-function checks would hide its loss.
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu9.50-amd-amdhsa < %s | FileCheck %s
-; RUN: llc -amdgpu-late-wave-transform=1 -enable-new-pm -mtriple=amdgpu9.50-amd-amdhsa < %s | FileCheck %s
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu9.50-amd-amdhsa -stop-before=amdgpu-rewrite-agpr-copy-mfma < %s | FileCheck --check-prefix=PRE %s
-; RUN: llc -amdgpu-late-wave-transform=1 -mtriple=amdgpu9.50-amd-amdhsa -stop-after=amdgpu-rewrite-agpr-copy-mfma < %s | FileCheck --check-prefix=POST %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu9.50-amd-amdhsa < %s | FileCheck %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -enable-new-pm -mtriple=amdgpu9.50-amd-amdhsa < %s | FileCheck %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu9.50-amd-amdhsa -stop-before=amdgpu-rewrite-agpr-copy-mfma < %s | FileCheck --check-prefix=PRE %s
+; RUN: llc -amdgpu-enable-wave-transform=1 -mtriple=amdgpu9.50-amd-amdhsa -stop-after=amdgpu-rewrite-agpr-copy-mfma < %s | FileCheck --check-prefix=POST %s
 
 ; The attributes leave v0..v31 and a0..a31. The clobbers force the SGPR spill
 ; lanes into v31, %mai through AGPRs and %vgpr into a spill slot where only v31
