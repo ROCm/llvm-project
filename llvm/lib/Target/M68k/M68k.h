@@ -40,7 +40,18 @@ FunctionPass *createM68kISelDagLegacyPass(M68kTargetMachine &TM);
 /// instructions into a sequence of actual instructions. This pass
 /// must run after prologue/epilogue insertion and before lowering
 /// the MachineInstr to MC.
-FunctionPass *createM68kExpandPseudoPass();
+class M68kExpandPseudoPass
+    : public RequiredPassInfoMixin<M68kExpandPseudoPass> {
+public:
+  PreservedAnalyses run(MachineFunction &MF,
+                        MachineFunctionAnalysisManager &MFAM);
+
+  MachineFunctionProperties getRequiredProperties() const {
+    return MachineFunctionProperties().setNoVRegs();
+  }
+};
+
+FunctionPass *createM68kExpandPseudoLegacyPass();
 
 /// This pass initializes a global base register for PIC on M68k.
 class M68kGlobalBaseRegPass
@@ -55,7 +66,14 @@ FunctionPass *createM68kGlobalBaseRegLegacyPass();
 /// Finds sequential MOVEM instruction and collapse them into a single one. This
 /// pass has to be run after all pseudo expansions and prologue/epilogue
 /// emission so that all possible MOVEM are already in place.
-FunctionPass *createM68kCollapseMOVEMPass();
+class M68kCollapseMOVEMPass
+    : public RequiredPassInfoMixin<M68kCollapseMOVEMPass> {
+public:
+  PreservedAnalyses run(MachineFunction &MF,
+                        MachineFunctionAnalysisManager &MFAM);
+};
+
+FunctionPass *createM68kCollapseMOVEMLegacyPass();
 
 InstructionSelector *
 createM68kInstructionSelector(const M68kTargetMachine &, const M68kSubtarget &,
@@ -63,9 +81,9 @@ createM68kInstructionSelector(const M68kTargetMachine &, const M68kSubtarget &,
 
 void initializeM68kAsmPrinterPass(PassRegistry &);
 void initializeM68kDAGToDAGISelLegacyPass(PassRegistry &);
-void initializeM68kExpandPseudoPass(PassRegistry &);
+void initializeM68kExpandPseudoLegacyPass(PassRegistry &);
 void initializeM68kGlobalBaseRegLegacyPass(PassRegistry &);
-void initializeM68kCollapseMOVEMPass(PassRegistry &);
+void initializeM68kCollapseMOVEMLegacyPass(PassRegistry &);
 
 } // namespace llvm
 
