@@ -469,6 +469,9 @@ public:
   bool reverseBranchCondition(
     SmallVectorImpl<MachineOperand> &Cond) const override;
 
+  bool
+  shouldTailDupPreserveCycleEntries(const MachineFunction &MF) const override;
+
   std::unique_ptr<PipelinerLoopInfo>
   analyzeLoopForPipelining(MachineBasicBlock *LoopBB) const override;
 
