@@ -443,8 +443,7 @@ void ReconvergeCFGHelper::run() {
     WaveNode *WN = Nodes.back().get();
     auto TerminatorMI = Block->getFirstTerminator();
     if (TerminatorMI != Block->end()) {
-      WN->IsDivergent = (TerminatorMI->getOpcode() == AMDGPU::SI_BRCOND ||
-                         TerminatorMI->getOpcode() == AMDGPU::SI_BRCOND_Z);
+      WN->IsDivergent = TerminatorMI->getOpcode() == AMDGPU::SI_BRCOND;
     } else {
       // Handle the case where there's no terminator.
       WN->IsDivergent = false;
@@ -1740,17 +1739,14 @@ void ControlFlowRewriter::prepareWaveCfg() {
       }
     }
 
-    bool ZVariant = false;
-
     // Analyze original terminators.
     for (const MachineInstr &Terminator : Node->Block->terminators()) {
       unsigned Opcode = Terminator.getOpcode();
 
       assert(!Info.OrigSuccFinal);
-      if (Opcode == AMDGPU::SI_BRCOND || Opcode == AMDGPU::SI_BRCOND_Z) {
+      if (Opcode == AMDGPU::SI_BRCOND) {
         assert(!Info.OrigCondition);
         assert(!Info.OrigSuccCond);
-        ZVariant = Opcode == AMDGPU::SI_BRCOND_Z;
         Info.OrigCondition = Terminator.getOperand(1).getReg();
         Info.OrigConditionUndef = Terminator.getOperand(1).isUndef();
         Info.OrigSuccCond =
@@ -1843,11 +1839,13 @@ void ControlFlowRewriter::prepareWaveCfg() {
         }
       } else {
         NodeInfo.find(Info.OrigSuccCond)
-            ->second.Origins.emplace_back(Node, Info.OrigCondition, ZVariant,
+            ->second.Origins.emplace_back(Node, Info.OrigCondition,
+                                          /*InvertCondition=*/false,
                                           Info.OrigConditionUndef,
                                           Info.ImplicitBranchOpc);
         NodeInfo.find(Info.OrigSuccFinal)
-            ->second.Origins.emplace_back(Node, Info.OrigCondition, !ZVariant,
+            ->second.Origins.emplace_back(Node, Info.OrigCondition,
+                                          /*InvertCondition=*/true,
                                           Info.OrigConditionUndef,
                                           Info.ImplicitBranchOpc);
       }
