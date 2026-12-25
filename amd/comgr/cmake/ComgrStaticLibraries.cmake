@@ -102,6 +102,26 @@ function(comgr_is_delayload output dependency)
   set(${output} ${valid} PARENT_SCOPE)
 endfunction()
 
+# MLIR umbrella libraries such as MLIRAnalysis forward the link interface of a
+# component library through $<TARGET_PROPERTY:target,INTERFACE_LINK_LIBRARIES>.
+# Set output to that target's interface, or to NOTFOUND for any other item.
+function(comgr_forwarded_link_interface output dependency)
+  set(value NOTFOUND)
+  if(dependency MATCHES
+     [[^\$<TARGET_PROPERTY:([^,<>]+),INTERFACE_LINK_LIBRARIES>$]])
+    set(forwarded "${CMAKE_MATCH_1}")
+    if(NOT TARGET "${forwarded}")
+      message(FATAL_ERROR
+        "Static Comgr link dependency names an unknown target: ${dependency}")
+    endif()
+    get_target_property(value "${forwarded}" INTERFACE_LINK_LIBRARIES)
+    if(NOT value)
+      set(value "")
+    endif()
+  endif()
+  set(${output} "${value}" PARENT_SCOPE)
+endfunction()
+
 # Flatten static-library interfaces for this consumer only. File generator
 # expressions keep archive locations valid across build configurations.
 function(comgr_static_link_libraries consumer)
@@ -128,6 +148,13 @@ function(comgr_static_link_libraries consumer)
     endif()
     # LLVM orders compilation after generated headers with COMPILE_ONLY.
     if(dependency MATCHES [[^\$<COMPILE_ONLY:]])
+      continue()
+    endif()
+    comgr_forwarded_link_interface(forwarded "${dependency}")
+    if(NOT forwarded STREQUAL "NOTFOUND")
+      if(forwarded MATCHES "[^;]")
+        list(INSERT pending 0 ${forwarded})
+      endif()
       continue()
     endif()
     if(TARGET "${dependency}")
@@ -186,6 +213,13 @@ function(comgr_static_link_libraries consumer)
   set(seen)
   while(pending)
     comgr_pop_link_dependency(dependency pending)
+    comgr_forwarded_link_interface(forwarded "${dependency}")
+    if(NOT forwarded STREQUAL "NOTFOUND")
+      if(forwarded MATCHES "[^;]")
+        list(APPEND pending ${forwarded})
+      endif()
+      continue()
+    endif()
     if(dependency MATCHES [[^\$<LINK_ONLY:]] OR
        NOT TARGET "${dependency}")
       continue()
