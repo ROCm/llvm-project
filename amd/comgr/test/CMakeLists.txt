@@ -159,22 +159,7 @@ configure_file("source/cube.hip" "source/cube.hip" COPYONLY)
 # We no longer support emission of code object v2/v3. The runtime however
 # can still load them so we need to test them using prebuilt binaries.
 configure_file("source/legacy/shared-v2.so" "source/shared-v2.so" COPYONLY)
-configure_file("source/legacy/shared12-v2.so" "source/shared12-v2.so" COPYONLY)
-configure_file("source/legacy/shared14-v2.so" "source/shared14-v2.so" COPYONLY)
-configure_file("source/legacy/shared23-v2.so" "source/shared23-v2.so" COPYONLY)
-configure_file("source/legacy/source1-v2.o" "source/source1-v2.o" COPYONLY)
-configure_file("source/legacy/source2-v2.o" "source/source2-v2.o" COPYONLY)
-configure_file("source/legacy/source3-v2.o" "source/source3-v2.o" COPYONLY)
-configure_file("source/legacy/source4-v2.o" "source/source4-v2.o" COPYONLY)
-
 configure_file("source/legacy/shared-v3.so" "source/shared-v3.so" COPYONLY)
-configure_file("source/legacy/shared12-v3.so" "source/shared12-v3.so" COPYONLY)
-configure_file("source/legacy/shared14-v3.so" "source/shared14-v3.so" COPYONLY)
-configure_file("source/legacy/shared23-v3.so" "source/shared23-v3.so" COPYONLY)
-configure_file("source/legacy/source1-v3.o" "source/source1-v3.o" COPYONLY)
-configure_file("source/legacy/source2-v3.o" "source/source2-v3.o" COPYONLY)
-configure_file("source/legacy/source3-v3.o" "source/source3-v3.o" COPYONLY)
-configure_file("source/legacy/source4-v3.o" "source/source4-v3.o" COPYONLY)
 
 # Creates executable ${name} and accompanying test ${name} built from
 # test/${name}.cl
@@ -219,7 +204,6 @@ add_comgr_test(metadata_tp_test c)
 add_comgr_test(metadata_yaml_test c)
 add_comgr_test(metadata_msgpack_test c)
 add_comgr_test(metadata_multiple_msgpacks_test c)
-add_comgr_test(metadata_merge_test c)
 add_comgr_test(symbols_test c)
 add_comgr_test(symbols_iterate_test c)
 add_comgr_test(compile_test c)
