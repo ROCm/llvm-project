@@ -24,7 +24,8 @@ struct ProfilePoint {
   void finish();
 
 private:
-  std::string Name = "";
+  // Callers use string literals or __func__ with static storage duration.
+  llvm::StringRef Name;
   double StartTime = 0.0;
   bool IsFinished = false;
 };
@@ -39,8 +40,6 @@ struct PerfStatRecord {
   double MinTime = 0.0;
   double MaxTime = 0.0;
 };
-
-bool initTimeStatistics(std::string LogFile);
 
 /// Thread-safe batch merge of \p Records into the process-wide PerfStats under
 /// a single lock. Lazily initializes the sink; a no-op when time statistics are
