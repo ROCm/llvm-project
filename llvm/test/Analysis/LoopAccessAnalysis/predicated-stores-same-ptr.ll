@@ -165,7 +165,7 @@ define void @predicated_stores_same_ptr_different_alias_metadata(ptr %dst, ptr %
 ; CHECK-NEXT:      Memory dependences are safe with run-time checks
 ; CHECK-NEXT:      Dependences:
 ; CHECK-NEXT:        Forward:
-; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4, !noalias !25 ->
+; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4, !noalias !6 ->
 ; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4
 ; CHECK-EMPTY:
 ; CHECK-NEXT:      Run-time memory checks:
@@ -222,7 +222,7 @@ define void @predicated_stores_same_ptr_different_alias_metadata_swapped(ptr %ds
 ; CHECK-NEXT:      Dependences:
 ; CHECK-NEXT:        Forward:
 ; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4 ->
-; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4, !noalias !25
+; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4, !noalias !6
 ; CHECK-EMPTY:
 ; CHECK-NEXT:      Run-time memory checks:
 ; CHECK-NEXT:      Check 0:
@@ -277,8 +277,8 @@ define void @predicated_stores_same_ptr_different_scopes(ptr %dst, ptr %src, i1 
 ; CHECK-NEXT:      Memory dependences are safe
 ; CHECK-NEXT:      Dependences:
 ; CHECK-NEXT:        Forward:
-; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4, !alias.scope !28 ->
-; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4, !alias.scope !25
+; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4, !alias.scope !11 ->
+; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4, !alias.scope !6
 ; CHECK-EMPTY:
 ; CHECK-NEXT:      Run-time memory checks:
 ; CHECK-NEXT:      Grouped accesses:
@@ -322,8 +322,8 @@ define void @predicated_stores_same_ptr_different_scopes_load_in_else(ptr %dst, 
 ; CHECK-NEXT:      Memory dependences are safe with run-time checks
 ; CHECK-NEXT:      Dependences:
 ; CHECK-NEXT:        Forward:
-; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4, !alias.scope !28 ->
-; CHECK-NEXT:            store i32 0, ptr %gep.dst, align 4, !alias.scope !25
+; CHECK-NEXT:            store i32 %l, ptr %gep.dst, align 4, !alias.scope !11 ->
+; CHECK-NEXT:            store i32 0, ptr %gep.dst, align 4, !alias.scope !6
 ; CHECK-EMPTY:
 ; CHECK-NEXT:      Run-time memory checks:
 ; CHECK-NEXT:      Check 0:
