@@ -1948,57 +1948,63 @@ bool llvm::LowerDbgDeclare(Function &F) {
     if (!AI || !isa<Constant>(AI->getArraySize()) || isCompositeType(DDI))
       return;
 
-    // A volatile load/store means that the alloca can't be elided anyway.
-    // Just look at direct uses however, and ignore any other instructions.
-    if (llvm::any_of(AI->users(), [](User *U) -> bool {
-          if (LoadInst *LI = dyn_cast<LoadInst>(U))
-            return LI->isVolatile();
-          if (StoreInst *SI = dyn_cast<StoreInst>(U))
-            return SI->isVolatile();
-          return false;
-        }))
-      return;
+    auto ShouldLookThrough = [DDI](const User *U) {
+      if (isa<BitCastInst>(U))
+        return U->getType()->isPointerTy();
+      // Only look through addrspacecasts if the declare uses new
+      // expressions (to avoid a difference with upstream).
+      return isa<AddrSpaceCastInst>(U) &&
+             DDI->getExpression()->holdsNewElements();
+    };
 
+    // Collect the uses to lower before changing anything, so that the volatile
+    // check below covers every access that would be lowered.
+    SmallVector<const Use *, 8> Uses;
     SmallVector<const Value *, 8> WorkList;
     WorkList.push_back(AI);
     while (!WorkList.empty()) {
       const Value *V = WorkList.pop_back_val();
-      for (const auto &AIUse : V->uses()) {
-        User *U = AIUse.getUser();
-        if (StoreInst *SI = dyn_cast<StoreInst>(U)) {
-          if (AIUse.getOperandNo() == 1)
-            ConvertDebugDeclareToDebugValue(DDI, SI, DIB);
-        } else if (LoadInst *LI = dyn_cast<LoadInst>(U)) {
-          ConvertDebugDeclareToDebugValue(DDI, LI, DIB);
-        } else if (CallInst *CI = dyn_cast<CallInst>(U)) {
-          // This is a call by-value or some other instruction that takes a
-          // pointer to the variable. Insert a *value* intrinsic that describes
-          // the variable by dereferencing the alloca.
-          if (!CI->isLifetimeStartOrEnd()) {
-            DebugLoc NewLoc = getDebugValueLoc(DDI);
-            if (DDI->getExpression()->holdsNewElements()) {
-              // In DIOp-based DIExpressions it's okay for a dbg.value to
-              // produce a memory location descriptor, so there isn't any need
-              // to change the expression.
-              insertDbgValueOrDbgVariableRecord(DIB, AI, DDI->getVariable(),
-                                                DDI->getExpression(), NewLoc,
-                                                CI->getIterator());
-            } else {
-              auto *DerefExpr = DIExpression::append(DDI->getExpression(),
-                                                     dwarf::DW_OP_deref);
-              insertDbgValueOrDbgVariableRecord(DIB, AI, DDI->getVariable(),
-                                                DerefExpr, NewLoc,
-                                                CI->getIterator());
-            }
+      for (const Use &AIUse : V->uses()) {
+        const User *U = AIUse.getUser();
+        // A volatile load/store means that the alloca can't be elided anyway.
+        if (const auto *LI = dyn_cast<LoadInst>(U); LI && LI->isVolatile())
+          return;
+        if (const auto *SI = dyn_cast<StoreInst>(U); SI && SI->isVolatile())
+          return;
+        if (ShouldLookThrough(U))
+          WorkList.push_back(U);
+        else
+          Uses.push_back(&AIUse);
+      }
+    }
+
+    for (const Use *AIUse : Uses) {
+      User *U = AIUse->getUser();
+      if (StoreInst *SI = dyn_cast<StoreInst>(U)) {
+        if (AIUse->getOperandNo() == 1)
+          ConvertDebugDeclareToDebugValue(DDI, SI, DIB);
+      } else if (LoadInst *LI = dyn_cast<LoadInst>(U)) {
+        ConvertDebugDeclareToDebugValue(DDI, LI, DIB);
+      } else if (CallInst *CI = dyn_cast<CallInst>(U)) {
+        // This is a call by-value or some other instruction that takes a
+        // pointer to the variable. Insert a *value* intrinsic that describes
+        // the variable by dereferencing the alloca.
+        if (!CI->isLifetimeStartOrEnd()) {
+          DebugLoc NewLoc = getDebugValueLoc(DDI);
+          if (DDI->getExpression()->holdsNewElements()) {
+            // In DIOp-based DIExpressions it's okay for a dbg.value to
+            // produce a memory location descriptor, so there isn't any need
+            // to change the expression.
+            insertDbgValueOrDbgVariableRecord(DIB, AI, DDI->getVariable(),
+                                              DDI->getExpression(), NewLoc,
+                                              CI->getIterator());
+          } else {
+            auto *DerefExpr =
+                DIExpression::append(DDI->getExpression(), dwarf::DW_OP_deref);
+            insertDbgValueOrDbgVariableRecord(DIB, AI, DDI->getVariable(),
+                                              DerefExpr, NewLoc,
+                                              CI->getIterator());
           }
-        } else if (BitCastInst *BI = dyn_cast<BitCastInst>(U)) {
-          if (BI->getType()->isPointerTy())
-            WorkList.push_back(BI);
-        } else if (auto *ASC = dyn_cast<AddrSpaceCastInst>(U)) {
-          // Only look through addrspacecasts if the declare uses new
-          // expressions (to avoid a difference with upstream).
-          if (DDI->getExpression()->holdsNewElements())
-            WorkList.push_back(ASC);
         }
       }
     }
