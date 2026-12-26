@@ -32,11 +32,13 @@ GCNRematStrategy::RematRegions::RematRegions(
     ArrayRef<RegionBoundaries> Regions,
     MutableArrayRef<GCNRPTracker::LiveRegSet> LiveIns,
     MutableArrayRef<GCNRPTracker::LiveRegSet> LiveOuts, LiveIntervals &LIS,
-    const MachineBlockFrequencyInfo &MBFI, const MachineRegisterInfo &MRI)
-    : Bounds(Regions), LiveIns(LiveIns), LiveOuts(LiveOuts),
+    const MachineBlockFrequencyInfo &MBFI, const MachineRegisterInfo &MRI,
+    ArrayRef<RegionRPInfo> RPInfo)
+    : Bounds(Regions), LiveIns(LiveIns), LiveOuts(LiveOuts), RPInfo(RPInfo),
       Frequencies(Regions.size(), 0), LIS(LIS), MRI(MRI) {
   assert(LiveIns.size() == Regions.size());
   assert(LiveOuts.size() == Regions.size());
+  assert(RPInfo.empty() || RPInfo.size() == Regions.size());
 
   // Derive frequency of each region. Frequencies are scaled down if they are
   // high to avoid overflow/underflow when combining them.
@@ -66,9 +68,13 @@ GCNRematStrategy::RematRegions::RematRegions(
 GCNRegPressure GCNRematStrategy::RematRegions::computeMaxRegPressure(
     unsigned RegionIdx) const {
   assert(RegionIdx < Bounds.size() && "out of bounds");
-  const auto &[Begin, End] = Bounds[RegionIdx];
+  auto [Begin, End] = Bounds[RegionIdx];
   if (Begin == End)
     return llvm::getRegPressure(MRI, LiveIns[RegionIdx]);
+  // The tracker stops only at an instruction with a slot index.
+  for (MachineBasicBlock::iterator MBBEnd = Begin->getParent()->end();
+       End != MBBEnd && End->isDebugOrPseudoInstr();)
+    ++End;
   GCNDownwardRPTracker RPTracker(LIS);
   RPTracker.advance(Begin, End, &LiveIns[RegionIdx]);
   return RPTracker.moveMaxPressure();
@@ -122,6 +128,7 @@ void GCNRematStrategy::RematTargets::updateRPTargets(
     }
   }
   RecomputeRP |= Cand.UnpredictableRPSave;
+  RecomputeRP |= Cand.NoPeakSave;
 }
 
 bool GCNRematStrategy::RematTargets::updateAndVerifyRPTargets() {
@@ -145,25 +152,63 @@ bool GCNRematStrategy::RematTargets::updateAndVerifyRPTargets() {
 
 void GCNRematStrategy::RematCandidate::init(const RematRegions &Regions,
                                             const Rematerializer &Remater,
-                                            const MachineRegisterInfo &MRI) {
+                                            const MachineRegisterInfo &MRI,
+                                            const LiveIntervals &LIS) {
   const Rematerializer::Reg &Reg = Remater.getReg(RegIdx);
   Register DefReg = Reg.getDefReg();
 
   Live |= LiveIn;
   Live |= LiveOut;
 
+  // In a region whose RP peak is known, the rematerialization saves the
+  // register at the peak only if the register is live there before the
+  // rematerialization and dead there after it. In the defining region, the
+  // original register stays when it has users there. Otherwise its definition
+  // is deleted, which also saves the register at a peak at the definition. In
+  // a using region, the rematerialized register lives from the first to the
+  // last use in the region, and the original register is live at the peak
+  // before the rematerialization unless all uses are before the peak and the
+  // register is not live-out. The peaks are those of the initial schedule and
+  // are not updated after rematerializations.
+  const GCNRegPressure::RegKind Kind = GCNRegPressure::getRegKind(DefReg, MRI);
   for (unsigned I : Live.set_bits()) {
-    // Derive an estimate for the register pressure saved in the region by
-    // rematerializing the register. This must never exceed the maximum pressure
-    // in the region.
-    LaneBitmask Mask;
-    if (LiveIn[I])
-      Mask |= Regions.getLiveIns(I).at(DefReg);
-    if (LiveOut[I])
-      Mask |= Regions.getLiveOuts(I).at(DefReg);
-    GCNRegPressure RP;
-    RP.inc(DefReg, LaneBitmask::getNone(), Mask, MRI);
-    RPSaves.push_back({I, RP});
+    const SlotIndex Peak = Regions.getPeak(I, Kind);
+    if (!Peak.isValid())
+      continue;
+    bool NoSaveAtPeak = false;
+    if (I == Reg.DefRegion) {
+      const SlotIndex LastDef = LIS.getInstructionIndex(*Reg.getLastDef());
+      if (!Reg.Uses.contains(I)) {
+        NoSaveAtPeak = LastDef > Peak;
+      } else {
+        NoSaveAtPeak = LastDef >= Peak ||
+                       LIS.getInstructionIndex(
+                           *Reg.getRegionUseBounds(I, LIS).second) >= Peak;
+      }
+    } else if (auto [FirstUse, LastUse] = Reg.getRegionUseBounds(I, LIS);
+               FirstUse) {
+      const bool UseAtOrBefore = LIS.getInstructionIndex(*FirstUse) <= Peak;
+      const bool UseAtOrAfter = LIS.getInstructionIndex(*LastUse) >= Peak;
+      NoSaveAtPeak = UseAtOrBefore && (UseAtOrAfter || !LiveOut[I]);
+    }
+    if (NoSaveAtPeak)
+      NoPeakSave.set(I);
+  }
+
+  for (unsigned I : Live.set_bits()) {
+    if (!NoPeakSave[I]) {
+      // Derive an estimate for the register pressure saved in the region by
+      // rematerializing the register. This must never exceed the maximum
+      // pressure in the region.
+      LaneBitmask Mask;
+      if (LiveIn[I])
+        Mask |= Regions.getLiveIns(I).at(DefReg);
+      if (LiveOut[I])
+        Mask |= Regions.getLiveOuts(I).at(DefReg);
+      GCNRegPressure RP;
+      RP.inc(DefReg, LaneBitmask::getNone(), Mask, MRI);
+      RPSaves.push_back({I, RP});
+    }
 
     // If the register is both unused and live-through in the region, the
     // latter's RP is guaranteed to decrease.
@@ -489,7 +534,7 @@ void GCNRematStrategy::createCandidates() {
   }
 
   for (RematCandidate &Cand : Candidates)
-    Cand.init(Regions, Remater, MRI);
+    Cand.init(Regions, Remater, MRI, LIS);
 }
 
 bool GCNRematStrategy::candidateHasValidUsers(
