@@ -356,10 +356,19 @@ static Error iterateAgentMemoryPools(hsa_agent_t Agent, CallbackTy Cb) {
                        "error in hsa_amd_agent_iterate_memory_pools: %s");
 }
 
+/// Return true if \p Agent is a CPU agent.
+static bool isCPUAgent(hsa_agent_t Agent) {
+  hsa_device_type_t DeviceType;
+  return hsa_agent_get_info(Agent, HSA_AGENT_INFO_DEVICE, &DeviceType) ==
+             HSA_STATUS_SUCCESS &&
+         DeviceType == HSA_DEVICE_TYPE_CPU;
+}
+
 /// Get the SDMA engine ID for a mem copy operation from src to dst agent.
-/// Use a round-robin system to target all available engines. Check availability
-/// using hsa_amd_memory_copy_engine_status.
-/// Return nullopt if no available engine ID could be found.
+/// Use a round-robin system to target the available engines. Check
+/// availability using hsa_amd_memory_copy_engine_status and restrict the
+/// selection to the high-bandwidth engines.
+/// Return nullopt if no suitable engine ID could be found.
 static std::optional<hsa_amd_sdma_engine_id_t>
 getSdmaEngineId(hsa_agent_t DstAgent, hsa_agent_t SrcAgent) {
   static std::atomic<uint32_t> NextIdx{0u};
@@ -368,6 +377,29 @@ getSdmaEngineId(hsa_agent_t DstAgent, hsa_agent_t SrcAgent) {
   if (hsa_amd_memory_copy_engine_status(DstAgent, SrcAgent, &AvailMask) ||
       !AvailMask)
     return std::nullopt;
+
+  // The status query reports every idle engine that can legally perform the
+  // copy. For host transfers, that includes the xGMI (peer-to-peer) engines,
+  // which have lower bandwidth to host memory than the PCIe-facing ones (e.g.,
+  // on gfx942 and gfx950). Ask the runtime which engines it recommends.
+  uint32_t PreferredMask;
+  if (hsa_amd_memory_get_preferred_copy_engine(DstAgent, SrcAgent,
+                                               &PreferredMask))
+    PreferredMask = 0;
+
+  if (isCPUAgent(DstAgent) || isCPUAgent(SrcAgent)) {
+    // Host transfers stay on the PCIe-facing engines 0 and 1, plus whatever
+    // the runtime recommends. If all of them are busy, let the runtime queue
+    // the copy on its default (PCIe-facing) engine rather than spilling it onto
+    // a slow xGMI engine.
+    AvailMask &= PreferredMask | HSA_AMD_SDMA_ENGINE_0 | HSA_AMD_SDMA_ENGINE_1;
+    if (!AvailMask)
+      return std::nullopt;
+  } else if (AvailMask & PreferredMask) {
+    // Peer-to-peer transfers prefer the recommended engines but can use any
+    // idle one.
+    AvailMask &= PreferredMask;
+  }
 
   // Evaluates to 31, aka 0b11111.
   constexpr uint32_t ShiftWidthMask = sizeof(uint32_t) * 8 - 1;
@@ -389,12 +421,16 @@ getSdmaEngineId(hsa_agent_t DstAgent, hsa_agent_t SrcAgent) {
 
 /// Dispatches an asynchronous memory copy.
 /// Enables different SDMA engines for the dispatch in a round-robin fashion.
-static Error asyncMemCopy(bool UseMultipleSdmaEngines, void *Dst,
-                          hsa_agent_t DstAgent, const void *Src,
-                          hsa_agent_t SrcAgent, size_t Size,
-                          uint32_t NumDepSignals,
-                          const hsa_signal_t *DepSignals,
-                          hsa_signal_t CompletionSignal) {
+/// The SDMA engine is selected for a copy from \p EngineSrcAgent to
+/// \p EngineDstAgent. The plugin issues host transfers with the device agent
+/// on both sides, so the callers pass the host agent for the host side here to
+/// let the runtime report the engines suitable for the transfer direction.
+static Error
+asyncMemCopy(bool UseMultipleSdmaEngines, void *Dst, hsa_agent_t DstAgent,
+             const void *Src, hsa_agent_t SrcAgent, size_t Size,
+             uint32_t NumDepSignals, const hsa_signal_t *DepSignals,
+             hsa_signal_t CompletionSignal, hsa_agent_t EngineDstAgent,
+             hsa_agent_t EngineSrcAgent) {
   if (!UseMultipleSdmaEngines) {
     hsa_status_t S =
         hsa_amd_memory_async_copy(Dst, DstAgent, Src, SrcAgent, Size,
@@ -403,11 +439,11 @@ static Error asyncMemCopy(bool UseMultipleSdmaEngines, void *Dst,
   }
 
   std::optional<hsa_amd_sdma_engine_id_t> SdmaEngine =
-      getSdmaEngineId(DstAgent, SrcAgent);
+      getSdmaEngineId(EngineDstAgent, EngineSrcAgent);
   if (!SdmaEngine)
     return asyncMemCopy(/*UseMultipleSdmaEngines=*/false, Dst, DstAgent, Src,
                         SrcAgent, Size, NumDepSignals, DepSignals,
-                        CompletionSignal);
+                        CompletionSignal, EngineDstAgent, EngineSrcAgent);
 
   ODBG(OLDT_Tool) << "Running Async Copy on SDMA Engine: " << *SdmaEngine;
   hsa_status_t S = hsa_amd_memory_async_copy_on_engine(
@@ -1669,6 +1705,9 @@ private:
   /// The device agent where the stream was created.
   hsa_agent_t Agent;
 
+  /// The agent of the host device nearest to the stream's device.
+  hsa_agent_t HostAgent;
+
   /// The queue that the stream uses to launch kernels.
   AMDGPUQueueTy *Queue;
 
@@ -2063,7 +2102,9 @@ public:
   }
 
   /// Push an asynchronous memory copy between pinned memory buffers.
+  /// \p HostToDevice gives the direction of the copy.
   Error pushPinnedMemoryCopyAsync(void *Dst, const void *Src, uint64_t CopySize,
+                                  bool HostToDevice,
                                   void *ProfilerSpecificData = nullptr) {
     // Retrieve an available signal for the operation's output.
     AMDGPUSignalTy *OutputSignal = nullptr;
@@ -2088,14 +2129,16 @@ public:
     // Issue the async memory copy.
     if (InputSignal && InputSignal->load()) {
       hsa_signal_t InputSignalRaw = InputSignal->get();
-      return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, Agent, Src,
-                                     Agent, CopySize, 1, &InputSignalRaw,
-                                     OutputSignal->get());
+      return hsa_utils::asyncMemCopy(
+          UseMultipleSdmaEngines, Dst, Agent, Src, Agent, CopySize, 1,
+          &InputSignalRaw, OutputSignal->get(),
+          HostToDevice ? Agent : HostAgent, HostToDevice ? HostAgent : Agent);
     }
 
-    return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, Agent, Src,
-                                   Agent, CopySize, 0, nullptr,
-                                   OutputSignal->get());
+    return hsa_utils::asyncMemCopy(
+        UseMultipleSdmaEngines, Dst, Agent, Src, Agent, CopySize, 0, nullptr,
+        OutputSignal->get(), HostToDevice ? Agent : HostAgent,
+        HostToDevice ? HostAgent : Agent);
   }
 
   /// Push an asynchronous memory copy device-to-host involving an unpinned
@@ -2146,12 +2189,12 @@ public:
       hsa_signal_t InputSignalRaw = InputSignal->get();
       if (auto Err = hsa_utils::asyncMemCopy(
               UseMultipleSdmaEngines, Inter, Agent, Src, Agent, CopySize, 1,
-              &InputSignalRaw, OutputSignals[0]->get()))
+              &InputSignalRaw, OutputSignals[0]->get(), HostAgent, Agent))
         return Err;
     } else {
-      if (auto Err = hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Inter,
-                                             Agent, Src, Agent, CopySize, 0,
-                                             nullptr, OutputSignals[0]->get()))
+      if (auto Err = hsa_utils::asyncMemCopy(
+              UseMultipleSdmaEngines, Inter, Agent, Src, Agent, CopySize, 0,
+              nullptr, OutputSignals[0]->get(), HostAgent, Agent))
         return Err;
     }
 
@@ -2266,13 +2309,13 @@ public:
     // dependency if already satisfied.
     if (InputSignal && InputSignal->load()) {
       hsa_signal_t InputSignalRaw = InputSignal->get();
-      return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, Agent, Inter,
-                                     Agent, CopySize * NumTimes, 1,
-                                     &InputSignalRaw, OutputSignal->get());
+      return hsa_utils::asyncMemCopy(
+          UseMultipleSdmaEngines, Dst, Agent, Inter, Agent, CopySize * NumTimes,
+          1, &InputSignalRaw, OutputSignal->get(), Agent, HostAgent);
     }
     return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, Agent, Inter,
                                    Agent, CopySize * NumTimes, 0, nullptr,
-                                   OutputSignal->get());
+                                   OutputSignal->get(), Agent, HostAgent);
   }
 
   // AMDGPUDeviceTy is incomplete here, passing the underlying agent instead
@@ -2308,11 +2351,11 @@ public:
       hsa_signal_t InputSignalRaw = InputSignal->get();
       return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, DstAgent, Src,
                                      SrcAgent, CopySize, 1, &InputSignalRaw,
-                                     OutputSignal->get());
+                                     OutputSignal->get(), DstAgent, SrcAgent);
     }
     return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, DstAgent, Src,
                                    SrcAgent, CopySize, 0, nullptr,
-                                   OutputSignal->get());
+                                   OutputSignal->get(), DstAgent, SrcAgent);
   }
 
   Error pushMemoryCopy3DAsync(const GenericDeviceTy::Copy3DDescTy &Copy,
@@ -3779,6 +3822,7 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       if (auto Err = getStream(AsyncInfoWrapper, Stream))
         return Err;
       return Stream->pushPinnedMemoryCopyAsync(TgtPtr, PinnedPtr, Size,
+                                               /*HostToDevice=*/true,
                                                ProfilerSpecificData);
     }
 
@@ -3807,9 +3851,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       if (auto Err = Signal.init())
         return Err;
 
-      if (auto Err = hsa_utils::asyncMemCopy(useMultipleSdmaEngines(), TgtPtr,
-                                             Agent, PinnedPtr, Agent, Size, 0,
-                                             nullptr, Signal.get()))
+      if (auto Err = hsa_utils::asyncMemCopy(
+              useMultipleSdmaEngines(), TgtPtr, Agent, PinnedPtr, Agent, Size,
+              0, nullptr, Signal.get(), Agent, HostDevice.getAgent()))
         return Err;
 
       if (auto Err = Signal.wait(getStreamBusyWaitMicroseconds()))
@@ -3870,6 +3914,7 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       if (auto Err = getStream(AsyncInfoWrapper, Stream))
         return Err;
       return Stream->pushPinnedMemoryCopyAsync(PinnedPtr, TgtPtr, Size,
+                                               /*HostToDevice=*/false,
                                                ProfilerSpecificData);
     }
 
@@ -3899,9 +3944,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       if (auto Err = Signal.init())
         return Err;
 
-      if (auto Err = hsa_utils::asyncMemCopy(useMultipleSdmaEngines(),
-                                             PinnedPtr, Agent, TgtPtr, Agent,
-                                             Size, 0, nullptr, Signal.get()))
+      if (auto Err = hsa_utils::asyncMemCopy(
+              useMultipleSdmaEngines(), PinnedPtr, Agent, TgtPtr, Agent, Size,
+              0, nullptr, Signal.get(), HostDevice.getAgent(), Agent))
         return Err;
 
       if (auto Err = Signal.wait(getStreamBusyWaitMicroseconds()))
@@ -4068,7 +4113,8 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
 
       if (auto Err = hsa_utils::asyncMemCopy(
               useMultipleSdmaEngines(), DstPtr, DstDevice.getAgent(), SrcPtr,
-              getAgent(), (uint64_t)Size, 0, nullptr, Signal.get()))
+              getAgent(), (uint64_t)Size, 0, nullptr, Signal.get(),
+              DstDevice.getAgent(), getAgent()))
         return Err;
 
       if (auto Err = Signal.wait(getStreamBusyWaitMicroseconds()))
@@ -5216,8 +5262,8 @@ Error AMDGPUResourceRef<ResourceTy>::create(GenericDeviceTy &Device) {
 }
 
 AMDGPUStreamTy::AMDGPUStreamTy(AMDGPUDeviceTy &Device)
-    : Agent(Device.getAgent()), Queue(nullptr),
-      SignalManager(Device.getSignalManager()), Device(Device),
+    : Agent(Device.getAgent()), HostAgent(Device.getHostDevice().getAgent()),
+      Queue(nullptr), SignalManager(Device.getSignalManager()), Device(Device),
       // Initialize the std::deque with some empty positions.
       Slots(32), NextSlot(0), SyncCycle(0),
       StreamBusyWaitMicroseconds(Device.getStreamBusyWaitMicroseconds()),
