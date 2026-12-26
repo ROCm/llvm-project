@@ -7,14 +7,13 @@
 //===----------------------------------------------------------------------===//
 ///
 /// \file
-/// Declares COMGR::Logger, a process-global, thread-safe logging facility
-/// shared by every Comgr API. APIs emit diagnostics via Logger::emit at a
-/// configurable severity (AMD_COMGR_LOG_LEVEL; see
-/// COMGR::env::resolveLogLevel()).
+/// Declares COMGR::Logger, a thread-safe logging facility shared by Comgr
+/// APIs. Logger::emit uses the severity configured by AMD_COMGR_LOG_LEVEL
+/// (see COMGR::env::resolveLogLevel()).
 ///
 /// Output goes to two independent destinations:
-///   - The global "sink": resolved once from AMD_COMGR_REDIRECT_LOGS (stdout,
-///     stderr, or an appended file).
+///   - A redirect sink selected by AMD_COMGR_REDIRECT_LOGS (stdout, stderr,
+///     or an appended file). Trace splits files by process and thread.
 ///   - An optional per-thread "capture" stream: installed via LogCaptureScope
 ///     so messages are also collected into the AMD_COMGR_DATA_KIND_LOG
 ///     ("comgr.log") data object returned to the caller.
@@ -42,8 +41,7 @@ namespace COMGR {
 /// AMD_COMGR_LOG_LEVEL parsing that produces it.
 using env::LogLevel;
 
-/// Process-global, thread-safe logging facility. Obtain the shared instance
-/// through getLogger(); do not construct directly except for tests.
+/// Obtain the configured logger through getLogger().
 class Logger {
 public:
   /// Construct from the environment (AMD_COMGR_LOG_LEVEL and
@@ -56,7 +54,6 @@ public:
 
   /// Construct with an explicit level, resolving the sink from @p
   /// RedirectTarget like AMD_COMGR_REDIRECT_LOGS but bypassing the env cache.
-  /// Exposed for testing.
   Logger(LogLevel Level, llvm::StringRef RedirectTarget);
 
   Logger(const Logger &) = delete;
@@ -89,8 +86,7 @@ public:
   /// there is no sink.
   void writeToSink(llvm::StringRef Data);
 
-  /// Flush the global sink under the logger's mutex. No-op when there is no
-  /// sink.
+  /// Flush the sink under the logger's mutex. No-op when there is no sink.
   void sinkFlush();
 
   /// Emit @p Message at @p Severity, prefixed and newline-terminated, to the
@@ -104,7 +100,7 @@ private:
 
   LogLevel Level;
 
-  // The global sink, resolved once at construction. Null when logs are not
+  // The sink, resolved once at construction. Null when logs are not
   // redirected (AMD_COMGR_REDIRECT_LOGS unset). For a file, owned by SinkFile.
   llvm::raw_ostream *Sink;
   std::unique_ptr<llvm::raw_fd_ostream> SinkFile;
@@ -121,12 +117,13 @@ private:
   std::mutex Mutex;
 };
 
-/// Return the process-global Logger instance.
+/// Return the shared logger, or the calling thread's logger when redirecting
+/// trace logs to a file.
 Logger &getLogger();
 
 /// Install a capture stream for the current thread for this scope's duration.
 /// While active, every Logger::emit on this thread also writes into @p OS, in
-/// addition to the global sink. Nesting is supported: the previous capture
+/// addition to the redirect sink. Nesting is supported: the previous capture
 /// stream (if any) is restored on destruction.
 class LogCaptureScope {
 public:

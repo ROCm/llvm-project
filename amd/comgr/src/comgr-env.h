@@ -26,6 +26,7 @@ enum class LogLevel {
   Warning,
   Info,
   Debug,
+  Trace,
 };
 
 /// Parse @p Requested (AMD_COMGR_LOG_LEVEL, may be empty) into a threshold.

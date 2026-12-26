@@ -1249,17 +1249,15 @@ amd_comgr_status_t AMD_COMGR_API amd_comgr_do_action(
     // On redirect, tee the compiler-diagnostic stream to both LogS and the
     // sink so comgr.log and the redirect destination get the same content.
     std::optional<TeeStream> RedirectTee;
-    if (env::getRedirectLogs()) {
-      // The Logger already resolved and opened the destination (see
-      // Logger::Logger); reuse its sink. A null sink means the open failed.
+    if (std::optional<StringRef> Redirect = env::getRedirectLogs()) {
+      // Reuse the logger's sink. A null sink means the open failed.
       if (Log.hasSink()) {
         RedirectTee.emplace(LogS, Log);
         LogP = &RedirectTee.value();
-        // Empty when the sink is a stream (stdout/stderr/"-"), so time
-        // statistics stay off in that case.
-        StringRef RedirectFile = Log.getRedirectFilename();
-        if (!RedirectFile.empty())
-          PerfLog = RedirectFile.str();
+        // Statistics aggregate all threads. Keep them in the original file
+        // instead of writing them over the first thread's log.
+        if (!Log.getRedirectFilename().empty())
+          PerfLog = Redirect->str();
       } else if (StringRef SinkError = Log.getSinkError(); !SinkError.empty()) {
         // Redirect open failed: surface the diagnostic into comgr.log
         // unconditionally (emit() would gate it behind AMD_COMGR_LOG_LEVEL).
