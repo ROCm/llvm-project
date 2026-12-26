@@ -1,6 +1,7 @@
 import glob
 import os
 import platform
+import shutil
 import sys
 import subprocess  # nosec B404 # lit setup probes the local clang
 import tempfile
@@ -104,6 +105,8 @@ if platform.system() == "Windows":
     config.available_features.add("system-windows")
 elif platform.system() == "Linux":
     config.available_features.add("system-linux")
+    if shutil.which("abidw") and shutil.which("abidiff"):
+        config.available_features.add("libabigail")
     if os.path.exists("/usr/include/c++/v1/cstddef") or os.path.exists(
         "/usr/local/include/c++/v1/cstddef"
     ):
