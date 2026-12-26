@@ -24,6 +24,7 @@
 #include "llvm/Frontend/Offloading/Utility.h"
 #include "llvm/IR/BasicBlock.h"
 #include "llvm/IR/Constants.h"
+#include "llvm/IR/DebugInfoMetadata.h"
 #include "llvm/IR/DerivedTypes.h"
 #include "llvm/IR/GlobalValue.h"
 #include "llvm/IR/ReplaceConstant.h"
@@ -619,6 +620,37 @@ static void replaceManagedVar(llvm::GlobalVariable *Var,
     } else {
       llvm_unreachable("Invalid use of managed variable");
     }
+  }
+}
+
+// Move the debug info of the original variable Var to ManagedVar. Var only
+// holds the initial value; the variable the program uses is in the managed
+// memory ManagedVar points to, so its location needs one more dereference.
+static void transferManagedVarDebugInfo(llvm::GlobalVariable *Var,
+                                        llvm::GlobalVariable *ManagedVar) {
+  SmallVector<llvm::DIGlobalVariableExpression *, 1> GVEs;
+  Var->getDebugInfo(GVEs);
+  Var->eraseMetadata(llvm::LLVMContext::MD_dbg);
+  for (llvm::DIGlobalVariableExpression *GVE : GVEs) {
+    llvm::DIExpression *Expr = GVE->getExpression();
+    if (auto Ops = Expr->getNewElementsRef()) {
+      llvm::DIExprBuilder ExprBuilder(Var->getContext());
+      for (const llvm::DIOp::Variant &Op : *Ops) {
+        if (const auto *Arg = std::get_if<llvm::DIOp::Arg>(&Op)) {
+          ExprBuilder.append<llvm::DIOp::Arg>(Arg->getIndex(),
+                                              ManagedVar->getType());
+          ExprBuilder.append<llvm::DIOp::Deref>(Var->getType());
+        } else {
+          ExprBuilder.append(Op);
+        }
+      }
+      Expr = ExprBuilder.intoExpression();
+    } else {
+      Expr = llvm::DIExpression::prepend(Expr, llvm::DIExpression::DerefBefore);
+    }
+    // Update the node in place, since the compile unit also refers to it.
+    GVE->replaceOperandWith(1, Expr);
+    ManagedVar->addDebugInfo(GVE);
   }
 }
 
@@ -1278,6 +1310,7 @@ void CGNVCUDARuntime::transformManagedVars() {
       ManagedVar->setVisibility(Var->getVisibility());
       ManagedVar->setExternallyInitialized(true);
       replaceManagedVar(Var, ManagedVar);
+      transferManagedVarDebugInfo(Var, ManagedVar);
       ManagedVar->takeName(Var);
       Var->setName(Twine(ManagedVar->getName()) + ".managed");
       // Keep managed variables even if they are not used in device code since
