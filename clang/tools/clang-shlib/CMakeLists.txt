@@ -5,6 +5,16 @@ endif()
 
 get_property(clang_libs GLOBAL PROPERTY CLANG_STATIC_LIBS)
 
+# When MLIR is linked as a dylib, ClangIR's MLIR dependencies must come from
+# libMLIR.so rather than being statically linked into libclang-cpp.so.
+# Otherwise a process that loads both libraries (e.g. flang) gets two copies of
+# MLIR with distinct TypeIDs, and op casts across the copies fail.
+set(_clang_shlib_use_mlir_dylib FALSE)
+if (MLIR_LINK_MLIR_DYLIB AND TARGET MLIR)
+  set(_clang_shlib_use_mlir_dylib TRUE)
+  get_property(_clang_shlib_mlir_libs GLOBAL PROPERTY MLIR_STATIC_LIBS)
+endif()
+
 foreach (lib ${clang_libs})
   if(XCODE)
     # Xcode doesn't support object libraries, so we have to trick it into
@@ -30,9 +40,21 @@ foreach (lib ${clang_libs})
   get_target_property(interface ${lib} LINK_LIBRARIES)
   if (interface)
     foreach(lib ${interface})
-      if (NOT ${lib} MATCHES "^clang")
-        list(APPEND _DEPS ${lib})
+      if (${lib} MATCHES "^clang")
+        continue()
       endif()
+      if (_clang_shlib_use_mlir_dylib)
+        # Libraries such as MLIRCIR are clang libraries whose objects are
+        # already linked in; adding their static archives would transitively
+        # pull in static MLIR libraries.
+        if (${lib} IN_LIST clang_libs)
+          continue()
+        endif()
+        if (${lib} IN_LIST _clang_shlib_mlir_libs)
+          set(lib MLIR)
+        endif()
+      endif()
+      list(APPEND _DEPS ${lib})
     endforeach()
   endif()
 endforeach ()
