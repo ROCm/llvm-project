@@ -143,6 +143,34 @@ define void @t6() !dbg !32 {
   ret void
 }
 
+define void @t7() !dbg !44 {
+; CHECK-LABEL: define void @t7(
+; CHECK-SAME: ) !dbg [[DBG44:![0-9]+]] {
+; CHECK-NEXT:      #dbg_value(i64 42, [[META46:![0-9]+]], !DIExpression(DIOpArg(0, i64), DIOpReinterpret(ptr), DIOpDeref(ptr)), [[META47:![0-9]+]])
+; CHECK-NEXT:      #dbg_value(i64 43, [[META46]], !DIExpression(DIOpArg(0, i64)), [[META47]])
+; CHECK-NEXT:      #dbg_value(i64 44, [[META46]], !DIExpression(DIOpArg(0, i64), DIOpFragment(0, 16)), [[META47]])
+; CHECK-NEXT:      #dbg_value(i64 45, [[META46]], !DIExpression(DIOpArg(0, i64), DIOpConvert(i32), DIOpConstant(i32 0), DIOpAdd()), [[META47]])
+; CHECK-NEXT:      #dbg_value(i32 46, [[META46]], !DIExpression(DIOpArg(0, i32), DIOpZExt(i64), DIOpConstant(i64 0), DIOpAdd()), [[META47]])
+; CHECK-NEXT:    ret void
+;
+  %var1 = alloca i64, align 8
+  %var2 = alloca i64, align 8
+  %var3 = alloca i64, align 8
+  %var4 = alloca i64, align 8
+  %var5 = alloca i32, align 8
+    #dbg_declare(ptr %var1, !45, !DIExpression(DIOpArg(0, ptr), DIOpDeref(ptr), DIOpDeref(ptr)), !47)
+    #dbg_declare(ptr %var2, !45, !DIExpression(DIOpArg(0, ptr), DIOpDeref(ptr)), !47)
+    #dbg_declare(ptr %var3, !45, !DIExpression(DIOpArg(0, ptr), DIOpDeref(ptr), DIOpFragment(0, 16)), !47)
+    #dbg_declare(ptr %var4, !45, !DIExpression(DIOpArg(0, ptr), DIOpDeref(i32), DIOpConstant(i32 0), DIOpAdd()), !47)
+    #dbg_declare(ptr %var5, !45, !DIExpression(DIOpArg(0, ptr), DIOpDeref(i64), DIOpConstant(i64 0), DIOpAdd()), !47)
+  store i64 42, ptr %var1, align 8
+  store i64 43, ptr %var2, align 4
+  store i64 44, ptr %var3, align 4
+  store i64 45, ptr %var4, align 4
+  store i32 46, ptr %var5, align 4
+  ret void
+}
+
 ; Function Attrs: nocallback nofree nosync nounwind speculatable willreturn memory(none)
 declare void @llvm.dbg.declare(metadata, metadata, metadata) #0
 
@@ -199,6 +227,10 @@ attributes #0 = { nocallback nofree nosync nounwind speculatable willreturn memo
 !41 = !{!27}
 !42 = !{!30}
 !43 = !{!37}
+!44 = distinct !DISubprogram(name: "t7", linkageName: "t7", scope: !1, file: !1, line: 7, type: !10, scopeLine: 7,  flags: DIFlagPrototyped | DIFlagAllCallsDescribed, spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: !0, retainedNodes: !46)
+!45 = !DILocalVariable(name: "local", scope: !44, file: !1, line: 1, type: !14)
+!46 = !{!45}
+!47 = !DILocation(line: 1, column: 1, scope: !44)
 ;.
 ; CHECK: [[META0:![0-9]+]] = distinct !DICompileUnit(language: DW_LANG_C_plus_plus_14, file: [[META1:![0-9]+]], producer: "clang 19", isOptimized: true, runtimeVersion: 0, emissionKind: FullDebug, splitDebugInlining: false, nameTableKind: None)
 ; CHECK: [[META1]] = !DIFile(filename: "{{.*}}t.cpp", directory: {{.*}})
@@ -237,4 +269,8 @@ attributes #0 = { nocallback nofree nosync nounwind speculatable willreturn memo
 ; CHECK: [[META41]] = !DIDerivedType(tag: DW_TAG_member, name: "s1", scope: [[META39]], file: [[META1]], line: 3, baseType: [[META23]], size: 64)
 ; CHECK: [[META42]] = !DIDerivedType(tag: DW_TAG_member, name: "s2", scope: [[META39]], file: [[META1]], line: 4, baseType: [[META23]], size: 64, offset: 64)
 ; CHECK: [[META43]] = !DILocation(line: 0, scope: [[DBG36]])
+; CHECK: [[DBG44]] = distinct !DISubprogram(name: "t7", linkageName: "t7", scope: [[META1]], file: [[META1]], line: 7, type: [[META10]], scopeLine: 7, flags: DIFlagPrototyped | DIFlagAllCallsDescribed, spFlags: DISPFlagDefinition | DISPFlagOptimized, unit: [[META0]], retainedNodes: [[META45:![0-9]+]])
+; CHECK: [[META45]] = !{[[META46]]}
+; CHECK: [[META46]] = !DILocalVariable(name: "local", scope: [[DBG44]], file: [[META1]], line: 1, type: [[META14]])
+; CHECK: [[META47]] = !DILocation(line: 0, scope: [[DBG44]])
 ;.
