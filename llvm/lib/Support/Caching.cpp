@@ -94,6 +94,20 @@ Expected<FileCache> llvm::localCache(const Twine &CacheNameRef,
         if (E)
           return E;
 
+        // A write error left on the stream would abort the process on reset.
+        OS->flush();
+        // localCache() below always creates OS as a raw_fd_ostream.
+        auto *FDOS = static_cast<raw_fd_ostream *>(OS.get());
+        if (std::error_code EC = FDOS->error()) {
+          FDOS->clear_error();
+          OS.reset();
+          return joinErrors(
+              createStringError(EC, Twine("Failed to write cache file ") +
+                                        TempFile.TmpName + ": " + EC.message() +
+                                        "\n"),
+              TempFile.discard());
+        }
+
         // Make sure the stream is closed before committing it.
         OS.reset();
 

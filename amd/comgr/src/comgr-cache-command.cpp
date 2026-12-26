@@ -152,6 +152,8 @@ CachedCommandAdaptor::writeSingleOutputFile(StringRef OutputFilename,
   Out.write(CachedBuffer.data(), CachedBuffer.size());
   Out.close();
   if (Out.has_error()) {
+    EC = Out.error();
+    Out.clear_error();
     Error E = createStringError(EC, Twine("Failed to write ") + OutputFilename +
                                         " : " + EC.message() + "\n");
     return E;
