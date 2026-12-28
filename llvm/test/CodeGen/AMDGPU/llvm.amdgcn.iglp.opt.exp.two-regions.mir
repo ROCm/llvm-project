@@ -5,7 +5,7 @@
 # must not get the data of the large kernel region, which is analyzed after it.
 
 # CHECK-LABEL: name: small_then_large
-# CHECK: IGLP_OPT 2, 32, 33, 1, 1, 30, 3, 1, 1{{$}}
+# CHECK: IGLP_OPT 2, 32, 33, 1, 2, 4, 3, 0, 1{{$}}
 # CHECK: IGLP_OPT 2, 64, 97, 0, 1, 0, 6, 1, 0{{$}}
 
 --- |
