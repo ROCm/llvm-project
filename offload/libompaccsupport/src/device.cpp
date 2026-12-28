@@ -86,7 +86,9 @@ int HostDataToTargetTy::addEventIfNecessary(DeviceTy &Device,
 DeviceTy::DeviceTy(int32_t DeviceID, ol_platform_handle_t Platform,
                    ol_device_handle_t DeviceHandle, PluginManager *PM)
     : DeviceID(DeviceID), Platform(Platform), DeviceHandle(DeviceHandle),
-      PM(PM), ForceSynchronousTargetRegions(false), MappingInfo(*this) {}
+      PM(PM), ForceSynchronousTargetRegions(false), MappingInfo(*this) {
+  (void)dbgs(); // Referenced in destructor => ensure it is destructed after us.
+}
 
 DeviceTy::~DeviceTy() {
   if (DeviceID == -1 || !INFO_VERBOSITY(OMP_INFOTYPE_DUMP_TABLE))
