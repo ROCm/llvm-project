@@ -67,6 +67,7 @@
 
 #include "AMDGPU.h"
 #include "AMDGPULaneMaskUtils.h"
+#include "AMDGPUMachineCycleUtils.h"
 #include "GCNSubtarget.h"
 #include "MCTargetDesc/AMDGPUMCTargetDesc.h"
 #include "SIInstrInfo.h"
@@ -1627,12 +1628,6 @@ private:
   DenseMap<BBRegKey, SmallVector<Register, 2>> CopyMap;
   DenseMap<BBRegKey, Register> XorExecMap;
 
-  // If the insertion point lands on a cycle entry, move it to a block that
-  // dominates all entries. Copy of SILowerSGPRSpills::getCycleDomBB.
-  // TODO-WAVETRANSFORM: Factor this into a common file before upstreaming.
-  MachineBasicBlock *getCycleDomBB(CycleRef C) const;
-  // Nearest common dominator of Blocks, hoisted out of its outermost cycle.
-  MachineBasicBlock *getInitBlock(ArrayRef<MachineBasicBlock *> Blocks) const;
   void insertLaneMaskInstrs();
   MachineInstrBuilder emit(MachineBasicBlock &Block,
                            MachineBasicBlock::iterator I, unsigned Opc,
@@ -1892,41 +1887,6 @@ void ControlFlowRewriter::prepareWaveCfg() {
   }
 }
 
-MachineBasicBlock *ControlFlowRewriter::getCycleDomBB(CycleRef C) const {
-  const MachineDominatorTree &MDT = ReconvergeCfg.getDomTree();
-  const MachineCycleInfo &MCI = ReconvergeCfg.getCycleInfo();
-
-  // If the insertion point lands on a cycle entry, move it to a block that
-  // dominates all entries.
-  if (MCI.isReducible(C)) {
-    if (auto *IDom = MDT.getNode(MCI.getHeader(C))->getIDom())
-      return IDom->getBlock();
-    llvm_unreachable("Expected cycle to have an IDom.");
-    return nullptr;
-  }
-
-  ArrayRef<MachineBasicBlock *> Entries = MCI.getEntries(C);
-  assert(!Entries.empty() && "Expected cycle to have at least one entry.");
-  MachineBasicBlock *EntryBB = Entries[0];
-  for (unsigned I = 1; I < Entries.size(); ++I)
-    EntryBB = MDT.findNearestCommonDominator(EntryBB, Entries[I]);
-  return EntryBB;
-}
-
-MachineBasicBlock *
-ControlFlowRewriter::getInitBlock(ArrayRef<MachineBasicBlock *> Blocks) const {
-  assert(!Blocks.empty());
-  const MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
-  const MachineCycleInfo &CycleInfo = ReconvergeCfg.getCycleInfo();
-  MachineBasicBlock *L =
-      DomTree.findNearestCommonDominator(llvm::iterator_range(Blocks));
-
-  CycleRef C = CycleInfo.getTopLevelParentCycle(L);
-  if (!C)
-    return L;
-  return getCycleDomBB(C);
-}
-
 /// Insert lane-mask accumulators, exec updates and wave branches.
 void ControlFlowRewriter::insertLaneMaskInstrs() {
   if (!ZeroReg)
@@ -1978,7 +1938,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
            LaneTargetInfo.OriginBranch)
         InitBlocks.push_back(OB.getPointer()->Block);
 
-      PrimAccInitBB = getInitBlock(InitBlocks);
+      PrimAccInitBB = AMDGPU::getLoopInvariantDomBB(CI, DomTree, InitBlocks);
       assert(PrimAccInitBB);
 
       Upd.addDomBB(PrimAccInitBB);
@@ -2086,7 +2046,7 @@ void ControlFlowRewriter::insertLaneMaskInstrs() {
       for (WaveNode *Pred : DivPreds)
         InitBlocks.push_back(Pred->Block);
 
-      RejoinAccInitBB = getInitBlock(InitBlocks);
+      RejoinAccInitBB = AMDGPU::getLoopInvariantDomBB(CI, DomTree, InitBlocks);
       assert(RejoinAccInitBB);
 
       Upd.addDomBB(RejoinAccInitBB);
