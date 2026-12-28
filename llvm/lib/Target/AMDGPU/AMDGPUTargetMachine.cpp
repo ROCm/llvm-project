@@ -1529,7 +1529,7 @@ bool AMDGPUPassConfig::addGCPasses() {
 bool AMDGPUPassConfig::addPreISel() {
   if (TM->getOptLevel() > CodeGenOptLevel::None) {
     addPass(createFlattenCFGPass());
-    addPass(createSinkingPass(/*AvoidPostDominators=*/true));
+    addPass(createSinkingPass());
     addPass(createAMDGPULateCodeGenPrepareLegacyPass());
   }
 
@@ -2315,7 +2315,7 @@ void AMDGPUCodeGenPassBuilder::addPreISel(PassManagerWrapper &PMW) {
 
   if (TM.getOptLevel() > CodeGenOptLevel::None) {
     addFunctionPass(FlattenCFGPass(), PMW);
-    addFunctionPass(SinkingPass(/*AvoidPostDominators=*/true), PMW);
+    addFunctionPass(SinkingPass(), PMW);
     addFunctionPass(AMDGPULateCodeGenPreparePass(getTM()), PMW);
   }
 

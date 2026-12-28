@@ -1206,24 +1206,24 @@ define amdgpu_ps float @neg_pixel_shader_wqm(float %a, float %b) {
 ; GFX8:       ; %bb.0: ; %entry
 ; GFX8-NEXT:    s_mov_b64 s[0:1], exec
 ; GFX8-NEXT:    s_wqm_b64 exec, exec
-; GFX8-NEXT:    v_add_f32_e32 v0, v0, v1
 ; GFX8-NEXT:    s_and_saveexec_b64 s[2:3], s[0:1]
 ; GFX8-NEXT:    s_cbranch_execz .LBB18_3
 ; GFX8-NEXT:  ; %bb.1:
-; GFX8-NEXT:    v_mbcnt_lo_u32_b32 v1, exec_lo, 0
-; GFX8-NEXT:    v_mbcnt_hi_u32_b32 v1, exec_hi, v1
-; GFX8-NEXT:    v_cmp_eq_u32_e32 vcc, 0, v1
+; GFX8-NEXT:    v_mbcnt_lo_u32_b32 v2, exec_lo, 0
+; GFX8-NEXT:    v_mbcnt_hi_u32_b32 v2, exec_hi, v2
+; GFX8-NEXT:    v_cmp_eq_u32_e32 vcc, 0, v2
 ; GFX8-NEXT:    s_mov_b64 s[4:5], exec
 ; GFX8-NEXT:    s_and_b64 s[6:7], exec, vcc
 ; GFX8-NEXT:    s_mov_b64 exec, s[6:7]
 ; GFX8-NEXT:  ; %bb.2:
 ; GFX8-NEXT:    s_bcnt1_i32_b64 s4, s[4:5]
-; GFX8-NEXT:    v_mov_b32_e32 v1, 0
-; GFX8-NEXT:    v_mov_b32_e32 v2, s4
+; GFX8-NEXT:    v_mov_b32_e32 v2, 0
+; GFX8-NEXT:    v_mov_b32_e32 v3, s4
 ; GFX8-NEXT:    s_mov_b32 m0, -1
-; GFX8-NEXT:    ds_add_u32 v1, v2
+; GFX8-NEXT:    ds_add_u32 v2, v3
 ; GFX8-NEXT:  .LBB18_3:
 ; GFX8-NEXT:    s_or_b64 exec, exec, s[2:3]
+; GFX8-NEXT:    v_add_f32_e32 v0, v0, v1
 ; GFX8-NEXT:    ; kill: def $vgpr0 killed $vgpr0 killed $exec
 ; GFX8-NEXT:    s_and_b64 exec, exec, s[0:1]
 ; GFX8-NEXT:    s_waitcnt lgkmcnt(0)
@@ -1233,25 +1233,24 @@ define amdgpu_ps float @neg_pixel_shader_wqm(float %a, float %b) {
 ; GFX12:       ; %bb.0: ; %entry
 ; GFX12-NEXT:    s_mov_b32 s0, exec_lo
 ; GFX12-NEXT:    s_wqm_b32 exec_lo, exec_lo
-; GFX12-NEXT:    v_add_f32_e32 v0, v0, v1
 ; GFX12-NEXT:    s_and_saveexec_b32 s1, s0
 ; GFX12-NEXT:    s_cbranch_execz .LBB18_3
 ; GFX12-NEXT:  ; %bb.1:
-; GFX12-NEXT:    v_mbcnt_lo_u32_b32 v1, exec_lo, 0
+; GFX12-NEXT:    v_mbcnt_lo_u32_b32 v2, exec_lo, 0
 ; GFX12-NEXT:    s_mov_b32 s2, exec_lo
 ; GFX12-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
-; GFX12-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v1
+; GFX12-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v2
 ; GFX12-NEXT:    s_and_b32 s3, exec_lo, vcc_lo
 ; GFX12-NEXT:    s_mov_b32 exec_lo, s3
 ; GFX12-NEXT:  ; %bb.2:
 ; GFX12-NEXT:    s_bcnt1_i32_b32 s2, s2
 ; GFX12-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX12-NEXT:    v_dual_mov_b32 v1, 0 :: v_dual_mov_b32 v2, s2
-; GFX12-NEXT:    ds_add_u32 v1, v2
+; GFX12-NEXT:    v_dual_mov_b32 v2, 0 :: v_dual_mov_b32 v3, s2
+; GFX12-NEXT:    ds_add_u32 v2, v3
 ; GFX12-NEXT:  .LBB18_3:
 ; GFX12-NEXT:    s_or_b32 exec_lo, exec_lo, s1
+; GFX12-NEXT:    v_add_f32_e32 v0, v0, v1
 ; GFX12-NEXT:    ; kill: def $vgpr0 killed $vgpr0 killed $exec
-; GFX12-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX12-NEXT:    s_and_b32 exec_lo, exec_lo, s0
 ; GFX12-NEXT:    s_wait_dscnt 0x0
 ; GFX12-NEXT:    ; return to shader part epilog

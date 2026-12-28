@@ -138,7 +138,7 @@ LLVM_ABI FunctionPass *createConstantHoistingPass();
 //
 // Sink - Code Sinking
 //
-LLVM_ABI FunctionPass *createSinkingPass(bool AvoidPostDominators = false);
+LLVM_ABI FunctionPass *createSinkingPass();
 
 //===----------------------------------------------------------------------===//
 //
