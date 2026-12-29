@@ -3278,7 +3278,6 @@ bool SIInstrInfo::hasDivergentBranch(const MachineBasicBlock *MBB) const {
         MI.getOpcode() == AMDGPU::SI_LOOP ||
         MI.getOpcode() == AMDGPU::SI_WATERFALL_LOOP ||
         MI.getOpcode() == AMDGPU::SI_BRCOND ||
-        MI.getOpcode() == AMDGPU::SI_BRCOND_Z ||
         MI.getOpcode() == AMDGPU::SI_WAVE_CF_EDGE)
       return true;
   }
@@ -3444,10 +3443,6 @@ unsigned SIInstrInfo::getBranchOpcode(SIInstrInfo::BranchPredicate Cond) {
     return AMDGPU::S_CBRANCH_EXECNZ;
   case SIInstrInfo::EXECZ:
     return AMDGPU::S_CBRANCH_EXECZ;
-  case SIInstrInfo::DIVERGE_NZ:
-    return AMDGPU::SI_BRCOND;
-  case SIInstrInfo::DIVERGE_Z:
-    return AMDGPU::SI_BRCOND_Z;
   default:
     llvm_unreachable("invalid branch predicate");
   }
@@ -3467,10 +3462,6 @@ SIInstrInfo::BranchPredicate SIInstrInfo::getBranchPredicate(unsigned Opcode) {
     return EXECNZ;
   case AMDGPU::S_CBRANCH_EXECZ:
     return EXECZ;
-  case AMDGPU::SI_BRCOND:
-    return DIVERGE_NZ;
-  case AMDGPU::SI_BRCOND_Z:
-    return DIVERGE_Z;
   default:
     return INVALID_BR;
   }
@@ -3489,10 +3480,10 @@ bool SIInstrInfo::analyzeBranchImpl(MachineBasicBlock &MBB,
     return false;
   }
 
-  if (Opc == AMDGPU::SI_BRCOND || Opc == AMDGPU::SI_BRCOND_Z) {
-    // SI_BRCOND/SI_BRCOND_Z are thread-level divergent branch pseudos with
-    // lane-level semantics (per-lane condition register). They cannot be
-    // analyzed as standard wave-level branches because:
+  if (Opc == AMDGPU::SI_BRCOND) {
+    // SI_BRCOND is a thread-level divergent branch pseudo with lane-level
+    // semantics (per-lane condition register). It cannot be analyzed as a
+    // standard wave-level branch because:
     //
     // 1. Critical Edge Prevention: Returning true (cannot analyze) prevents
     //    canSplitCriticalEdge() from splitting edges involving these branches.
@@ -3516,8 +3507,8 @@ bool SIInstrInfo::analyzeBranchImpl(MachineBasicBlock &MBB,
     // This is now consistent with legacy pipeline behavior where SI_IF
     // (structurizer pseudo) is also not analyzed by this function.
     //
-    // TODO-WAVETRANSFORM: We may need to revisit this fix. Currently, these
-    // instructions are marked with isBranch and forced here to make them
+    // TODO-WAVETRANSFORM: We may need to revisit this fix. Currently, this
+    // instruction is marked with isBranch and forced here to make it
     // non-analyzable. May be we should reconsider removing the isBranch field
     // and make it behave similar to SI_IF while making it non-analyzable.
     return true;
@@ -3645,10 +3636,6 @@ unsigned SIInstrInfo::insertBranch(MachineBasicBlock &MBB,
       BuildMI(&MBB, DL, get(Opcode))
       .addMBB(TBB);
 
-    if (Opcode == AMDGPU::SI_BRCOND || Opcode == AMDGPU::SI_BRCOND_Z) {
-      assert(Cond.size() == 2 && "Branch should have two operands");
-      CondBr->addOperand(Cond[1]); // Add the condition register.
-    }
     // Copy the flags onto the implicit condition register operand.
     preserveCondRegFlags(CondBr->getOperand(1), Cond[1]);
     fixImplicitOperands(*CondBr);
@@ -3660,13 +3647,7 @@ unsigned SIInstrInfo::insertBranch(MachineBasicBlock &MBB,
 
   assert(TBB && FBB);
 
-  MachineInstr *CondBr =
-    BuildMI(&MBB, DL, get(Opcode))
-    .addMBB(TBB);
-  if (Opcode == AMDGPU::SI_BRCOND || Opcode == AMDGPU::SI_BRCOND_Z) {
-    assert(Cond.size() == 2 && "Branch should have two operands");
-    CondBr->addOperand(Cond[1]); // Add the condition register.
-  }
+  MachineInstr *CondBr = BuildMI(&MBB, DL, get(Opcode)).addMBB(TBB);
   fixImplicitOperands(*CondBr);
   BuildMI(&MBB, DL, get(AMDGPU::S_BRANCH))
     .addMBB(FBB);
