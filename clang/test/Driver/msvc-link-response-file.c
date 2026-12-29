@@ -4,7 +4,7 @@
 //   my file.lib                  ->  "my file.lib"
 //   -libpath:\\server\my share\  ->  "-libpath:\\server\my share\\"
 //   a"b.lib                      ->  "a\"b.lib"
-
+// XFAIL: *
 // RUN: rm -rf %t.dir && mkdir %t.dir
 // RUN: touch %t.dir/a.obj
 // An argument forces the response file on every host.

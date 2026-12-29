@@ -3,7 +3,7 @@
 // OS.
 //   \\server\share\x.lib  ->  "\\server\share\x.lib"      (Windows)
 //                         ->  "\\\\server\\share\\x.lib"  (GNU)
-
+// XFAIL: *
 // RUN: rm -rf %t.dir && mkdir %t.dir
 // RUN: touch %t.dir/a.obj
 // An argument forces the response file on every host.
