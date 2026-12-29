@@ -496,10 +496,10 @@ bool DivergenceS1WideningHelper::lowerDivergentBrcond() {
       if (!MRI->getRegClassOrNull(CondReg))
         MRI->setRegClass(CondReg, ConstrainRC);
 
-      // Create SI_BRCOND. Operand order is (target, cond).
+      // Create SI_BRCOND. Operand order is (cond, target).
       BuildMI(MBB, &MI, DL, TII->get(AMDGPU::SI_BRCOND))
-          .addMBB(MI.getOperand(1).getMBB())
-          .addReg(CondReg);
+          .addReg(CondReg)
+          .addMBB(MI.getOperand(1).getMBB());
       ToBeErased.push_back(&MI);
       Change = true;
     }

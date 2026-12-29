@@ -66,7 +66,7 @@ define amdgpu_ps void @global_atomic_fadd_f32_saddr_no_rtn_atomicrmw(ptr addrspa
   ; GFX908-NEXT:   [[SI_PS_LIVE:%[0-9]+]]:sreg_64_xexec = SI_PS_LIVE
   ; GFX908-NEXT:   [[COPY3:%[0-9]+]]:sreg_64_xexec = COPY $exec
   ; GFX908-NEXT:   [[S_XOR_B64_:%[0-9]+]]:sreg_64_xexec = S_XOR_B64 [[SI_PS_LIVE]], [[COPY3]], implicit-def dead $scc
-  ; GFX908-NEXT:   SI_BRCOND %bb.4, [[S_XOR_B64_]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX908-NEXT:   SI_BRCOND [[S_XOR_B64_]], %bb.4, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX908-NEXT:   S_BRANCH %bb.2
   ; GFX908-NEXT: {{  $}}
   ; GFX908-NEXT: bb.2 (%ir-block.2):
@@ -87,7 +87,7 @@ define amdgpu_ps void @global_atomic_fadd_f32_saddr_no_rtn_atomicrmw(ptr addrspa
   ; GFX908-NEXT:   [[COPY12:%[0-9]+]]:vgpr_32 = COPY [[S_MOV_B32_]]
   ; GFX908-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[V_MBCNT_HI_U32_B32_e64_]], [[COPY12]], implicit $exec
   ; GFX908-NEXT:   [[COPY13:%[0-9]+]]:sreg_64_xexec = COPY [[V_CMP_NE_U32_e64_]]
-  ; GFX908-NEXT:   SI_BRCOND %bb.4, [[COPY13]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX908-NEXT:   SI_BRCOND [[COPY13]], %bb.4, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX908-NEXT:   S_BRANCH %bb.3
   ; GFX908-NEXT: {{  $}}
   ; GFX908-NEXT: bb.3 (%ir-block.11):
@@ -111,7 +111,7 @@ define amdgpu_ps void @global_atomic_fadd_f32_saddr_no_rtn_atomicrmw(ptr addrspa
   ; GFX90A-NEXT:   [[SI_PS_LIVE:%[0-9]+]]:sreg_64_xexec = SI_PS_LIVE
   ; GFX90A-NEXT:   [[COPY3:%[0-9]+]]:sreg_64_xexec = COPY $exec
   ; GFX90A-NEXT:   [[S_XOR_B64_:%[0-9]+]]:sreg_64_xexec = S_XOR_B64 [[SI_PS_LIVE]], [[COPY3]], implicit-def dead $scc
-  ; GFX90A-NEXT:   SI_BRCOND %bb.4, [[S_XOR_B64_]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX90A-NEXT:   SI_BRCOND [[S_XOR_B64_]], %bb.4, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX90A-NEXT:   S_BRANCH %bb.2
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.2 (%ir-block.2):
@@ -132,7 +132,7 @@ define amdgpu_ps void @global_atomic_fadd_f32_saddr_no_rtn_atomicrmw(ptr addrspa
   ; GFX90A-NEXT:   [[COPY12:%[0-9]+]]:vgpr_32 = COPY [[S_MOV_B32_]]
   ; GFX90A-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[V_MBCNT_HI_U32_B32_e64_]], [[COPY12]], implicit $exec
   ; GFX90A-NEXT:   [[COPY13:%[0-9]+]]:sreg_64_xexec = COPY [[V_CMP_NE_U32_e64_]]
-  ; GFX90A-NEXT:   SI_BRCOND %bb.4, [[COPY13]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX90A-NEXT:   SI_BRCOND [[COPY13]], %bb.4, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX90A-NEXT:   S_BRANCH %bb.3
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.3 (%ir-block.11):
@@ -156,7 +156,7 @@ define amdgpu_ps void @global_atomic_fadd_f32_saddr_no_rtn_atomicrmw(ptr addrspa
   ; GFX942-NEXT:   [[SI_PS_LIVE:%[0-9]+]]:sreg_64_xexec = SI_PS_LIVE
   ; GFX942-NEXT:   [[COPY3:%[0-9]+]]:sreg_64_xexec = COPY $exec
   ; GFX942-NEXT:   [[S_XOR_B64_:%[0-9]+]]:sreg_64_xexec = S_XOR_B64 [[SI_PS_LIVE]], [[COPY3]], implicit-def dead $scc
-  ; GFX942-NEXT:   SI_BRCOND %bb.4, [[S_XOR_B64_]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX942-NEXT:   SI_BRCOND [[S_XOR_B64_]], %bb.4, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX942-NEXT:   S_BRANCH %bb.2
   ; GFX942-NEXT: {{  $}}
   ; GFX942-NEXT: bb.2 (%ir-block.2):
@@ -177,7 +177,7 @@ define amdgpu_ps void @global_atomic_fadd_f32_saddr_no_rtn_atomicrmw(ptr addrspa
   ; GFX942-NEXT:   [[COPY12:%[0-9]+]]:vgpr_32 = COPY [[S_MOV_B32_]]
   ; GFX942-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[V_MBCNT_HI_U32_B32_e64_]], [[COPY12]], implicit $exec
   ; GFX942-NEXT:   [[COPY13:%[0-9]+]]:sreg_64_xexec = COPY [[V_CMP_NE_U32_e64_]]
-  ; GFX942-NEXT:   SI_BRCOND %bb.4, [[COPY13]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX942-NEXT:   SI_BRCOND [[COPY13]], %bb.4, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX942-NEXT:   S_BRANCH %bb.3
   ; GFX942-NEXT: {{  $}}
   ; GFX942-NEXT: bb.3 (%ir-block.11):
@@ -201,7 +201,7 @@ define amdgpu_ps void @global_atomic_fadd_f32_saddr_no_rtn_atomicrmw(ptr addrspa
   ; GFX11-NEXT:   [[SI_PS_LIVE:%[0-9]+]]:sreg_32_xm0_xexec = SI_PS_LIVE
   ; GFX11-NEXT:   [[COPY3:%[0-9]+]]:sreg_32_xm0_xexec = COPY $exec_lo
   ; GFX11-NEXT:   [[S_XOR_B32_:%[0-9]+]]:sreg_32_xm0_xexec = S_XOR_B32 [[SI_PS_LIVE]], [[COPY3]], implicit-def dead $scc
-  ; GFX11-NEXT:   SI_BRCOND %bb.4, [[S_XOR_B32_]], implicit-def $exec, implicit-def $vcc_lo, implicit $exec
+  ; GFX11-NEXT:   SI_BRCOND [[S_XOR_B32_]], %bb.4, implicit-def $exec, implicit-def $vcc_lo, implicit $exec
   ; GFX11-NEXT:   S_BRANCH %bb.2
   ; GFX11-NEXT: {{  $}}
   ; GFX11-NEXT: bb.2 (%ir-block.2):
@@ -217,7 +217,7 @@ define amdgpu_ps void @global_atomic_fadd_f32_saddr_no_rtn_atomicrmw(ptr addrspa
   ; GFX11-NEXT:   [[COPY8:%[0-9]+]]:vgpr_32 = COPY [[S_MOV_B32_]]
   ; GFX11-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_32 = V_CMP_NE_U32_e64 [[V_MBCNT_LO_U32_B32_e64_]], [[COPY8]], implicit $exec
   ; GFX11-NEXT:   [[COPY9:%[0-9]+]]:sreg_32_xm0_xexec = COPY [[V_CMP_NE_U32_e64_]]
-  ; GFX11-NEXT:   SI_BRCOND %bb.4, [[COPY9]], implicit-def $exec, implicit-def $vcc_lo, implicit $exec
+  ; GFX11-NEXT:   SI_BRCOND [[COPY9]], %bb.4, implicit-def $exec, implicit-def $vcc_lo, implicit $exec
   ; GFX11-NEXT:   S_BRANCH %bb.3
   ; GFX11-NEXT: {{  $}}
   ; GFX11-NEXT: bb.3 (%ir-block.7):

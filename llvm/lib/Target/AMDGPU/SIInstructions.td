@@ -703,7 +703,7 @@ let Uses = [EXEC], Defs = [EXEC,VCC] in {
 // to the real AMDGPU branch instruction plus some exec-mask manipulation
 // instructions during WaveTransform.
 def SI_BRCOND
-    : SPseudoInstSI<(outs), (ins SOPPBrTarget:$target, SReg_1:$cond)> {
+    : SPseudoInstSI<(outs), (ins SReg_1:$cond, SOPPBrTarget:$target)> {
   let isTerminator = 1;
   // let usesCustomInserter = 1;
   let isBranch = 1;

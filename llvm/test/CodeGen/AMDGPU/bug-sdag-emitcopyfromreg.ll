@@ -93,7 +93,7 @@ define void @f(i32 %arg, ptr %ptr) {
 ; MIR-NEXT:   [[V_ADD_F32_e64_3:%[0-9]+]]:vgpr_32 = nofpexcept V_ADD_F32_e64 0, [[V_ADD_F32_e64_2]], 0, [[COPY11]], 0, 0, implicit $mode, implicit $exec
 ; MIR-NEXT:   [[COPY13:%[0-9]+]]:sgpr_32 = COPY [[V_ADD_F32_e64_3]]
 ; MIR-NEXT:   [[COPY14:%[0-9]+]]:sreg_32 = COPY [[COPY12]]
-; MIR-NEXT:   SI_BRCOND %bb.1, [[COPY14]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; MIR-NEXT:   SI_BRCOND [[COPY14]], %bb.1, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; MIR-NEXT:   S_BRANCH %bb.2
 ; MIR-NEXT: {{  $}}
 ; MIR-NEXT: bb.2.bb21:

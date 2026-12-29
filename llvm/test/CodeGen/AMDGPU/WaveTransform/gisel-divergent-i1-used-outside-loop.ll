@@ -44,7 +44,7 @@ define void @divergent_i1_phi_used_outside_loop(float %val, float %pre.cond.val,
   ; CHECK-NEXT:   [[ADD:%[0-9]+]]:_(i32) = G_ADD [[PHI]], [[C8]]
   ; CHECK-NEXT:   [[C9:%[0-9]+]]:_(i1) = G_CONSTANT i1 true
   ; CHECK-NEXT:   [[XOR1:%[0-9]+]]:sreg_32_xm0_xexec(i1) = G_XOR [[FCMP1]], [[C9]]
-  ; CHECK-NEXT:   SI_BRCOND %bb.2, [[XOR1]](i1), implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; CHECK-NEXT:   SI_BRCOND [[XOR1]](i1), %bb.2, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; CHECK-NEXT:   G_BR %bb.3
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT: bb.3.exit:
@@ -108,7 +108,7 @@ define void @divergent_i1_xor_used_outside_loop(float %val, float %pre.cond.val,
   ; CHECK-NEXT:   [[FCMP1:%[0-9]+]]:sreg_32_xm0_xexec(i1) = G_FCMP floatpred(ule), [[UITOFP]](f32), [[COPY]]
   ; CHECK-NEXT:   [[C8:%[0-9]+]]:_(i32) = G_CONSTANT i32 1
   ; CHECK-NEXT:   [[ADD:%[0-9]+]]:_(i32) = G_ADD [[PHI]], [[C8]]
-  ; CHECK-NEXT:   SI_BRCOND %bb.2, [[FCMP1]](i1), implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; CHECK-NEXT:   SI_BRCOND [[FCMP1]](i1), %bb.2, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; CHECK-NEXT:   G_BR %bb.3
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT: bb.3.exit:
@@ -164,7 +164,7 @@ define void @divergent_i1_icmp_used_outside_loop(i32 %v0, i32 %v1, ptr addrspace
   ; CHECK-NEXT:   [[ICMP:%[0-9]+]]:_(i1) = G_ICMP intpred(eq), [[COPY]](i32), [[PHI]]
   ; CHECK-NEXT:   [[C1:%[0-9]+]]:_(i1) = G_CONSTANT i1 true
   ; CHECK-NEXT:   [[XOR:%[0-9]+]]:sreg_32_xm0_xexec(i1) = G_XOR [[ICMP]], [[C1]]
-  ; CHECK-NEXT:   SI_BRCOND %bb.5, [[XOR]](i1), implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; CHECK-NEXT:   SI_BRCOND [[XOR]](i1), %bb.5, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; CHECK-NEXT:   G_BR %bb.4
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT: bb.4.if.block.0:
@@ -180,7 +180,7 @@ define void @divergent_i1_icmp_used_outside_loop(i32 %v0, i32 %v1, ptr addrspace
   ; CHECK-NEXT:   successors: %bb.7(0x04000000), %bb.6(0x7c000000)
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT:   [[ICMP1:%[0-9]+]]:sreg_32_xm0_xexec(i1) = G_ICMP intpred(eq), [[COPY1]](i32), [[PHI]]
-  ; CHECK-NEXT:   SI_BRCOND %bb.7, [[ICMP1]](i1), implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; CHECK-NEXT:   SI_BRCOND [[ICMP1]](i1), %bb.7, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; CHECK-NEXT:   G_BR %bb.6
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT: bb.6.loop.cond:
@@ -195,7 +195,7 @@ define void @divergent_i1_icmp_used_outside_loop(i32 %v0, i32 %v1, ptr addrspace
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT:   [[C4:%[0-9]+]]:_(i1) = G_CONSTANT i1 true
   ; CHECK-NEXT:   [[XOR1:%[0-9]+]]:sreg_32_xm0_xexec(i1) = G_XOR [[ICMP]], [[C4]]
-  ; CHECK-NEXT:   SI_BRCOND %bb.9, [[XOR1]](i1), implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; CHECK-NEXT:   SI_BRCOND [[XOR1]](i1), %bb.9, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; CHECK-NEXT:   G_BR %bb.8
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT: bb.8.if.block.1:

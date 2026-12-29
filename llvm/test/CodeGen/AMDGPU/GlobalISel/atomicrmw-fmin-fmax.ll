@@ -121,7 +121,7 @@ define void @atomicrmw_fmax_flat_f64_vv_noret(ptr %ptr, double %val) {
   ; GFX10-NEXT:   [[COPY7:%[0-9]+]]:vgpr_32 = COPY [[COPY6]]
   ; GFX10-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_32 = V_CMP_NE_U32_e64 [[COPY1]], [[COPY7]], implicit $exec
   ; GFX10-NEXT:   [[COPY8:%[0-9]+]]:sreg_32_xm0_xexec = COPY [[V_CMP_NE_U32_e64_]]
-  ; GFX10-NEXT:   SI_BRCOND %bb.3, [[COPY8]], implicit-def $exec, implicit-def $vcc_lo, implicit $exec
+  ; GFX10-NEXT:   SI_BRCOND [[COPY8]], %bb.3, implicit-def $exec, implicit-def $vcc_lo, implicit $exec
   ; GFX10-NEXT:   S_BRANCH %bb.2
   ; GFX10-NEXT: {{  $}}
   ; GFX10-NEXT: bb.2.atomicrmw.private:
@@ -174,7 +174,7 @@ define double @atomicrmw_fmax_flat_f64_vv_ret(ptr %ptr, double %val) {
   ; GFX10-NEXT:   [[COPY7:%[0-9]+]]:vgpr_32 = COPY [[COPY6]]
   ; GFX10-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_32 = V_CMP_NE_U32_e64 [[COPY1]], [[COPY7]], implicit $exec
   ; GFX10-NEXT:   [[COPY8:%[0-9]+]]:sreg_32_xm0_xexec = COPY [[V_CMP_NE_U32_e64_]]
-  ; GFX10-NEXT:   SI_BRCOND %bb.3, [[COPY8]], implicit-def $exec, implicit-def $vcc_lo, implicit $exec
+  ; GFX10-NEXT:   SI_BRCOND [[COPY8]], %bb.3, implicit-def $exec, implicit-def $vcc_lo, implicit $exec
   ; GFX10-NEXT:   S_BRANCH %bb.2
   ; GFX10-NEXT: {{  $}}
   ; GFX10-NEXT: bb.2.atomicrmw.private:
@@ -399,7 +399,7 @@ define void @atomicrmw_fmin_flat_f64_vv_noret(ptr %ptr, double %val) {
   ; GFX10-NEXT:   [[COPY7:%[0-9]+]]:vgpr_32 = COPY [[COPY6]]
   ; GFX10-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_32 = V_CMP_NE_U32_e64 [[COPY1]], [[COPY7]], implicit $exec
   ; GFX10-NEXT:   [[COPY8:%[0-9]+]]:sreg_32_xm0_xexec = COPY [[V_CMP_NE_U32_e64_]]
-  ; GFX10-NEXT:   SI_BRCOND %bb.3, [[COPY8]], implicit-def $exec, implicit-def $vcc_lo, implicit $exec
+  ; GFX10-NEXT:   SI_BRCOND [[COPY8]], %bb.3, implicit-def $exec, implicit-def $vcc_lo, implicit $exec
   ; GFX10-NEXT:   S_BRANCH %bb.2
   ; GFX10-NEXT: {{  $}}
   ; GFX10-NEXT: bb.2.atomicrmw.private:
@@ -452,7 +452,7 @@ define double @atomicrmw_fmin_flat_f64_vv_ret(ptr %ptr, double %val) {
   ; GFX10-NEXT:   [[COPY7:%[0-9]+]]:vgpr_32 = COPY [[COPY6]]
   ; GFX10-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_32 = V_CMP_NE_U32_e64 [[COPY1]], [[COPY7]], implicit $exec
   ; GFX10-NEXT:   [[COPY8:%[0-9]+]]:sreg_32_xm0_xexec = COPY [[V_CMP_NE_U32_e64_]]
-  ; GFX10-NEXT:   SI_BRCOND %bb.3, [[COPY8]], implicit-def $exec, implicit-def $vcc_lo, implicit $exec
+  ; GFX10-NEXT:   SI_BRCOND [[COPY8]], %bb.3, implicit-def $exec, implicit-def $vcc_lo, implicit $exec
   ; GFX10-NEXT:   S_BRANCH %bb.2
   ; GFX10-NEXT: {{  $}}
   ; GFX10-NEXT: bb.2.atomicrmw.private:

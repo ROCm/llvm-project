@@ -38,7 +38,7 @@ body:             |
     successors: %bb.1, %bb.2
 
     %0:sreg_32 = S_MOV_B32 -1
-    SI_BRCOND %bb.2, %0, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+    SI_BRCOND %0, %bb.2, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
     S_BRANCH %bb.1
 
   bb.1:
@@ -78,7 +78,7 @@ body:             |
     successors: %bb.1, %bb.2
 
     %0:sreg_32 = S_MOV_B32 0
-    SI_BRCOND %bb.2, %0, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+    SI_BRCOND %0, %bb.2, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
     S_BRANCH %bb.1
 
   bb.1:
