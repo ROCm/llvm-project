@@ -441,8 +441,8 @@ asyncMemCopy(bool UseMultipleSdmaEngines, void *Dst, hsa_agent_t DstAgent,
   std::optional<hsa_amd_sdma_engine_id_t> SdmaEngine =
       getSdmaEngineId(EngineDstAgent, EngineSrcAgent);
   if (!SdmaEngine)
-    return asyncMemCopy(/*UseMultipleSdmaEngines=*/false, Dst, DstAgent, Src,
-                        SrcAgent, Size, NumDepSignals, DepSignals,
+    return asyncMemCopy(/*UseMultipleSdmaEngines=*/false, Dst, EngineDstAgent,
+                        Src, EngineSrcAgent, Size, NumDepSignals, DepSignals,
                         CompletionSignal, EngineDstAgent, EngineSrcAgent);
 
   ODBG(OLDT_Tool) << "Running Async Copy on SDMA Engine: " << *SdmaEngine;
