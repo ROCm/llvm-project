@@ -39,7 +39,7 @@ define amdgpu_kernel void @loop_mix_i1(ptr addrspace(1) %filter.coerce, ptr addr
   ; GFX90A-NEXT:   [[COPY5:%[0-9]+]]:vgpr_32 = COPY [[V_AND_B32_e64_]]
   ; GFX90A-NEXT:   [[S_MOV_B32_1:%[0-9]+]]:sreg_32 = S_MOV_B32 6
   ; GFX90A-NEXT:   [[V_CMP_LT_U32_e64_:%[0-9]+]]:sreg_64 = V_CMP_LT_U32_e64 [[V_AND_B32_e64_]], [[S_MOV_B32_1]], implicit $exec
-  ; GFX90A-NEXT:   SI_BRCOND %bb.3, [[V_CMP_LT_U32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+  ; GFX90A-NEXT:   SI_BRCOND [[V_CMP_LT_U32_e64_]], %bb.3, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
   ; GFX90A-NEXT:   S_BRANCH %bb.1
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.1.do.body.preheader:
@@ -86,7 +86,7 @@ define amdgpu_kernel void @loop_mix_i1(ptr addrspace(1) %filter.coerce, ptr addr
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT:   [[PHI2:%[0-9]+]]:vgpr_32 = PHI [[V_CNDMASK_B32_e64_1]], %bb.3, [[V_CNDMASK_B32_e64_]], %bb.2
   ; GFX90A-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[PHI2]], 0, implicit $exec
-  ; GFX90A-NEXT:   SI_BRCOND %bb.5, [[V_CMP_NE_U32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+  ; GFX90A-NEXT:   SI_BRCOND [[V_CMP_NE_U32_e64_]], %bb.5, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
   ; GFX90A-NEXT:   S_BRANCH %bb.6
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.5.if.then11:
@@ -114,7 +114,7 @@ define amdgpu_kernel void @loop_mix_i1(ptr addrspace(1) %filter.coerce, ptr addr
   ; GFX1200-NEXT:   [[COPY2:%[0-9]+]]:sreg_64_xexec_xnull = COPY [[REG_SEQUENCE]]
   ; GFX1200-NEXT:   [[V_AND_B32_e64_:%[0-9]+]]:vgpr_32 = V_AND_B32_e64 1023, [[COPY1]](i32), implicit $exec
   ; GFX1200-NEXT:   [[V_CMP_GT_U32_e64_:%[0-9]+]]:sreg_32 = V_CMP_GT_U32_e64 6, [[V_AND_B32_e64_]], implicit $exec
-  ; GFX1200-NEXT:   SI_BRCOND %bb.4, [[V_CMP_GT_U32_e64_]], implicit-def dead $exec, implicit-def dead $vcc_lo, implicit $exec
+  ; GFX1200-NEXT:   SI_BRCOND [[V_CMP_GT_U32_e64_]], %bb.4, implicit-def dead $exec, implicit-def dead $vcc_lo, implicit $exec
   ; GFX1200-NEXT:   S_BRANCH %bb.1
   ; GFX1200-NEXT: {{  $}}
   ; GFX1200-NEXT: bb.1.do.body.preheader:
@@ -160,7 +160,7 @@ define amdgpu_kernel void @loop_mix_i1(ptr addrspace(1) %filter.coerce, ptr addr
   ; GFX1200-NEXT: {{  $}}
   ; GFX1200-NEXT:   [[COPY8:%[0-9]+]]:vgpr_32 = COPY [[COPY7]]
   ; GFX1200-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_32 = V_CMP_NE_U32_e64 0, [[COPY8]], implicit $exec
-  ; GFX1200-NEXT:   SI_BRCOND %bb.6, [[V_CMP_NE_U32_e64_]], implicit-def dead $exec, implicit-def dead $vcc_lo, implicit $exec
+  ; GFX1200-NEXT:   SI_BRCOND [[V_CMP_NE_U32_e64_]], %bb.6, implicit-def dead $exec, implicit-def dead $vcc_lo, implicit $exec
   ; GFX1200-NEXT:   S_BRANCH %bb.7
   ; GFX1200-NEXT: {{  $}}
   ; GFX1200-NEXT: bb.6.if.then11:
@@ -190,7 +190,7 @@ define amdgpu_kernel void @loop_mix_i1(ptr addrspace(1) %filter.coerce, ptr addr
   ; GISEL-NEXT:   [[COPY5:%[0-9]+]]:vgpr_32 = COPY [[S_MOV_B32_1]]
   ; GISEL-NEXT:   [[V_CMP_LE_U32_e64_:%[0-9]+]]:sreg_32 = V_CMP_LE_U32_e64 [[V_AND_B32_e64_]], [[COPY5]], implicit $exec
   ; GISEL-NEXT:   [[COPY6:%[0-9]+]]:sreg_32_xm0_xexec = COPY [[V_CMP_LE_U32_e64_]]
-  ; GISEL-NEXT:   SI_BRCOND %bb.4, [[COPY6]], implicit-def $exec, implicit-def $vcc_lo, implicit $exec
+  ; GISEL-NEXT:   SI_BRCOND [[COPY6]], %bb.4, implicit-def $exec, implicit-def $vcc_lo, implicit $exec
   ; GISEL-NEXT:   S_BRANCH %bb.2
   ; GISEL-NEXT: {{  $}}
   ; GISEL-NEXT: bb.2.do.body.preheader:
@@ -255,7 +255,7 @@ define amdgpu_kernel void @loop_mix_i1(ptr addrspace(1) %filter.coerce, ptr addr
   ; GISEL-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_32_xm0_xexec = V_CMP_NE_U32_e64 [[PHI2]], [[COPY18]], implicit $exec
   ; GISEL-NEXT:   [[COPY19:%[0-9]+]]:sreg_32_xm0_xexec = COPY $exec_lo
   ; GISEL-NEXT:   [[S_XOR_B32_1:%[0-9]+]]:sreg_32_xm0_xexec = S_XOR_B32 [[V_CMP_NE_U32_e64_]], [[COPY19]], implicit-def dead $scc
-  ; GISEL-NEXT:   SI_BRCOND %bb.7, [[S_XOR_B32_1]], implicit-def $exec, implicit-def $vcc_lo, implicit $exec
+  ; GISEL-NEXT:   SI_BRCOND [[S_XOR_B32_1]], %bb.7, implicit-def $exec, implicit-def $vcc_lo, implicit $exec
   ; GISEL-NEXT:   S_BRANCH %bb.6
   ; GISEL-NEXT: {{  $}}
   ; GISEL-NEXT: bb.6.if.then11:

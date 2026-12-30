@@ -1742,10 +1742,10 @@ void ControlFlowRewriter::prepareWaveCfg() {
       if (Opcode == AMDGPU::SI_BRCOND) {
         assert(!Info.OrigCondition);
         assert(!Info.OrigSuccCond);
-        Info.OrigCondition = Terminator.getOperand(1).getReg();
-        Info.OrigConditionUndef = Terminator.getOperand(1).isUndef();
+        Info.OrigCondition = Terminator.getOperand(0).getReg();
+        Info.OrigConditionUndef = Terminator.getOperand(0).isUndef();
         Info.OrigSuccCond =
-            ReconvergeCfg.nodeForBlock(Terminator.getOperand(0).getMBB());
+            ReconvergeCfg.nodeForBlock(Terminator.getOperand(1).getMBB());
       } else if (Opcode == AMDGPU::S_CBRANCH_EXECZ ||
                  Opcode == AMDGPU::S_CBRANCH_EXECNZ ||
                  Opcode == AMDGPU::S_CBRANCH_VCCZ ||

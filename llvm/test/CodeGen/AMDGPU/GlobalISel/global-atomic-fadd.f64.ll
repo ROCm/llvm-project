@@ -25,7 +25,7 @@ define amdgpu_ps void @global_atomic_fadd_f64_no_rtn_atomicrmw(ptr addrspace(1) 
   ; GFX90A-NEXT:   [[GLOBAL_ATOMIC_CMPSWAP_X2_RTN:%[0-9]+]]:vreg_64_align2 = GLOBAL_ATOMIC_CMPSWAP_X2_RTN [[REG_SEQUENCE]], [[REG_SEQUENCE2]], 0, 1, implicit $exec :: (load store syncscope("wavefront") monotonic monotonic (i64) on %ir.ptr, addrspace 1)
   ; GFX90A-NEXT:   [[V_CMP_NE_U64_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U64_e64 [[GLOBAL_ATOMIC_CMPSWAP_X2_RTN]], [[PHI]], implicit $exec
   ; GFX90A-NEXT:   [[COPY4:%[0-9]+]]:sreg_64_xexec = COPY [[V_CMP_NE_U64_e64_]]
-  ; GFX90A-NEXT:   SI_BRCOND %bb.2, [[COPY4]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX90A-NEXT:   SI_BRCOND [[COPY4]], %bb.2, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX90A-NEXT:   S_BRANCH %bb.3
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.3.atomicrmw.end:
@@ -70,7 +70,7 @@ define amdgpu_ps double @global_atomic_fadd_f64_rtn_atomicrmw(ptr addrspace(1) %
   ; GFX90A-NEXT:   [[GLOBAL_ATOMIC_CMPSWAP_X2_RTN:%[0-9]+]]:vreg_64_align2 = GLOBAL_ATOMIC_CMPSWAP_X2_RTN [[REG_SEQUENCE]], [[REG_SEQUENCE2]], 0, 1, implicit $exec :: (load store syncscope("wavefront") monotonic monotonic (i64) on %ir.ptr, addrspace 1)
   ; GFX90A-NEXT:   [[V_CMP_NE_U64_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U64_e64 [[GLOBAL_ATOMIC_CMPSWAP_X2_RTN]], [[PHI]], implicit $exec
   ; GFX90A-NEXT:   [[COPY4:%[0-9]+]]:sreg_64_xexec = COPY [[V_CMP_NE_U64_e64_]]
-  ; GFX90A-NEXT:   SI_BRCOND %bb.2, [[COPY4]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX90A-NEXT:   SI_BRCOND [[COPY4]], %bb.2, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX90A-NEXT:   S_BRANCH %bb.3
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.3.atomicrmw.end:

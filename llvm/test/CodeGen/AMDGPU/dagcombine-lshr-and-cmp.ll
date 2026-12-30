@@ -12,7 +12,7 @@ define i32 @divergent_lshr_and_cmp(i32 %x) {
   ; GCN-NEXT:   [[V_AND_B32_e64_:%[0-9]+]]:vgpr_32 = V_AND_B32_e64 [[COPY]], [[S_MOV_B32_]], implicit $exec
   ; GCN-NEXT:   [[S_MOV_B32_1:%[0-9]+]]:sreg_32 = S_MOV_B32 0
   ; GCN-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[V_AND_B32_e64_]], [[S_MOV_B32_1]], implicit $exec
-  ; GCN-NEXT:   SI_BRCOND %bb.1, [[V_CMP_NE_U32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+  ; GCN-NEXT:   SI_BRCOND [[V_CMP_NE_U32_e64_]], %bb.1, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
   ; GCN-NEXT:   S_BRANCH %bb.2
   ; GCN-NEXT: {{  $}}
   ; GCN-NEXT: bb.1.out.true:

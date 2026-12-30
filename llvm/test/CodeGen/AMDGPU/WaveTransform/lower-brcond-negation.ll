@@ -14,13 +14,13 @@ define amdgpu_kernel void @setcc_negation_phi_i1(i32 %arg) {
 ; CHECK-LABEL: name: setcc_negation_phi_i1
 ; CHECK:       bb.2.bb3:
 ; CHECK:         [[CMP:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[PHI:%[0-9]+]], 0, implicit $exec
-; CHECK-NEXT:    SI_BRCOND %bb.3, [[CMP]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; CHECK-NEXT:    SI_BRCOND [[CMP]], %bb.3, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; CHECK-NEXT:    S_BRANCH %bb.4
 ;
 ; OPT-O0-LABEL: name: setcc_negation_phi_i1
 ; OPT-O0:       bb.2.bb3:
 ; OPT-O0:         [[CMP:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[PHI:%[0-9]+]], 0, implicit $exec
-; OPT-O0-NEXT:    SI_BRCOND %bb.3, [[CMP]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; OPT-O0-NEXT:    SI_BRCOND [[CMP]], %bb.3, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; OPT-O0-NEXT:    S_BRANCH %bb.4
 bb:
   %tidig = call i32 @llvm.amdgcn.workitem.id.x()
@@ -46,7 +46,7 @@ define amdgpu_kernel void @xor_negation_icmp(i32 %N, ptr addrspace(1) %p) {
 ; OPT-O0-LABEL: name: xor_negation_icmp
 ; OPT-O0:       bb.0.entry:
 ; OPT-O0:         [[CMP:%[0-9]+]]:sreg_64 = V_CMP_LT_I32_e64 [[LHS:%[0-9]+]], [[RHS:%[0-9]+]], implicit $exec
-; OPT-O0-NEXT:    SI_BRCOND %bb.1, [[CMP]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; OPT-O0-NEXT:    SI_BRCOND [[CMP]], %bb.1, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; OPT-O0-NEXT:    S_BRANCH %bb.2
 entry:
   %id.x = tail call i32 @llvm.amdgcn.workitem.id.x()
@@ -66,7 +66,7 @@ define amdgpu_kernel void @plain_divergent_branch(ptr addrspace(1) %out, i32 %ar
 ; CHECK-LABEL: name: plain_divergent_branch
 ; CHECK:       bb.0.entry:
 ; CHECK:         [[CMP:%[0-9]+]]:sreg_64 = V_CMP_LE_U32_e64 [[LHS:%[0-9]+]], [[RHS:%[0-9]+]], implicit $exec
-; CHECK:         SI_BRCOND %bb.2, [[CMP]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; CHECK:         SI_BRCOND [[CMP]], %bb.2, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; CHECK-NEXT:    S_BRANCH %bb.1
 entry:
   %id = call i32 @llvm.amdgcn.workitem.id.x()
@@ -85,13 +85,13 @@ define amdgpu_kernel void @explicit_i1_not(ptr addrspace(1) %out) {
 ; CHECK-LABEL: name: explicit_i1_not
 ; CHECK:       bb.0.entry:
 ; CHECK:         [[CMP:%[0-9]+]]:sreg_64 = V_CMP_EQ_U32_e64 [[LHS:%[0-9]+]], [[RHS:%[0-9]+]], implicit $exec
-; CHECK:         SI_BRCOND %bb.2, [[CMP]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; CHECK:         SI_BRCOND [[CMP]], %bb.2, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; CHECK-NEXT:    S_BRANCH %bb.1
 ;
 ; OPT-O0-LABEL: name: explicit_i1_not
 ; OPT-O0:       bb.0.entry:
 ; OPT-O0:         [[CMP:%[0-9]+]]:sreg_64 = V_CMP_EQ_U32_e64 [[LHS:%[0-9]+]], [[RHS:%[0-9]+]], implicit $exec
-; OPT-O0-NEXT:    SI_BRCOND %bb.2, [[CMP]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; OPT-O0-NEXT:    SI_BRCOND [[CMP]], %bb.2, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; OPT-O0-NEXT:    S_BRANCH %bb.1
 entry:
   %id = call i32 @llvm.amdgcn.workitem.id.x()
@@ -136,24 +136,24 @@ define amdgpu_kernel void @nested_phi_i1_diamond(ptr addrspace(1) %out) {
 ;
 ; CHECK:       bb.2.merge1:
 ; CHECK:         [[CMP1:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[PHI1:%[0-9]+]], 0, implicit $exec
-; CHECK-NEXT:    SI_BRCOND %bb.3, [[CMP1]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; CHECK-NEXT:    SI_BRCOND [[CMP1]], %bb.3, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; CHECK-NEXT:    S_BRANCH %bb.4
 ;
 ; CHECK:       bb.7.merge3:
 ; CHECK:         [[CMP2:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[PHI2:%[0-9]+]], 0, implicit $exec
-; CHECK-NEXT:    SI_BRCOND %bb.8, [[CMP2]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; CHECK-NEXT:    SI_BRCOND [[CMP2]], %bb.8, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; CHECK-NEXT:    S_BRANCH %bb.9
 ;
 ; OPT-O0 -- both merges fold the negation into swapped branch targets.
 ; OPT-O0-LABEL: name: nested_phi_i1_diamond
 ; OPT-O0:       bb.2.merge1:
 ; OPT-O0:         [[CMP1:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[PHI1:%[0-9]+]], 0, implicit $exec
-; OPT-O0-NEXT:    SI_BRCOND %bb.3, [[CMP1]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; OPT-O0-NEXT:    SI_BRCOND [[CMP1]], %bb.3, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; OPT-O0-NEXT:    S_BRANCH %bb.4
 ;
 ; OPT-O0:       bb.7.merge3:
 ; OPT-O0:         [[CMP2:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[PHI2:%[0-9]+]], 0, implicit $exec
-; OPT-O0-NEXT:    SI_BRCOND %bb.8, [[CMP2]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+; OPT-O0-NEXT:    SI_BRCOND [[CMP2]], %bb.8, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
 ; OPT-O0-NEXT:    S_BRANCH %bb.9
 entry:
   %id = call i32 @llvm.amdgcn.workitem.id.x()

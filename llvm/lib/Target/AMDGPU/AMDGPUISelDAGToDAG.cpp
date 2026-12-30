@@ -3025,8 +3025,8 @@ void AMDGPUDAGToDAGISel::SelectBRCOND(SDNode *N) {
 
   if (EnableWaveTransform && Cond->isDivergent()) {
     CurDAG->SelectNodeTo(N, AMDGPU::SI_BRCOND, MVT::Other,
-                         N->getOperand(2),  // true basic block
                          Cond,              // condition
+                         N->getOperand(2),  // true basic block
                          N->getOperand(0)); // chain
     return;
   }

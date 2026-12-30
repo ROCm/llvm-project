@@ -29,7 +29,7 @@ define void @test() {
   ; CHECK-NEXT:   [[S_MOV_B32_1:%[0-9]+]]:sgpr_32 = S_MOV_B32 1065353216
   ; CHECK-NEXT:   [[V_CMP_LT_F32_e64_:%[0-9]+]]:sreg_32 = nofpexcept V_CMP_LT_F32_e64 0, [[FLAT_LOAD_DWORD]], 0, [[S_MOV_B32_1]], 0, implicit $mode, implicit $exec
   ; CHECK-NEXT:   [[S_MOV_B32_2:%[0-9]+]]:sgpr_32 = S_MOV_B32 1092616192
-  ; CHECK-NEXT:   SI_BRCOND %bb.3, [[V_CMP_LT_F32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+  ; CHECK-NEXT:   SI_BRCOND [[V_CMP_LT_F32_e64_]], %bb.3, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
   ; CHECK-NEXT:   S_BRANCH %bb.2
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT: bb.2.bb2:
@@ -43,7 +43,7 @@ define void @test() {
   ; CHECK-NEXT:   [[PHI:%[0-9]+]]:vgpr_32 = PHI [[S_MOV_B32_2]], %bb.1, [[S_MOV_B32_3]], %bb.2
   ; CHECK-NEXT:   [[S_MOV_B32_4:%[0-9]+]]:sgpr_32 = S_MOV_B32 0
   ; CHECK-NEXT:   [[V_CMP_NEQ_F32_e64_:%[0-9]+]]:sreg_32 = nofpexcept V_CMP_NEQ_F32_e64 0, [[PHI]], 0, [[S_MOV_B32_4]], 0, implicit $mode, implicit $exec
-  ; CHECK-NEXT:   SI_BRCOND %bb.5, [[V_CMP_NEQ_F32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+  ; CHECK-NEXT:   SI_BRCOND [[V_CMP_NEQ_F32_e64_]], %bb.5, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
   ; CHECK-NEXT:   S_BRANCH %bb.4
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT: bb.4.bb4:

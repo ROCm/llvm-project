@@ -20,7 +20,7 @@ define amdgpu_kernel void @uniform_phi_single_value(i32 %n, ptr addrspace(1) %ou
   ; CHECK-NEXT:   [[LOAD1:%[0-9]+]]:_(p1) = G_LOAD [[PTR_ADD]](p4) :: (invariant load (p1) from %ir.out.kernarg.offset, addrspace 4)
   ; CHECK-NEXT:   [[ASSERT_ZEXT:%[0-9]+]]:_(i32) = G_ASSERT_ZEXT [[COPY1]], 10
   ; CHECK-NEXT:   [[ICMP:%[0-9]+]]:sreg_32_xm0_xexec(i1) = G_ICMP intpred(sge), [[ASSERT_ZEXT]](i32), [[LOAD]]
-  ; CHECK-NEXT:   SI_BRCOND %bb.3, [[ICMP]](i1), implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; CHECK-NEXT:   SI_BRCOND [[ICMP]](i1), %bb.3, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; CHECK-NEXT:   G_BR %bb.2
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT: bb.2.if:
@@ -62,7 +62,7 @@ define amdgpu_kernel void @uniform_phi_with_undef(i32 %n, ptr addrspace(1) %out)
   ; CHECK-NEXT:   [[LOAD1:%[0-9]+]]:_(p1) = G_LOAD [[PTR_ADD]](p4) :: (invariant load (p1) from %ir.out.kernarg.offset, addrspace 4)
   ; CHECK-NEXT:   [[ASSERT_ZEXT:%[0-9]+]]:_(i32) = G_ASSERT_ZEXT [[COPY1]], 10
   ; CHECK-NEXT:   [[ICMP:%[0-9]+]]:sreg_32_xm0_xexec(i1) = G_ICMP intpred(sge), [[ASSERT_ZEXT]](i32), [[LOAD]]
-  ; CHECK-NEXT:   SI_BRCOND %bb.3, [[ICMP]](i1), implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; CHECK-NEXT:   SI_BRCOND [[ICMP]](i1), %bb.3, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; CHECK-NEXT:   G_BR %bb.2
   ; CHECK-NEXT: {{  $}}
   ; CHECK-NEXT: bb.2.if:

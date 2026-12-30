@@ -58,7 +58,7 @@ define amdgpu_ps float @global_atomic_fadd_f32_saddr_rtn_atomicrmw(ptr addrspace
   ; GFX90A-NEXT:   [[SI_PS_LIVE:%[0-9]+]]:sreg_64_xexec = SI_PS_LIVE
   ; GFX90A-NEXT:   [[COPY3:%[0-9]+]]:sreg_64_xexec = COPY $exec
   ; GFX90A-NEXT:   [[S_XOR_B64_:%[0-9]+]]:sreg_64_xexec = S_XOR_B64 [[SI_PS_LIVE]], [[COPY3]], implicit-def dead $scc
-  ; GFX90A-NEXT:   SI_BRCOND %bb.5, [[S_XOR_B64_]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX90A-NEXT:   SI_BRCOND [[S_XOR_B64_]], %bb.5, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX90A-NEXT:   S_BRANCH %bb.2
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.2 (%ir-block.2):
@@ -105,7 +105,7 @@ define amdgpu_ps float @global_atomic_fadd_f32_saddr_rtn_atomicrmw(ptr addrspace
   ; GFX90A-NEXT:   [[V_CMP_EQ_U32_e64_:%[0-9]+]]:sreg_64_xexec = V_CMP_EQ_U32_e64 [[V_MBCNT_HI_U32_B32_e64_]], [[COPY19]], implicit $exec
   ; GFX90A-NEXT:   [[COPY20:%[0-9]+]]:sreg_64_xexec = COPY $exec
   ; GFX90A-NEXT:   [[S_XOR_B64_1:%[0-9]+]]:sreg_64_xexec = S_XOR_B64 [[V_CMP_EQ_U32_e64_]], [[COPY20]], implicit-def dead $scc
-  ; GFX90A-NEXT:   SI_BRCOND %bb.4, [[S_XOR_B64_1]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX90A-NEXT:   SI_BRCOND [[S_XOR_B64_1]], %bb.4, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX90A-NEXT:   S_BRANCH %bb.3
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.3 (%ir-block.26):
@@ -144,7 +144,7 @@ define amdgpu_ps float @global_atomic_fadd_f32_saddr_rtn_atomicrmw(ptr addrspace
   ; GFX942-NEXT:   [[SI_PS_LIVE:%[0-9]+]]:sreg_64_xexec = SI_PS_LIVE
   ; GFX942-NEXT:   [[COPY3:%[0-9]+]]:sreg_64_xexec = COPY $exec
   ; GFX942-NEXT:   [[S_XOR_B64_:%[0-9]+]]:sreg_64_xexec = S_XOR_B64 [[SI_PS_LIVE]], [[COPY3]], implicit-def dead $scc
-  ; GFX942-NEXT:   SI_BRCOND %bb.5, [[S_XOR_B64_]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX942-NEXT:   SI_BRCOND [[S_XOR_B64_]], %bb.5, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX942-NEXT:   S_BRANCH %bb.2
   ; GFX942-NEXT: {{  $}}
   ; GFX942-NEXT: bb.2 (%ir-block.2):
@@ -191,7 +191,7 @@ define amdgpu_ps float @global_atomic_fadd_f32_saddr_rtn_atomicrmw(ptr addrspace
   ; GFX942-NEXT:   [[V_CMP_EQ_U32_e64_:%[0-9]+]]:sreg_64_xexec = V_CMP_EQ_U32_e64 [[V_MBCNT_HI_U32_B32_e64_]], [[COPY19]], implicit $exec
   ; GFX942-NEXT:   [[COPY20:%[0-9]+]]:sreg_64_xexec = COPY $exec
   ; GFX942-NEXT:   [[S_XOR_B64_1:%[0-9]+]]:sreg_64_xexec = S_XOR_B64 [[V_CMP_EQ_U32_e64_]], [[COPY20]], implicit-def dead $scc
-  ; GFX942-NEXT:   SI_BRCOND %bb.4, [[S_XOR_B64_1]], implicit-def $exec, implicit-def $vcc, implicit $exec
+  ; GFX942-NEXT:   SI_BRCOND [[S_XOR_B64_1]], %bb.4, implicit-def $exec, implicit-def $vcc, implicit $exec
   ; GFX942-NEXT:   S_BRANCH %bb.3
   ; GFX942-NEXT: {{  $}}
   ; GFX942-NEXT: bb.3 (%ir-block.26):
@@ -230,7 +230,7 @@ define amdgpu_ps float @global_atomic_fadd_f32_saddr_rtn_atomicrmw(ptr addrspace
   ; GFX11-NEXT:   [[SI_PS_LIVE:%[0-9]+]]:sreg_32_xm0_xexec = SI_PS_LIVE
   ; GFX11-NEXT:   [[COPY3:%[0-9]+]]:sreg_32_xm0_xexec = COPY $exec_lo
   ; GFX11-NEXT:   [[S_XOR_B32_:%[0-9]+]]:sreg_32_xm0_xexec = S_XOR_B32 [[SI_PS_LIVE]], [[COPY3]], implicit-def dead $scc
-  ; GFX11-NEXT:   SI_BRCOND %bb.5, [[S_XOR_B32_]], implicit-def $exec, implicit-def $vcc_lo, implicit $exec
+  ; GFX11-NEXT:   SI_BRCOND [[S_XOR_B32_]], %bb.5, implicit-def $exec, implicit-def $vcc_lo, implicit $exec
   ; GFX11-NEXT:   S_BRANCH %bb.2
   ; GFX11-NEXT: {{  $}}
   ; GFX11-NEXT: bb.2 (%ir-block.2):
@@ -276,7 +276,7 @@ define amdgpu_ps float @global_atomic_fadd_f32_saddr_rtn_atomicrmw(ptr addrspace
   ; GFX11-NEXT:   [[V_CMP_EQ_U32_e64_:%[0-9]+]]:sreg_32_xm0_xexec = V_CMP_EQ_U32_e64 [[V_MBCNT_LO_U32_B32_e64_]], [[COPY15]], implicit $exec
   ; GFX11-NEXT:   [[COPY16:%[0-9]+]]:sreg_32_xm0_xexec = COPY $exec_lo
   ; GFX11-NEXT:   [[S_XOR_B32_1:%[0-9]+]]:sreg_32_xm0_xexec = S_XOR_B32 [[V_CMP_EQ_U32_e64_]], [[COPY16]], implicit-def dead $scc
-  ; GFX11-NEXT:   SI_BRCOND %bb.4, [[S_XOR_B32_1]], implicit-def $exec, implicit-def $vcc_lo, implicit $exec
+  ; GFX11-NEXT:   SI_BRCOND [[S_XOR_B32_1]], %bb.4, implicit-def $exec, implicit-def $vcc_lo, implicit $exec
   ; GFX11-NEXT:   S_BRANCH %bb.3
   ; GFX11-NEXT: {{  $}}
   ; GFX11-NEXT: bb.3 (%ir-block.23):

@@ -32,7 +32,7 @@ define i64 @if_break_mask_shares_constant_with_divergent_phi(i1 %cond) {
   ; GFX900-NEXT:   [[S_MOV_B64_2:%[0-9]+]]:sreg_64 = S_MOV_B64 0
   ; GFX900-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[V_CNDMASK_B32_e64_]], 0, implicit $exec
   ; GFX900-NEXT:   [[COPY3:%[0-9]+]]:vreg_64 = COPY [[PHI]], implicit $exec
-  ; GFX900-NEXT:   SI_BRCOND %bb.2, [[V_CMP_NE_U32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+  ; GFX900-NEXT:   SI_BRCOND [[V_CMP_NE_U32_e64_]], %bb.2, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
   ; GFX900-NEXT:   S_BRANCH %bb.1
   ; GFX900-NEXT: {{  $}}
   ; GFX900-NEXT: bb.2.done:
@@ -77,7 +77,7 @@ define i64 @if_break_mask_shares_constant_with_divergent_phi(i1 %cond) {
   ; GFX90A-NEXT:   [[S_MOV_B64_2:%[0-9]+]]:sreg_64 = S_MOV_B64 0
   ; GFX90A-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[V_CNDMASK_B32_e64_]], 0, implicit $exec
   ; GFX90A-NEXT:   [[COPY3:%[0-9]+]]:av_64_align2 = COPY [[PHI]], implicit $exec
-  ; GFX90A-NEXT:   SI_BRCOND %bb.2, [[V_CMP_NE_U32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+  ; GFX90A-NEXT:   SI_BRCOND [[V_CMP_NE_U32_e64_]], %bb.2, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
   ; GFX90A-NEXT:   S_BRANCH %bb.1
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.2.done:
@@ -137,7 +137,7 @@ define i64 @divergent_loop_with_bypass(i1 %cond, i64 %val) {
   ; GFX900-NEXT:   successors: %bb.2(0x40000000), %bb.1(0x40000000)
   ; GFX900-NEXT: {{  $}}
   ; GFX900-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[V_CNDMASK_B32_e64_]], 0, implicit $exec
-  ; GFX900-NEXT:   SI_BRCOND %bb.2, [[V_CMP_NE_U32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+  ; GFX900-NEXT:   SI_BRCOND [[V_CMP_NE_U32_e64_]], %bb.2, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
   ; GFX900-NEXT:   S_BRANCH %bb.1
   ; GFX900-NEXT: {{  $}}
   ; GFX900-NEXT: bb.2.join:
@@ -175,7 +175,7 @@ define i64 @divergent_loop_with_bypass(i1 %cond, i64 %val) {
   ; GFX90A-NEXT:   successors: %bb.2(0x40000000), %bb.1(0x40000000)
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT:   [[V_CMP_NE_U32_e64_:%[0-9]+]]:sreg_64 = V_CMP_NE_U32_e64 [[V_CNDMASK_B32_e64_]], 0, implicit $exec
-  ; GFX90A-NEXT:   SI_BRCOND %bb.2, [[V_CMP_NE_U32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
+  ; GFX90A-NEXT:   SI_BRCOND [[V_CMP_NE_U32_e64_]], %bb.2, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec
   ; GFX90A-NEXT:   S_BRANCH %bb.1
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.2.join:

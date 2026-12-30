@@ -25,7 +25,7 @@ define void @_QFPadd(ptr %0, ptr %1) #0 !dbg !12 {
   ; CHECK-O0-NEXT:   [[COPY7:%[0-9]+]]:vreg_64 = COPY [[REG_SEQUENCE]], debug-location !10
   ; CHECK-O0-NEXT:   [[FLAT_LOAD_DWORD1:%[0-9]+]]:vgpr_32 = FLAT_LOAD_DWORD [[COPY7]], 0, 0, implicit $exec, implicit $flat_scr, debug-location !10 :: (load (s32) from %ir.1)
   ; CHECK-O0-NEXT:   [[V_CMP_GT_I32_e64_:%[0-9]+]]:sreg_32 = V_CMP_GT_I32_e64 [[FLAT_LOAD_DWORD]], [[FLAT_LOAD_DWORD1]], implicit $exec, debug-location !10
-  ; CHECK-O0-NEXT:   SI_BRCOND %bb.1, [[V_CMP_GT_I32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec, debug-location !10
+  ; CHECK-O0-NEXT:   SI_BRCOND [[V_CMP_GT_I32_e64_]], %bb.1, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec, debug-location !10
   ; CHECK-O0-NEXT:   S_BRANCH %bb.2, debug-location !10
   ; CHECK-O0-NEXT: {{  $}}
   ; CHECK-O0-NEXT: bb.1 (%ir-block.6):
@@ -73,7 +73,7 @@ define void @_QFPadd(ptr %0, ptr %1) #0 !dbg !12 {
   ; CHECK-O1-NEXT:   [[COPY7:%[0-9]+]]:vreg_64 = COPY [[REG_SEQUENCE]], debug-location !10
   ; CHECK-O1-NEXT:   [[FLAT_LOAD_DWORD1:%[0-9]+]]:vgpr_32 = FLAT_LOAD_DWORD [[COPY7]], 0, 0, implicit $exec, implicit $flat_scr, debug-location !10 :: (load (s32) from %ir.1)
   ; CHECK-O1-NEXT:   [[V_CMP_LE_I32_e64_:%[0-9]+]]:sreg_32 = V_CMP_LE_I32_e64 [[FLAT_LOAD_DWORD]], [[FLAT_LOAD_DWORD1]], implicit $exec, debug-location !10
-  ; CHECK-O1-NEXT:   SI_BRCOND %bb.2, [[V_CMP_LE_I32_e64_]], implicit-def dead $exec, implicit-def dead $vcc, implicit $exec, debug-location !10
+  ; CHECK-O1-NEXT:   SI_BRCOND [[V_CMP_LE_I32_e64_]], %bb.2, implicit-def dead $exec, implicit-def dead $vcc, implicit $exec, debug-location !10
   ; CHECK-O1-NEXT:   S_BRANCH %bb.1, debug-location !10
   ; CHECK-O1-NEXT: {{  $}}
   ; CHECK-O1-NEXT: bb.1 (%ir-block.6):
