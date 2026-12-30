@@ -115,10 +115,17 @@ bool llvm::convertUsersOfConstantsToInstructions(ArrayRef<Constant *> Consts,
           // create a new one. We can't simply move the cached instruction
           // because its operands (also expanded instructions) might not
           // dominate the new position.
-          if (NewInsts.empty() || BI->comesBefore(NewInsts.front()))
+          //
+          // Only set DebugLoc when creating a new expansion. Reusing an
+          // earlier expansion must keep that DebugLoc; overwriting it with a
+          // later user's location makes the shared instruction appear to
+          // execute the later statement first (e.g. premature is_stmt in the
+          // line table when AMDGPU lowers a reused LDS addrspacecast).
+          if (NewInsts.empty() || BI->comesBefore(NewInsts.front())) {
             expandUser(BI, C, NewInsts);
-          for (auto *NI : NewInsts)
-            NI->setDebugLoc(Loc);
+            for (auto *NI : NewInsts)
+              NI->setDebugLoc(Loc);
+          }
           InstructionWorklist.insert_range(NewInsts);
           U.set(NewInsts.back());
         }
