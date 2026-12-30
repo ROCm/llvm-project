@@ -4,7 +4,7 @@
 //   my file.lib                  ->  "my file.lib"
 //   -libpath:\\server\my share\  ->  "-libpath:\\server\my share\\"
 //   a"b.lib                      ->  "a\"b.lib"
-// XFAIL: *
+
 // RUN: rm -rf %t.dir && mkdir %t.dir
 // RUN: touch %t.dir/a.obj
 // An argument forces the response file on every host.
@@ -30,7 +30,7 @@
 // input. The input is relative, so that it isn't read as a '/' option.
 // RUN: %python -c "print('/link -filler' + 'a' * 140000)" > %t.dir/cl-filler.rsp
 // RUN: cd %t.dir && not %clang_cl --target=x86_64-pc-windows-msvc \
-// RUN:   -fuse-ld=no-such-linker -v a.obj @%t.dir/cl-filler.rsp \
+// RUN:   --rtlib=platform -fuse-ld=no-such-linker -v a.obj @%t.dir/cl-filler.rsp \
 // RUN:   /link '\\server\share\x.lib' 'my file.lib' \
 // RUN:   '-libpath:\\server\my share\' 'a"b.lib' 2>&1 \
 // RUN:   | FileCheck %s --check-prefix=CL
