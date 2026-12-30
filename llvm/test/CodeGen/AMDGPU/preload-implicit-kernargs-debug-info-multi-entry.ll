@@ -31,7 +31,6 @@ define amdgpu_kernel void @preload_block_count_x(ptr addrspace(1) inreg noundef 
 ; GFX942-NEXT:    s_or_b64 s[8:9], s[6:7], s[12:13]
 ; GFX942-NEXT:    s_cmp_lg_u32 s9, 0
 ; GFX942-NEXT:    s_mov_b32 s1, 0
-; GFX942-NEXT:    ; implicit-def: $sgpr8_sgpr9
 ; GFX942-NEXT:    s_cbranch_scc0 .LBB0_2
 ; GFX942-NEXT:  .Ltmp3:
 ; GFX942-NEXT:  ; %bb.1:

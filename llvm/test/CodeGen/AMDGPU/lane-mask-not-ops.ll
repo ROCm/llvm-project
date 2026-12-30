@@ -16,7 +16,6 @@ define amdgpu_ps float @andn2(float %a, float %b, float %x, float %y, i32 inreg 
 ; WAVE64-NEXT:    v_cndmask_b32_e64 v4, 0, -1, vcc
 ; WAVE64-NEXT:    s_cmp_lg_u32 s0, 0
 ; WAVE64-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v4
-; WAVE64-NEXT:    ; implicit-def: $vgpr4
 ; WAVE64-NEXT:    s_cbranch_scc1 .LBB0_2
 ; WAVE64-NEXT:  ; %bb.1: ; %bb
 ; WAVE64-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
@@ -38,7 +37,6 @@ define amdgpu_ps float @andn2(float %a, float %b, float %x, float %y, i32 inreg 
 ; WAVE32-NEXT:    v_cndmask_b32_e64 v0, 0, -1, vcc_lo
 ; WAVE32-NEXT:    s_delay_alu instid0(VALU_DEP_3)
 ; WAVE32-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v4
-; WAVE32-NEXT:    ; implicit-def: $vgpr4
 ; WAVE32-NEXT:    s_cbranch_scc1 .LBB0_2
 ; WAVE32-NEXT:  ; %bb.1: ; %bb
 ; WAVE32-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
@@ -81,7 +79,6 @@ define amdgpu_ps float @orn2(float %a, float %b, float %x, float %y, i32 inreg %
 ; WAVE64-NEXT:    v_cndmask_b32_e64 v4, 0, -1, vcc
 ; WAVE64-NEXT:    s_cmp_lg_u32 s0, 0
 ; WAVE64-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v4
-; WAVE64-NEXT:    ; implicit-def: $vgpr4
 ; WAVE64-NEXT:    s_cbranch_scc1 .LBB1_2
 ; WAVE64-NEXT:  ; %bb.1: ; %bb
 ; WAVE64-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
@@ -103,7 +100,6 @@ define amdgpu_ps float @orn2(float %a, float %b, float %x, float %y, i32 inreg %
 ; WAVE32-NEXT:    v_cndmask_b32_e64 v0, 0, -1, vcc_lo
 ; WAVE32-NEXT:    s_delay_alu instid0(VALU_DEP_3)
 ; WAVE32-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v4
-; WAVE32-NEXT:    ; implicit-def: $vgpr4
 ; WAVE32-NEXT:    s_cbranch_scc1 .LBB1_2
 ; WAVE32-NEXT:  ; %bb.1: ; %bb
 ; WAVE32-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
@@ -146,7 +142,6 @@ define amdgpu_ps float @nand(float %a, float %b, float %x, float %y, i32 inreg %
 ; WAVE64-NEXT:    v_cndmask_b32_e64 v4, 0, -1, vcc
 ; WAVE64-NEXT:    s_cmp_lg_u32 s0, 0
 ; WAVE64-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v4
-; WAVE64-NEXT:    ; implicit-def: $vgpr4
 ; WAVE64-NEXT:    s_cbranch_scc1 .LBB2_2
 ; WAVE64-NEXT:  ; %bb.1: ; %bb
 ; WAVE64-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
@@ -168,7 +163,6 @@ define amdgpu_ps float @nand(float %a, float %b, float %x, float %y, i32 inreg %
 ; WAVE32-NEXT:    v_cndmask_b32_e64 v0, 0, -1, vcc_lo
 ; WAVE32-NEXT:    s_delay_alu instid0(VALU_DEP_3)
 ; WAVE32-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v4
-; WAVE32-NEXT:    ; implicit-def: $vgpr4
 ; WAVE32-NEXT:    s_cbranch_scc1 .LBB2_2
 ; WAVE32-NEXT:  ; %bb.1: ; %bb
 ; WAVE32-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
@@ -211,7 +205,6 @@ define amdgpu_ps float @nor(float %a, float %b, float %x, float %y, i32 inreg %u
 ; WAVE64-NEXT:    v_cndmask_b32_e64 v4, 0, -1, vcc
 ; WAVE64-NEXT:    s_cmp_lg_u32 s0, 0
 ; WAVE64-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v4
-; WAVE64-NEXT:    ; implicit-def: $vgpr4
 ; WAVE64-NEXT:    s_cbranch_scc1 .LBB3_2
 ; WAVE64-NEXT:  ; %bb.1: ; %bb
 ; WAVE64-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
@@ -233,7 +226,6 @@ define amdgpu_ps float @nor(float %a, float %b, float %x, float %y, i32 inreg %u
 ; WAVE32-NEXT:    v_cndmask_b32_e64 v0, 0, -1, vcc_lo
 ; WAVE32-NEXT:    s_delay_alu instid0(VALU_DEP_3)
 ; WAVE32-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v4
-; WAVE32-NEXT:    ; implicit-def: $vgpr4
 ; WAVE32-NEXT:    s_cbranch_scc1 .LBB3_2
 ; WAVE32-NEXT:  ; %bb.1: ; %bb
 ; WAVE32-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
@@ -276,7 +268,6 @@ define amdgpu_ps float @xnor(float %a, float %b, float %x, float %y, i32 inreg %
 ; WAVE64-NEXT:    v_cndmask_b32_e64 v4, 0, -1, vcc
 ; WAVE64-NEXT:    s_cmp_lg_u32 s0, 0
 ; WAVE64-NEXT:    v_cmp_ne_u32_e32 vcc, 0, v4
-; WAVE64-NEXT:    ; implicit-def: $vgpr4
 ; WAVE64-NEXT:    s_cbranch_scc1 .LBB4_2
 ; WAVE64-NEXT:  ; %bb.1: ; %bb
 ; WAVE64-NEXT:    v_cmp_ne_u32_e64 s[0:1], 0, v0
@@ -298,7 +289,6 @@ define amdgpu_ps float @xnor(float %a, float %b, float %x, float %y, i32 inreg %
 ; WAVE32-NEXT:    v_cndmask_b32_e64 v0, 0, -1, vcc_lo
 ; WAVE32-NEXT:    s_delay_alu instid0(VALU_DEP_3)
 ; WAVE32-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v4
-; WAVE32-NEXT:    ; implicit-def: $vgpr4
 ; WAVE32-NEXT:    s_cbranch_scc1 .LBB4_2
 ; WAVE32-NEXT:  ; %bb.1: ; %bb
 ; WAVE32-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)

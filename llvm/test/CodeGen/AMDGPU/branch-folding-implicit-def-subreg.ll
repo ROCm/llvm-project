@@ -54,24 +54,6 @@ define amdgpu_kernel void @f1(ptr addrspace(1) %arg, ptr addrspace(1) %arg1, i64
   ; GFX90A-NEXT:   renamable $sgpr50_sgpr51 = IMPLICIT_DEF
   ; GFX90A-NEXT:   renamable $vgpr24 = IMPLICIT_DEF
   ; GFX90A-NEXT:   renamable $sgpr18_sgpr19 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $sgpr33 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $vgpr1 = IMPLICIT_DEF
-  ; GFX90A-NEXT:   dead renamable $sgpr33 = IMPLICIT_DEF
   ; GFX90A-NEXT:   S_CBRANCH_VCCZ %bb.34, implicit $vcc
   ; GFX90A-NEXT: {{  $}}
   ; GFX90A-NEXT: bb.1.bb15:

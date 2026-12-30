@@ -26,7 +26,7 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:    s_mov_b32 s12, s3
 ; CHECK-NEXT:    v_cmp_lt_u32_e64 s3, -3, v12
 ; CHECK-NEXT:    v_cmp_gt_u32_e32 vcc_lo, -8, v34
-; CHECK-NEXT:    ; implicit-def: $vgpr46
+; CHECK-NEXT:    ; implicit-def: $vgpr48
 ; CHECK-NEXT:    v_cndmask_b32_e64 v13, 0, -1, s3
 ; CHECK-NEXT:    s_or_b32 s3, s3, vcc_lo
 ; CHECK-NEXT:    s_wait_alu depctr_sa_sdst(0)
@@ -36,7 +36,7 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_2
 ; CHECK-NEXT:  .LBB0_1: ; %bb40
-; CHECK-NEXT:    v_bfe_u32 v46, v27, 28, 3
+; CHECK-NEXT:    v_bfe_u32 v48, v27, 28, 3
 ; CHECK-NEXT:  .LBB0_2:
 ; CHECK-NEXT:    s_or_b32 exec_lo, exec_lo, s3
 ; CHECK-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
@@ -47,7 +47,7 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:  .LBB0_3: ; %bb43
 ; CHECK-NEXT:    v_cndmask_b32_e64 v4, 0, -1, vcc_lo
 ; CHECK-NEXT:    v_cmp_ne_u32_e64 s3, 0, v13
-; CHECK-NEXT:    v_mov_b32_e32 v46, 5
+; CHECK-NEXT:    v_mov_b32_e32 v48, 5
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_3) | instskip(SKIP_3) | instid1(SALU_CYCLE_1)
 ; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v4
 ; CHECK-NEXT:    s_and_not1_b32 s3, vcc_lo, s3
@@ -65,73 +65,75 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_4) | instskip(NEXT) | instid1(VALU_DEP_4)
 ; CHECK-NEXT:    v_and_b32_e32 v4, 0x7cc00000, v5
 ; CHECK-NEXT:    v_and_b32_e32 v5, 0x1fff, v8
-; CHECK-NEXT:    v_dual_fmamk_f32 v30, v22, 0x38d1b717, v18 :: v_dual_mov_b32 v41, v20
+; CHECK-NEXT:    v_dual_fmamk_f32 v38, v22, 0x38d1b717, v18 :: v_dual_mov_b32 v41, v20
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_4) | instskip(SKIP_1) | instid1(VALU_DEP_4)
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 0, v6
-; CHECK-NEXT:    v_dual_mov_b32 v45, 5 :: v_dual_and_b32 v44, 0xffffff, v40
+; CHECK-NEXT:    v_dual_mov_b32 v47, 5 :: v_dual_and_b32 v46, 0xffffff, v40
 ; CHECK-NEXT:    v_or_b32_e32 v4, v5, v4
-; CHECK-NEXT:    v_bfrev_b32_e32 v31, 7
+; CHECK-NEXT:    v_bfrev_b32_e32 v44, 7
 ; CHECK-NEXT:    s_wait_alu depctr_va_vcc(0)
-; CHECK-NEXT:    v_cndmask_b32_e64 v38, 0, -1, vcc_lo
-; CHECK-NEXT:    v_dual_mov_b32 v5, v26 :: v_dual_mov_b32 v6, v30
-; CHECK-NEXT:    v_mov_b32_e32 v61, v28
+; CHECK-NEXT:    v_cndmask_b32_e64 v45, 0, -1, vcc_lo
+; CHECK-NEXT:    v_dual_mov_b32 v5, v26 :: v_dual_mov_b32 v6, v38
+; CHECK-NEXT:    v_mov_b32_e32 v67, v29
 ; CHECK-NEXT:    v_or_b32_e32 v8, 0x80000000, v4
 ; CHECK-NEXT:    v_mov_b32_e32 v4, v19
-; CHECK-NEXT:    v_dual_mov_b32 v42, v21 :: v_dual_mov_b32 v47, v24
-; CHECK-NEXT:    v_dual_mov_b32 v62, v29 :: v_dual_mov_b32 v63, v34
+; CHECK-NEXT:    v_dual_mov_b32 v42, v21 :: v_dual_mov_b32 v65, v27
+; CHECK-NEXT:    v_dual_mov_b32 v66, v28 :: v_dual_mov_b32 v75, v34
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_4)
-; CHECK-NEXT:    v_dual_mov_b32 v60, v27 :: v_dual_mov_b32 v11, v8
-; CHECK-NEXT:    v_mov_b32_e32 v48, v25
-; CHECK-NEXT:    v_mov_b32_e32 v10, v7
+; CHECK-NEXT:    v_dual_mov_b32 v64, v25 :: v_dual_mov_b32 v31, v8
+; CHECK-NEXT:    v_mov_b32_e32 v62, v24
+; CHECK-NEXT:    v_mov_b32_e32 v30, v7
 ; CHECK-NEXT:    s_mov_b32 s8, 0
 ; CHECK-NEXT:    s_mov_b32 s6, 0
 ; CHECK-NEXT:    s_brev_b32 s9, 1
 ; CHECK-NEXT:    s_mov_b32 s10, s8
 ; CHECK-NEXT:    s_mov_b32 s11, s8
-; CHECK-NEXT:  .LBB0_5: ; %bb63
-; CHECK-NEXT:    ; =>This Inner Loop Header: Depth=1
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, -1, v39
-; CHECK-NEXT:    v_and_b32_e32 v74, 7, v63
-; CHECK-NEXT:    ; implicit-def: $vgpr65
-; CHECK-NEXT:    ; implicit-def: $vgpr66
-; CHECK-NEXT:    ; implicit-def: $vgpr67
+; CHECK-NEXT:    ; implicit-def: $vgpr60
+; CHECK-NEXT:    ; implicit-def: $vgpr61
+; CHECK-NEXT:    ; implicit-def: $vgpr63
 ; CHECK-NEXT:    ; implicit-def: $vgpr68
 ; CHECK-NEXT:    ; implicit-def: $vgpr69
 ; CHECK-NEXT:    ; implicit-def: $vgpr70
 ; CHECK-NEXT:    ; implicit-def: $vgpr72
+; CHECK-NEXT:    ; implicit-def: $vgpr74
 ; CHECK-NEXT:    ; implicit-def: $vgpr71
-; CHECK-NEXT:    ; implicit-def: $vgpr64
 ; CHECK-NEXT:    ; implicit-def: $vgpr73
+; CHECK-NEXT:    ; implicit-def: $vgpr10_vgpr11
+; CHECK-NEXT:    ; implicit-def: $vgpr76
+; CHECK-NEXT:  .LBB0_5: ; %bb63
+; CHECK-NEXT:    ; =>This Inner Loop Header: Depth=1
+; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, -1, v39
 ; CHECK-NEXT:    s_wait_alu depctr_va_vcc(0)
-; CHECK-NEXT:    v_cndmask_b32_e32 v14, v23, v47, vcc_lo
-; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(SKIP_2) | instid1(SALU_CYCLE_1)
-; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 6, v74
-; CHECK-NEXT:    image_bvh8_intersect_ray v[50:59], [v[10:11], v[14:15], v[4:6], v[41:43], v63], s[8:11]
+; CHECK-NEXT:    v_cndmask_b32_e32 v14, v23, v62, vcc_lo
+; CHECK-NEXT:    image_bvh8_intersect_ray v[50:59], [v[30:31], v[14:15], v[4:6], v[41:43], v75], s[8:11]
+; CHECK-NEXT:    v_and_b32_e32 v14, 7, v75
+; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(SALU_CYCLE_1)
+; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 6, v14
 ; CHECK-NEXT:    s_xor_b32 s7, vcc_lo, exec_lo
-; CHECK-NEXT:    ; implicit-def: $vgpr14
 ; CHECK-NEXT:    s_mov_b32 s13, s7
 ; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_13
 ; CHECK-NEXT:  .LBB0_6: ; %bb118
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
-; CHECK-NEXT:    v_cmp_lt_u32_e32 vcc_lo, 3, v74
+; CHECK-NEXT:    v_cmp_lt_u32_e32 vcc_lo, 3, v14
 ; CHECK-NEXT:    s_xor_b32 s3, vcc_lo, exec_lo
 ; CHECK-NEXT:    s_mov_b32 exec_lo, vcc_lo
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_8
 ; CHECK-NEXT:  .LBB0_7: ; %bb144
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 5, v74
+; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 5, v14
 ; CHECK-NEXT:    s_mov_b32 s6, exec_lo
 ; CHECK-NEXT:    s_wait_bvhcnt 0x0
-; CHECK-NEXT:    v_dual_mov_b32 v66, v57 :: v_dual_mov_b32 v67, v62
-; CHECK-NEXT:    v_dual_mov_b32 v14, v35 :: v_dual_mov_b32 v69, v60
+; CHECK-NEXT:    v_dual_mov_b32 v61, v57 :: v_dual_mov_b32 v68, v67
+; CHECK-NEXT:    v_dual_mov_b32 v63, v35 :: v_dual_mov_b32 v70, v65
 ; CHECK-NEXT:    s_wait_alu depctr_va_vcc(0)
-; CHECK-NEXT:    v_dual_cndmask_b32 v64, v37, v63 :: v_dual_mov_b32 v65, v56
-; CHECK-NEXT:    v_dual_mov_b32 v68, v61 :: v_dual_mov_b32 v71, v39
-; CHECK-NEXT:    v_dual_mov_b32 v70, v48 :: v_dual_mov_b32 v73, v45
-; CHECK-NEXT:    v_mov_b32_e32 v72, v47
+; CHECK-NEXT:    v_dual_cndmask_b32 v73, v37, v75 :: v_dual_mov_b32 v60, v56
+; CHECK-NEXT:    v_dual_mov_b32 v69, v66 :: v_dual_mov_b32 v72, v64
+; CHECK-NEXT:    v_dual_mov_b32 v74, v62 :: v_dual_mov_b32 v71, v39
+; CHECK-NEXT:    v_dual_mov_b32 v10, v30 :: v_dual_mov_b32 v11, v31
+; CHECK-NEXT:    v_mov_b32_e32 v76, v47
 ; CHECK-NEXT:  .LBB0_8: ; in Loop: Header=BB0_5 Depth=1
 ; CHECK-NEXT:    s_wait_alu depctr_sa_sdst(0)
 ; CHECK-NEXT:    s_or_b32 exec_lo, exec_lo, s3
@@ -145,13 +147,13 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
 ; CHECK-NEXT:    s_wait_bvhcnt 0x0
 ; CHECK-NEXT:    v_cmp_gt_f32_e32 vcc_lo, v50, v54
-; CHECK-NEXT:    v_dual_mov_b32 v75, v62 :: v_dual_mov_b32 v76, v48
-; CHECK-NEXT:    v_dual_mov_b32 v79, v61 :: v_dual_mov_b32 v78, v47
+; CHECK-NEXT:    v_dual_mov_b32 v77, v67 :: v_dual_mov_b32 v78, v64
+; CHECK-NEXT:    v_dual_mov_b32 v81, v66 :: v_dual_mov_b32 v80, v62
 ; CHECK-NEXT:    s_wait_alu depctr_va_vcc(0)
-; CHECK-NEXT:    v_dual_cndmask_b32 v77, v50, v54 :: v_dual_mov_b32 v80, v60
-; CHECK-NEXT:    v_mov_b32_e32 v74, v45
+; CHECK-NEXT:    v_dual_cndmask_b32 v79, v50, v54 :: v_dual_mov_b32 v82, v65
+; CHECK-NEXT:    v_mov_b32_e32 v14, v47
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; CHECK-NEXT:    v_cmp_nlt_f32_e64 s14, v77, v47
+; CHECK-NEXT:    v_cmp_nlt_f32_e64 s14, v79, v62
 ; CHECK-NEXT:    s_xor_b32 s3, s14, exec_lo
 ; CHECK-NEXT:    s_mov_b32 s15, s14
 ; CHECK-NEXT:    s_wait_alu depctr_sa_sdst(0)
@@ -160,28 +162,28 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_11
 ; CHECK-NEXT:  .LBB0_10: ; %bb126
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
-; CHECK-NEXT:    v_cndmask_b32_e64 v24, 0, -1, vcc_lo
-; CHECK-NEXT:    v_cmp_ne_u32_e64 s3, 0, v38
-; CHECK-NEXT:    v_dual_mov_b32 v46, 6 :: v_dual_mov_b32 v75, v63
-; CHECK-NEXT:    v_dual_mov_b32 v76, v35 :: v_dual_mov_b32 v29, v63
+; CHECK-NEXT:    v_cndmask_b32_e64 v14, 0, -1, vcc_lo
+; CHECK-NEXT:    v_cmp_ne_u32_e64 s3, 0, v45
+; CHECK-NEXT:    v_dual_mov_b32 v48, 6 :: v_dual_mov_b32 v77, v75
+; CHECK-NEXT:    v_dual_mov_b32 v78, v35 :: v_dual_mov_b32 v29, v75
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_4)
-; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v24
-; CHECK-NEXT:    v_mov_b32_e32 v78, v77
+; CHECK-NEXT:    v_cmp_ne_u32_e32 vcc_lo, 0, v14
+; CHECK-NEXT:    v_mov_b32_e32 v80, v79
 ; CHECK-NEXT:    s_or_b32 s14, s14, s3
 ; CHECK-NEXT:    s_wait_alu depctr_va_vcc(0)
-; CHECK-NEXT:    v_dual_mov_b32 v74, 6 :: v_dual_cndmask_b32 v25, v58, v59
-; CHECK-NEXT:    v_dual_cndmask_b32 v24, 0xe8000000, v31 :: v_dual_cndmask_b32 v27, v53, v57
-; CHECK-NEXT:    v_mov_b32_e32 v34, -8
-; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_3) | instskip(NEXT) | instid1(VALU_DEP_3)
+; CHECK-NEXT:    v_dual_mov_b32 v14, 6 :: v_dual_cndmask_b32 v27, v53, v57
+; CHECK-NEXT:    v_dual_cndmask_b32 v24, 0xe8000000, v44 :: v_dual_cndmask_b32 v25, v58, v59
+; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(NEXT) | instid1(VALU_DEP_2)
+; CHECK-NEXT:    v_dual_mov_b32 v34, -8 :: v_dual_lshlrev_b32 v27, 24, v27
+; CHECK-NEXT:    v_or_b32_e32 v82, v24, v46
+; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_3) | instskip(SKIP_2) | instid1(VALU_DEP_3)
 ; CHECK-NEXT:    v_lshrrev_b32_e32 v25, 2, v25
-; CHECK-NEXT:    v_or_b32_e32 v80, v24, v44
-; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_4) | instskip(SKIP_1) | instid1(VALU_DEP_2)
-; CHECK-NEXT:    v_dual_mov_b32 v40, v44 :: v_dual_lshlrev_b32 v27, 24, v27
-; CHECK-NEXT:    v_mov_b32_e32 v24, v77
-; CHECK-NEXT:    v_or3_b32 v79, v27, v25, 0xfe000000
+; CHECK-NEXT:    v_mov_b32_e32 v40, v46
+; CHECK-NEXT:    v_mov_b32_e32 v24, v79
+; CHECK-NEXT:    v_or3_b32 v81, v27, v25, 0xfe000000
 ; CHECK-NEXT:    v_mov_b32_e32 v25, v35
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; CHECK-NEXT:    v_dual_mov_b32 v27, v80 :: v_dual_mov_b32 v28, v79
+; CHECK-NEXT:    v_dual_mov_b32 v27, v82 :: v_dual_mov_b32 v28, v81
 ; CHECK-NEXT:  .LBB0_11: ; in Loop: Header=BB0_5 Depth=1
 ; CHECK-NEXT:    s_or_b32 exec_lo, exec_lo, s15
 ; CHECK-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
@@ -194,12 +196,13 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:  .LBB0_12: ; %bb135
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
 ; CHECK-NEXT:    v_and_or_b32 v71, v58, 3, -8
-; CHECK-NEXT:    v_dual_mov_b32 v65, v56 :: v_dual_mov_b32 v66, v63
-; CHECK-NEXT:    v_dual_mov_b32 v14, v35 :: v_dual_mov_b32 v67, v75
-; CHECK-NEXT:    v_dual_mov_b32 v68, v79 :: v_dual_mov_b32 v69, v80
-; CHECK-NEXT:    v_dual_mov_b32 v70, v76 :: v_dual_mov_b32 v73, v74
-; CHECK-NEXT:    v_mov_b32_e32 v72, v78
-; CHECK-NEXT:    v_mov_b32_e32 v64, v37
+; CHECK-NEXT:    v_dual_mov_b32 v60, v56 :: v_dual_mov_b32 v61, v75
+; CHECK-NEXT:    v_dual_mov_b32 v63, v35 :: v_dual_mov_b32 v68, v77
+; CHECK-NEXT:    v_dual_mov_b32 v69, v81 :: v_dual_mov_b32 v70, v82
+; CHECK-NEXT:    v_dual_mov_b32 v72, v78 :: v_dual_mov_b32 v73, v37
+; CHECK-NEXT:    v_dual_mov_b32 v74, v80 :: v_dual_mov_b32 v11, v31
+; CHECK-NEXT:    v_mov_b32_e32 v10, v30
+; CHECK-NEXT:    v_mov_b32_e32 v76, v14
 ; CHECK-NEXT:    s_or_b32 s6, s6, exec_lo
 ; CHECK-NEXT:  .LBB0_13: ; in Loop: Header=BB0_5 Depth=1
 ; CHECK-NEXT:    s_or_b32 exec_lo, exec_lo, s13
@@ -212,15 +215,16 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
 ; CHECK-NEXT:    s_wait_bvhcnt 0x0
 ; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, -1, v57
-; CHECK-NEXT:    v_dual_mov_b32 v65, -7 :: v_dual_mov_b32 v14, v63
-; CHECK-NEXT:    v_dual_mov_b32 v67, v62 :: v_dual_mov_b32 v68, v61
+; CHECK-NEXT:    v_dual_mov_b32 v60, -7 :: v_dual_mov_b32 v63, v75
+; CHECK-NEXT:    v_dual_mov_b32 v68, v67 :: v_dual_mov_b32 v69, v66
 ; CHECK-NEXT:    s_wait_alu depctr_va_vcc(0)
-; CHECK-NEXT:    v_cndmask_b32_e64 v66, 21, -1, vcc_lo
-; CHECK-NEXT:    v_dual_mov_b32 v69, v60 :: v_dual_mov_b32 v70, v48
-; CHECK-NEXT:    v_dual_mov_b32 v72, v47 :: v_dual_mov_b32 v71, v39
-; CHECK-NEXT:    v_dual_mov_b32 v64, v37 :: v_dual_mov_b32 v11, v53
-; CHECK-NEXT:    v_dual_mov_b32 v44, v56 :: v_dual_mov_b32 v73, v45
+; CHECK-NEXT:    v_cndmask_b32_e64 v61, 21, -1, vcc_lo
+; CHECK-NEXT:    v_dual_mov_b32 v70, v65 :: v_dual_mov_b32 v71, v39
+; CHECK-NEXT:    v_dual_mov_b32 v72, v64 :: v_dual_mov_b32 v73, v37
+; CHECK-NEXT:    v_dual_mov_b32 v74, v62 :: v_dual_mov_b32 v11, v53
+; CHECK-NEXT:    v_mov_b32_e32 v46, v56
 ; CHECK-NEXT:    v_mov_b32_e32 v10, v52
+; CHECK-NEXT:    v_mov_b32_e32 v76, v47
 ; CHECK-NEXT:    s_or_b32 s6, s6, exec_lo
 ; CHECK-NEXT:  .LBB0_15: ; in Loop: Header=BB0_5 Depth=1
 ; CHECK-NEXT:    s_wait_alu depctr_sa_sdst(0)
@@ -235,12 +239,15 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:  .LBB0_16: ; %bb147
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
 ; CHECK-NEXT:    s_wait_bvhcnt 0x0
-; CHECK-NEXT:    v_dual_mov_b32 v56, v65 :: v_dual_mov_b32 v57, v66
-; CHECK-NEXT:    v_dual_mov_b32 v45, v73 :: v_dual_mov_b32 v48, v70
-; CHECK-NEXT:    v_dual_mov_b32 v47, v72 :: v_dual_mov_b32 v60, v69
+; CHECK-NEXT:    v_dual_mov_b32 v56, v60 :: v_dual_mov_b32 v57, v61
+; CHECK-NEXT:    v_dual_mov_b32 v47, v76 :: v_dual_mov_b32 v62, v74
+; CHECK-NEXT:    v_dual_mov_b32 v37, v73 :: v_dual_mov_b32 v64, v72
 ; CHECK-NEXT:    ds_bvh_stack_push8_pop1_rtn_b32 v34, v36, v71, v[50:57] offset:528
-; CHECK-NEXT:    v_dual_mov_b32 v61, v68 :: v_dual_mov_b32 v62, v67
+; CHECK-NEXT:    v_dual_mov_b32 v65, v70 :: v_dual_mov_b32 v66, v69
+; CHECK-NEXT:    v_dual_mov_b32 v67, v68 :: v_dual_mov_b32 v30, v10
+; CHECK-NEXT:    v_mov_b32_e32 v35, v63
 ; CHECK-NEXT:    v_mov_b32_e32 v39, -1
+; CHECK-NEXT:    v_mov_b32_e32 v31, v11
 ; CHECK-NEXT:    s_mov_b32 s6, 0
 ; CHECK-NEXT:    s_wait_dscnt 0x0
 ; CHECK-NEXT:    v_cmp_ne_u32_e64 s7, -1, v34
@@ -252,18 +259,18 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:  .LBB0_17: ; %bb173
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
 ; CHECK-NEXT:    v_cmp_ne_u64_e32 vcc_lo, v[10:11], v[7:8]
-; CHECK-NEXT:    v_cmp_eq_u32_e64 s3, 21, v63
-; CHECK-NEXT:    v_mov_b32_e32 v34, v64
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s3, 21, v75
+; CHECK-NEXT:    v_mov_b32_e32 v34, v37
 ; CHECK-NEXT:    s_and_b32 vcc_lo, s3, vcc_lo
 ; CHECK-NEXT:    s_wait_alu depctr_sa_sdst(0)
-; CHECK-NEXT:    v_cndmask_b32_e32 v39, v63, v14, vcc_lo
-; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_4) | instid1(VALU_DEP_2)
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, v39, v14
+; CHECK-NEXT:    v_cndmask_b32_e32 v39, v75, v35, vcc_lo
+; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_2) | instid1(VALU_DEP_1)
+; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, v39, v35
 ; CHECK-NEXT:    s_wait_alu depctr_va_vcc(0)
-; CHECK-NEXT:    v_cndmask_b32_e32 v10, v10, v7, vcc_lo
-; CHECK-NEXT:    v_dual_cndmask_b32 v11, v11, v8 :: v_dual_and_b32 v24, 4, v39
+; CHECK-NEXT:    v_dual_cndmask_b32 v31, v11, v8 :: v_dual_and_b32 v14, 4, v39
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s3, 0, v14
 ; CHECK-NEXT:    v_cndmask_b32_e64 v36, v36, -|v36|, vcc_lo
-; CHECK-NEXT:    v_cmp_eq_u32_e64 s3, 0, v24
+; CHECK-NEXT:    v_cndmask_b32_e32 v30, v10, v7, vcc_lo
 ; CHECK-NEXT:    s_xor_b32 s13, s3, exec_lo
 ; CHECK-NEXT:    s_or_b32 s7, s7, s3
 ; CHECK-NEXT:    s_mov_b32 exec_lo, s13
@@ -271,22 +278,22 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_19
 ; CHECK-NEXT:  .LBB0_18: ; %bb184
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
-; CHECK-NEXT:    v_lshlrev_b64_e32 v[24:25], 3, v[10:11]
-; CHECK-NEXT:    v_lshlrev_b32_e32 v27, 3, v39
-; CHECK-NEXT:    v_and_b32_e32 v28, 7, v39
+; CHECK-NEXT:    v_lshlrev_b64_e32 v[24:25], 3, v[30:31]
+; CHECK-NEXT:    v_lshlrev_b32_e32 v14, 3, v39
+; CHECK-NEXT:    v_and_b32_e32 v27, 7, v39
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(NEXT) | instid1(VALU_DEP_4)
-; CHECK-NEXT:    v_and_b32_e32 v27, 0xffffffc0, v27
+; CHECK-NEXT:    v_and_b32_e32 v14, 0xffffffc0, v14
 ; CHECK-NEXT:    v_and_b32_e32 v24, 0xffffffc0, v24
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_3)
-; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 6, v28
+; CHECK-NEXT:    v_cmp_eq_u32_e32 vcc_lo, 6, v27
 ; CHECK-NEXT:    v_and_b32_e32 v25, 0xffff, v25
 ; CHECK-NEXT:    s_wait_alu depctr_va_vcc(0)
-; CHECK-NEXT:    v_cndmask_b32_e64 v28, 8, 56, vcc_lo
-; CHECK-NEXT:    v_add_co_u32 v24, vcc_lo, v24, v27
+; CHECK-NEXT:    v_cndmask_b32_e64 v27, 8, 56, vcc_lo
+; CHECK-NEXT:    v_add_co_u32 v14, vcc_lo, v24, v14
 ; CHECK-NEXT:    s_wait_alu depctr_va_vcc(0)
 ; CHECK-NEXT:    v_add_co_ci_u32_e64 v25, null, 0, v25, vcc_lo
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_2)
-; CHECK-NEXT:    v_or_b32_e32 v24, v24, v28
+; CHECK-NEXT:    v_or_b32_e32 v24, v14, v27
 ; CHECK-NEXT:    global_load_b32 v34, v[24:25], off
 ; CHECK-NEXT:  .LBB0_19: ; %bb197
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
@@ -297,23 +304,22 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_21
 ; CHECK-NEXT:  .LBB0_20: ; %bb203
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
-; CHECK-NEXT:    v_dual_mov_b32 v14, -1 :: v_dual_mov_b32 v5, v26
-; CHECK-NEXT:    v_dual_mov_b32 v64, -1 :: v_dual_mov_b32 v41, v20
-; CHECK-NEXT:    v_dual_mov_b32 v4, v19 :: v_dual_mov_b32 v43, v22
-; CHECK-NEXT:    v_dual_mov_b32 v6, v30 :: v_dual_mov_b32 v11, v8
-; CHECK-NEXT:    v_mov_b32_e32 v42, v21
-; CHECK-NEXT:    v_mov_b32_e32 v10, v7
+; CHECK-NEXT:    v_dual_mov_b32 v35, -1 :: v_dual_mov_b32 v4, v19
+; CHECK-NEXT:    v_dual_mov_b32 v37, -1 :: v_dual_mov_b32 v6, v38
+; CHECK-NEXT:    v_dual_mov_b32 v5, v26 :: v_dual_mov_b32 v42, v21
+; CHECK-NEXT:    v_dual_mov_b32 v41, v20 :: v_dual_mov_b32 v30, v7
+; CHECK-NEXT:    v_mov_b32_e32 v43, v22
+; CHECK-NEXT:    v_mov_b32_e32 v31, v8
 ; CHECK-NEXT:  .LBB0_21: ; %bb204
 ; CHECK-NEXT:    ; in Loop: Header=BB0_5 Depth=1
 ; CHECK-NEXT:    s_or_b32 exec_lo, exec_lo, vcc_lo
 ; CHECK-NEXT:    s_wait_loadcnt 0x0
 ; CHECK-NEXT:    v_cmp_gt_u32_e64 s3, -8, v34
-; CHECK-NEXT:    v_dual_mov_b32 v50, 0 :: v_dual_mov_b32 v35, v14
-; CHECK-NEXT:    v_dual_mov_b32 v63, v34 :: v_dual_mov_b32 v40, v44
-; CHECK-NEXT:    v_dual_mov_b32 v37, v64 :: v_dual_mov_b32 v46, v45
-; CHECK-NEXT:    v_dual_mov_b32 v29, v62 :: v_dual_mov_b32 v28, v61
-; CHECK-NEXT:    v_dual_mov_b32 v27, v60 :: v_dual_mov_b32 v24, v47
-; CHECK-NEXT:    v_mov_b32_e32 v25, v48
+; CHECK-NEXT:    v_dual_mov_b32 v14, 0 :: v_dual_mov_b32 v75, v34
+; CHECK-NEXT:    v_dual_mov_b32 v40, v46 :: v_dual_mov_b32 v29, v67
+; CHECK-NEXT:    v_dual_mov_b32 v48, v47 :: v_dual_mov_b32 v27, v65
+; CHECK-NEXT:    v_dual_mov_b32 v28, v66 :: v_dual_mov_b32 v25, v64
+; CHECK-NEXT:    v_mov_b32_e32 v24, v62
 ; CHECK-NEXT:    s_xor_b32 s7, exec_lo, s3
 ; CHECK-NEXT:    ;;#ASMSTART
 ; CHECK-NEXT:    ; %1
@@ -325,7 +331,7 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:  .LBB0_22: ; %bb216
 ; CHECK-NEXT:    s_or_b32 exec_lo, exec_lo, s5
 ; CHECK-NEXT:    v_cmp_ne_u32_e64 s3, 0, v13
-; CHECK-NEXT:    v_cmp_eq_u32_e64 s5, 1, v46
+; CHECK-NEXT:    v_cmp_eq_u32_e64 s5, 1, v48
 ; CHECK-NEXT:    s_getpc_b64 s[14:15]
 ; CHECK-NEXT:    s_mov_b32 s14, 0
 ; CHECK-NEXT:    s_sext_i32_i16 s15, s15
@@ -338,7 +344,6 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:    ; implicit-def: $vgpr8
 ; CHECK-NEXT:    ; implicit-def: $vgpr10
 ; CHECK-NEXT:    ; implicit-def: $vgpr11
-; CHECK-NEXT:    ; implicit-def: $sgpr7
 ; CHECK-NEXT:    s_delay_alu instid0(VALU_DEP_2) | instskip(NEXT) | instid1(VALU_DEP_2)
 ; CHECK-NEXT:    v_cmp_ne_u32_e64 s6, 0, v4
 ; CHECK-NEXT:    ; implicit-def: $vgpr4
@@ -436,7 +441,7 @@ define amdgpu_cs_chain void @_cont_Traversal(i32 inreg %arg, ptr addrspace(4) in
 ; CHECK-NEXT:    ; divergent control-flow edge
 ; CHECK-NEXT:    s_cbranch_execz .LBB0_42
 ; CHECK-NEXT:  .LBB0_33: ; %bb338
-; CHECK-NEXT:    v_cmp_gt_u32_e64 s3, 5, v46
+; CHECK-NEXT:    v_cmp_gt_u32_e64 s3, 5, v48
 ; CHECK-NEXT:    v_cmp_gt_u32_e64 s5, -8, v25
 ; CHECK-NEXT:    ; implicit-def: $vgpr11
 ; CHECK-NEXT:    ; implicit-def: $vgpr10

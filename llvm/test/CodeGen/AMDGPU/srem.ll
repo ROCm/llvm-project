@@ -5379,7 +5379,6 @@ define amdgpu_kernel void @srem_i64_uniform(ptr addrspace(1) %out, i64 %num, i64
 ; GCN:       ; %bb.0:
 ; GCN-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x24
 ; GCN-NEXT:    s_load_dwordx2 s[6:7], s[4:5], 0x34
-; GCN-NEXT:    ; implicit-def: $sgpr8_sgpr9
 ; GCN-NEXT:    s_waitcnt lgkmcnt(0)
 ; GCN-NEXT:    s_or_b64 s[4:5], s[2:3], s[6:7]
 ; GCN-NEXT:    s_cmp_lg_u32 s5, 0
@@ -5539,7 +5538,6 @@ define amdgpu_kernel void @srem_i64_uniform(ptr addrspace(1) %out, i64 %num, i64
 ; TAHITI:       ; %bb.0:
 ; TAHITI-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x9
 ; TAHITI-NEXT:    s_load_dwordx2 s[6:7], s[4:5], 0xd
-; TAHITI-NEXT:    ; implicit-def: $sgpr8_sgpr9
 ; TAHITI-NEXT:    s_waitcnt lgkmcnt(0)
 ; TAHITI-NEXT:    s_or_b64 s[4:5], s[2:3], s[6:7]
 ; TAHITI-NEXT:    s_cmp_lg_u32 s5, 0
@@ -5721,7 +5719,6 @@ define amdgpu_kernel void @srem_i64_uniform(ptr addrspace(1) %out, i64 %num, i64
 ; TONGA:       ; %bb.0:
 ; TONGA-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x24
 ; TONGA-NEXT:    s_load_dwordx2 s[6:7], s[4:5], 0x34
-; TONGA-NEXT:    ; implicit-def: $sgpr8_sgpr9
 ; TONGA-NEXT:    s_waitcnt lgkmcnt(0)
 ; TONGA-NEXT:    s_or_b64 s[4:5], s[2:3], s[6:7]
 ; TONGA-NEXT:    s_cmp_lg_u32 s5, 0

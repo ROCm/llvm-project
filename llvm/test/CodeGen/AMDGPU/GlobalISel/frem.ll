@@ -10,7 +10,6 @@ define amdgpu_kernel void @frem_f16(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; CI-NEXT:    s_waitcnt lgkmcnt(0)
 ; CI-NEXT:    s_load_dword s2, s[2:3], 0x0
 ; CI-NEXT:    s_load_dword s3, s[4:5], 0x2
-; CI-NEXT:    ; implicit-def: $sgpr4
 ; CI-NEXT:    s_waitcnt lgkmcnt(0)
 ; CI-NEXT:    v_cvt_f32_f16_e64 v1, |s2|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v0, |s3|
@@ -45,8 +44,6 @@ define amdgpu_kernel void @frem_f16(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s5, 11
-; CI-NEXT:    ; implicit-def: $sgpr9
-; CI-NEXT:    ; implicit-def: $sgpr9
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB0_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -125,7 +122,6 @@ define amdgpu_kernel void @frem_f16(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; VI-NEXT:    s_waitcnt lgkmcnt(0)
 ; VI-NEXT:    s_load_dword s2, s[2:3], 0x0
 ; VI-NEXT:    s_load_dword s3, s[4:5], 0x8
-; VI-NEXT:    ; implicit-def: $sgpr4
 ; VI-NEXT:    s_waitcnt lgkmcnt(0)
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s2|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v0, |s3|
@@ -160,8 +156,6 @@ define amdgpu_kernel void @frem_f16(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s5, 11
-; VI-NEXT:    ; implicit-def: $sgpr9
-; VI-NEXT:    ; implicit-def: $sgpr9
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB0_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -404,7 +398,6 @@ define amdgpu_kernel void @frem_f32(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; CI-NEXT:    v_mov_b32_e32 v0, s3
 ; CI-NEXT:    v_cmp_gt_f32_e64 s[4:5], |s2|, |v0|
 ; CI-NEXT:    s_or_b64 s[4:5], s[4:5], s[4:5]
-; CI-NEXT:    ; implicit-def: $sgpr4
 ; CI-NEXT:    s_cbranch_scc0 .LBB3_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute
 ; CI-NEXT:    v_frexp_mant_f32_e64 v0, |s2|
@@ -434,8 +427,6 @@ define amdgpu_kernel void @frem_f32(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s5, 12
-; CI-NEXT:    ; implicit-def: $sgpr9
-; CI-NEXT:    ; implicit-def: $sgpr9
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB3_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -512,7 +503,6 @@ define amdgpu_kernel void @frem_f32(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; VI-NEXT:    v_mov_b32_e32 v0, s3
 ; VI-NEXT:    v_cmp_gt_f32_e64 s[4:5], |s2|, |v0|
 ; VI-NEXT:    s_cmp_lg_u64 s[4:5], 0
-; VI-NEXT:    ; implicit-def: $sgpr4
 ; VI-NEXT:    s_cbranch_scc0 .LBB3_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute
 ; VI-NEXT:    v_frexp_mant_f32_e64 v0, |s2|
@@ -542,8 +532,6 @@ define amdgpu_kernel void @frem_f32(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s5, 12
-; VI-NEXT:    ; implicit-def: $sgpr9
-; VI-NEXT:    ; implicit-def: $sgpr9
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB3_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body.preheader
@@ -769,7 +757,6 @@ define amdgpu_kernel void @frem_f64(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; CI-NEXT:    v_mov_b32_e32 v1, s5
 ; CI-NEXT:    v_cmp_gt_f64_e64 s[6:7], |s[2:3]|, |v[0:1]|
 ; CI-NEXT:    s_or_b64 s[6:7], s[6:7], s[6:7]
-; CI-NEXT:    ; implicit-def: $sgpr6_sgpr7
 ; CI-NEXT:    s_cbranch_scc0 .LBB6_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute
 ; CI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[2:3]|
@@ -790,8 +777,6 @@ define amdgpu_kernel void @frem_f64(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; CI-NEXT:    s_or_b64 s[12:13], s[12:13], s[12:13]
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    s_cmp_le_i32 s11, 26
-; CI-NEXT:    ; implicit-def: $sgpr12_sgpr13
-; CI-NEXT:    ; implicit-def: $sgpr12
 ; CI-NEXT:    v_rcp_f64_e32 v[4:5], v[2:3]
 ; CI-NEXT:    v_fma_f64 v[6:7], -v[2:3], v[4:5], 1.0
 ; CI-NEXT:    v_fma_f64 v[4:5], v[4:5], v[6:7], v[4:5]
@@ -892,7 +877,6 @@ define amdgpu_kernel void @frem_f64(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; VI-NEXT:    v_mov_b32_e32 v1, s5
 ; VI-NEXT:    v_cmp_gt_f64_e64 s[6:7], |s[2:3]|, |v[0:1]|
 ; VI-NEXT:    s_cmp_lg_u64 s[6:7], 0
-; VI-NEXT:    ; implicit-def: $sgpr6_sgpr7
 ; VI-NEXT:    s_cbranch_scc0 .LBB6_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute
 ; VI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[2:3]|
@@ -913,8 +897,6 @@ define amdgpu_kernel void @frem_f64(ptr addrspace(1) %out, ptr addrspace(1) %in1
 ; VI-NEXT:    s_cmp_lg_u64 s[12:13], 0
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    s_cmp_le_i32 s11, 26
-; VI-NEXT:    ; implicit-def: $sgpr12_sgpr13
-; VI-NEXT:    ; implicit-def: $sgpr12
 ; VI-NEXT:    v_rcp_f64_e32 v[4:5], v[2:3]
 ; VI-NEXT:    v_fma_f64 v[6:7], -v[2:3], v[4:5], 1.0
 ; VI-NEXT:    v_fma_f64 v[4:5], v[4:5], v[6:7], v[4:5]
@@ -1152,7 +1134,6 @@ define amdgpu_kernel void @frem_v2f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_waitcnt lgkmcnt(0)
 ; CI-NEXT:    s_load_dword s2, s[2:3], 0x0
 ; CI-NEXT:    s_load_dword s3, s[4:5], 0x4
-; CI-NEXT:    ; implicit-def: $sgpr4
 ; CI-NEXT:    s_waitcnt lgkmcnt(0)
 ; CI-NEXT:    v_cvt_f32_f16_e64 v1, |s2|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v0, |s3|
@@ -1187,8 +1168,6 @@ define amdgpu_kernel void @frem_v2f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s5, 11
-; CI-NEXT:    ; implicit-def: $sgpr9
-; CI-NEXT:    ; implicit-def: $sgpr9
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB9_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body27.preheader
@@ -1245,7 +1224,6 @@ define amdgpu_kernel void @frem_v2f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_lshr_b32 s6, s3, 16
 ; CI-NEXT:    v_cvt_f32_f16_e64 v1, |s5|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v0, |s6|
-; CI-NEXT:    ; implicit-def: $sgpr7
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; CI-NEXT:    s_or_b64 s[8:9], vcc, vcc
 ; CI-NEXT:    s_cbranch_scc0 .LBB9_11
@@ -1277,8 +1255,6 @@ define amdgpu_kernel void @frem_v2f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s8, 11
-; CI-NEXT:    ; implicit-def: $sgpr12
-; CI-NEXT:    ; implicit-def: $sgpr12
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB9_12
 ; CI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -1375,7 +1351,6 @@ define amdgpu_kernel void @frem_v2f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_waitcnt lgkmcnt(0)
 ; VI-NEXT:    s_load_dword s2, s[2:3], 0x0
 ; VI-NEXT:    s_load_dword s3, s[4:5], 0x10
-; VI-NEXT:    ; implicit-def: $sgpr4
 ; VI-NEXT:    s_waitcnt lgkmcnt(0)
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s2|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v0, |s3|
@@ -1410,8 +1385,6 @@ define amdgpu_kernel void @frem_v2f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s5, 11
-; VI-NEXT:    ; implicit-def: $sgpr9
-; VI-NEXT:    ; implicit-def: $sgpr9
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB9_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body27.preheader
@@ -1468,7 +1441,6 @@ define amdgpu_kernel void @frem_v2f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_lshr_b32 s6, s3, 16
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s5|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v0, |s6|
-; VI-NEXT:    ; implicit-def: $sgpr7
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; VI-NEXT:    s_cmp_lg_u64 vcc, 0
 ; VI-NEXT:    s_cbranch_scc0 .LBB9_11
@@ -1500,8 +1472,6 @@ define amdgpu_kernel void @frem_v2f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s8, 11
-; VI-NEXT:    ; implicit-def: $sgpr12
-; VI-NEXT:    ; implicit-def: $sgpr12
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB9_12
 ; VI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -1599,7 +1569,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI:       ; %bb.0:
 ; CI-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x9
 ; CI-NEXT:    s_load_dwordx2 s[4:5], s[4:5], 0xd
-; CI-NEXT:    ; implicit-def: $sgpr6
 ; CI-NEXT:    s_waitcnt lgkmcnt(0)
 ; CI-NEXT:    s_load_dwordx2 s[2:3], s[2:3], 0x0
 ; CI-NEXT:    s_load_dwordx2 s[4:5], s[4:5], 0x8
@@ -1637,8 +1606,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s7, 11
-; CI-NEXT:    ; implicit-def: $sgpr11
-; CI-NEXT:    ; implicit-def: $sgpr11
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB10_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body93.preheader
@@ -1695,7 +1662,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_lshr_b32 s8, s4, 16
 ; CI-NEXT:    v_cvt_f32_f16_e64 v1, |s7|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v0, |s8|
-; CI-NEXT:    ; implicit-def: $sgpr9
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; CI-NEXT:    s_or_b64 s[10:11], vcc, vcc
 ; CI-NEXT:    s_cbranch_scc0 .LBB10_11
@@ -1727,8 +1693,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s10, 11
-; CI-NEXT:    ; implicit-def: $sgpr14
-; CI-NEXT:    ; implicit-def: $sgpr14
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB10_12
 ; CI-NEXT:  ; %bb.9: ; %frem.loop_body60.preheader
@@ -1783,7 +1747,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:  .LBB10_14:
 ; CI-NEXT:    v_cvt_f32_f16_e64 v1, |s3|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v0, |s5|
-; CI-NEXT:    ; implicit-def: $sgpr10
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; CI-NEXT:    s_or_b64 s[10:11], vcc, vcc
 ; CI-NEXT:    s_cbranch_scc0 .LBB10_18
@@ -1815,8 +1778,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s11, 11
-; CI-NEXT:    ; implicit-def: $sgpr15
-; CI-NEXT:    ; implicit-def: $sgpr15
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB10_19
 ; CI-NEXT:  ; %bb.16: ; %frem.loop_body27.preheader
@@ -1873,7 +1834,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_lshr_b32 s12, s5, 16
 ; CI-NEXT:    v_cvt_f32_f16_e64 v1, |s11|
 ; CI-NEXT:    v_cvt_f32_f16_e64 v0, |s12|
-; CI-NEXT:    ; implicit-def: $sgpr13
 ; CI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; CI-NEXT:    s_or_b64 s[14:15], vcc, vcc
 ; CI-NEXT:    s_cbranch_scc0 .LBB10_25
@@ -1905,8 +1865,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s14, 11
-; CI-NEXT:    ; implicit-def: $sgpr18
-; CI-NEXT:    ; implicit-def: $sgpr18
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB10_26
 ; CI-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
@@ -2029,7 +1987,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI:       ; %bb.0:
 ; VI-NEXT:    s_load_dwordx4 s[0:3], s[4:5], 0x24
 ; VI-NEXT:    s_load_dwordx2 s[4:5], s[4:5], 0x34
-; VI-NEXT:    ; implicit-def: $sgpr6
 ; VI-NEXT:    s_waitcnt lgkmcnt(0)
 ; VI-NEXT:    s_load_dwordx2 s[2:3], s[2:3], 0x0
 ; VI-NEXT:    s_load_dwordx2 s[4:5], s[4:5], 0x20
@@ -2067,8 +2024,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s7, 11
-; VI-NEXT:    ; implicit-def: $sgpr11
-; VI-NEXT:    ; implicit-def: $sgpr11
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB10_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body93.preheader
@@ -2125,7 +2080,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_lshr_b32 s8, s4, 16
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s7|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v0, |s8|
-; VI-NEXT:    ; implicit-def: $sgpr9
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; VI-NEXT:    s_cmp_lg_u64 vcc, 0
 ; VI-NEXT:    s_cbranch_scc0 .LBB10_11
@@ -2157,8 +2111,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s10, 11
-; VI-NEXT:    ; implicit-def: $sgpr14
-; VI-NEXT:    ; implicit-def: $sgpr14
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB10_12
 ; VI-NEXT:  ; %bb.9: ; %frem.loop_body60.preheader
@@ -2213,7 +2165,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:  .LBB10_14:
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s3|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v0, |s5|
-; VI-NEXT:    ; implicit-def: $sgpr10
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; VI-NEXT:    s_cmp_lg_u64 vcc, 0
 ; VI-NEXT:    s_cbranch_scc0 .LBB10_18
@@ -2245,8 +2196,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s11, 11
-; VI-NEXT:    ; implicit-def: $sgpr15
-; VI-NEXT:    ; implicit-def: $sgpr15
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB10_19
 ; VI-NEXT:  ; %bb.16: ; %frem.loop_body27.preheader
@@ -2303,7 +2252,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_lshr_b32 s12, s5, 16
 ; VI-NEXT:    v_cvt_f32_f16_e64 v1, |s11|
 ; VI-NEXT:    v_cvt_f32_f16_e64 v0, |s12|
-; VI-NEXT:    ; implicit-def: $sgpr13
 ; VI-NEXT:    v_cmp_gt_f32_e32 vcc, v1, v0
 ; VI-NEXT:    s_cmp_lg_u64 vcc, 0
 ; VI-NEXT:    s_cbranch_scc0 .LBB10_25
@@ -2335,8 +2283,6 @@ define amdgpu_kernel void @frem_v4f16(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s14, 11
-; VI-NEXT:    ; implicit-def: $sgpr18
-; VI-NEXT:    ; implicit-def: $sgpr18
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB10_26
 ; VI-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
@@ -2466,7 +2412,6 @@ define amdgpu_kernel void @frem_v2f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    v_mov_b32_e32 v0, s4
 ; CI-NEXT:    v_cmp_gt_f32_e64 s[6:7], |s2|, |v0|
 ; CI-NEXT:    s_or_b64 s[6:7], s[6:7], s[6:7]
-; CI-NEXT:    ; implicit-def: $sgpr6
 ; CI-NEXT:    s_cbranch_scc0 .LBB11_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute15
 ; CI-NEXT:    v_frexp_mant_f32_e64 v0, |s2|
@@ -2496,8 +2441,6 @@ define amdgpu_kernel void @frem_v2f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s7, 12
-; CI-NEXT:    ; implicit-def: $sgpr11
-; CI-NEXT:    ; implicit-def: $sgpr11
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB11_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -2553,7 +2496,6 @@ define amdgpu_kernel void @frem_v2f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    v_mov_b32_e32 v0, s5
 ; CI-NEXT:    v_cmp_gt_f32_e64 s[8:9], |s3|, |v0|
 ; CI-NEXT:    s_or_b64 s[8:9], s[8:9], s[8:9]
-; CI-NEXT:    ; implicit-def: $sgpr7
 ; CI-NEXT:    s_cbranch_scc0 .LBB11_11
 ; CI-NEXT:  ; %bb.8: ; %frem.compute
 ; CI-NEXT:    v_frexp_mant_f32_e64 v0, |s3|
@@ -2583,8 +2525,6 @@ define amdgpu_kernel void @frem_v2f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s8, 12
-; CI-NEXT:    ; implicit-def: $sgpr12
-; CI-NEXT:    ; implicit-def: $sgpr12
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB11_12
 ; CI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -2668,7 +2608,6 @@ define amdgpu_kernel void @frem_v2f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    v_mov_b32_e32 v0, s4
 ; VI-NEXT:    v_cmp_gt_f32_e64 s[6:7], |s2|, |v0|
 ; VI-NEXT:    s_cmp_lg_u64 s[6:7], 0
-; VI-NEXT:    ; implicit-def: $sgpr6
 ; VI-NEXT:    s_cbranch_scc0 .LBB11_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute15
 ; VI-NEXT:    v_frexp_mant_f32_e64 v0, |s2|
@@ -2698,8 +2637,6 @@ define amdgpu_kernel void @frem_v2f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s7, 12
-; VI-NEXT:    ; implicit-def: $sgpr11
-; VI-NEXT:    ; implicit-def: $sgpr11
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB11_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body23.preheader
@@ -2755,7 +2692,6 @@ define amdgpu_kernel void @frem_v2f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    v_mov_b32_e32 v0, s5
 ; VI-NEXT:    v_cmp_gt_f32_e64 s[8:9], |s3|, |v0|
 ; VI-NEXT:    s_cmp_lg_u64 s[8:9], 0
-; VI-NEXT:    ; implicit-def: $sgpr7
 ; VI-NEXT:    s_cbranch_scc0 .LBB11_11
 ; VI-NEXT:  ; %bb.8: ; %frem.compute
 ; VI-NEXT:    v_frexp_mant_f32_e64 v0, |s3|
@@ -2785,8 +2721,6 @@ define amdgpu_kernel void @frem_v2f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s8, 12
-; VI-NEXT:    ; implicit-def: $sgpr12
-; VI-NEXT:    ; implicit-def: $sgpr12
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB11_12
 ; VI-NEXT:  ; %bb.9: ; %frem.loop_body.preheader
@@ -2878,7 +2812,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    v_mov_b32_e32 v0, s8
 ; CI-NEXT:    v_cmp_gt_f32_e64 s[2:3], |s4|, |v0|
 ; CI-NEXT:    s_or_b64 s[2:3], s[2:3], s[2:3]
-; CI-NEXT:    ; implicit-def: $sgpr2
 ; CI-NEXT:    s_cbranch_scc0 .LBB12_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute77
 ; CI-NEXT:    v_frexp_mant_f32_e64 v0, |s4|
@@ -2908,8 +2841,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s3, 12
-; CI-NEXT:    ; implicit-def: $sgpr15
-; CI-NEXT:    ; implicit-def: $sgpr15
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB12_5
 ; CI-NEXT:  ; %bb.2: ; %frem.loop_body85.preheader
@@ -2965,7 +2896,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    v_mov_b32_e32 v0, s9
 ; CI-NEXT:    v_cmp_gt_f32_e64 s[12:13], |s5|, |v0|
 ; CI-NEXT:    s_or_b64 s[12:13], s[12:13], s[12:13]
-; CI-NEXT:    ; implicit-def: $sgpr3
 ; CI-NEXT:    s_cbranch_scc0 .LBB12_11
 ; CI-NEXT:  ; %bb.8: ; %frem.compute46
 ; CI-NEXT:    v_frexp_mant_f32_e64 v0, |s5|
@@ -2995,8 +2925,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s12, 12
-; CI-NEXT:    ; implicit-def: $sgpr16
-; CI-NEXT:    ; implicit-def: $sgpr16
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB12_12
 ; CI-NEXT:  ; %bb.9: ; %frem.loop_body54.preheader
@@ -3052,7 +2980,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    v_mov_b32_e32 v0, s10
 ; CI-NEXT:    v_cmp_gt_f32_e64 s[12:13], |s6|, |v0|
 ; CI-NEXT:    s_or_b64 s[12:13], s[12:13], s[12:13]
-; CI-NEXT:    ; implicit-def: $sgpr12
 ; CI-NEXT:    s_cbranch_scc0 .LBB12_18
 ; CI-NEXT:  ; %bb.15: ; %frem.compute15
 ; CI-NEXT:    v_frexp_mant_f32_e64 v0, |s6|
@@ -3082,8 +3009,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s13, 12
-; CI-NEXT:    ; implicit-def: $sgpr17
-; CI-NEXT:    ; implicit-def: $sgpr17
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB12_19
 ; CI-NEXT:  ; %bb.16: ; %frem.loop_body23.preheader
@@ -3139,7 +3064,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    v_mov_b32_e32 v0, s11
 ; CI-NEXT:    v_cmp_gt_f32_e64 s[14:15], |s7|, |v0|
 ; CI-NEXT:    s_or_b64 s[14:15], s[14:15], s[14:15]
-; CI-NEXT:    ; implicit-def: $sgpr13
 ; CI-NEXT:    s_cbranch_scc0 .LBB12_25
 ; CI-NEXT:  ; %bb.22: ; %frem.compute
 ; CI-NEXT:    v_frexp_mant_f32_e64 v0, |s7|
@@ -3169,8 +3093,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; CI-NEXT:    s_cmp_le_i32 s14, 12
-; CI-NEXT:    ; implicit-def: $sgpr18
-; CI-NEXT:    ; implicit-def: $sgpr18
 ; CI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; CI-NEXT:    s_cbranch_scc1 .LBB12_26
 ; CI-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
@@ -3268,7 +3190,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    v_mov_b32_e32 v0, s8
 ; VI-NEXT:    v_cmp_gt_f32_e64 s[2:3], |s4|, |v0|
 ; VI-NEXT:    s_cmp_lg_u64 s[2:3], 0
-; VI-NEXT:    ; implicit-def: $sgpr2
 ; VI-NEXT:    s_cbranch_scc0 .LBB12_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute77
 ; VI-NEXT:    v_frexp_mant_f32_e64 v0, |s4|
@@ -3298,8 +3219,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s3, 12
-; VI-NEXT:    ; implicit-def: $sgpr15
-; VI-NEXT:    ; implicit-def: $sgpr15
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB12_5
 ; VI-NEXT:  ; %bb.2: ; %frem.loop_body85.preheader
@@ -3355,7 +3274,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    v_mov_b32_e32 v0, s9
 ; VI-NEXT:    v_cmp_gt_f32_e64 s[12:13], |s5|, |v0|
 ; VI-NEXT:    s_cmp_lg_u64 s[12:13], 0
-; VI-NEXT:    ; implicit-def: $sgpr3
 ; VI-NEXT:    s_cbranch_scc0 .LBB12_11
 ; VI-NEXT:  ; %bb.8: ; %frem.compute46
 ; VI-NEXT:    v_frexp_mant_f32_e64 v0, |s5|
@@ -3385,8 +3303,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s12, 12
-; VI-NEXT:    ; implicit-def: $sgpr16
-; VI-NEXT:    ; implicit-def: $sgpr16
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB12_12
 ; VI-NEXT:  ; %bb.9: ; %frem.loop_body54.preheader
@@ -3442,7 +3358,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    v_mov_b32_e32 v0, s10
 ; VI-NEXT:    v_cmp_gt_f32_e64 s[12:13], |s6|, |v0|
 ; VI-NEXT:    s_cmp_lg_u64 s[12:13], 0
-; VI-NEXT:    ; implicit-def: $sgpr12
 ; VI-NEXT:    s_cbranch_scc0 .LBB12_18
 ; VI-NEXT:  ; %bb.15: ; %frem.compute15
 ; VI-NEXT:    v_frexp_mant_f32_e64 v0, |s6|
@@ -3472,8 +3387,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s13, 12
-; VI-NEXT:    ; implicit-def: $sgpr17
-; VI-NEXT:    ; implicit-def: $sgpr17
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB12_19
 ; VI-NEXT:  ; %bb.16: ; %frem.loop_body23.preheader
@@ -3529,7 +3442,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    v_mov_b32_e32 v0, s11
 ; VI-NEXT:    v_cmp_gt_f32_e64 s[14:15], |s7|, |v0|
 ; VI-NEXT:    s_cmp_lg_u64 s[14:15], 0
-; VI-NEXT:    ; implicit-def: $sgpr13
 ; VI-NEXT:    s_cbranch_scc0 .LBB12_25
 ; VI-NEXT:  ; %bb.22: ; %frem.compute
 ; VI-NEXT:    v_frexp_mant_f32_e64 v0, |s7|
@@ -3559,8 +3471,6 @@ define amdgpu_kernel void @frem_v4f32(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    v_div_fmas_f32 v1, v1, v3, v4
 ; VI-NEXT:    s_cmp_le_i32 s14, 12
-; VI-NEXT:    ; implicit-def: $sgpr18
-; VI-NEXT:    ; implicit-def: $sgpr18
 ; VI-NEXT:    v_div_fixup_f32 v1, v1, v0, 1.0
 ; VI-NEXT:    s_cbranch_scc1 .LBB12_26
 ; VI-NEXT:  ; %bb.23: ; %frem.loop_body.preheader
@@ -3667,7 +3577,6 @@ define amdgpu_kernel void @frem_v2f64(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    v_mov_b32_e32 v1, s9
 ; CI-NEXT:    v_cmp_gt_f64_e64 s[2:3], |s[4:5]|, |v[0:1]|
 ; CI-NEXT:    s_or_b64 s[2:3], s[2:3], s[2:3]
-; CI-NEXT:    ; implicit-def: $sgpr2_sgpr3
 ; CI-NEXT:    s_cbranch_scc0 .LBB13_4
 ; CI-NEXT:  ; %bb.1: ; %frem.compute15
 ; CI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[4:5]|
@@ -3688,8 +3597,6 @@ define amdgpu_kernel void @frem_v2f64(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_or_b64 s[16:17], s[16:17], s[16:17]
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    s_cmp_le_i32 s15, 26
-; CI-NEXT:    ; implicit-def: $sgpr16_sgpr17
-; CI-NEXT:    ; implicit-def: $sgpr16
 ; CI-NEXT:    v_rcp_f64_e32 v[4:5], v[2:3]
 ; CI-NEXT:    v_fma_f64 v[6:7], -v[2:3], v[4:5], 1.0
 ; CI-NEXT:    v_fma_f64 v[4:5], v[4:5], v[6:7], v[4:5]
@@ -3765,7 +3672,6 @@ define amdgpu_kernel void @frem_v2f64(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    v_mov_b32_e32 v1, s11
 ; CI-NEXT:    v_cmp_gt_f64_e64 s[12:13], |s[6:7]|, |v[0:1]|
 ; CI-NEXT:    s_or_b64 s[12:13], s[12:13], s[12:13]
-; CI-NEXT:    ; implicit-def: $sgpr12_sgpr13
 ; CI-NEXT:    s_cbranch_scc0 .LBB13_11
 ; CI-NEXT:  ; %bb.8: ; %frem.compute
 ; CI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[6:7]|
@@ -3786,8 +3692,6 @@ define amdgpu_kernel void @frem_v2f64(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; CI-NEXT:    s_or_b64 s[18:19], s[18:19], s[18:19]
 ; CI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; CI-NEXT:    s_cmp_le_i32 s17, 26
-; CI-NEXT:    ; implicit-def: $sgpr18_sgpr19
-; CI-NEXT:    ; implicit-def: $sgpr18
 ; CI-NEXT:    v_rcp_f64_e32 v[4:5], v[2:3]
 ; CI-NEXT:    v_fma_f64 v[6:7], -v[2:3], v[4:5], 1.0
 ; CI-NEXT:    v_fma_f64 v[4:5], v[4:5], v[6:7], v[4:5]
@@ -3896,7 +3800,6 @@ define amdgpu_kernel void @frem_v2f64(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    v_mov_b32_e32 v1, s9
 ; VI-NEXT:    v_cmp_gt_f64_e64 s[2:3], |s[4:5]|, |v[0:1]|
 ; VI-NEXT:    s_cmp_lg_u64 s[2:3], 0
-; VI-NEXT:    ; implicit-def: $sgpr2_sgpr3
 ; VI-NEXT:    s_cbranch_scc0 .LBB13_4
 ; VI-NEXT:  ; %bb.1: ; %frem.compute15
 ; VI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[4:5]|
@@ -3917,8 +3820,6 @@ define amdgpu_kernel void @frem_v2f64(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cmp_lg_u64 s[16:17], 0
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    s_cmp_le_i32 s15, 26
-; VI-NEXT:    ; implicit-def: $sgpr16_sgpr17
-; VI-NEXT:    ; implicit-def: $sgpr16
 ; VI-NEXT:    v_rcp_f64_e32 v[4:5], v[2:3]
 ; VI-NEXT:    v_fma_f64 v[6:7], -v[2:3], v[4:5], 1.0
 ; VI-NEXT:    v_fma_f64 v[4:5], v[4:5], v[6:7], v[4:5]
@@ -3994,7 +3895,6 @@ define amdgpu_kernel void @frem_v2f64(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    v_mov_b32_e32 v1, s11
 ; VI-NEXT:    v_cmp_gt_f64_e64 s[12:13], |s[6:7]|, |v[0:1]|
 ; VI-NEXT:    s_cmp_lg_u64 s[12:13], 0
-; VI-NEXT:    ; implicit-def: $sgpr12_sgpr13
 ; VI-NEXT:    s_cbranch_scc0 .LBB13_11
 ; VI-NEXT:  ; %bb.8: ; %frem.compute
 ; VI-NEXT:    v_frexp_mant_f64_e64 v[0:1], |s[6:7]|
@@ -4015,8 +3915,6 @@ define amdgpu_kernel void @frem_v2f64(ptr addrspace(1) %out, ptr addrspace(1) %i
 ; VI-NEXT:    s_cmp_lg_u64 s[18:19], 0
 ; VI-NEXT:    s_cselect_b64 vcc, exec, 0
 ; VI-NEXT:    s_cmp_le_i32 s17, 26
-; VI-NEXT:    ; implicit-def: $sgpr18_sgpr19
-; VI-NEXT:    ; implicit-def: $sgpr18
 ; VI-NEXT:    v_rcp_f64_e32 v[4:5], v[2:3]
 ; VI-NEXT:    v_fma_f64 v[6:7], -v[2:3], v[4:5], 1.0
 ; VI-NEXT:    v_fma_f64 v[4:5], v[4:5], v[6:7], v[4:5]

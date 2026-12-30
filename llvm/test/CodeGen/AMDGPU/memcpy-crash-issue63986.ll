@@ -28,7 +28,6 @@ define void @issue63986(i64 %0, i64 %idxprom, ptr inreg %ptr) {
 ; CHECK-NEXT:    s_cbranch_vccnz .LBB0_1
 ; CHECK-NEXT:  ; %bb.2: ; %dynamic-memcpy-expansion-residual-cond
 ; CHECK-NEXT:    s_mov_b64 s[4:5], 0
-; CHECK-NEXT:    ; implicit-def: $vgpr8_vgpr9
 ; CHECK-NEXT:    s_branch .LBB0_5
 ; CHECK-NEXT:  ; %bb.3: ; %dynamic-memcpy-expansion-residual-body.preheader
 ; CHECK-NEXT:    v_lshlrev_b64 v[4:5], 6, v[2:3]
@@ -96,7 +95,6 @@ define void @issue63986(i64 %0, i64 %idxprom, ptr inreg %ptr) {
 ; CHECK-NEXT:    s_addc_u32 s15, s15, 0
 ; CHECK-NEXT:    v_addc_co_u32_e32 v17, vcc, v7, v17, vcc
 ; CHECK-NEXT:    v_cmp_lt_u64_e64 s[4:5], s[14:15], v[0:1]
-; CHECK-NEXT:    ; implicit-def: $vgpr18
 ; CHECK-NEXT:    s_waitcnt vmcnt(0) lgkmcnt(0)
 ; CHECK-NEXT:    flat_store_dwordx4 v[16:17], v[12:15]
 ; CHECK-NEXT:  ; %bb.9: ; %TransitionBlock
@@ -180,7 +178,6 @@ define void @issue63986_reduced_expanded(i64 %idxprom) {
 ; CHECK-NEXT:    s_setpc_b64 s[30:31]
 ; CHECK-NEXT:  ; %bb.2: ; %loop-memcpy-residual-header
 ; CHECK-NEXT:    s_and_b32 s6, 32, 15
-; CHECK-NEXT:    ; implicit-def: $vgpr2_vgpr3
 ; CHECK-NEXT:    s_cbranch_scc0 .LBB1_6
 ; CHECK-NEXT:  ; %bb.3: ; %loop-memcpy-residual.preheader
 ; CHECK-NEXT:    s_mov_b64 s[4:5], 0
