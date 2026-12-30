@@ -5,7 +5,20 @@
 define amdgpu_ps float @v_sin_f32(float %src) #1 {
 ; GCN-LABEL: v_sin_f32:
 ; GCN:  ; %bb.0:
-; GCN:    v_sin_f32_e32 v0, v0
+; GCN:    s_mov_b64 s[64:65], 0
+; GCN:    v_nop
+; GCN:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
+; GCN:    v_sin_f32_e32 v1, v0
+; GCN:    v_sin_f32_e32 v1, v0
+; GCN:    v_sin_f32_e32 v1, v0
+; GCN:    v_sin_f32_e32 v1, v0
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    s_delay_alu instid0(TRANS32_DEP_1)
+; GCN:    v_mov_b32_e32 v0, v1
   %sin = call float @llvm.amdgcn.sin.f32(float %src) #0
   ret float %sin
 }
@@ -13,7 +26,18 @@ define amdgpu_ps float @v_sin_f32(float %src) #1 {
 define amdgpu_ps float @s_sin_f32(float inreg %src) #1 {
 ; GCN-LABEL: s_sin_f32:
 ; GCN:  ; %bb.0:
+; GCN:    s_mov_b64 s[64:65], 0
+; GCN:    v_nop
+; GCN:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
 ; GCN:    v_sin_f32_e32 v0, s0
+; GCN:    v_sin_f32_e32 v0, s0
+; GCN:    v_sin_f32_e32 v0, s0
+; GCN:    v_sin_f32_e32 v0, s0
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
   %sin = call float @llvm.amdgcn.sin.f32(float %src) #0
   ret float %sin
 }
@@ -21,11 +45,40 @@ define amdgpu_ps float @s_sin_f32(float inreg %src) #1 {
 define amdgpu_ps half @v_sin_f16(half %src) #1 {
 ; FAKE16-LABEL: v_sin_f16:
 ; FAKE16:  ; %bb.0:
-; FAKE16:    v_sin_f16_e32 v0, v0
+; FAKE16:    s_mov_b64 s[64:65], 0
+; FAKE16:    v_nop
+; FAKE16:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
+; FAKE16:    v_sin_f16_e32 v1, v0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_sin_f16_e32 v1, v0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_sin_f16_e32 v1, v0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_sin_f16_e32 v1, v0
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    s_delay_alu instid0(TRANS32_DEP_1)
+; FAKE16:    v_mov_b32_e32 v0, v1
 ;
 ; REAL16-LABEL: v_sin_f16:
 ; REAL16:  ; %bb.0:
-; REAL16:    v_sin_f16_e32 v0.l, v0.l
+; REAL16:    s_mov_b64 s[64:65], 0
+; REAL16:    v_nop
+; REAL16:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
+; REAL16:    v_sin_f16_e32 v1.l, v0.l
+; REAL16:    v_sin_f16_e32 v1.l, v0.l
+; REAL16:    v_sin_f16_e32 v1.l, v0.l
+; REAL16:    v_sin_f16_e32 v1.l, v0.l
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    s_delay_alu instid0(TRANS32_DEP_1)
+; REAL16:    v_mov_b32_e32 v0, v1
   %sin = call half @llvm.amdgcn.sin.f16(half %src) #0
   ret half %sin
 }
@@ -33,11 +86,36 @@ define amdgpu_ps half @v_sin_f16(half %src) #1 {
 define amdgpu_ps half @s_sin_f16(half inreg %src) #1 {
 ; FAKE16-LABEL: s_sin_f16:
 ; FAKE16:  ; %bb.0:
+; FAKE16:    s_mov_b64 s[64:65], 0
+; FAKE16:    v_nop
+; FAKE16:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
 ; FAKE16:    v_sin_f16_e32 v0, s0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_sin_f16_e32 v0, s0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_sin_f16_e32 v0, s0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_sin_f16_e32 v0, s0
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
 ;
 ; REAL16-LABEL: s_sin_f16:
 ; REAL16:  ; %bb.0:
+; REAL16:    s_mov_b64 s[64:65], 0
+; REAL16:    v_nop
+; REAL16:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
 ; REAL16:    v_sin_f16_e32 v0.l, s0
+; REAL16:    v_sin_f16_e32 v0.l, s0
+; REAL16:    v_sin_f16_e32 v0.l, s0
+; REAL16:    v_sin_f16_e32 v0.l, s0
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
   %sin = call half @llvm.amdgcn.sin.f16(half %src) #0
   ret half %sin
 }
@@ -45,7 +123,20 @@ define amdgpu_ps half @s_sin_f16(half inreg %src) #1 {
 define amdgpu_ps float @v_cos_f32(float %src) #1 {
 ; GCN-LABEL: v_cos_f32:
 ; GCN:  ; %bb.0:
-; GCN:    v_cos_f32_e32 v0, v0
+; GCN:    s_mov_b64 s[64:65], 0
+; GCN:    v_nop
+; GCN:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
+; GCN:    v_cos_f32_e32 v1, v0
+; GCN:    v_cos_f32_e32 v1, v0
+; GCN:    v_cos_f32_e32 v1, v0
+; GCN:    v_cos_f32_e32 v1, v0
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    s_delay_alu instid0(TRANS32_DEP_1)
+; GCN:    v_mov_b32_e32 v0, v1
   %cos = call float @llvm.amdgcn.cos.f32(float %src) #0
   ret float %cos
 }
@@ -53,7 +144,18 @@ define amdgpu_ps float @v_cos_f32(float %src) #1 {
 define amdgpu_ps float @s_cos_f32(float inreg %src) #1 {
 ; GCN-LABEL: s_cos_f32:
 ; GCN:  ; %bb.0:
+; GCN:    s_mov_b64 s[64:65], 0
+; GCN:    v_nop
+; GCN:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
 ; GCN:    v_cos_f32_e32 v0, s0
+; GCN:    v_cos_f32_e32 v0, s0
+; GCN:    v_cos_f32_e32 v0, s0
+; GCN:    v_cos_f32_e32 v0, s0
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
+; GCN:    v_nop
   %cos = call float @llvm.amdgcn.cos.f32(float %src) #0
   ret float %cos
 }
@@ -61,11 +163,40 @@ define amdgpu_ps float @s_cos_f32(float inreg %src) #1 {
 define amdgpu_ps half @v_cos_f16(half %src) #1 {
 ; FAKE16-LABEL: v_cos_f16:
 ; FAKE16:  ; %bb.0:
-; FAKE16:    v_cos_f16_e32 v0, v0
+; FAKE16:    s_mov_b64 s[64:65], 0
+; FAKE16:    v_nop
+; FAKE16:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
+; FAKE16:    v_cos_f16_e32 v1, v0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_cos_f16_e32 v1, v0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_cos_f16_e32 v1, v0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_cos_f16_e32 v1, v0
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    s_delay_alu instid0(TRANS32_DEP_1)
+; FAKE16:    v_mov_b32_e32 v0, v1
 ;
 ; REAL16-LABEL: v_cos_f16:
 ; REAL16:  ; %bb.0:
-; REAL16:    v_cos_f16_e32 v0.l, v0.l
+; REAL16:    s_mov_b64 s[64:65], 0
+; REAL16:    v_nop
+; REAL16:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
+; REAL16:    v_cos_f16_e32 v1.l, v0.l
+; REAL16:    v_cos_f16_e32 v1.l, v0.l
+; REAL16:    v_cos_f16_e32 v1.l, v0.l
+; REAL16:    v_cos_f16_e32 v1.l, v0.l
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    s_delay_alu instid0(TRANS32_DEP_1)
+; REAL16:    v_mov_b32_e32 v0, v1
   %cos = call half @llvm.amdgcn.cos.f16(half %src) #0
   ret half %cos
 }
@@ -73,11 +204,36 @@ define amdgpu_ps half @v_cos_f16(half %src) #1 {
 define amdgpu_ps half @s_cos_f16(half inreg %src) #1 {
 ; FAKE16-LABEL: s_cos_f16:
 ; FAKE16:  ; %bb.0:
+; FAKE16:    s_mov_b64 s[64:65], 0
+; FAKE16:    v_nop
+; FAKE16:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
 ; FAKE16:    v_cos_f16_e32 v0, s0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_cos_f16_e32 v0, s0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_cos_f16_e32 v0, s0
+; FAKE16:    s_wait_alu depctr_va_vdst(0)
+; FAKE16:    v_cos_f16_e32 v0, s0
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
+; FAKE16:    v_nop
 ;
 ; REAL16-LABEL: s_cos_f16:
 ; REAL16:  ; %bb.0:
+; REAL16:    s_mov_b64 s[64:65], 0
+; REAL16:    v_nop
+; REAL16:    global_prefetch_b8 v0, s[64:65] scope:SCOPE_SE
 ; REAL16:    v_cos_f16_e32 v0.l, s0
+; REAL16:    v_cos_f16_e32 v0.l, s0
+; REAL16:    v_cos_f16_e32 v0.l, s0
+; REAL16:    v_cos_f16_e32 v0.l, s0
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
+; REAL16:    v_nop
   %cos = call half @llvm.amdgcn.cos.f16(half %src) #0
   ret half %cos
 }

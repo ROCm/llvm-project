@@ -94,6 +94,7 @@
 ; GCN-O0-NEXT:       si-insert-waitcnts
 ; GCN-O0-NEXT:       si-mode-register
 ; GCN-O0-NEXT:       si-late-branch-lowering
+; GCN-O0-NEXT:       amdgpu-trans-result-hazard
 ; GCN-O0-NEXT:       post-RA-hazard-rec
 ; GCN-O0-NEXT:       amdgpu-wait-sgpr-hazards
 ; GCN-O0-NEXT:       amdgpu-lower-vgpr-encoding
@@ -284,6 +285,7 @@
 ; GCN-O2-NEXT:       si-insert-hard-clauses
 ; GCN-O2-NEXT:       si-late-branch-lowering
 ; GCN-O2-NEXT:       si-pre-emit-peephole
+; GCN-O2-NEXT:       amdgpu-trans-result-hazard
 ; GCN-O2-NEXT:       post-RA-hazard-rec
 ; GCN-O2-NEXT:       amdgpu-wait-sgpr-hazards
 ; GCN-O2-NEXT:       amdgpu-lower-vgpr-encoding
@@ -476,6 +478,7 @@
 ; GCN-O3-NEXT:       si-insert-hard-clauses
 ; GCN-O3-NEXT:       si-late-branch-lowering
 ; GCN-O3-NEXT:       si-pre-emit-peephole
+; GCN-O3-NEXT:       amdgpu-trans-result-hazard
 ; GCN-O3-NEXT:       post-RA-hazard-rec
 ; GCN-O3-NEXT:       amdgpu-wait-sgpr-hazards
 ; GCN-O3-NEXT:       amdgpu-lower-vgpr-encoding
