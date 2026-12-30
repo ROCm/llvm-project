@@ -507,6 +507,11 @@ documentation](CIR/index.md) for more information regarding ClangIR's status and
   {doc}`StandardCPlusPlusModules`. The previous behavior can be restored with
   `-Xclang -fno-modules-elide-unused-gmf-instantiations`.
 
+- Added `#pragma clang fp accuracy(N)` to allow floating-point division and
+  square root within a scope to be computed with up to `N` ULP of error. This
+  is emitted as `!fpmath` metadata. Support can be tested with
+  `__has_extension(pragma_clang_fp_accuracy)`.
+
 ### New Compiler Flags
 
 - Added `--[no-]offload-embed-virtual-arch` for device offloading, which
@@ -1130,6 +1135,13 @@ documentation](CIR/index.md) for more information regarding ClangIR's status and
 - Fixed false-positive `-Wfunction-effects` warnings for calls to `consteval`
   functions and for calls in constant expressions, `static_assert` conditions,
   and initializers of `constexpr` variables.
+
+- CFG-based warnings, such as `-Winfinite-recursion`, `-Wuninitialized` and
+  `-Wunreachable-code`, no longer treat the operand of `noexcept` as executed.
+
+- CFG-based warnings no longer destroy temporaries in unevaluated operands,
+  such as those of `sizeof`, `alignof`, `typeid` and `_Generic`. A
+  `[[noreturn]]` destructor there hid `-Wreturn-type` warnings.
 
 ### Improvements to Clang's time-trace
 
@@ -2129,6 +2141,7 @@ documentation](CIR/index.md) for more information regarding ClangIR's status and
 - Fixed the prefix increment and decrement of iterators whose operators are free functions in the alpha iterator checkers. (#GH240764)
 - Fixed predefined library functions containing `_` (such as `objc_read_weak`) falsely matching unrelated C library functions (such as `read`). The C23 `memset_explicit` is now modeled explicitly by the `unix.cstring` checkers. (#GH244425)
 - Fixed the off-by-default {ref}`aggressive-binary-operation-simplification <analyzer-option-aggressive-binary-operation-simplification>` analyzer config option wrongly cancelling out symbols in additions (for example folding `x + x` to `0`), and made it respect the symbol complexity limit. (#GH237160, #GH227367)
+- The analyzer no longer evaluates the operand of `noexcept` and no longer drops paths through it. (#GH254770)
 
 #### Improvements
 

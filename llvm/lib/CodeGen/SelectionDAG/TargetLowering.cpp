@@ -6576,9 +6576,10 @@ TargetLowering::ParseConstraints(const DataLayout &DL,
           OpTy = STy->getElementType(0);
 
       // If OpTy is not a single value, it may be a struct/union that we
-      // can tile with integers.
-      if (!OpTy->isSingleValueType() && OpTy->isSized()) {
-        unsigned BitSize = DL.getTypeSizeInBits(OpTy);
+      // can tile with integers. A scalable one has no integer of its size.
+      if (!OpTy->isSingleValueType() && OpTy->isSized() &&
+          !DL.getTypeSizeInBits(OpTy).isScalable()) {
+        unsigned BitSize = DL.getTypeSizeInBits(OpTy).getFixedValue();
         switch (BitSize) {
         default: break;
         case 1:
@@ -7385,8 +7386,8 @@ SDValue TargetLowering::BuildUDIV(SDNode *N, SelectionDAG &DAG,
       VT.isScalarInteger() &&
       isOperationLegalOrCustom(ISD::MULHU, WideSVT, IsAfterLegalization);
   const bool HasWideUMUL_LOHI =
-      VT.isScalarInteger() &&
-      isOperationLegalOrCustom(ISD::UMUL_LOHI, WideSVT, IsAfterLegalization);
+      VT.isScalarInteger() && isOperationLegalOrCustomOrPromote(
+                                  ISD::UMUL_LOHI, WideSVT, IsAfterLegalization);
   const bool AllowWiden = (HasWideMULHU || HasWideUMUL_LOHI);
 
   // For even divisors with a 33-bit magic number, the widened high-multiply
