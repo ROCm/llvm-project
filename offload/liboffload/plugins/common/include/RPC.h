@@ -72,6 +72,11 @@ public:
   /// Drain any pending requests the device pushed without freeing the server.
   void flushDevice(plugin::GenericDeviceTy &Device);
 
+  /// Drain pending requests, then let a sanitizer runtime report the device
+  /// allocations still live on the device. Called once no image remains that
+  /// could free them.
+  void reportDeviceLeaks(plugin::GenericDeviceTy &Device);
+
   /// Register a custom callback for the RPC server to manage.
   void registerCallback(RPCServerCallbackTy FnPtr);
 

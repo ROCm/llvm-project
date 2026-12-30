@@ -13,12 +13,81 @@
 
 #include "PluginInterface.h"
 
+#include "llvm/Support/Alignment.h"
+#include "llvm/Support/MathExtras.h"
+
 #include "shared/rpc.h"
 #include "shared/rpc_opcodes.h"
 #include "shared/rpc_server.h"
 
 using namespace llvm;
 using namespace offload;
+
+// The GPU libc allocator locates slabs by masking pointers, so every
+// allocation of at least this size must be aligned to it.
+static constexpr uint64_t LibcSlabAlignment = 2ull * 1024 * 1024;
+
+// Aligned pointers handed to libc mapped to the underlying allocation.
+static std::mutex LibcAllocsMutex;
+static DenseMap<void *, void *> LibcAllocs;
+
+// Provided by the AddressSanitizer runtime, which reports device allocations
+// still live in these regions once no loaded image could free them.
+extern "C" [[gnu::weak]] void
+__asan_offload_register_device_heap(int Device, void *Beg, size_t Size);
+extern "C" [[gnu::weak]] void __asan_offload_unregister_device_heap(void *Beg);
+extern "C" [[gnu::weak]] void __asan_offload_report_device_leaks(int Device);
+
+static void *libcAllocateImpl(plugin::GenericDeviceTy &Device, uint64_t Size) {
+  auto Allocate = [&](uint64_t Size) -> void * {
+    auto PtrOrErr = Device.allocate(Size, OL_ALLOC_TYPE_DEVICE);
+    if (!PtrOrErr) {
+      consumeError(PtrOrErr.takeError());
+      return nullptr;
+    }
+    return *PtrOrErr;
+  };
+
+  void *Ptr = Allocate(Size);
+  if (!Ptr || Size < LibcSlabAlignment ||
+      isAddrAligned(Align(LibcSlabAlignment), Ptr))
+    return Ptr;
+
+  // ROCr aligns large allocations, but interposed allocators such as the
+  // AddressSanitizer runtime only guarantee page alignment.
+  if (auto Err = Device.free(Ptr, OL_ALLOC_TYPE_DEVICE))
+    consumeError(std::move(Err));
+  void *Base = Allocate(Size + LibcSlabAlignment);
+  if (!Base)
+    return nullptr;
+  void *Aligned = reinterpret_cast<void *>(
+      alignTo(reinterpret_cast<uintptr_t>(Base), LibcSlabAlignment));
+  std::lock_guard<std::mutex> Lock(LibcAllocsMutex);
+  LibcAllocs[Aligned] = Base;
+  return Aligned;
+}
+
+static void *libcAllocate(plugin::GenericDeviceTy &Device, uint64_t Size) {
+  void *Ptr = libcAllocateImpl(Device, Size);
+  if (Ptr && __asan_offload_register_device_heap)
+    __asan_offload_register_device_heap(Device.getDeviceId(), Ptr, Size);
+  return Ptr;
+}
+
+static void libcFree(plugin::GenericDeviceTy &Device, void *Ptr) {
+  if (__asan_offload_unregister_device_heap)
+    __asan_offload_unregister_device_heap(Ptr);
+  {
+    std::lock_guard<std::mutex> Lock(LibcAllocsMutex);
+    auto It = LibcAllocs.find(Ptr);
+    if (It != LibcAllocs.end()) {
+      Ptr = It->second;
+      LibcAllocs.erase(It);
+    }
+  }
+  if (auto Err = Device.free(Ptr, OL_ALLOC_TYPE_DEVICE))
+    consumeError(std::move(Err));
+}
 
 template <uint32_t NumLanes>
 rpc::RPCStatus handleOffloadOpcodes(plugin::GenericDeviceTy &Device,
@@ -27,21 +96,14 @@ rpc::RPCStatus handleOffloadOpcodes(plugin::GenericDeviceTy &Device,
   switch (Port.get_opcode()) {
   case LIBC_MALLOC: {
     Port.recv_and_send([&](rpc::Buffer *Buffer, uint32_t) {
-      auto PtrOrErr = Device.allocate(Buffer->data[0], OL_ALLOC_TYPE_DEVICE);
-      void *Ptr = nullptr;
-      if (!PtrOrErr)
-        llvm::consumeError(PtrOrErr.takeError());
-      else
-        Ptr = *PtrOrErr;
-      Buffer->data[0] = reinterpret_cast<uintptr_t>(Ptr);
+      Buffer->data[0] =
+          reinterpret_cast<uintptr_t>(libcAllocate(Device, Buffer->data[0]));
     });
     break;
   }
   case LIBC_FREE: {
     Port.recv([&](rpc::Buffer *Buffer, uint32_t) {
-      if (auto Err = Device.free(reinterpret_cast<void *>(Buffer->data[0]),
-                                 OL_ALLOC_TYPE_DEVICE))
-        llvm::consumeError(std::move(Err));
+      libcFree(Device, reinterpret_cast<void *>(Buffer->data[0]));
     });
     break;
   }
@@ -257,6 +319,8 @@ Error RPCServerTy::deinitDevice(plugin::GenericDeviceTy &Device) {
   // Flush any requests the device may have pushed before being deinitialized.
   if (void *Buffer = Buffers[Device.getDeviceId()])
     flushServer(Device, Buffer, Callbacks);
+  if (__asan_offload_report_device_leaks)
+    __asan_offload_report_device_leaks(Device.getDeviceId());
   if (auto Err = Device.free(Buffers[Device.getDeviceId()], OL_ALLOC_TYPE_HOST))
     return Err;
   Buffers[Device.getDeviceId()] = nullptr;
@@ -268,6 +332,14 @@ void RPCServerTy::flushDevice(plugin::GenericDeviceTy &Device) {
   std::lock_guard<decltype(BufferMutex)> Lock(BufferMutex);
   if (void *Buffer = Buffers[Device.getDeviceId()])
     flushServer(Device, Buffer, Callbacks);
+}
+
+void RPCServerTy::reportDeviceLeaks(plugin::GenericDeviceTy &Device) {
+  std::lock_guard<decltype(BufferMutex)> Lock(BufferMutex);
+  if (void *Buffer = Buffers[Device.getDeviceId()])
+    flushServer(Device, Buffer, Callbacks);
+  if (__asan_offload_report_device_leaks)
+    __asan_offload_report_device_leaks(Device.getDeviceId());
 }
 
 void RPCServerTy::registerCallback(RPCServerCallbackTy FnPtr) {
