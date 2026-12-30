@@ -2567,16 +2567,14 @@ void ControlFlowRewriter::rewrite() {
   insertLaneMaskInstrs();
 }
 
-/// Restore joint dominance of virtual register uses by their defs. Outside of
-/// SSA a register may have several defs, and a use is valid as long as every
-/// path from the entry to it crosses at least one of them. Flow blocks can add
-/// paths that bypass all defs; for such registers insert an IMPLICIT_DEF in
-/// the loop-invariant dominator of the defs and the uses.
+/// Restore joint dominance of virtual register uses by their defs: outside of
+/// SSA, every path from the entry to a use must cross at least one def. Flow
+/// blocks can add paths that bypass all defs; for such registers, insert an
+/// IMPLICIT_DEF in the loop-invariant dominator of the defs and uses.
 ///
-/// Accumulators are skipped: insertLaneMaskInstrs already places their defs on
-/// the final CFG.
+/// Accumulators are skipped: insertLaneMaskInstrs already places their defs.
 void ControlFlowRewriter::fixMissingDominatingDefs() {
-  MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
+  const MachineDominatorTree &DomTree = ReconvergeCfg.getDomTree();
 
   SmallPtrSet<MachineBasicBlock *, 8> DefBlocks;
   SmallPtrSet<MachineBasicBlock *, 8> ReadBlocks;
@@ -2587,7 +2585,7 @@ void ControlFlowRewriter::fixMissingDominatingDefs() {
     if (AccumulatorRegs.contains(Reg))
       continue;
 
-    // Visit all operands rather than only the uses: a partial def reads Reg.
+    // Visit all operands, not only uses: a partial def also reads Reg.
     DefBlocks.clear();
     ReadBlocks.clear();
     for (MachineOperand &MO : MRI.reg_nodbg_operands(Reg)) {
@@ -2600,44 +2598,31 @@ void ControlFlowRewriter::fixMissingDominatingDefs() {
         ReadBlocks.insert(MBB);
     }
 
-    // Only reads of an incoming value matter. In a sole def block, the def must
-    // precede any read, or the read would be undefined on entry.
+    // In a sole def block, the def must precede any read. With several def
+    // blocks, keep all reads: at worst, the IMPLICIT_DEF is redundant.
     if (DefBlocks.size() == 1)
       ReadBlocks.erase(*DefBlocks.begin());
     if (ReadBlocks.empty())
       continue;
 
-    // The defs have to be included: an IMPLICIT_DEF that dominates only the
-    // reads could be placed below a def and clobber its value.
+    // Include the defs: an IMPLICIT_DEF that dominates only the reads could be
+    // placed below a def and clobber its value.
     Visited.clear();
     Visited.insert_range(DefBlocks);
     Visited.insert_range(ReadBlocks);
 
-    // No def can reach DomMBB: DomMBB dominates every def, so the two would
-    // share a cycle, and DomMBB is outside of any cycle containing a def.
-    MachineBasicBlock *DomMBB = getLoopInvariantDomBB(
+    // DomMBB dominates every def and shares no cycle with one, so no def can
+    // reach it.
+    MachineBasicBlock *DomMBB = AMDGPU::getLoopInvariantDomBB(
+        ReconvergeCfg.getCycleInfo(), DomTree,
         SmallVector<MachineBasicBlock *, 16>(Visited.begin(), Visited.end()));
 
     // If DomMBB is a def block, that def dominates all the reads.
     if (Visited.contains(DomMBB))
       continue;
 
-    // With several def blocks, a read may precede the def in its block (e.g. a
-    // loop-carried value). Drop the blocks where the def comes first.
-    ReadBlocks.remove_if([&](MachineBasicBlock *MBB) {
-      if (!DefBlocks.contains(MBB))
-        return false;
-      for (MachineInstr &MI :
-           instructionsWithoutDebug(MBB->begin(), MBB->end())) {
-        auto [Reads, Writes] = MI.readsWritesVirtualRegister(Reg);
-        if (Reads || Writes)
-          return !Reads;
-      }
-      llvm_unreachable("def block without a def");
-    });
-
-    // Some path from the entry to a remaining read misses every def iff a
-    // predecessor walk from the reads that stops at def blocks gets to DomMBB.
+    // Walk predecessors from the reads, stopping at def blocks. Reaching DomMBB
+    // means that some path from the entry to a read misses every def.
     Worklist.assign(ReadBlocks.begin(), ReadBlocks.end());
     while (!Worklist.empty() && !Visited.contains(DomMBB)) {
       for (MachineBasicBlock *Pred : Worklist.pop_back_val()->predecessors())
@@ -2902,11 +2887,6 @@ bool AMDGPUWaveTransform::run(MachineFunction &MF) {
   // create CFG paths to a use that bypass all defs of a register, violating
   // joint dominance of the uses by the defs.
   CFRewriter.fixMissingDominatingDefs();
-
-  // FIXME: restore the following 1 line:
-  // UI.clear();
-  // ConvergenceInfo.clear();
-  DomTree = nullptr;
 
   // Recompute LiveIns and record blocks whose live-ins are affected by CFG
   // rewiring.
