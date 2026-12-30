@@ -1,16 +1,22 @@
 ; RUN: opt -S -passes=instcombine %s | FileCheck %s
 
-; LowerDbgDeclare looks through addrspacecasts for DIOp-based expressions. Check
-; that it also does so when looking for volatile accesses, which mean that the
-; alloca can't be elided and so should keep describing the variable.
+; LowerDbgDeclare looks through addrspacecasts for DIOp-based expressions when
+; collecting uses. A volatile access alone does not keep the declare: if the
+; address does not escape, the declare is still lowered to dbg.value (so the
+; stack slot is not advertised before it has been initialized). Keeping the
+; declare is reserved for the case where the address escapes and there is also
+; a volatile access, because updates through the escaped pointer would not be
+; reflected as dbg.values.
 
 target datalayout = "A5"
 
-; A volatile load through an addrspacecast keeps the declare.
+; A direct volatile load (address does not escape) is lowered.
 ; CHECK-LABEL: define void @volatile_load(
-; CHECK-NOT: #dbg_value
-; CHECK: #dbg_declare(ptr addrspace(5) %x, !{{[0-9]+}}, !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref(i32)),
-; CHECK-NOT: #dbg_value
+; CHECK-NOT: #dbg_declare
+; CHECK: #dbg_value(i32 %v, !{{[0-9]+}}, !DIExpression(DIOpArg(0, i32)),
+; CHECK: store i32 %v, ptr %x.ascast
+; CHECK: #dbg_value(i32 %l, !{{[0-9]+}}, !DIExpression(DIOpArg(0, i32)),
+; CHECK-NOT: #dbg_declare
 ; CHECK: ret void
 define void @volatile_load(i32 %v) !dbg !10 {
 entry:
@@ -24,9 +30,9 @@ entry:
 
 ; Likewise for a volatile store.
 ; CHECK-LABEL: define void @volatile_store(
-; CHECK-NOT: #dbg_value
-; CHECK: #dbg_declare(ptr addrspace(5) %x, !{{[0-9]+}}, !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref(i32)),
-; CHECK-NOT: #dbg_value
+; CHECK-NOT: #dbg_declare
+; CHECK: #dbg_value(i32 %v, !{{[0-9]+}}, !DIExpression(DIOpArg(0, i32)),
+; CHECK-NOT: #dbg_declare
 ; CHECK: ret void
 define void @volatile_store(i32 %v) !dbg !13 {
 entry:
@@ -37,11 +43,13 @@ entry:
   ret void, !dbg !15
 }
 
-; The access is found through a chain of casts.
+; The access is found through a chain of casts, and still lowered when the
+; address does not escape.
 ; CHECK-LABEL: define void @volatile_load_cast_chain(
-; CHECK-NOT: #dbg_value
-; CHECK: #dbg_declare(ptr addrspace(5) %x, !{{[0-9]+}}, !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref(i32)),
-; CHECK-NOT: #dbg_value
+; CHECK-NOT: #dbg_declare
+; CHECK: #dbg_value(i32 %v, !{{[0-9]+}}, !DIExpression(DIOpArg(0, i32)),
+; CHECK: #dbg_value(i32 %l, !{{[0-9]+}}, !DIExpression(DIOpArg(0, i32)),
+; CHECK-NOT: #dbg_declare
 ; CHECK: ret void
 define void @volatile_load_cast_chain(i32 %v) !dbg !16 {
 entry:
@@ -55,7 +63,26 @@ entry:
   ret void, !dbg !18
 }
 
-; Without volatile accesses the declare is still lowered.
+; Escaped address + volatile access: keep the declare (updates through the
+; escaped pointer are not visible as stores of the alloca).
+; CHECK-LABEL: define void @volatile_escaped(
+; CHECK-NOT: #dbg_value
+; CHECK: #dbg_declare(ptr addrspace(5) %x, !{{[0-9]+}}, !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref(i32)),
+; CHECK-NOT: #dbg_value
+; CHECK: ret void
+define void @volatile_escaped(i32 %v, ptr %esc) !dbg !22 {
+entry:
+  %x = alloca i32, align 4, addrspace(5)
+  %x.ascast = addrspacecast ptr addrspace(5) %x to ptr
+    #dbg_declare(ptr addrspace(5) %x, !23, !DIExpression(DIOpArg(0, ptr addrspace(5)), DIOpDeref(i32)), !24)
+  store ptr %x.ascast, ptr %esc, align 8, !dbg !24
+  store i32 %v, ptr %x.ascast, align 4, !dbg !24
+  %l = load volatile i32, ptr %x.ascast, align 4, !dbg !24
+  ret void, !dbg !24
+}
+
+; Without volatile accesses the declare is still lowered (even if the address
+; is passed to a call).
 ; CHECK-LABEL: define void @non_volatile(
 ; CHECK-NOT: #dbg_declare
 ; CHECK: #dbg_value(i32 %v, !{{[0-9]+}}, !DIExpression(DIOpArg(0, i32)),
@@ -95,3 +122,6 @@ declare void @use(ptr)
 !19 = distinct !DISubprogram(name: "non_volatile", scope: !1, file: !1, line: 1, type: !5, unit: !0, spFlags: DISPFlagDefinition)
 !20 = !DILocalVariable(name: "x", scope: !19, file: !1, line: 2, type: !4)
 !21 = !DILocation(line: 2, scope: !19)
+!22 = distinct !DISubprogram(name: "volatile_escaped", scope: !1, file: !1, line: 1, type: !5, unit: !0, spFlags: DISPFlagDefinition)
+!23 = !DILocalVariable(name: "x", scope: !22, file: !1, line: 2, type: !4)
+!24 = !DILocation(line: 2, scope: !22)

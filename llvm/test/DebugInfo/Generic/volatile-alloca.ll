@@ -1,8 +1,9 @@
 ; RUN: opt -passes=mem2reg,instcombine %s -o - -S | FileCheck %s
 ;
-; Test that a dbg.declare describing am alloca with volatile
-; load/stores is not lowered into a dbg.value, since the alloca won't
-; be elided anyway.
+; A dbg.declare for an alloca that is only accessed directly (including
+; volatile load/stores) is lowered to dbg.value. The alloca is kept for the
+; volatile memory semantics, but the debug info tracks values at those
+; accesses instead of advertising the stack slot for the whole scope.
 ;
 ; Generated from:
 ;
@@ -16,9 +17,9 @@
 ; }
 
 ; CHECK: alloca i64
-; CHECK-NOT: #dbg_value
-; CHECK: #dbg_declare
-; CHECK-NOT: #dbg_value
+; CHECK-NOT: #dbg_declare
+; CHECK: #dbg_value
+; CHECK-NOT: #dbg_declare
 
 source_filename = "volatile.c"
 

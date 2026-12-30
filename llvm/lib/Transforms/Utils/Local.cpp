@@ -1957,26 +1957,62 @@ bool llvm::LowerDbgDeclare(Function &F) {
              DDI->getExpression()->holdsNewElements();
     };
 
-    // Collect the uses to lower before changing anything, so that the volatile
-    // check below covers every access that would be lowered.
+    // Collect the uses to lower before changing anything. Look through
+    // bitcasts/addrspacecasts so volatile accesses behind them are seen.
+    //
+    // If the address escapes (e.g. stored into another object) and there is a
+    // volatile access, keep the dbg.declare: escaped stores won't be lowered
+    // into dbg.values, and the stack slot is the reliable location (see the
+    // AMDGPU volatile-alloca case).
+    //
+    // If the address does *not* escape and is only accessed directly (possibly
+    // volatile, possibly through an addrspacecast), still lower to dbg.value.
+    // Leaving a dbg.declare in that situation advertises the stack slot for the
+    // whole inlined scope while the initializing store can be scheduled after
+    // other same-line instructions, so a breakpoint can stop on an uninit slot
+    // and report a stale concrete value (e.g. 0 instead of the parameter).
     SmallVector<const Use *, 8> Uses;
     SmallVector<const Value *, 8> WorkList;
     WorkList.push_back(AI);
+    bool HasVolatile = false;
+    bool AddressEscaped = false;
     while (!WorkList.empty()) {
       const Value *V = WorkList.pop_back_val();
       for (const Use &AIUse : V->uses()) {
         const User *U = AIUse.getUser();
-        // A volatile load/store means that the alloca can't be elided anyway.
-        if (const auto *LI = dyn_cast<LoadInst>(U); LI && LI->isVolatile())
-          return;
-        if (const auto *SI = dyn_cast<StoreInst>(U); SI && SI->isVolatile())
-          return;
-        if (ShouldLookThrough(U))
-          WorkList.push_back(U);
-        else
+        if (const auto *LI = dyn_cast<LoadInst>(U)) {
+          HasVolatile |= LI->isVolatile();
           Uses.push_back(&AIUse);
+          continue;
+        }
+        if (const auto *SI = dyn_cast<StoreInst>(U)) {
+          // Storing the address itself escapes it; storing *through* the
+          // address is a normal (possibly volatile) assignment.
+          if (AIUse.getOperandNo() == 0) {
+            AddressEscaped = true;
+            continue;
+          }
+          HasVolatile |= SI->isVolatile();
+          Uses.push_back(&AIUse);
+          continue;
+        }
+        if (ShouldLookThrough(U)) {
+          WorkList.push_back(U);
+          continue;
+        }
+        if (const auto *CI = dyn_cast<CallInst>(U)) {
+          if (CI->isLifetimeStartOrEnd())
+            continue;
+          AddressEscaped = true;
+          Uses.push_back(&AIUse);
+          continue;
+        }
+        AddressEscaped = true;
+        Uses.push_back(&AIUse);
       }
     }
+    if (HasVolatile && AddressEscaped)
+      return;
 
     for (const Use *AIUse : Uses) {
       User *U = AIUse->getUser();
