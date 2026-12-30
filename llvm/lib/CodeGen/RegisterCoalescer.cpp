@@ -3784,6 +3784,13 @@ RegisterCoalescer::joinVirtRegs(CoalescerPair &CP) {
   // must update tracking information to reflect the join.
   auto RegIt = RegToPHIIdx.find(CP.getSrcReg());
   if (RegIt != RegToPHIIdx.end()) {
+    // PHIs whose live range is not covered by this join must keep their
+    // RegToPHIIdx entry on the source. Previously every tracked PHI was
+    // re-indexed onto the destination even when PHIValToPos was left pointing
+    // at the source, which stranded the location on a dead vreg.
+    SmallVector<unsigned, 4> UpdatedNums;
+    SmallVector<unsigned, 4> KeptOnSrcNums;
+
     // Iterate over all the debug instruction numbers assigned this register.
     for (unsigned InstID : RegIt->second) {
       auto PHIIt = PHIValToPos.find(InstID);
@@ -3792,49 +3799,61 @@ RegisterCoalescer::joinVirtRegs(CoalescerPair &CP) {
 
       // Does the RHS cover the position of this PHI?
       auto LII = RHS.find(SI);
-      if (LII == RHS.end() || LII->start > SI)
+      if (LII == RHS.end() || LII->start > SI) {
+        KeptOnSrcNums.push_back(InstID);
         continue;
-
-      // Accept two kinds of subregister movement:
-      //  * When we merge from one register class into a larger register:
-      //        %1:gr16 = some-inst
-      //                ->
-      //        %2:gr32.sub_16bit = some-inst
-      //  * When the PHI is already in a subregister, and the larger class
-      //    is coalesced:
-      //        %2:gr32.sub_16bit = some-inst
-      //        %3:gr32 = COPY %2
-      //                ->
-      //        %3:gr32.sub_16bit = some-inst
-      // Test for subregister move:
-      if (CP.getSrcIdx() != 0 || CP.getDstIdx() != 0)
-        // If we're moving between different subregisters, ignore this join.
-        // The PHI will not get a location, dropping variable locations.
-        if (PHIIt->second.SubReg && PHIIt->second.SubReg != CP.getSrcIdx())
-          continue;
+      }
 
       // Update our tracking of where the PHI is.
       PHIIt->second.Reg = CP.getDstReg();
 
-      // If we merge into a sub-register of a larger class (test above),
-      // update SubReg.
-      if (CP.getSrcIdx() != 0)
-        PHIIt->second.SubReg = CP.getSrcIdx();
+      // CoalescerPair prefers SrcIdx set: Src is merged into Dst.SrcIdx
+      // (e.g. `%dst.sub = COPY %src` after normalization). Compose any
+      // existing PHI subreg through that destination subreg. A plain full
+      // join (both idxs 0) keeps the existing SubReg as-is.
+      if (CP.getSrcIdx() != 0 && CP.getDstIdx() != 0) {
+        unsigned Composed =
+            TRI->composeSubRegIndices(CP.getDstIdx(), CP.getSrcIdx());
+        if (PHIIt->second.SubReg)
+          Composed = TRI->composeSubRegIndices(Composed, PHIIt->second.SubReg);
+        PHIIt->second.SubReg = Composed;
+      } else if (CP.getSrcIdx() != 0) {
+        if (PHIIt->second.SubReg)
+          PHIIt->second.SubReg = TRI->composeSubRegIndices(
+              CP.getSrcIdx(), PHIIt->second.SubReg);
+        else
+          PHIIt->second.SubReg = CP.getSrcIdx();
+      } else if (CP.getDstIdx() != 0) {
+        // Unnormalized leftover: Src merged as full into Dst.DstIdx.
+        if (PHIIt->second.SubReg)
+          PHIIt->second.SubReg = TRI->composeSubRegIndices(
+              CP.getDstIdx(), PHIIt->second.SubReg);
+        else
+          PHIIt->second.SubReg = CP.getDstIdx();
+      }
+
+      UpdatedNums.push_back(InstID);
     }
 
-    // Rebuild the register index in RegToPHIIdx to account for PHIs tracking
-    // different VRegs now. Copy old collection of debug instruction numbers and
-    // erase the old one:
-    auto InstrNums = RegIt->second;
     RegToPHIIdx.erase(RegIt);
+
+    if (!KeptOnSrcNums.empty()) {
+      auto SrcIt = RegToPHIIdx.find(CP.getSrcReg());
+      if (SrcIt != RegToPHIIdx.end())
+        llvm::append_range(SrcIt->second, KeptOnSrcNums);
+      else
+        RegToPHIIdx.insert({CP.getSrcReg(), std::move(KeptOnSrcNums)});
+    }
 
     // There might already be PHIs being tracked in the destination VReg. Insert
     // into an existing tracking collection, or insert a new one.
-    RegIt = RegToPHIIdx.find(CP.getDstReg());
-    if (RegIt != RegToPHIIdx.end())
-      llvm::append_range(RegIt->second, InstrNums);
-    else
-      RegToPHIIdx.insert({CP.getDstReg(), InstrNums});
+    if (!UpdatedNums.empty()) {
+      RegIt = RegToPHIIdx.find(CP.getDstReg());
+      if (RegIt != RegToPHIIdx.end())
+        llvm::append_range(RegIt->second, UpdatedNums);
+      else
+        RegToPHIIdx.insert({CP.getDstReg(), std::move(UpdatedNums)});
+    }
   }
 
   // Join RHS into LHS.
