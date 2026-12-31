@@ -1682,6 +1682,9 @@ documentation](CIR/index.md) for more information regarding ClangIR's status and
 - Clang no longer rejects immediate-escalating expressions in constexpr member
   functions of class templates.
 
+- Fixed a crash when `__make_signed` or `__make_unsigned` is applied to an enumeration type 
+  that is still incomplete. (#GH255964)
+
 - Fixed a crash when `co_await` is used with an awaiter whose `await_ready` is consteval. (#GH255935)
 
 #### Bug Fixes to AST Handling
@@ -2063,6 +2066,8 @@ documentation](CIR/index.md) for more information regarding ClangIR's status and
   `.mjs` and `.cjs` files by default.
 - Add `NonAnonymous` option to `NamespaceIndentation` to indent declarations inside
   named namespaces while leaving anonymous namespaces unindented.
+- Recognize `.cu` files as source files by default when determining
+  the main header during include sorting.
 
 ### libclang
 
