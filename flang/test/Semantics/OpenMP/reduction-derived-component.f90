@@ -8,3 +8,20 @@ subroutine intrinsic_reduction
 !$omp parallel reduction(+:a%alpha)
 !$omp end parallel
 end subroutine intrinsic_reduction
+
+module m
+  type base
+  end type
+  type, extends(base) :: derived
+    real r
+  end type
+end module
+
+program main
+  use m
+  type(derived) d(2)
+!ERROR: A variable that is part of another variable cannot appear on the REDUCTION clause
+!ERROR: Reference to 'r' must be a contiguous object
+!$omp parallel reduction(+:d%r)
+!$omp end parallel
+end program

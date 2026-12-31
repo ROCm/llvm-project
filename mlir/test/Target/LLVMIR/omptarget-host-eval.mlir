@@ -34,13 +34,13 @@ module attributes {omp.is_target_device = false, omp.target_triples = ["amdgcn-a
 // CHECK-LABEL: define void @omp_target_region_
 // CHECK: %[[ARGS:.*]] = alloca %struct.__tgt_kernel_arguments
 
-// CHECK: %[[TRIPCOUNT_ADDR:.*]] = getelementptr inbounds nuw %struct.__tgt_kernel_arguments, ptr %[[ARGS]], i32 0, i32 8
+// CHECK: %[[TRIPCOUNT_ADDR:.*]] = getelementptr inbounds nuw i8, ptr %[[ARGS]], i64 56
 // CHECK: store i64 3000, ptr %[[TRIPCOUNT_ADDR]]
 
-// CHECK: %[[TEAMS_ADDR:.*]] = getelementptr inbounds nuw %struct.__tgt_kernel_arguments, ptr %[[ARGS]], i32 0, i32 10
+// CHECK: %[[TEAMS_ADDR:.*]] = getelementptr inbounds nuw i8, ptr %[[ARGS]], i64 72
 // CHECK: store [3 x i32] [i32 1000, i32 0, i32 0], ptr %[[TEAMS_ADDR]]
 
-// CHECK: %[[THREADS_ADDR:.*]] = getelementptr inbounds nuw %struct.__tgt_kernel_arguments, ptr %[[ARGS]], i32 0, i32 11
+// CHECK: %[[THREADS_ADDR:.*]] = getelementptr inbounds nuw i8, ptr %[[ARGS]], i64 84
 // CHECK: store [3 x i32] [i32 2000, i32 0, i32 0], ptr %[[THREADS_ADDR]]
 
 // CHECK: call i32 @__tgt_target_kernel(ptr @{{.*}}, i64 {{.*}}, i32 1000, i32 2000, ptr @{{.*}}, ptr %[[ARGS]])

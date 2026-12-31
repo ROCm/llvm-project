@@ -183,6 +183,11 @@ hsa_status_t hsa_amd_memory_copy_engine_status(hsa_agent_t dst_agent,
                                                hsa_agent_t src_agent,
                                                uint32_t *engine_ids_mask);
 
+hsa_status_t
+hsa_amd_memory_get_preferred_copy_engine(hsa_agent_t dst_agent,
+                                         hsa_agent_t src_agent,
+                                         uint32_t *recommended_ids_mask);
+
 hsa_status_t hsa_amd_agent_memory_pool_get_info(
     hsa_agent_t agent, hsa_amd_memory_pool_t memory_pool,
     hsa_amd_agent_memory_pool_info_t attribute, void *value);

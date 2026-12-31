@@ -276,20 +276,6 @@ TargetPointerResultTy MappingInfoTy::getTargetPointer(
     // cases maps are respected. In addition to the mapping rules above, the
     // close map modifier forces the mapping of the variable to the device.
     if (Size) {
-      // For MI200, when allocating under unified_shared_memory, amdgpu plugin
-      // can optimize memory access latency by registering allocated
-      // memory as coarse-grained. This is enabled by setting the env-var
-      // OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS=1.
-      if (HstPtrBegin && Device.getConfig().SupportsCoarseGrainMemory &&
-          llvm::offload::tmp::__ol_tgt_IsGfx90aCoarseGrainUsmMapEnabled(
-              Device.DeviceHandle)) {
-        llvm::offload::tmp::__ol_tgt_SetCoarseGrainMemRegion(
-            Device.DeviceHandle, HstPtrBegin, Size);
-        INFO(OMP_INFOTYPE_MAPPING_CHANGED, Device.DeviceID)
-            << "Memory pages for HstPtrBegin " << HstPtrBegin
-            << " Size=" << Size << " switched to coarse grain";
-      }
-
       // If we are here, it means that we are either in auto zero-copy or USM.
       // Enable GPU page table prefaulting if selected by the user. This feature
       // is only enabled for APUs.

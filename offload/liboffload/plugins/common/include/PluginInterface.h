@@ -11,6 +11,7 @@
 #ifndef OFFLOAD_PLUGIN_COMMON_PLUGININTERFACE_H
 #define OFFLOAD_PLUGIN_COMMON_PLUGININTERFACE_H
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -1115,19 +1116,6 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
     return Plugin::success();
   }
 
-  // Switch memory region to coarse grain mode
-  Error setCoarseGrainMemory(void *ptr, int64_t size);
-  virtual Error setCoarseGrainMemoryImpl(void *ptr, int64_t size,
-                                         bool set_attr = true) {
-    return Error::success();
-  }
-
-  // Query if memory region is coarse grained
-  uint32_t queryCoarseGrainMemory(const void *ptr, int64_t size);
-  virtual uint32_t queryCoarseGrainMemoryImpl(const void *ptr, int64_t size) {
-    return 0;
-  }
-
   // Prepopulate GPU page table
   Error prepopulatePageTable(void *ptr, int64_t size);
   virtual Error prepopulatePageTableImpl(void *ptr, int64_t size) {
@@ -1142,11 +1130,6 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   // Returns true if the device is a gfx90a.
   bool hasGfx90aDevice();
   virtual bool hasGfx90aDeviceImpl() { return false; }
-
-  // Returns true if coarse graining of mapped variables is
-  // enabled on MI200 GPUs.
-  bool IsGfx90aCoarseGrainUsmMapEnabled();
-  virtual bool IsGfx90aCoarseGrainUsmMapEnabledImpl() { return false; }
 
   /// Enqueue a host call to AsyncInfo
   Error enqueueHostCall(void (*Callback)(void *), void *UserData,
@@ -1175,6 +1158,16 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   Error waitEvent(void *Event, __tgt_async_info *AsyncInfo);
   virtual Error waitEventImpl(void *EventPtr,
                               AsyncInfoWrapperTy &AsyncInfoWrapper) = 0;
+
+  /// Wait for a set of events to finish.
+  Error waitEvents(llvm::ArrayRef<void *> Events, __tgt_async_info *AsyncInfo);
+  virtual Error waitEventsImpl(llvm::ArrayRef<void *> Events,
+                               AsyncInfoWrapperTy &AsyncInfoWrapper) {
+    for (void *EventPtr : Events)
+      if (auto Err = waitEventImpl(EventPtr, AsyncInfoWrapper))
+        return Err;
+    return Plugin::success();
+  }
 
   /// Check if the event enqueued to AsyncInfo is complete
   Expected<bool> isEventComplete(void *Event, __tgt_async_info *AsyncInfo);
@@ -1248,6 +1241,7 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   virtual uint64_t getMaxDirectWriteSize() const { return 0; }
 
   /// Get the RPC server running on this device.
+  /// Null until an image that uses RPC is loaded.
   RPCServerTy *getRPCServer() const { return RPCServer; }
 
   /// The number of parallel RPC ports to use on the device. In general, this
@@ -1390,6 +1384,12 @@ struct GenericDeviceTy : public DeviceAllocatorTy {
   /// deallocated by the allocator.
   llvm::SmallVector<DeviceImageTy *> LoadedImages;
 
+  /// Protects LoadedImages.
+  std::mutex LoadedImagesMutex;
+
+  /// Id of the next loaded image.
+  std::atomic<int32_t> NextImageId = 0;
+
   /// Per device setting of MemoryManager's Threshold
   virtual size_t getMemoryManagerSizeThreshold() { return 0; }
 
@@ -1457,7 +1457,7 @@ protected:
 
   /// A pointer to an RPC server instance attached to this device if present.
   /// This is used to run the RPC server during task synchronization.
-  RPCServerTy *RPCServer;
+  std::atomic<RPCServerTy *> RPCServer;
 
   /// Variable to enable kernel duration tracing.
   BoolEnvar OMPX_KernelDurationTracing;
@@ -1526,12 +1526,14 @@ struct GenericPluginTy {
 
   /// Allocate a structure using the internal allocator.
   template <typename Ty> Ty *allocate() {
+    std::lock_guard<std::mutex> Lock(AllocatorMutex);
     return reinterpret_cast<Ty *>(Allocator.Allocate(sizeof(Ty), alignof(Ty)));
   }
 
   /// Destroy and deallocate a structure allocated with the internal allocator.
   template <typename Ty> void free(Ty *Mem) {
     Mem->~Ty();
+    std::lock_guard<std::mutex> Lock(AllocatorMutex);
     Allocator.Deallocate(Mem);
   }
 
@@ -1646,26 +1648,8 @@ public:
   /// Returns if this device is an APU.
   bool has_apu_device(int32_t DeviceId);
 
-  /// Returns if this discrete GPU is a gfx90a.
-  bool is_gfx90a(int32_t DeviceId);
-
-  /// Returns if GFX90A coarse graining of OpenMP mapped
-  /// variables is enabled under unified shared memory.
-  bool is_gfx90a_coarse_grain_usm_map_enabled(int32_t DeviceId);
-
-  /// Sets the region of memory that is considered coarse grained.
-  int set_coarse_grain_mem_region(int32_t DeviceId, void *ptr, int64_t size);
-
   /// Populates the device page table.
   int prepopulate_page_table(int32_t DeviceId, void *ptr, int64_t size);
-
-  /// Gets the coarse grained memory region.
-  int32_t query_coarse_grain_mem_region(int32_t DeviceId, const void *ptr,
-                                        int64_t size);
-
-  /// Set coarse_grain memory for omp_register_coarse_grain_mem
-  void set_coarse_grain_mem(int32_t DeviceId, const void *ptr, int64_t size,
-                            bool set_attr);
 
   /// Perform some checks when using automatic zero copy.
   int32_t zero_copy_sanity_checks_and_diag(int32_t DeviceId,
@@ -1691,6 +1675,9 @@ private:
 
   /// Internal allocator for different structures.
   BumpPtrAllocator Allocator;
+
+  /// Protects Allocator.
+  std::mutex AllocatorMutex;
 
   /// The JIT engine shared by all devices connected to this plugin.
   JITEngine JIT;

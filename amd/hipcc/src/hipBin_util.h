@@ -56,6 +56,7 @@ THE SOFTWARE.
 #define ENDLINE "/\\"
 #endif
 #else
+#include <sys/wait.h> // WEXITSTATUS
 #include <unistd.h>
 #endif
 

@@ -10,6 +10,7 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <algorithm>
 #include <atomic>
 #include <cassert>
 #include <cstddef>
@@ -43,8 +44,6 @@
 #include "UtilitiesRTL.h"
 
 #include "print_tracing.h"
-
-#include "memtype.h"
 
 #include "llvm/ADT/SmallString.h"
 #include "llvm/ADT/SmallVector.h"
@@ -357,10 +356,19 @@ static Error iterateAgentMemoryPools(hsa_agent_t Agent, CallbackTy Cb) {
                        "error in hsa_amd_agent_iterate_memory_pools: %s");
 }
 
+/// Return true if \p Agent is a CPU agent.
+static bool isCPUAgent(hsa_agent_t Agent) {
+  hsa_device_type_t DeviceType;
+  return hsa_agent_get_info(Agent, HSA_AGENT_INFO_DEVICE, &DeviceType) ==
+             HSA_STATUS_SUCCESS &&
+         DeviceType == HSA_DEVICE_TYPE_CPU;
+}
+
 /// Get the SDMA engine ID for a mem copy operation from src to dst agent.
-/// Use a round-robin system to target all available engines. Check availability
-/// using hsa_amd_memory_copy_engine_status.
-/// Return nullopt if no available engine ID could be found.
+/// Use a round-robin system to target the available engines. Check
+/// availability using hsa_amd_memory_copy_engine_status and restrict the
+/// selection to the high-bandwidth engines.
+/// Return nullopt if no suitable engine ID could be found.
 static std::optional<hsa_amd_sdma_engine_id_t>
 getSdmaEngineId(hsa_agent_t DstAgent, hsa_agent_t SrcAgent) {
   static std::atomic<uint32_t> NextIdx{0u};
@@ -369,6 +377,29 @@ getSdmaEngineId(hsa_agent_t DstAgent, hsa_agent_t SrcAgent) {
   if (hsa_amd_memory_copy_engine_status(DstAgent, SrcAgent, &AvailMask) ||
       !AvailMask)
     return std::nullopt;
+
+  // The status query reports every idle engine that can legally perform the
+  // copy. For host transfers, that includes the xGMI (peer-to-peer) engines,
+  // which have lower bandwidth to host memory than the PCIe-facing ones (e.g.,
+  // on gfx942 and gfx950). Ask the runtime which engines it recommends.
+  uint32_t PreferredMask;
+  if (hsa_amd_memory_get_preferred_copy_engine(DstAgent, SrcAgent,
+                                               &PreferredMask))
+    PreferredMask = 0;
+
+  if (isCPUAgent(DstAgent) || isCPUAgent(SrcAgent)) {
+    // Host transfers stay on the PCIe-facing engines 0 and 1, plus whatever
+    // the runtime recommends. If all of them are busy, let the runtime queue
+    // the copy on its default (PCIe-facing) engine rather than spilling it onto
+    // a slow xGMI engine.
+    AvailMask &= PreferredMask | HSA_AMD_SDMA_ENGINE_0 | HSA_AMD_SDMA_ENGINE_1;
+    if (!AvailMask)
+      return std::nullopt;
+  } else if (AvailMask & PreferredMask) {
+    // Peer-to-peer transfers prefer the recommended engines but can use any
+    // idle one.
+    AvailMask &= PreferredMask;
+  }
 
   // Evaluates to 31, aka 0b11111.
   constexpr uint32_t ShiftWidthMask = sizeof(uint32_t) * 8 - 1;
@@ -390,12 +421,16 @@ getSdmaEngineId(hsa_agent_t DstAgent, hsa_agent_t SrcAgent) {
 
 /// Dispatches an asynchronous memory copy.
 /// Enables different SDMA engines for the dispatch in a round-robin fashion.
-static Error asyncMemCopy(bool UseMultipleSdmaEngines, void *Dst,
-                          hsa_agent_t DstAgent, const void *Src,
-                          hsa_agent_t SrcAgent, size_t Size,
-                          uint32_t NumDepSignals,
-                          const hsa_signal_t *DepSignals,
-                          hsa_signal_t CompletionSignal) {
+/// The SDMA engine is selected for a copy from \p EngineSrcAgent to
+/// \p EngineDstAgent. The plugin issues host transfers with the device agent
+/// on both sides, so the callers pass the host agent for the host side here to
+/// let the runtime report the engines suitable for the transfer direction.
+static Error
+asyncMemCopy(bool UseMultipleSdmaEngines, void *Dst, hsa_agent_t DstAgent,
+             const void *Src, hsa_agent_t SrcAgent, size_t Size,
+             uint32_t NumDepSignals, const hsa_signal_t *DepSignals,
+             hsa_signal_t CompletionSignal, hsa_agent_t EngineDstAgent,
+             hsa_agent_t EngineSrcAgent) {
   if (!UseMultipleSdmaEngines) {
     hsa_status_t S =
         hsa_amd_memory_async_copy(Dst, DstAgent, Src, SrcAgent, Size,
@@ -404,11 +439,11 @@ static Error asyncMemCopy(bool UseMultipleSdmaEngines, void *Dst,
   }
 
   std::optional<hsa_amd_sdma_engine_id_t> SdmaEngine =
-      getSdmaEngineId(DstAgent, SrcAgent);
+      getSdmaEngineId(EngineDstAgent, EngineSrcAgent);
   if (!SdmaEngine)
-    return asyncMemCopy(/*UseMultipleSdmaEngines=*/false, Dst, DstAgent, Src,
-                        SrcAgent, Size, NumDepSignals, DepSignals,
-                        CompletionSignal);
+    return asyncMemCopy(/*UseMultipleSdmaEngines=*/false, Dst, EngineDstAgent,
+                        Src, EngineSrcAgent, Size, NumDepSignals, DepSignals,
+                        CompletionSignal, EngineDstAgent, EngineSrcAgent);
 
   ODBG(OLDT_Tool) << "Running Async Copy on SDMA Engine: " << *SdmaEngine;
   hsa_status_t S = hsa_amd_memory_async_copy_on_engine(
@@ -1258,6 +1293,9 @@ struct AMDGPUQueueTy {
     return Plugin::check(Status, "error in hsa_queue_destroy: %s");
   }
 
+  /// Maximum number of dependency signals a single barrier-AND packet carries.
+  static constexpr unsigned MaxBarrierDeps = 5;
+
   /// Returns the number of streams, this queue is currently assigned to.
   uint32_t getUserCount() const { return NumUsers; }
 
@@ -1351,14 +1389,35 @@ struct AMDGPUQueueTy {
     return Queue;
   }
 
+  /// Push a barrier packet waiting on up to MaxBarrierDeps input signals. Null
+  /// entries in \p InputSignals are skipped, so a caller can pass an optional
+  /// signal (e.g. a stream's own chain signal) without filtering it first.
+  Error pushBarrierDeps(AMDGPUSignalTy *OutputSignal,
+                        ArrayRef<const AMDGPUSignalTy *> InputSignals) {
+    std::lock_guard<std::mutex> Lock(Mutex);
+    assert(Queue && "Interacted with a non-initialized queue!");
+    return pushBarrierDepsImpl(OutputSignal, InputSignals);
+  }
+
 private:
   /// Push a barrier packet that will wait up to two input signals. Assumes the
   /// the queue lock is acquired.
   Error pushBarrierImpl(AMDGPUSignalTy *OutputSignal,
                         const AMDGPUSignalTy *InputSignal1,
                         const AMDGPUSignalTy *InputSignal2 = nullptr) {
-    // Add a queue barrier waiting on both the other stream's operation and the
-    // last operation on the current stream (if any).
+    const AMDGPUSignalTy *Deps[] = {InputSignal1, InputSignal2};
+    return pushBarrierDepsImpl(OutputSignal, Deps);
+  }
+
+  /// Push a barrier packet waiting on every non-null signal in \p InputSignals.
+  /// Assumes the queue lock is acquired.
+  Error pushBarrierDepsImpl(AMDGPUSignalTy *OutputSignal,
+                            ArrayRef<const AMDGPUSignalTy *> InputSignals) {
+    assert(InputSignals.size() <= MaxBarrierDeps &&
+           "too many dependencies for one barrier packet");
+
+    // Add a queue barrier waiting on the other streams' operations and the last
+    // operation on the current stream (if any).
     uint64_t PacketId;
     hsa_barrier_and_packet_t *Packet =
         (hsa_barrier_and_packet_t *)acquirePacket(PacketId);
@@ -1366,21 +1425,18 @@ private:
 
     Packet->reserved0 = 0;
     Packet->reserved1 = 0;
-    Packet->dep_signal[0] = {0};
-    Packet->dep_signal[1] = {0};
-    Packet->dep_signal[2] = {0};
-    Packet->dep_signal[3] = {0};
-    Packet->dep_signal[4] = {0};
+    for (unsigned I = 0; I < MaxBarrierDeps; ++I)
+      Packet->dep_signal[I] = {0};
     Packet->reserved2 = 0;
     Packet->completion_signal = {0};
 
     // Set input and output dependencies if needed.
     if (OutputSignal)
       Packet->completion_signal = OutputSignal->get();
-    if (InputSignal1)
-      Packet->dep_signal[0] = InputSignal1->get();
-    if (InputSignal2)
-      Packet->dep_signal[1] = InputSignal2->get();
+    unsigned Slot = 0;
+    for (const AMDGPUSignalTy *InputSignal : InputSignals)
+      if (InputSignal)
+        Packet->dep_signal[Slot++] = InputSignal->get();
 
     // Publish the packet. Do not modify the packet after this point.
     publishBarrierPacket(PacketId, Packet);
@@ -1648,6 +1704,9 @@ private:
 
   /// The device agent where the stream was created.
   hsa_agent_t Agent;
+
+  /// The agent of the host device nearest to the stream's device.
+  hsa_agent_t HostAgent;
 
   /// The queue that the stream uses to launch kernels.
   AMDGPUQueueTy *Queue;
@@ -2016,8 +2075,10 @@ public:
                    << " with HSA Queue: " << Queue->getHsaQueue();
     // If we are running an RPC server we want to wake up the server thread
     // whenever there is a kernel running and let it sleep otherwise.
-    if (Device.getRPCServer())
-      Device.Plugin.getRPCServer().Thread->notify();
+    // Read once: an image loaded during the launch may set the server.
+    RPCServerTy *RPCServer = Device.getRPCServer();
+    if (RPCServer)
+      RPCServer->Thread->notify();
 
     // Push the kernel with the output signal and an input signal (optional)
     if (auto Err = Queue->pushKernelLaunch(Kernel, KernelArgs, NumThreads,
@@ -2026,7 +2087,7 @@ public:
       return Err;
 
     // Register a callback to indicate when the kernel is complete.
-    if (Device.getRPCServer()) {
+    if (RPCServer) {
       if (auto Err = Slots[Curr].schedCallback(
               [](void *Data) -> llvm::Error {
                 GenericPluginTy &Plugin =
@@ -2041,7 +2102,9 @@ public:
   }
 
   /// Push an asynchronous memory copy between pinned memory buffers.
+  /// \p HostToDevice gives the direction of the copy.
   Error pushPinnedMemoryCopyAsync(void *Dst, const void *Src, uint64_t CopySize,
+                                  bool HostToDevice,
                                   void *ProfilerSpecificData = nullptr) {
     // Retrieve an available signal for the operation's output.
     AMDGPUSignalTy *OutputSignal = nullptr;
@@ -2066,14 +2129,16 @@ public:
     // Issue the async memory copy.
     if (InputSignal && InputSignal->load()) {
       hsa_signal_t InputSignalRaw = InputSignal->get();
-      return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, Agent, Src,
-                                     Agent, CopySize, 1, &InputSignalRaw,
-                                     OutputSignal->get());
+      return hsa_utils::asyncMemCopy(
+          UseMultipleSdmaEngines, Dst, Agent, Src, Agent, CopySize, 1,
+          &InputSignalRaw, OutputSignal->get(),
+          HostToDevice ? Agent : HostAgent, HostToDevice ? HostAgent : Agent);
     }
 
-    return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, Agent, Src,
-                                   Agent, CopySize, 0, nullptr,
-                                   OutputSignal->get());
+    return hsa_utils::asyncMemCopy(
+        UseMultipleSdmaEngines, Dst, Agent, Src, Agent, CopySize, 0, nullptr,
+        OutputSignal->get(), HostToDevice ? Agent : HostAgent,
+        HostToDevice ? HostAgent : Agent);
   }
 
   /// Push an asynchronous memory copy device-to-host involving an unpinned
@@ -2124,12 +2189,12 @@ public:
       hsa_signal_t InputSignalRaw = InputSignal->get();
       if (auto Err = hsa_utils::asyncMemCopy(
               UseMultipleSdmaEngines, Inter, Agent, Src, Agent, CopySize, 1,
-              &InputSignalRaw, OutputSignals[0]->get()))
+              &InputSignalRaw, OutputSignals[0]->get(), HostAgent, Agent))
         return Err;
     } else {
-      if (auto Err = hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Inter,
-                                             Agent, Src, Agent, CopySize, 0,
-                                             nullptr, OutputSignals[0]->get()))
+      if (auto Err = hsa_utils::asyncMemCopy(
+              UseMultipleSdmaEngines, Inter, Agent, Src, Agent, CopySize, 0,
+              nullptr, OutputSignals[0]->get(), HostAgent, Agent))
         return Err;
     }
 
@@ -2244,13 +2309,13 @@ public:
     // dependency if already satisfied.
     if (InputSignal && InputSignal->load()) {
       hsa_signal_t InputSignalRaw = InputSignal->get();
-      return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, Agent, Inter,
-                                     Agent, CopySize * NumTimes, 1,
-                                     &InputSignalRaw, OutputSignal->get());
+      return hsa_utils::asyncMemCopy(
+          UseMultipleSdmaEngines, Dst, Agent, Inter, Agent, CopySize * NumTimes,
+          1, &InputSignalRaw, OutputSignal->get(), Agent, HostAgent);
     }
     return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, Agent, Inter,
                                    Agent, CopySize * NumTimes, 0, nullptr,
-                                   OutputSignal->get());
+                                   OutputSignal->get(), Agent, HostAgent);
   }
 
   // AMDGPUDeviceTy is incomplete here, passing the underlying agent instead
@@ -2286,11 +2351,11 @@ public:
       hsa_signal_t InputSignalRaw = InputSignal->get();
       return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, DstAgent, Src,
                                      SrcAgent, CopySize, 1, &InputSignalRaw,
-                                     OutputSignal->get());
+                                     OutputSignal->get(), DstAgent, SrcAgent);
     }
     return hsa_utils::asyncMemCopy(UseMultipleSdmaEngines, Dst, DstAgent, Src,
                                    SrcAgent, CopySize, 0, nullptr,
-                                   OutputSignal->get());
+                                   OutputSignal->get(), DstAgent, SrcAgent);
   }
 
   Error pushMemoryCopy3DAsync(const GenericDeviceTy::Copy3DDescTy &Copy,
@@ -2414,6 +2479,16 @@ public:
 
   /// Make the stream wait on an event.
   Error waitEvent(const AMDGPUEventTy &Event);
+
+  /// Make the stream wait on a whole set of events at once.
+  ///
+  /// One barrier-AND packet carries several dependency signals, so a set of
+  /// events costs one packet (and one stream slot) instead of one per event as
+  /// repeated waitEvent calls would.
+  ///
+  /// Null entries and events that need no wait (nothing recorded, already
+  /// complete, or recorded on this same stream) are skipped.
+  Error waitEvents(ArrayRef<AMDGPUEventTy *> Events);
 
 private:
   /// Lightweight sync-only recording.
@@ -2629,6 +2704,90 @@ Error AMDGPUStreamTy::waitEvent(const AMDGPUEventTy &Event) {
 
   // Otherwise, make the current stream wait on the other stream's operation.
   return waitOnStreamOperation(RecordedStream, Event.RecordedSlot);
+}
+
+Error AMDGPUStreamTy::waitEvents(ArrayRef<AMDGPUEventTy *> Events) {
+  if (Queue == nullptr)
+    return Plugin::error(ErrorCode::INVALID_NULL_POINTER,
+                         "target queue was nullptr");
+
+  // Gather the dependencies that are still outstanding.  Each producing
+  // stream's lock is taken and dropped in turn, so two stream locks are never
+  // held together and this cannot deadlock against a concurrent waitEvent.
+  // Every gathered signal has its use count raised so its producing stream
+  // cannot recycle it before the barrier below is published; the matching
+  // release is scheduled on the slot the barrier consumes.
+  for (AMDGPUEventTy *Event : Events) {
+    if (!Event)
+      continue;
+    std::lock_guard<std::mutex> EventLock(Event->Mutex);
+    if (!Event->RecordedStream)
+      return Plugin::error(ErrorCode::INVALID_ARGUMENT,
+                           "event does not have any recorded stream");
+  }
+
+  SmallVector<AMDGPUSignalTy *, AMDGPUQueueTy::MaxBarrierDeps> Deps;
+  for (AMDGPUEventTy *Event : Events) {
+    if (!Event)
+      continue;
+    std::lock_guard<std::mutex> EventLock(Event->Mutex);
+    AMDGPUStreamTy *Recorded = Event->RecordedStream;
+    // Nothing recorded, or recorded on this very stream, where in-order
+    // execution already provides the ordering.
+    if (!Recorded || Recorded == this || Event->RecordedSlot < 0)
+      continue;
+
+    std::lock_guard<std::mutex> RecordedLock(Recorded->Mutex);
+    // A later synchronize already finalized the recorded operation.
+    if (Recorded->SyncCycle != (uint32_t)Event->RecordedSyncCycle)
+      continue;
+    AMDGPUSignalTy *Signal = Recorded->Slots[Event->RecordedSlot].Signal;
+    if (!Signal || !Signal->load())
+      continue; // the recorded operation has already completed.
+
+    Signal->increaseUseCount();
+    Deps.push_back(Signal);
+  }
+
+  if (Deps.empty())
+    return Plugin::success();
+
+  // One dependency slot of each packet goes to this stream's own chain signal,
+  // that of the stream's previous operation, leaving the rest for cross-stream
+  // dependencies; a larger set is split over consecutive packets.  Splitting
+  // is sound because the chain signal orders the packets: each one waits for
+  // the packet before it, and the stream's next operation waits for the last,
+  // so that operation is ordered after every dependency in the set.
+  const size_t DepsPerPacket = AMDGPUQueueTy::MaxBarrierDeps - 1;
+  for (size_t First = 0; First < Deps.size(); First += DepsPerPacket) {
+    ArrayRef<AMDGPUSignalTy *> Chunk = ArrayRef<AMDGPUSignalTy *>(Deps).slice(
+        First, std::min(DepsPerPacket, Deps.size() - First));
+
+    // Retrieve an available signal for the barrier's output.
+    AMDGPUSignalTy *OutputSignal = nullptr;
+    if (auto Err = SignalManager.getResource(OutputSignal))
+      return Err;
+    OutputSignal->reset();
+    OutputSignal->increaseUseCount();
+
+    std::lock_guard<std::mutex> Lock(Mutex);
+
+    // Consume stream slot and compute dependencies.
+    auto [Curr, InputSignal] = consume(OutputSignal);
+
+    // Give back the borrowed signals once this barrier has completed.
+    for (AMDGPUSignalTy *Dep : Chunk)
+      if (auto Err = Slots[Curr].schedReleaseSignal(Dep, &SignalManager))
+        return Err;
+
+    SmallVector<const AMDGPUSignalTy *, AMDGPUQueueTy::MaxBarrierDeps> In;
+    In.push_back(InputSignal);
+    In.append(Chunk.begin(), Chunk.end());
+    if (auto Err = Queue->pushBarrierDeps(OutputSignal, In))
+      return Err;
+  }
+
+  return Plugin::success();
 }
 
 Error AMDGPUStreamTy::synchronizeOn(AMDGPUEventTy &Event) {
@@ -2975,10 +3134,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
         OMPX_ForceSyncRegions("OMPX_FORCE_SYNC_REGIONS", 0),
         OMPX_StreamBusyWait("LIBOMPTARGET_AMDGPU_STREAM_BUSYWAIT", 2000000),
         OMPX_ApuMaps("OMPX_APU_MAPS", false),
-        OMPX_EnableGFX90ACoarseGrainUsmMaps(
-            "OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS", false),
-        OMPX_EnableGFX90ACoarseGrainSharedAlloc(
-            "OMPX_ENABLE_GFX90A_COARSE_GRAIN_SHARED_ALLOC", false),
         OMPX_StrictSanityChecks("OMPX_STRICT_SANITY_CHECKS", false),
         OMPX_SyncCopyBack("LIBOMPTARGET_SYNC_COPY_BACK", true),
         OMPX_APUPrefaultMemcopy("LIBOMPTARGET_APU_PREFAULT_MEMCOPY", true),
@@ -3186,9 +3341,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     if (auto Err = checkIfGFX90a())
       return Err;
 
-    // detect special cases for MI200
-    specialBehaviorHandling();
-
     // Retrieve the size of the group memory.
     for (const auto *Pool : AllMemoryPools) {
       if (Pool->isGroup()) {
@@ -3313,8 +3465,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
 
     // Invalidate agent reference.
     Agent = {0};
-
-    delete CoarseGrainMemoryTable;
 
     return Plugin::success();
   }
@@ -3456,6 +3606,7 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
 
   /// In cases of mixed wave32 and wave64 code we need to over-alloacte memory.
   uint32_t getRPCNumLanes() const override {
+    std::lock_guard<std::mutex> Lock(MaxWavefrontSizeMutex);
     return MaxWavefrontSize ? MaxWavefrontSize : getWarpSize();
   }
 
@@ -3486,8 +3637,10 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     if (Error Err = launchDMInitKernel(*AMDImage))
       return std::move(Err);
 
-    if (uint32_t WFS = AMDImage->getMaxWavefrontSize())
+    if (uint32_t WFS = AMDImage->getMaxWavefrontSize()) {
+      std::lock_guard<std::mutex> Lock(MaxWavefrontSizeMutex);
       MaxWavefrontSize = std::max(MaxWavefrontSize, WFS);
+    }
 
     return AMDImage;
   }
@@ -3669,6 +3822,7 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       if (auto Err = getStream(AsyncInfoWrapper, Stream))
         return Err;
       return Stream->pushPinnedMemoryCopyAsync(TgtPtr, PinnedPtr, Size,
+                                               /*HostToDevice=*/true,
                                                ProfilerSpecificData);
     }
 
@@ -3697,9 +3851,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       if (auto Err = Signal.init())
         return Err;
 
-      if (auto Err = hsa_utils::asyncMemCopy(useMultipleSdmaEngines(), TgtPtr,
-                                             Agent, PinnedPtr, Agent, Size, 0,
-                                             nullptr, Signal.get()))
+      if (auto Err = hsa_utils::asyncMemCopy(
+              useMultipleSdmaEngines(), TgtPtr, Agent, PinnedPtr, Agent, Size,
+              0, nullptr, Signal.get(), Agent, HostDevice.getAgent()))
         return Err;
 
       if (auto Err = Signal.wait(getStreamBusyWaitMicroseconds()))
@@ -3760,6 +3914,7 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       if (auto Err = getStream(AsyncInfoWrapper, Stream))
         return Err;
       return Stream->pushPinnedMemoryCopyAsync(PinnedPtr, TgtPtr, Size,
+                                               /*HostToDevice=*/false,
                                                ProfilerSpecificData);
     }
 
@@ -3789,9 +3944,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
       if (auto Err = Signal.init())
         return Err;
 
-      if (auto Err = hsa_utils::asyncMemCopy(useMultipleSdmaEngines(),
-                                             PinnedPtr, Agent, TgtPtr, Agent,
-                                             Size, 0, nullptr, Signal.get()))
+      if (auto Err = hsa_utils::asyncMemCopy(
+              useMultipleSdmaEngines(), PinnedPtr, Agent, TgtPtr, Agent, Size,
+              0, nullptr, Signal.get(), HostDevice.getAgent(), Agent))
         return Err;
 
       if (auto Err = Signal.wait(getStreamBusyWaitMicroseconds()))
@@ -3958,7 +4113,8 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
 
       if (auto Err = hsa_utils::asyncMemCopy(
               useMultipleSdmaEngines(), DstPtr, DstDevice.getAgent(), SrcPtr,
-              getAgent(), (uint64_t)Size, 0, nullptr, Signal.get()))
+              getAgent(), (uint64_t)Size, 0, nullptr, Signal.get(),
+              DstDevice.getAgent(), getAgent()))
         return Err;
 
       if (auto Err = Signal.wait(getStreamBusyWaitMicroseconds()))
@@ -4059,51 +4215,6 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
         Size / PatternSize);
   }
 
-  Error setCoarseGrainMemoryImpl(void *ptr, int64_t size,
-                                 bool set_attr = true) override final {
-    // If the table has not yet been created, check if the gpu arch is
-    // MI200 and create it, but only if USM Map is enabled.
-    if (!IsEquippedWithGFX90A || !EnableGFX90ACoarseGrainUsmMaps)
-      return Plugin::error(ErrorCode::UNKNOWN,
-                           "Invalid request to set coarse grain mode");
-    if (!CoarseGrainMemoryTable)
-      CoarseGrainMemoryTable = new AMDGPUMemTypeBitFieldTable(
-          AMDGPU_X86_64_SystemConfiguration::max_addressable_byte +
-              1, // memory size
-          AMDGPU_X86_64_SystemConfiguration::page_size);
-
-    if (CoarseGrainMemoryTable->contains((const uintptr_t)ptr, size))
-      return Plugin::success();
-
-    // track coarse grain memory pages in local table for user queries.
-    CoarseGrainMemoryTable->insert((const uintptr_t)ptr, size);
-
-    if (set_attr) {
-      // Ask ROCr to turn [ptr, ptr+size-1] pages to
-      // coarse grain.
-      hsa_amd_svm_attribute_pair_t tt;
-      tt.attribute = HSA_AMD_SVM_ATTRIB_GLOBAL_FLAG;
-      tt.value = HSA_AMD_SVM_GLOBAL_FLAG_COARSE_GRAINED;
-      hsa_status_t err = hsa_amd_svm_attributes_set(ptr, size, &tt, 1);
-      if (err != HSA_STATUS_SUCCESS) {
-        return Plugin::error(ErrorCode::UNKNOWN,
-                             "Failed to switch memotry to coarse grain mode.");
-      }
-    }
-
-    return Plugin::success();
-  }
-
-  uint32_t queryCoarseGrainMemoryImpl(const void *ptr,
-                                      int64_t size) override final {
-    // If the table has not yet been created it means that
-    // no memory has yet been set to coarse grain.
-    if (!CoarseGrainMemoryTable)
-      return 0;
-
-    return CoarseGrainMemoryTable->contains((const uintptr_t)ptr, size);
-  }
-
   Error prepopulatePageTableImpl(void *ptr, int64_t size) override final {
     // Instruct runtimes that the [ptr, ptr+size-1] pages will be accessed by
     // devices but should not be migrated (only perform page faults, if needed).
@@ -4188,6 +4299,23 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
     return Event->wait(*Stream);
   }
 
+  /// Make the stream wait on a set of events, with as few barriers as hold
+  /// them.
+  Error waitEventsImpl(ArrayRef<void *> Events,
+                       AsyncInfoWrapperTy &AsyncInfoWrapper) override {
+    if (Events.size() == 1)
+      return waitEventImpl(Events.front(), AsyncInfoWrapper);
+
+    AMDGPUStreamTy *Stream = nullptr;
+    if (auto Err = getStream(AsyncInfoWrapper, Stream))
+      return Err;
+
+    SmallVector<AMDGPUEventTy *, 8> AMDGPUEvents;
+    for (void *EventPtr : Events)
+      AMDGPUEvents.push_back(reinterpret_cast<AMDGPUEventTy *>(EventPtr));
+    return Stream->waitEvents(AMDGPUEvents);
+  }
+
   Expected<bool> hasPendingWorkImpl(AsyncInfoWrapperTy &AsyncInfo) override {
     auto *Stream = AsyncInfo.getQueueAs<AMDGPUStreamTy *>();
     if (!Stream)
@@ -4203,7 +4331,9 @@ struct AMDGPUDeviceTy : public GenericDeviceTy, AMDGenericDeviceTy {
                                      AsyncInfoWrapperTy &AsyncInfo) override {
     AMDGPUEventTy *Event = reinterpret_cast<AMDGPUEventTy *>(EventPtr);
     auto *Stream = AsyncInfo.getQueueAs<AMDGPUStreamTy *>();
-    return Stream && Stream->isEventComplete(*Event);
+    if (!Stream)
+      return true;
+    return Stream->isEventComplete(*Event);
   }
 
   /// Synchronize the current thread with the event.
@@ -4796,18 +4926,6 @@ private:
     return 0;
   }
 
-  /// Determines if
-  /// - Coarse graining upon USM map on MI200 needs to be enabled.
-  void specialBehaviorHandling() {
-    EnableGFX90ACoarseGrainUsmMaps = OMPX_EnableGFX90ACoarseGrainUsmMaps;
-    EnableGFX90ACoarseGrainSharedAlloc =
-        OMPX_EnableGFX90ACoarseGrainSharedAlloc;
-  }
-
-  bool IsGfx90aCoarseGrainUsmMapEnabledImpl() override final {
-    return EnableGFX90ACoarseGrainUsmMaps;
-  }
-
   bool hasAPUDeviceImpl() override final { return IsAPU; }
 
   /// Returns whether the device is a gfx90a.
@@ -4854,23 +4972,6 @@ private:
   /// Value of OMPX_APU_MAPS env var used to force
   /// automatic zero-copy behavior on non-APU GPUs.
   BoolEnvar OMPX_ApuMaps;
-
-  /// Value of OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS.
-  /// Use on MI200 systems to enable coarse graining
-  /// of mapped variables (and other variables partially
-  /// or fully on the same memory page) under unified
-  /// shared memory.
-  ///
-  /// It was enabled by default up to Rocm6.3
-  /// and env var spelling for controlling it was
-  /// OMPX_DISABLE_USM_MAPS
-  BoolEnvar OMPX_EnableGFX90ACoarseGrainUsmMaps;
-
-  /// Value of OMPX_ENABLE_GFX90A_COARSE_GRAIN_SHARED_ALLOC.
-  /// Use on MI200 systems to enable coarse grain
-  /// allocation of TARGET_ALLOC_SHARED memory.
-  /// Default is fine grain allocation.
-  BoolEnvar OMPX_EnableGFX90ACoarseGrainSharedAlloc;
 
   /// Makes warnings turn into fatal errors
   BoolEnvar OMPX_StrictSanityChecks;
@@ -4923,12 +5024,11 @@ private:
   /// The largest wavefront size across all loaded images, used for RPC.
   uint32_t MaxWavefrontSize = 0;
 
+  /// Protects MaxWavefrontSize.
+  mutable std::mutex MaxWavefrontSizeMutex;
+
   /// Reference to the host device.
   AMDHostDeviceTy &HostDevice;
-
-  // Data structure used to keep track of coarse grain memory regions
-  // on MI200 in unified_shared_memory programs only.
-  AMDGPUMemTypeBitFieldTable *CoarseGrainMemoryTable = nullptr;
 
   /// Whether the host can map this device's memory (large BAR) and write small
   /// transfers into it directly.
@@ -4959,16 +5059,6 @@ private:
   /// True if the system is configured with XNACK-Enabled.
   /// False otherwise.
   bool IsXnackEnabled = false;
-
-  // Set by OMPX_ENABLE_GFX90A_COARSE_GRAIN_USM_MAPS environment variable.
-  // If set, under unified shared memory on MI200, fine grained memory page
-  // is switched to coarse grain (and stay coarse grain) if a variable
-  // residing on the page goes through implicit/explicit OpenMP map.
-  bool EnableGFX90ACoarseGrainUsmMaps = false;
-
-  // Set by OMPX_ENABLE_GFX90A_COARSE_GRAIN_SHARED_ALLOC environment variable.
-  // If set, TARGET_ALLOC_SHARED is allocated on coarse grain memory on MI200
-  bool EnableGFX90ACoarseGrainSharedAlloc = false;
 
   /// Arguments for device memory initialization.
   void *DMHeapPtr = nullptr;
@@ -5172,8 +5262,8 @@ Error AMDGPUResourceRef<ResourceTy>::create(GenericDeviceTy &Device) {
 }
 
 AMDGPUStreamTy::AMDGPUStreamTy(AMDGPUDeviceTy &Device)
-    : Agent(Device.getAgent()), Queue(nullptr),
-      SignalManager(Device.getSignalManager()), Device(Device),
+    : Agent(Device.getAgent()), HostAgent(Device.getHostDevice().getAgent()),
+      Queue(nullptr), SignalManager(Device.getSignalManager()), Device(Device),
       // Initialize the std::deque with some empty positions.
       Slots(32), NextSlot(0), SyncCycle(0),
       StreamBusyWaitMicroseconds(Device.getStreamBusyWaitMicroseconds()),
@@ -5977,11 +6067,6 @@ Expected<void *> AMDGPUDeviceTy::allocate(size_t Size, ol_alloc_type_t Kind,
     llvm_unreachable("unexpected allocation type");
   }
 
-  if (Kind == OL_ALLOC_TYPE_MANAGED && IsEquippedWithGFX90A &&
-      EnableGFX90ACoarseGrainSharedAlloc) {
-    MemoryPool = CoarseGrainedMemoryPools[0];
-  }
-
   if (!MemoryPool)
     return Plugin::error(ErrorCode::UNSUPPORTED,
                          "no memory pool for the specified allocation kind");
@@ -5990,16 +6075,6 @@ Expected<void *> AMDGPUDeviceTy::allocate(size_t Size, ol_alloc_type_t Kind,
   void *Alloc = nullptr;
   if (auto Err = MemoryPool->allocate(Size, &Alloc, Alignment))
     return std::move(Err);
-
-  if (MemoryPool == CoarseGrainedMemoryPools[0] && IsEquippedWithGFX90A &&
-      EnableGFX90ACoarseGrainUsmMaps) {
-    // Need to register in the coarse grain usm map table
-    // if not already registered.
-    if (auto Err = setCoarseGrainMemoryImpl(Alloc, Size, /*set_attr=*/false)) {
-      REPORT() << toString(std::move(Err)).data();
-      return nullptr;
-    }
-  }
 
   if (Alloc) {
     // Get a list of agents that can access this memory pool. Inherently

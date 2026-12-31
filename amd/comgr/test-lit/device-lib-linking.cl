@@ -13,6 +13,11 @@
 // RUN: %llvm-dis %t-amdgpu.bc -o - | %FileCheck %s --check-prefix=AMDGPU
 // AMDGPU: @__oclc_ISA_version = internal {{.*}}i32 9000
 
+// RUN: source-to-bc-with-dev-libs %s \
+// RUN:   --isa=amdgpu12.60-amd-amdhsa--gfx1260 -o %t-gfx1260.bc
+// RUN: %llvm-dis %t-gfx1260.bc -o - | %FileCheck %s --check-prefix=GFX1260
+// GFX1260: @__oclc_ISA_version = internal {{.*}}i32 12600
+
 // COM: Verify LLVM IR text file
 // CHECK: target triple = "amd{{gcn|gpu[0-9.]+}}-amd-amdhsa"
 // CHECK: define internal float @_Z4powrff

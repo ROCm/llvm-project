@@ -651,7 +651,11 @@ NamedDecl *Parser::ParseTypeParameter(unsigned Depth, unsigned Position) {
   // Grab the ellipsis (if given).
   SourceLocation EllipsisLoc;
   if (TryConsumeToken(tok::ellipsis, EllipsisLoc)) {
-    DiagCompat(EllipsisLoc, diag_compat::variadic_templates);
+    if (getLangOpts().HLSL &&
+        getLangOpts().getHLSLVersion() < LangOptions::HLSL_202x)
+      Diag(EllipsisLoc, diag::ext_hlsl_variadic_templates);
+    else
+      DiagCompat(EllipsisLoc, diag_compat::variadic_templates);
   }
 
   // Grab the template parameter name (if given)
@@ -792,8 +796,13 @@ NamedDecl *Parser::ParseTemplateTemplateParameter(unsigned Depth,
   }
 
   // Parse the ellipsis, if given.
-  if (TryConsumeToken(tok::ellipsis, EllipsisLoc))
-    DiagCompat(EllipsisLoc, diag_compat::variadic_templates);
+  if (TryConsumeToken(tok::ellipsis, EllipsisLoc)) {
+    if (getLangOpts().HLSL &&
+        getLangOpts().getHLSLVersion() < LangOptions::HLSL_202x)
+      Diag(EllipsisLoc, diag::ext_hlsl_variadic_templates);
+    else
+      DiagCompat(EllipsisLoc, diag_compat::variadic_templates);
+  }
 
   // Get the identifier, if given.
   NameLoc = Tok.getLocation();
@@ -1528,7 +1537,7 @@ void Parser::ParseLateTemplatedFuncDef(LateParsedTemplate &LPT) {
   // Append the current token at the end of the new token stream so that it
   // doesn't get lost.
   LPT.Toks.push_back(Tok);
-  PP.EnterTokenStream(LPT.Toks, true, /*IsReinject*/true);
+  PP.EnterTokenStream(LPT.Toks, TokenStreamMode::Reinject);
 
   // Consume the previously pushed token.
   ConsumeAnyToken(/*ConsumeCodeCompletionTok=*/true);

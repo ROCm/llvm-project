@@ -26,7 +26,6 @@
 #include "MCTargetDesc/AMDGPUMCExpr.h"
 #include "MCTargetDesc/AMDGPUMCKernelDescriptor.h"
 #include "MCTargetDesc/AMDGPUTargetStreamer.h"
-#include "R600AsmPrinter.h"
 #include "SIMachineFunctionInfo.h"
 #include "TargetInfo/AMDGPUTargetInfo.h"
 #include "Utils/AMDGPUBaseInfo.h"
@@ -90,8 +89,6 @@ createAMDGPUAsmPrinterPass(TargetMachine &tm,
 
 extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void
 LLVMInitializeAMDGPUAsmPrinter() {
-  TargetRegistry::RegisterAsmPrinter(getTheR600Target(),
-                                     llvm::createR600AsmPrinterPass);
   TargetRegistry::RegisterAsmPrinter(getTheGCNTarget(),
                                      createAMDGPUAsmPrinterPass);
   TargetRegistry::RegisterAsmPrinter(getTheGCNLegacyTarget(),
@@ -551,8 +548,10 @@ void AMDGPUAsmPrinter::validateMCResourceInfo(Function &F) {
                     STM.getMaxNumVGPRs(F), "VGPRs under object-linking ABI"))
       return;
 
-    if (GetResolvedValue(RIK::RIK_NumSGPR, NumSgpr) &&
-        CheckBudget(NumSgpr, STM.getMaxNumSGPRs(F),
+    auto SGPRBudget = MaxNumSGPRs.find(&F);
+    if (SGPRBudget != MaxNumSGPRs.end() &&
+        GetResolvedValue(RIK::RIK_NumSGPR, NumSgpr) &&
+        CheckBudget(NumSgpr, SGPRBudget->second,
                     "SGPRs under object-linking ABI"))
       return;
   }
@@ -792,6 +791,7 @@ bool AMDGPUAsmPrinter::doFinalization(Module &M) {
   for (Function &F : M.functions())
     validateMCResourceInfo(F);
 
+  MaxNumSGPRs.clear();
   RI.reset();
 
   return AsmPrinter::doFinalization(M);
@@ -959,6 +959,7 @@ bool AMDGPUAsmPrinter::runOnMachineFunction(MachineFunction &MF) {
         *ResourceUsage;
     uint32_t Occupancy = static_cast<uint32_t>(
         MF.getInfo<SIMachineFunctionInfo>()->getMinWavesPerEU());
+    MaxNumSGPRs[&MF.getFunction()] = STM.getMaxNumSGPRs(MF);
     FunctionInfos.push_back(
         {/*NumSGPR=*/static_cast<uint32_t>(RU.NumExplicitSGPR),
          /*NumArchVGPR=*/static_cast<uint32_t>(RU.NumVGPR),
@@ -1814,23 +1815,33 @@ void AMDGPUAsmPrinter::EmitPALMetadata(
           ".ps_extra_lds_size",
           (unsigned)(ExtraLDSSize * ExtraLdsDwGranularity * sizeof(uint32_t)));
 
-      // Set PsInputEna and PsInputAddr .spi_ps_input_ena and .spi_ps_input_addr
-      static StringLiteral const PsInputFields[] = {
-          ".persp_sample_ena",    ".persp_center_ena",
-          ".persp_centroid_ena",  ".persp_pull_model_ena",
-          ".linear_sample_ena",   ".linear_center_ena",
-          ".linear_centroid_ena", ".line_stipple_tex_ena",
-          ".pos_x_float_ena",     ".pos_y_float_ena",
-          ".pos_z_float_ena",     ".pos_w_float_ena",
-          ".front_face_ena",      ".ancillary_ena",
-          ".sample_coverage_ena", ".pos_fixed_pt_ena"};
-      unsigned PSInputEna = MFI->getPSInputEnable();
       unsigned PSInputAddr = MFI->getPSInputAddr();
-      for (auto [Idx, Field] : enumerate(PsInputFields)) {
-        MD->setGraphicsRegisters(".spi_ps_input_ena", Field,
-                                 (bool)((PSInputEna >> Idx) & 1));
-        MD->setGraphicsRegisters(".spi_ps_input_addr", Field,
-                                 (bool)((PSInputAddr >> Idx) & 1));
+      // From PAL metadata 3.9, .ps_interp_cntl replaces .spi_ps_input_ena and
+      // .spi_ps_input_addr.
+      if (MD->getPALVersion() >= VersionTuple(3, 9)) {
+        // Set PsInputAddr as .ps_interp_cntl
+        // In order to maintain correctness, we have ignored PSInputEnable here.
+        // And use 0xFFFF to mask low 16 bits of the register value.
+        MD->setGraphicsRegisters(".ps_interp_cntl", PSInputAddr & 0xFFFF);
+      } else {
+        // Set PsInputEna and PsInputAddr .spi_ps_input_ena and
+        // .spi_ps_input_addr
+        static StringLiteral const PsInputFields[] = {
+            ".persp_sample_ena",    ".persp_center_ena",
+            ".persp_centroid_ena",  ".persp_pull_model_ena",
+            ".linear_sample_ena",   ".linear_center_ena",
+            ".linear_centroid_ena", ".line_stipple_tex_ena",
+            ".pos_x_float_ena",     ".pos_y_float_ena",
+            ".pos_z_float_ena",     ".pos_w_float_ena",
+            ".front_face_ena",      ".ancillary_ena",
+            ".sample_coverage_ena", ".pos_fixed_pt_ena"};
+        unsigned PSInputEna = MFI->getPSInputEnable();
+        for (auto [Idx, Field] : enumerate(PsInputFields)) {
+          MD->setGraphicsRegisters(".spi_ps_input_ena", Field,
+                                   (bool)((PSInputEna >> Idx) & 1));
+          MD->setGraphicsRegisters(".spi_ps_input_addr", Field,
+                                   (bool)((PSInputAddr >> Idx) & 1));
+        }
       }
     }
   }

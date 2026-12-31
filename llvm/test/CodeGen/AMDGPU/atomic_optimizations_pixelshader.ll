@@ -18,7 +18,7 @@ declare void @llvm.amdgcn.raw.ptr.buffer.store.f32(float, ptr addrspace(8), i32,
 define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspace(8) inreg %inout) {
 ; GFX7-LABEL: add_i32_constant:
 ; GFX7:       ; %bb.0: ; %entry
-; GFX7-NEXT:    s_wqm_b64 s[8:9], -1
+; GFX7-NEXT:    s_wqm_b64 s[8:9], exec
 ; GFX7-NEXT:    s_and_b64 s[12:13], exec, exec
 ; GFX7-NEXT:    s_xor_b64 s[10:11], exec, s[12:13]
 ; GFX7-NEXT:    ; implicit-def: $vgpr0
@@ -47,7 +47,8 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ; GFX7-NEXT:    v_mad_u32_u24 v0, 5, v0, s4
 ; GFX7-NEXT:  .LBB0_4:
 ; GFX7-NEXT:    s_or_b64 exec, exec, s[10:11]
-; GFX7-NEXT:    s_and_b64 s[4:5], s[8:9], s[8:9]
+; GFX7-NEXT:    s_wqm_b64 s[4:5], exec
+; GFX7-NEXT:    s_and_b64 s[4:5], s[8:9], s[4:5]
 ; GFX7-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX7-NEXT:    s_cbranch_vccz .LBB0_6
 ; GFX7-NEXT:  ; %bb.5: ; %if
@@ -57,7 +58,7 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ;
 ; GFX89-LABEL: add_i32_constant:
 ; GFX89:       ; %bb.0: ; %entry
-; GFX89-NEXT:    s_wqm_b64 s[8:9], -1
+; GFX89-NEXT:    s_wqm_b64 s[8:9], exec
 ; GFX89-NEXT:    s_and_b64 s[12:13], exec, exec
 ; GFX89-NEXT:    s_xor_b64 s[10:11], exec, s[12:13]
 ; GFX89-NEXT:    ; implicit-def: $vgpr0
@@ -86,7 +87,8 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ; GFX89-NEXT:    v_mad_u32_u24 v0, 5, v0, s4
 ; GFX89-NEXT:  .LBB0_4:
 ; GFX89-NEXT:    s_or_b64 exec, exec, s[10:11]
-; GFX89-NEXT:    s_and_b64 s[4:5], s[8:9], s[8:9]
+; GFX89-NEXT:    s_wqm_b64 s[4:5], exec
+; GFX89-NEXT:    s_and_b64 s[4:5], s[8:9], s[4:5]
 ; GFX89-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX89-NEXT:    s_cbranch_vccz .LBB0_6
 ; GFX89-NEXT:  ; %bb.5: ; %if
@@ -96,7 +98,7 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ;
 ; GFX1064-LABEL: add_i32_constant:
 ; GFX1064:       ; %bb.0: ; %entry
-; GFX1064-NEXT:    s_wqm_b64 s[8:9], -1
+; GFX1064-NEXT:    s_wqm_b64 s[8:9], exec
 ; GFX1064-NEXT:    s_and_b64 s[12:13], exec, exec
 ; GFX1064-NEXT:    ; implicit-def: $vgpr0
 ; GFX1064-NEXT:    s_xor_b64 s[10:11], exec, s[12:13]
@@ -126,7 +128,8 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ; GFX1064-NEXT:    v_mad_u32_u24 v0, 5, v0, s4
 ; GFX1064-NEXT:  .LBB0_4:
 ; GFX1064-NEXT:    s_or_b64 exec, exec, s[10:11]
-; GFX1064-NEXT:    s_and_b64 s[4:5], s[8:9], s[8:9]
+; GFX1064-NEXT:    s_wqm_b64 s[4:5], exec
+; GFX1064-NEXT:    s_and_b64 s[4:5], s[8:9], s[4:5]
 ; GFX1064-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX1064-NEXT:    s_cbranch_vccz .LBB0_6
 ; GFX1064-NEXT:  ; %bb.5: ; %if
@@ -136,7 +139,7 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ;
 ; GFX1032-LABEL: add_i32_constant:
 ; GFX1032:       ; %bb.0: ; %entry
-; GFX1032-NEXT:    s_wqm_b32 s8, -1
+; GFX1032-NEXT:    s_wqm_b32 s8, exec_lo
 ; GFX1032-NEXT:    s_and_b32 s10, exec_lo, exec_lo
 ; GFX1032-NEXT:    ; implicit-def: $vgpr0
 ; GFX1032-NEXT:    s_xor_b32 s9, exec_lo, s10
@@ -165,7 +168,8 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ; GFX1032-NEXT:    v_mad_u32_u24 v0, 5, v0, s4
 ; GFX1032-NEXT:  .LBB0_4:
 ; GFX1032-NEXT:    s_or_b32 exec_lo, exec_lo, s9
-; GFX1032-NEXT:    s_and_b32 s4, s8, s8
+; GFX1032-NEXT:    s_wqm_b32 s4, exec_lo
+; GFX1032-NEXT:    s_and_b32 s4, s8, s4
 ; GFX1032-NEXT:    s_and_b32 vcc_lo, exec_lo, s4
 ; GFX1032-NEXT:    s_cbranch_vccz .LBB0_6
 ; GFX1032-NEXT:  ; %bb.5: ; %if
@@ -175,7 +179,7 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ;
 ; GFX1164-LABEL: add_i32_constant:
 ; GFX1164:       ; %bb.0: ; %entry
-; GFX1164-NEXT:    s_wqm_b64 s[8:9], -1
+; GFX1164-NEXT:    s_wqm_b64 s[8:9], exec
 ; GFX1164-NEXT:    s_and_b64 s[12:13], exec, exec
 ; GFX1164-NEXT:    ; implicit-def: $vgpr0
 ; GFX1164-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
@@ -209,7 +213,9 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ; GFX1164-NEXT:    v_mad_u32_u24 v0, 5, v0, s4
 ; GFX1164-NEXT:  .LBB0_4:
 ; GFX1164-NEXT:    s_or_b64 exec, exec, s[10:11]
-; GFX1164-NEXT:    s_and_b64 s[4:5], s[8:9], s[8:9]
+; GFX1164-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(NEXT) | instid1(SALU_CYCLE_1)
+; GFX1164-NEXT:    s_wqm_b64 s[4:5], exec
+; GFX1164-NEXT:    s_and_b64 s[4:5], s[8:9], s[4:5]
 ; GFX1164-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1164-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX1164-NEXT:    s_cbranch_vccz .LBB0_6
@@ -220,7 +226,7 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ;
 ; GFX1132-LABEL: add_i32_constant:
 ; GFX1132:       ; %bb.0: ; %entry
-; GFX1132-NEXT:    s_wqm_b32 s8, -1
+; GFX1132-NEXT:    s_wqm_b32 s8, exec_lo
 ; GFX1132-NEXT:    s_and_b32 s10, exec_lo, exec_lo
 ; GFX1132-NEXT:    ; implicit-def: $vgpr0
 ; GFX1132-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
@@ -252,7 +258,9 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ; GFX1132-NEXT:    v_mad_u32_u24 v0, 5, v0, s4
 ; GFX1132-NEXT:  .LBB0_4:
 ; GFX1132-NEXT:    s_or_b32 exec_lo, exec_lo, s9
-; GFX1132-NEXT:    s_and_b32 s4, s8, s8
+; GFX1132-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(NEXT) | instid1(SALU_CYCLE_1)
+; GFX1132-NEXT:    s_wqm_b32 s4, exec_lo
+; GFX1132-NEXT:    s_and_b32 s4, s8, s4
 ; GFX1132-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1132-NEXT:    s_and_b32 vcc_lo, exec_lo, s4
 ; GFX1132-NEXT:    s_cbranch_vccz .LBB0_6
@@ -263,7 +271,7 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ;
 ; GFX1364-LABEL: add_i32_constant:
 ; GFX1364:       ; %bb.0: ; %entry
-; GFX1364-NEXT:    s_wqm_b64 s[8:9], -1
+; GFX1364-NEXT:    s_wqm_b64 s[8:9], exec
 ; GFX1364-NEXT:    s_and_b64 s[12:13], exec, exec
 ; GFX1364-NEXT:    ; implicit-def: $vgpr0
 ; GFX1364-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
@@ -297,7 +305,9 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ; GFX1364-NEXT:    v_mad_u32_u24 v0, 5, v0, s4
 ; GFX1364-NEXT:  .LBB0_4:
 ; GFX1364-NEXT:    s_or_b64 exec, exec, s[10:11]
-; GFX1364-NEXT:    s_and_b64 s[4:5], s[8:9], s[8:9]
+; GFX1364-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(NEXT) | instid1(SALU_CYCLE_1)
+; GFX1364-NEXT:    s_wqm_b64 s[4:5], exec
+; GFX1364-NEXT:    s_and_b64 s[4:5], s[8:9], s[4:5]
 ; GFX1364-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1364-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX1364-NEXT:    s_cbranch_vccz .LBB0_6
@@ -308,7 +318,7 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ;
 ; GFX1332-LABEL: add_i32_constant:
 ; GFX1332:       ; %bb.0: ; %entry
-; GFX1332-NEXT:    s_wqm_b32 s8, -1
+; GFX1332-NEXT:    s_wqm_b32 s8, exec_lo
 ; GFX1332-NEXT:    s_and_b32 s10, exec_lo, exec_lo
 ; GFX1332-NEXT:    ; implicit-def: $vgpr0
 ; GFX1332-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
@@ -340,7 +350,9 @@ define amdgpu_ps void @add_i32_constant(ptr addrspace(8) inreg %out, ptr addrspa
 ; GFX1332-NEXT:    v_mad_u32_u24 v0, 5, v0, s4
 ; GFX1332-NEXT:  .LBB0_4:
 ; GFX1332-NEXT:    s_or_b32 exec_lo, exec_lo, s9
-; GFX1332-NEXT:    s_and_b32 s4, s8, s8
+; GFX1332-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(NEXT) | instid1(SALU_CYCLE_1)
+; GFX1332-NEXT:    s_wqm_b32 s4, exec_lo
+; GFX1332-NEXT:    s_and_b32 s4, s8, s4
 ; GFX1332-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1332-NEXT:    s_and_b32 vcc_lo, exec_lo, s4
 ; GFX1332-NEXT:    s_cbranch_vccz .LBB0_6
@@ -366,7 +378,7 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX7-LABEL: add_i32_varying:
 ; GFX7:       ; %bb.0: ; %entry
 ; GFX7-NEXT:    buffer_atomic_add v0, off, s[4:7], 0 glc
-; GFX7-NEXT:    s_wqm_b64 s[4:5], -1
+; GFX7-NEXT:    s_wqm_b64 s[4:5], exec
 ; GFX7-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX7-NEXT:    s_cbranch_vccz .LBB1_2
 ; GFX7-NEXT:  ; %bb.1: ; %if
@@ -378,7 +390,7 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX8-LABEL: add_i32_varying:
 ; GFX8:       ; %bb.0: ; %entry
 ; GFX8-NEXT:    s_mov_b64 s[10:11], exec
-; GFX8-NEXT:    s_wqm_b64 s[8:9], -1
+; GFX8-NEXT:    s_wqm_b64 s[8:9], exec
 ; GFX8-NEXT:    s_and_b64 s[12:13], exec, s[10:11]
 ; GFX8-NEXT:    s_xor_b64 s[10:11], exec, s[12:13]
 ; GFX8-NEXT:    ; implicit-def: $vgpr3
@@ -426,7 +438,8 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX8-NEXT:    v_add_u32_e32 v3, vcc, s4, v0
 ; GFX8-NEXT:  .LBB1_4:
 ; GFX8-NEXT:    s_or_b64 exec, exec, s[10:11]
-; GFX8-NEXT:    s_and_b64 s[4:5], s[8:9], s[8:9]
+; GFX8-NEXT:    s_wqm_b64 s[4:5], exec
+; GFX8-NEXT:    s_and_b64 s[4:5], s[8:9], s[4:5]
 ; GFX8-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX8-NEXT:    s_cbranch_vccz .LBB1_6
 ; GFX8-NEXT:  ; %bb.5: ; %if
@@ -437,7 +450,7 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX9-LABEL: add_i32_varying:
 ; GFX9:       ; %bb.0: ; %entry
 ; GFX9-NEXT:    s_mov_b64 s[10:11], exec
-; GFX9-NEXT:    s_wqm_b64 s[8:9], -1
+; GFX9-NEXT:    s_wqm_b64 s[8:9], exec
 ; GFX9-NEXT:    s_and_b64 s[12:13], exec, s[10:11]
 ; GFX9-NEXT:    s_xor_b64 s[10:11], exec, s[12:13]
 ; GFX9-NEXT:    ; implicit-def: $vgpr3
@@ -485,7 +498,8 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX9-NEXT:    v_add_u32_e32 v3, s4, v0
 ; GFX9-NEXT:  .LBB1_4:
 ; GFX9-NEXT:    s_or_b64 exec, exec, s[10:11]
-; GFX9-NEXT:    s_and_b64 s[4:5], s[8:9], s[8:9]
+; GFX9-NEXT:    s_wqm_b64 s[4:5], exec
+; GFX9-NEXT:    s_and_b64 s[4:5], s[8:9], s[4:5]
 ; GFX9-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX9-NEXT:    s_cbranch_vccz .LBB1_6
 ; GFX9-NEXT:  ; %bb.5: ; %if
@@ -498,7 +512,7 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1064-NEXT:    s_mov_b64 s[8:9], exec
 ; GFX1064-NEXT:    ; implicit-def: $vgpr4
 ; GFX1064-NEXT:    s_mov_b64 s[10:11], s[8:9]
-; GFX1064-NEXT:    s_wqm_b64 s[8:9], -1
+; GFX1064-NEXT:    s_wqm_b64 s[8:9], exec
 ; GFX1064-NEXT:    s_and_b64 s[12:13], exec, s[10:11]
 ; GFX1064-NEXT:    s_xor_b64 s[10:11], exec, s[12:13]
 ; GFX1064-NEXT:    s_mov_b64 exec, s[12:13]
@@ -553,7 +567,8 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1064-NEXT:    v_add_nc_u32_e32 v4, s4, v0
 ; GFX1064-NEXT:  .LBB1_4:
 ; GFX1064-NEXT:    s_or_b64 exec, exec, s[10:11]
-; GFX1064-NEXT:    s_and_b64 s[4:5], s[8:9], s[8:9]
+; GFX1064-NEXT:    s_wqm_b64 s[4:5], exec
+; GFX1064-NEXT:    s_and_b64 s[4:5], s[8:9], s[4:5]
 ; GFX1064-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX1064-NEXT:    s_cbranch_vccz .LBB1_6
 ; GFX1064-NEXT:  ; %bb.5: ; %if
@@ -566,7 +581,7 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1032-NEXT:    s_mov_b32 s8, exec_lo
 ; GFX1032-NEXT:    ; implicit-def: $vgpr4
 ; GFX1032-NEXT:    s_mov_b32 s9, s8
-; GFX1032-NEXT:    s_wqm_b32 s8, -1
+; GFX1032-NEXT:    s_wqm_b32 s8, exec_lo
 ; GFX1032-NEXT:    s_and_b32 s10, exec_lo, s9
 ; GFX1032-NEXT:    s_xor_b32 s9, exec_lo, s10
 ; GFX1032-NEXT:    s_mov_b32 exec_lo, s10
@@ -610,7 +625,8 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1032-NEXT:    v_add_nc_u32_e32 v4, s4, v0
 ; GFX1032-NEXT:  .LBB1_4:
 ; GFX1032-NEXT:    s_or_b32 exec_lo, exec_lo, s9
-; GFX1032-NEXT:    s_and_b32 s4, s8, s8
+; GFX1032-NEXT:    s_wqm_b32 s4, exec_lo
+; GFX1032-NEXT:    s_and_b32 s4, s8, s4
 ; GFX1032-NEXT:    s_and_b32 vcc_lo, exec_lo, s4
 ; GFX1032-NEXT:    s_cbranch_vccz .LBB1_6
 ; GFX1032-NEXT:  ; %bb.5: ; %if
@@ -624,7 +640,7 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1164-NEXT:    ; implicit-def: $vgpr4
 ; GFX1164-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(SKIP_2) | instid1(SALU_CYCLE_1)
 ; GFX1164-NEXT:    s_mov_b64 s[10:11], s[8:9]
-; GFX1164-NEXT:    s_wqm_b64 s[8:9], -1
+; GFX1164-NEXT:    s_wqm_b64 s[8:9], exec
 ; GFX1164-NEXT:    s_and_b64 s[12:13], exec, s[10:11]
 ; GFX1164-NEXT:    s_xor_b64 s[10:11], exec, s[12:13]
 ; GFX1164-NEXT:    s_mov_b64 exec, s[12:13]
@@ -688,7 +704,9 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1164-NEXT:    v_add_nc_u32_e32 v4, s4, v0
 ; GFX1164-NEXT:  .LBB1_4:
 ; GFX1164-NEXT:    s_or_b64 exec, exec, s[10:11]
-; GFX1164-NEXT:    s_and_b64 s[4:5], s[8:9], s[8:9]
+; GFX1164-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(NEXT) | instid1(SALU_CYCLE_1)
+; GFX1164-NEXT:    s_wqm_b64 s[4:5], exec
+; GFX1164-NEXT:    s_and_b64 s[4:5], s[8:9], s[4:5]
 ; GFX1164-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1164-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX1164-NEXT:    s_cbranch_vccz .LBB1_6
@@ -703,7 +721,7 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1132-NEXT:    ; implicit-def: $vgpr4
 ; GFX1132-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(SKIP_2) | instid1(SALU_CYCLE_1)
 ; GFX1132-NEXT:    s_mov_b32 s9, s8
-; GFX1132-NEXT:    s_wqm_b32 s8, -1
+; GFX1132-NEXT:    s_wqm_b32 s8, exec_lo
 ; GFX1132-NEXT:    s_and_b32 s10, exec_lo, s9
 ; GFX1132-NEXT:    s_xor_b32 s9, exec_lo, s10
 ; GFX1132-NEXT:    s_mov_b32 exec_lo, s10
@@ -753,7 +771,9 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1132-NEXT:    v_add_nc_u32_e32 v4, s4, v0
 ; GFX1132-NEXT:  .LBB1_4:
 ; GFX1132-NEXT:    s_or_b32 exec_lo, exec_lo, s9
-; GFX1132-NEXT:    s_and_b32 s4, s8, s8
+; GFX1132-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(NEXT) | instid1(SALU_CYCLE_1)
+; GFX1132-NEXT:    s_wqm_b32 s4, exec_lo
+; GFX1132-NEXT:    s_and_b32 s4, s8, s4
 ; GFX1132-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1132-NEXT:    s_and_b32 vcc_lo, exec_lo, s4
 ; GFX1132-NEXT:    s_cbranch_vccz .LBB1_6
@@ -768,7 +788,7 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1364-NEXT:    ; implicit-def: $vgpr4
 ; GFX1364-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(SKIP_2) | instid1(SALU_CYCLE_1)
 ; GFX1364-NEXT:    s_mov_b64 s[10:11], s[8:9]
-; GFX1364-NEXT:    s_wqm_b64 s[8:9], -1
+; GFX1364-NEXT:    s_wqm_b64 s[8:9], exec
 ; GFX1364-NEXT:    s_and_b64 s[12:13], exec, s[10:11]
 ; GFX1364-NEXT:    s_xor_b64 s[10:11], exec, s[12:13]
 ; GFX1364-NEXT:    s_mov_b64 exec, s[12:13]
@@ -831,7 +851,9 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1364-NEXT:    v_add_nc_u32_e32 v4, s4, v0
 ; GFX1364-NEXT:  .LBB1_4:
 ; GFX1364-NEXT:    s_or_b64 exec, exec, s[10:11]
-; GFX1364-NEXT:    s_and_b64 s[4:5], s[8:9], s[8:9]
+; GFX1364-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(NEXT) | instid1(SALU_CYCLE_1)
+; GFX1364-NEXT:    s_wqm_b64 s[4:5], exec
+; GFX1364-NEXT:    s_and_b64 s[4:5], s[8:9], s[4:5]
 ; GFX1364-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1364-NEXT:    s_and_b64 vcc, exec, s[4:5]
 ; GFX1364-NEXT:    s_cbranch_vccz .LBB1_6
@@ -846,7 +868,7 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1332-NEXT:    ; implicit-def: $vgpr4
 ; GFX1332-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(SKIP_2) | instid1(SALU_CYCLE_1)
 ; GFX1332-NEXT:    s_mov_b32 s9, s8
-; GFX1332-NEXT:    s_wqm_b32 s8, -1
+; GFX1332-NEXT:    s_wqm_b32 s8, exec_lo
 ; GFX1332-NEXT:    s_and_b32 s10, exec_lo, s9
 ; GFX1332-NEXT:    s_xor_b32 s9, exec_lo, s10
 ; GFX1332-NEXT:    s_mov_b32 exec_lo, s10
@@ -895,7 +917,9 @@ define amdgpu_ps void @add_i32_varying(ptr addrspace(8) inreg %out, ptr addrspac
 ; GFX1332-NEXT:    v_add_nc_u32_e32 v4, s4, v0
 ; GFX1332-NEXT:  .LBB1_4:
 ; GFX1332-NEXT:    s_or_b32 exec_lo, exec_lo, s9
-; GFX1332-NEXT:    s_and_b32 s4, s8, s8
+; GFX1332-NEXT:    s_delay_alu instid0(SALU_CYCLE_1) | instskip(NEXT) | instid1(SALU_CYCLE_1)
+; GFX1332-NEXT:    s_wqm_b32 s4, exec_lo
+; GFX1332-NEXT:    s_and_b32 s4, s8, s4
 ; GFX1332-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
 ; GFX1332-NEXT:    s_and_b32 vcc_lo, exec_lo, s4
 ; GFX1332-NEXT:    s_cbranch_vccz .LBB1_6

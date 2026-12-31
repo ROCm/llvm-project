@@ -24,9 +24,10 @@ int main(int argc, char *argv[]) {
   amd_comgr_action_info_t DataAction;
   size_t Count;
 
-  // Parse arguments: spirv-translator [--isa <name>] [-block-sizes
-  // <comma-separated block sizes>] file.spv -o file.bc
+  // Parse arguments: spirv-translator [--expect-error-first <file>] [--isa
+  // <name>] [--block-sizes <comma-separated block sizes>] file.spv -o file.bc
   const char *IsaName = NULL;
+  const char *RejectedFile = NULL;
   const char *InputFile = NULL;
   const char *OutputFile = NULL;
   size_t BlockSizeCount = 0;
@@ -39,6 +40,10 @@ int main(int argc, char *argv[]) {
         exit(1);
       }
       IsaName = argv[++I];
+    } else if (strcmp(argv[I], "--expect-error-first") == 0) {
+      if (I + 1 >= argc)
+        fail("--expect-error-first requires an input file");
+      RejectedFile = argv[++I];
     } else if (strcmp(argv[I], "--block-sizes") == 0) {
       if (I + 1 >= argc) {
         fprintf(stderr, "--block-sizes requires an argument\n");
@@ -68,26 +73,25 @@ int main(int argc, char *argv[]) {
         exit(1);
       }
       OutputFile = argv[++I];
-    } else if (!InputFile) {
+    } else if (!InputFile && argv[I][0] != '-') {
       InputFile = argv[I];
     } else {
-      fprintf(stderr, "Usage: spirv-translator [--isa <name>] [-block-sizes "
+      fprintf(stderr, "Usage: spirv-translator [--expect-error-first <file>] "
+                      "[--isa <name>] [--block-sizes "
                       "<comma-separated block sizes>] file.spv -o file.bc\n");
       exit(1);
     }
   }
 
   if (!InputFile || !OutputFile) {
-    fprintf(stderr, "Usage: spirv-translator [--isa <name>] [-block-sizes "
+    fprintf(stderr, "Usage: spirv-translator [--expect-error-first <file>] "
+                    "[--isa <name>] [--block-sizes "
                     "<comma-separated block sizes>] file.spv -o file.bc\n");
     exit(1);
   }
 
-  SizeSpirv = setBuf(InputFile, &BufSpirv);
-
   amd_comgr_(create_data_set(&DataSetSpirv));
   amd_comgr_(create_data(AMD_COMGR_DATA_KIND_SPIRV, &DataSpirv));
-  amd_comgr_(set_data(DataSpirv, SizeSpirv, BufSpirv));
   amd_comgr_(set_data_name(DataSpirv, "source.spv"));
   amd_comgr_(data_set_add(DataSetSpirv, DataSpirv));
 
@@ -102,6 +106,22 @@ int main(int argc, char *argv[]) {
     amd_comgr_(
         action_info_set_block_sizes(DataAction, BlockSizes, BlockSizeCount));
 
+  if (RejectedFile) {
+    SizeSpirv = setBuf(RejectedFile, &BufSpirv);
+    amd_comgr_(set_data(DataSpirv, SizeSpirv, BufSpirv));
+    free(BufSpirv);
+    amd_comgr_status_t Status =
+        amd_comgr_do_action(AMD_COMGR_ACTION_TRANSLATE_SPIRV_TO_BC, DataAction,
+                            DataSetSpirv, DataSetBc);
+    if (Status != AMD_COMGR_STATUS_ERROR)
+      fail("expected a reader error, got status %d", (int)Status);
+    amd_comgr_(action_data_count(DataSetBc, AMD_COMGR_DATA_KIND_BC, &Count));
+    if (Count != 0)
+      fail("reader error produced %zu bitcode objects", Count);
+  }
+
+  SizeSpirv = setBuf(InputFile, &BufSpirv);
+  amd_comgr_(set_data(DataSpirv, SizeSpirv, BufSpirv));
   amd_comgr_(do_action(AMD_COMGR_ACTION_TRANSLATE_SPIRV_TO_BC, DataAction,
                        DataSetSpirv, DataSetBc));
 

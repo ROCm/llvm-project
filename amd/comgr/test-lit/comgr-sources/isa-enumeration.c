@@ -65,6 +65,7 @@ static const char *const ExpectedIsaNames[] = {
     "amdgcn-amd-amdhsa--gfx1250",
     "amdgcn-amd-amdhsa--gfx1250-strict",
     "amdgcn-amd-amdhsa--gfx1251",
+    "amdgcn-amd-amdhsa--gfx1260",
     "amdgcn-amd-amdhsa--gfx1310",
     "amdgcn-amd-amdhsa--gfx9-generic",
     "amdgcn-amd-amdhsa--gfx9-4-generic",

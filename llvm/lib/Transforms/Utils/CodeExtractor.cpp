@@ -253,7 +253,6 @@ buildExtractionBlockSet(ArrayRef<BasicBlock *> BBs, DominatorTree *DT,
 static bool isAlignmentPreservedForAddrCast(const Triple &TargetTriple) {
   switch (TargetTriple.getArch()) {
   case Triple::ArchType::amdgpu:
-  case Triple::ArchType::r600:
     return true;
   // TODO: Add other architectures for which we are certain that alignment
   // is preserved during address space cast operations.
@@ -941,7 +940,6 @@ Function *CodeExtractor::constructFunctionDeclaration(
       case Attribute::SanitizeRealtime:
       case Attribute::SanitizeRealtimeBlocking:
       case Attribute::SanitizeAllocToken:
-      case Attribute::SanitizedPaddedGlobal:
       case Attribute::SpeculativeLoadHardening:
       case Attribute::StackProtect:
       case Attribute::StackProtectReq:

@@ -252,10 +252,9 @@ Error GenericDeviceTy::deinit(GenericPluginTy &Plugin,
       return Err;
   }
 
-  if (RPCServer) {
-    if (auto Err = RPCServer->deinitDevice(*this))
+  if (RPCServerTy *Server = RPCServer.exchange(nullptr)) {
+    if (auto Err = Server->deinitDevice(*this))
       return Err;
-    RPCServer = nullptr;
   }
 
   for (auto &I : LoadedImages)
@@ -296,16 +295,17 @@ GenericDeviceTy::loadBinary(GenericPluginTy &Plugin, StringRef InputTgtImage,
     Buffer = MemoryBuffer::getMemBufferCopy(InputTgtImage);
   }
 
-  // Load the binary and allocate the image object. Use the next available id
-  // for the image id, which is the number of previously loaded images.
-  auto ImageOrErr =
-      loadBinaryImpl(std::move(Buffer), LoadedImages.size(), Context);
+  // Load the binary and allocate the image object.
+  auto ImageOrErr = loadBinaryImpl(std::move(Buffer), NextImageId++, Context);
   if (!ImageOrErr)
     return ImageOrErr.takeError();
   DeviceImageTy *Image = *ImageOrErr;
 
   // Add the image to list.
-  LoadedImages.push_back(Image);
+  {
+    std::lock_guard<std::mutex> Lock(LoadedImagesMutex);
+    LoadedImages.push_back(Image);
+  }
 
   if (auto Err = setupRPCServer(Plugin, *Image))
     return std::move(Err);
@@ -977,28 +977,9 @@ Error GenericDeviceTy::enqueueHostCall(void (*Callback)(void *), void *UserData,
   return Err;
 }
 
-Error GenericDeviceTy::setCoarseGrainMemory(void *ptr, int64_t size) {
-  assert(ptr != nullptr);
-  assert(size > 0);
-
-  return setCoarseGrainMemoryImpl(ptr, size);
-}
-
-uint32_t GenericDeviceTy::queryCoarseGrainMemory(const void *ptr,
-                                                 int64_t size) {
-  assert(ptr != nullptr);
-  assert(size > 0);
-
-  return queryCoarseGrainMemoryImpl(ptr, size);
-}
-
 bool GenericDeviceTy::hasAPUDevice() { return hasAPUDeviceImpl(); }
 
 bool GenericDeviceTy::hasGfx90aDevice() { return hasGfx90aDeviceImpl(); }
-
-bool GenericDeviceTy::IsGfx90aCoarseGrainUsmMapEnabled() {
-  return IsGfx90aCoarseGrainUsmMapEnabledImpl();
-}
 
 Error GenericDeviceTy::prepopulatePageTable(void *ptr, int64_t size) {
   assert(ptr != nullptr);
@@ -1036,6 +1017,15 @@ Error GenericDeviceTy::waitEvent(void *EventPtr, __tgt_async_info *AsyncInfo) {
   AsyncInfoWrapperTy AsyncInfoWrapper(*this, AsyncInfo);
 
   auto Err = waitEventImpl(EventPtr, AsyncInfoWrapper);
+  AsyncInfoWrapper.finalize(Err);
+  return Err;
+}
+
+Error GenericDeviceTy::waitEvents(ArrayRef<void *> Events,
+                                  __tgt_async_info *AsyncInfo) {
+  AsyncInfoWrapperTy AsyncInfoWrapper(*this, AsyncInfo);
+
+  auto Err = waitEventsImpl(Events, AsyncInfoWrapper);
   AsyncInfoWrapper.finalize(Err);
   return Err;
 }
@@ -1297,45 +1287,6 @@ bool GenericPluginTy::has_apu_device(int32_t DeviceId) {
   return R;
 }
 
-bool GenericPluginTy::is_gfx90a(int32_t DeviceId) {
-  auto T = logger::log<bool>(__func__, DeviceId);
-  auto R = [&]() { return getDevice(DeviceId).hasGfx90aDeviceImpl(); }();
-  T.res(R);
-  return R;
-}
-
-bool GenericPluginTy::is_gfx90a_coarse_grain_usm_map_enabled(int32_t DeviceId) {
-  auto T = logger::log<bool>(__func__, DeviceId);
-  auto R = [&]() {
-    return getDevice(DeviceId).IsGfx90aCoarseGrainUsmMapEnabled();
-  }();
-  T.res(R);
-  return R;
-}
-
-// Register mapped or allocated memory (with omp_target_alloc or omp_alloc)
-// as coarse grain
-// \arg DeviceId is the ID of the device for which the memory should be switched
-// to coarse grain mode. \arg ptr is the base pointer of the region to be
-// registered as coarse grain \arg size is the size of the memory region to be
-// registered as coarse grain
-int GenericPluginTy::set_coarse_grain_mem_region(int32_t DeviceId, void *ptr,
-                                                 int64_t size) {
-  auto T = logger::log<int>(__func__, DeviceId, ptr, size);
-  auto R = [&]() {
-    auto Err = getDevice(DeviceId).setCoarseGrainMemory(ptr, size);
-
-    if (Err) {
-      REPORT() << "Failure switching memory region to coarse grain mode (ptr: "
-               << ptr << " size: " << size;
-      return OFFLOAD_FAIL;
-    }
-    return OFFLOAD_SUCCESS;
-  }();
-  T.res(R);
-  return R;
-}
-
 // Request GPU driver to add all pages underlying memory [ptr,ptr+size[ to the
 // \arg DeviceId page table
 // \arg DeviceId is the ID of the device for which the memory should be switched
@@ -1357,34 +1308,6 @@ int GenericPluginTy::prepopulate_page_table(int32_t DeviceId, void *ptr,
   }();
   T.res(R);
   return R;
-}
-
-// Query if [ptr, ptr+size] belongs to coarse grain memory region
-int32_t GenericPluginTy::query_coarse_grain_mem_region(int32_t DeviceId,
-                                                       const void *ptr,
-                                                       int64_t size) {
-  auto T = logger::log<int32_t>(__func__, DeviceId, ptr, size);
-  auto R = [&]() {
-    auto QueryCoarseGrainReturnValue =
-        getDevice(DeviceId).queryCoarseGrainMemory(ptr, size);
-
-    return QueryCoarseGrainReturnValue;
-  }();
-  T.res(R);
-  return R;
-}
-
-// set coarse grain mem for tracking on memory whose memtype attribute
-// has already been set
-void GenericPluginTy::set_coarse_grain_mem(int32_t DeviceId, const void *ptr,
-                                           int64_t size, bool set_attr) {
-  auto T = logger::log<int32_t>(__func__, DeviceId, ptr, size);
-  if (auto Err = getDevice(DeviceId).setCoarseGrainMemoryImpl((void *)ptr, size,
-                                                              set_attr))
-    REPORT() << "Failure to setCoarseGrainMemory: "
-             << toString(std::move(Err)).data();
-  T.res(0);
-  return;
 }
 
 int32_t GenericPluginTy::zero_copy_sanity_checks_and_diag(
