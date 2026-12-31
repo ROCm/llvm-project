@@ -85,12 +85,6 @@ using namespace llvm;
 
 #define DEBUG_TYPE "attributor"
 
-static cl::opt<unsigned> MaxAccessesPerAAPointerInfo(
-    "attributor-max-pi-accesses", cl::Hidden,
-    cl::desc("Maximum number of accesses in a single AAPointerInfo instance "
-             "before going pessimistic (0 = unlimited)"),
-    cl::init(512));
-
 STATISTIC(NumAAs, "Number of abstract attributes created");
 STATISTIC(NumIndirectCallsPromoted, "Number of indirect calls promoted");
 
@@ -905,8 +899,8 @@ ChangeStatus AA::PointerInfo::State::addAccess(
     Attributor &A, const AAPointerInfo::RangeList &Ranges, Instruction &I,
     std::optional<Value *> Content, AAPointerInfo::AccessKind Kind, Type *Ty,
     Instruction *RemoteI) {
-  if (MaxAccessesPerAAPointerInfo > 0 &&
-      AccessList.size() >= MaxAccessesPerAAPointerInfo)
+  if (A.Opts.attributor_max_pi_accesses > 0 &&
+      AccessList.size() >= A.Opts.attributor_max_pi_accesses)
     return indicatePessimisticFixpoint();
 
   RemoteI = RemoteI ? RemoteI : &I;

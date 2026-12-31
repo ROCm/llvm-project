@@ -58,6 +58,8 @@ defm : BoolField<"enable-heap-to-stack-conversion", "true", "">;
 // AttributorAttributes.cpp
 defm : BoolField<"attributor-manifest-internal", "false",
   "Manifest Attributor internal string attributes">;
+defm : ValueField<"attributor-max-pi-accesses", "unsigned", "512",
+  "Maximum number of accesses in a single AAPointerInfo instance before going pessimistic (0 = unlimited)">;
 defm : ValueField<"attributor-max-potential-values", "unsigned", "7",
   "Maximum number of potential values to be tracked for each position">;
 defm : ValueField<"attributor-max-potential-values-iterations", "int", "64",
