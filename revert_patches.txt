@@ -19,7 +19,4 @@ ASAN-DEBUG lib breaks
 breaks smoke-fort and smoke-fort-limbo
 [mlir] [arith] Combine op for select (#234818) 
 ---
-breaks build of rocprofiler-sdk
-[Clang][Inliner] Enable module-local optimizer hints by default (#238529)
----
 
