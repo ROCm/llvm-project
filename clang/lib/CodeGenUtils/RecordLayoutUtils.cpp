@@ -36,7 +36,7 @@ bool isDiscreteBitFieldABI(const ASTContext &Ctx, const RecordDecl *RD) {
 // for AMDGPU until the register assignment stops depending on record layout
 // padding.
 static bool useLegacyEmptyFieldLayout(const ASTContext &Ctx) {
-  return Ctx.getTargetInfo().getTriple().isAMDGCN();
+  return Ctx.getTargetInfo().getTriple().isAMDGPU();
 }
 
 bool isEmptyFieldForLayout(const ASTContext &Ctx, const FieldDecl *FD) {
