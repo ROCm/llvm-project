@@ -2175,7 +2175,7 @@ void CodeGenFunction::EmitCXXConstructorCall(
       getAsNaturalPointerTo(This, D->getThisType()->getPointeeType());
 
   if (CGM.getLangOpts().OpenMPIsTargetDevice &&
-      getContext().getTargetInfo().getTriple().isAMDGCN() &&
+      getContext().getTargetInfo().getTriple().isAMDGPU() &&
       (SlotAS == LangAS::Default))
     SlotAS = LangAS::cuda_device;
   if (SlotAS != ThisAS) {

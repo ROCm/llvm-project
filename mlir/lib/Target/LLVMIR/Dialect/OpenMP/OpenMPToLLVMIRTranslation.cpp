@@ -12006,7 +12006,7 @@ convertOmpGroupprivate(Operation &opInst, llvm::IRBuilderBase &builder,
     llvm::Module *llvmModule = moduleTranslation.getLLVMModule();
     llvm::Triple targetTriple(llvmModule->getTargetTriple());
     unsigned sharedAddressSpace;
-    if (targetTriple.isAMDGCN())
+    if (targetTriple.isAMDGPU())
       sharedAddressSpace = llvm::AMDGPUAS::LOCAL_ADDRESS;
     else if (targetTriple.isNVPTX())
       sharedAddressSpace = llvm::NVPTXAS::ADDRESS_SPACE_SHARED;
