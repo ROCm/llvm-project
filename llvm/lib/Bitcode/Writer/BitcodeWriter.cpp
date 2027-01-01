@@ -980,8 +980,6 @@ static uint64_t getAttrKindEncoding(Attribute::AttrKind Kind) {
     return bitc::ATTR_KIND_SANITIZE_TYPE;
   case Attribute::SanitizeMemory:
     return bitc::ATTR_KIND_SANITIZE_MEMORY;
-  case Attribute::SanitizedPaddedGlobal:
-    return bitc::ATTR_KIND_SANITIZED_PADDED_GLOBAL;
   case Attribute::SanitizeNumericalStability:
     return bitc::ATTR_KIND_SANITIZE_NUMERICAL_STABILITY;
   case Attribute::SanitizeRealtime:
@@ -2943,6 +2941,19 @@ void ModuleBitcodeWriter::writeModuleMetadata() {
   for (const Function &F : M)
     if (F.isDeclaration() && F.hasMetadata())
       AddDeclAttachedMetadata(F);
+  // Write !kcfi_type of function definitions here too, instead of with the
+  // function body (see writeFunctionMetadataAttachment), so that it is loaded
+  // without materializing the function. ThinLTO importing needs it to put
+  // !kcfi_type on the declarations it creates.
+  for (const Function &F : M) {
+    if (F.isDeclaration())
+      continue;
+    if (const MDNode *MD = F.getMetadata(LLVMContext::MD_kcfi_type)) {
+      const uint64_t Record[] = {VE.getValueID(&F), LLVMContext::MD_kcfi_type,
+                                 VE.getMetadataID(MD)};
+      Stream.EmitRecord(bitc::METADATA_GLOBAL_DECL_ATTACHMENT, Record);
+    }
+  }
   for (const GlobalIFunc &GI : M.ifuncs())
     if (GI.hasMetadata())
       AddDeclAttachedMetadata(GI);
@@ -2985,8 +2996,18 @@ void ModuleBitcodeWriter::writeFunctionMetadataAttachment(const Function &F) {
 
   SmallVector<uint64_t, 64> Record;
 
-  if (F.hasMetadata()) {
-    pushGlobalMetadataAttachment(Record, F);
+  // !kcfi_type is written as a module-level attachment instead (see
+  // writeModuleMetadata). The reader adds attachments rather than replacing
+  // them, so it must not be written in both places.
+  SmallVector<std::pair<unsigned, MDNode *>, 4> FnMDs;
+  F.getAllMetadata(FnMDs);
+  for (const auto &[Kind, MD] : FnMDs) {
+    if (Kind == LLVMContext::MD_kcfi_type)
+      continue;
+    Record.push_back(Kind);
+    Record.push_back(VE.getMetadataID(MD));
+  }
+  if (!Record.empty()) {
     Stream.EmitRecord(bitc::METADATA_ATTACHMENT, Record, 0);
     Record.clear();
   }
@@ -5355,6 +5376,14 @@ void ModuleBitcodeWriterBase::writePerModuleGlobalValueSummary() {
     Stream.EmitRecord(bitc::FS_BLOCK_COUNT,
                       ArrayRef<uint64_t>{Index->getBlockCount()});
 
+  for (const auto &Entry : Index->sectionInfos()) {
+    NameVals.push_back(Entry.first); // GUID
+    NameVals.push_back(StrtabBuilder.add(Entry.second.OutputSectionName));
+    NameVals.push_back(Entry.second.OutputSectionName.size());
+    Stream.EmitRecord(bitc::FS_SECTION_INFO, NameVals);
+    NameVals.clear();
+  }
+
   Stream.ExitBlock();
 }
 
@@ -5777,6 +5806,16 @@ void IndexBitcodeWriter::writeCombinedGlobalValueSummary() {
   if (Index.getBlockCount())
     Stream.EmitRecord(bitc::FS_BLOCK_COUNT,
                       ArrayRef<uint64_t>{Index.getBlockCount()});
+
+  for (const auto &Entry : Index.sectionInfos()) {
+    if (ModuleToSummariesForIndex && !DefOrUseGUIDs.contains(Entry.first))
+      continue;
+    NameVals.push_back(Entry.first); // GUID
+    NameVals.push_back(StrtabBuilder.add(Entry.second.OutputSectionName));
+    NameVals.push_back(Entry.second.OutputSectionName.size());
+    Stream.EmitRecord(bitc::FS_SECTION_INFO, NameVals);
+    NameVals.clear();
+  }
 
   Stream.ExitBlock();
 }

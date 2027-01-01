@@ -71,6 +71,9 @@ struct KernelLaunchInfoTy {
   bool isBigJumpLoopMode() const {
     return Mode == llvm::omp::OMP_TGT_EXEC_MODE_SPMD_BIG_JUMP_LOOP;
   }
+  bool isGridStrideLoopMode() const {
+    return Mode == llvm::omp::OMP_TGT_EXEC_MODE_SPMD_GRID_STRIDE_LOOP;
+  }
 
   static const char *getExecutionModeName(llvm::omp::OMPTgtExecModeFlags Mode) {
     switch (Mode) {
@@ -87,6 +90,8 @@ struct KernelLaunchInfoTy {
     // Downstream: the AMD-only Big-Jump-Loop mode.
     case llvm::omp::OMP_TGT_EXEC_MODE_SPMD_BIG_JUMP_LOOP:
       return "SPMD-Big-Jump-Loop";
+    case llvm::omp::OMP_TGT_EXEC_MODE_SPMD_GRID_STRIDE_LOOP:
+      return "SPMD-Grid-Stride-Loop";
     }
     return "Unknown";
   }

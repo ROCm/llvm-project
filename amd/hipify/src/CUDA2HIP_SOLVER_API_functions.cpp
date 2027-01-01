@@ -23,6 +23,7 @@ THE SOFTWARE.
 #include "CUDA2HIP.h"
 
 // Map of all functions
+// clang-format off
 const std::map<llvm::StringRef, hipCounter> CUDA_SOLVER_FUNCTION_MAP = [] {
   std::map<llvm::StringRef, hipCounter> m;
 
@@ -200,8 +201,8 @@ const std::map<llvm::StringRef, hipCounter> CUDA_SOLVER_FUNCTION_MAP = [] {
   m["cusolverDnDpotri"]                                               = {"hipsolverDnDpotri",                                     "",                                                               CONV_LIB_FUNC, API_SOLVER, 2, ROC_UNSUPPORTED};
   m["cusolverDnCpotri"]                                               = {"hipsolverDnCpotri",                                     "",                                                               CONV_LIB_FUNC, API_SOLVER, 2, ROC_UNSUPPORTED};
   m["cusolverDnZpotri"]                                               = {"hipsolverDnZpotri",                                     "",                                                               CONV_LIB_FUNC, API_SOLVER, 2, ROC_UNSUPPORTED};
-  m["cusolverDnXtrtri_bufferSize"]                                    = {"hipsolverDnXtrtri_bufferSize",                          "",                                                               CONV_LIB_FUNC, API_SOLVER, 2, UNSUPPORTED};
-  m["cusolverDnXtrtri"]                                               = {"hipsolverDnXtrtri",                                     "",                                                               CONV_LIB_FUNC, API_SOLVER, 2, UNSUPPORTED};
+  m["cusolverDnXtrtri_bufferSize"]                                    = {"hipsolverDnXtrtri_bufferSize",                          "",                                                               CONV_LIB_FUNC, API_SOLVER, 2, ROC_UNSUPPORTED | HIP_EXPERIMENTAL};
+  m["cusolverDnXtrtri"]                                               = {"hipsolverDnXtrtri",                                     "",                                                               CONV_LIB_FUNC, API_SOLVER, 2, ROC_UNSUPPORTED | HIP_EXPERIMENTAL};
   m["cusolverDnSlauum_bufferSize"]                                    = {"hipsolverDnSlauum_bufferSize",                          "",                                                               CONV_LIB_FUNC, API_SOLVER, 2, UNSUPPORTED};
   m["cusolverDnDlauum_bufferSize"]                                    = {"hipsolverDnDlauum_bufferSize",                          "",                                                               CONV_LIB_FUNC, API_SOLVER, 2, UNSUPPORTED};
   m["cusolverDnClauum_bufferSize"]                                    = {"hipsolverDnClauum_bufferSize",                          "",                                                               CONV_LIB_FUNC, API_SOLVER, 2, UNSUPPORTED};
@@ -741,7 +742,9 @@ const std::map<llvm::StringRef, hipCounter> CUDA_SOLVER_FUNCTION_MAP = [] {
 
   return m;
 }();
+// clang-format on
 
+// clang-format off
 const std::map<llvm::StringRef, cudaAPIversions> CUDA_SOLVER_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, cudaAPIversions> m;
 
@@ -1302,7 +1305,9 @@ const std::map<llvm::StringRef, cudaAPIversions> CUDA_SOLVER_FUNCTION_VER_MAP = 
 
   return m;
 }();
+// clang-format on
 
+// clang-format off
 const std::map<llvm::StringRef, hipAPIversions> HIP_SOLVER_FUNCTION_VER_MAP = [] {
   std::map<llvm::StringRef, hipAPIversions> m;
 
@@ -1591,6 +1596,8 @@ const std::map<llvm::StringRef, hipAPIversions> HIP_SOLVER_FUNCTION_VER_MAP = []
   m["hipsolverSpZcsrlsvqr"]                                           = {HIP_7000, HIP_0,    HIP_0   };
   m["hipsolverDnXlarft_bufferSize"]                                   = {HIP_10010, HIP_0,   HIP_0   };
   m["hipsolverDnXlarft"]                                              = {HIP_10010, HIP_0,   HIP_0   };
+  m["hipsolverDnXtrtri_bufferSize"]                                   = {HIP_10020, HIP_0,   HIP_0,  HIP_LATEST};
+  m["hipsolverDnXtrtri"]                                              = {HIP_10020, HIP_0,   HIP_0,  HIP_LATEST};
 
   m["rocsolver_spotrf"]                                               = {HIP_3020, HIP_0,    HIP_0   };
   m["rocsolver_dpotrf"]                                               = {HIP_3020, HIP_0,    HIP_0   };
@@ -1599,7 +1606,9 @@ const std::map<llvm::StringRef, hipAPIversions> HIP_SOLVER_FUNCTION_VER_MAP = []
 
   return m;
 }();
+// clang-format on
 
+// clang-format off
 const std::map<unsigned int, llvm::StringRef> CUDA_SOLVER_API_SECTION_MAP = [] {
   std::map<unsigned int, llvm::StringRef> m;
 
@@ -1608,3 +1617,4 @@ const std::map<unsigned int, llvm::StringRef> CUDA_SOLVER_API_SECTION_MAP = [] {
 
   return m;
 }();
+// clang-format on

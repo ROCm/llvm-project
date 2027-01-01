@@ -16,6 +16,10 @@
 // CHECK: Compilation Args:
 // CHECK-SAME: "-DTEST_MACRO=123"
 // CHECK-SAME: "-Wno-extra"
+// CHECK: ActionKind: AMD_COMGR_ACTION_CODEGEN_BC_TO_RELOCATABLE
+// CHECK: Compilation Args:
+// CHECK-SAME: "-c" "-mllvm" "-amdgpu-internalize-symbols"
+// CHECK-SAME: "-DTEST_MACRO=123" "-Wno-extra"
 
 // SKIP: Embedded libc++ headers: skipped (user passed -nostdinc++)
 // SKIP: Compilation Args:

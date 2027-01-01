@@ -32,8 +32,6 @@ struct BackendConfig {
   uint32_t DefaultGenericSPMDTeamsPerCU = 0;
 
   /// Downstream: AMDGPU-specific features; see OpenMP/AMDGPUSupport.h.
-  /// Whether host memory can be switched to coarse grain (gfx90a USM maps).
-  bool SupportsCoarseGrainMemory = false;
   /// Whether devices can be APUs that support eager zero-copy maps, which
   /// prefault the GPU page table.
   bool SupportsEagerZeroCopyMaps = false;

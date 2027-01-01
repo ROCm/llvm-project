@@ -665,9 +665,6 @@ private:
   // __except filter expression
   IdentifierInfo *Ident__exception_info, *Ident___exception_info,
       *Ident_GetExceptionInfo;
-  // __finally
-  IdentifierInfo *Ident__abnormal_termination, *Ident___abnormal_termination,
-      *Ident_AbnormalTermination;
 
   /// Contextual keywords for Microsoft extensions.
   IdentifierInfo *Ident__except;
@@ -6452,8 +6449,7 @@ private:
     // to the parse stream now.
     if (!OpenMPTokens.empty()) {
       PP.EnterToken(Tok, /*IsReinject*/ true);
-      PP.EnterTokenStream(OpenMPTokens, /*DisableMacroExpansion*/ true,
-                          /*IsReinject*/ true);
+      PP.EnterTokenStream(OpenMPTokens, TokenStreamMode::Reinject);
       ConsumeAnyToken(/*ConsumeCodeCompletionTok*/ true);
     }
   }
@@ -7170,7 +7166,6 @@ private:
   std::unique_ptr<PragmaHandler> PCSectionHandler;
   std::unique_ptr<PragmaHandler> MSCommentHandler;
   std::unique_ptr<PragmaHandler> MSDetectMismatchHandler;
-  std::unique_ptr<PragmaHandler> FPEvalMethodHandler;
   std::unique_ptr<PragmaHandler> FloatControlHandler;
   std::unique_ptr<PragmaHandler> MSPointersToMembers;
   std::unique_ptr<PragmaHandler> MSVtorDisp;

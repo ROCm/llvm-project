@@ -53,44 +53,6 @@ define amdgpu_kernel void @raw_ptr_atomic_buffer_ptr_load_i32(ptr addrspace(8) %
 ; GFX12-NEXT:    s_cbranch_execnz .LBB0_1
 ; GFX12-NEXT:  .LBB0_2: ; %bb2
 ; GFX12-NEXT:    s_endpgm
-; GFX12-TRUE16-LABEL: raw_ptr_atomic_buffer_ptr_load_i32:
-; GFX12-TRUE16:       ; %bb.0: ; %bb
-; GFX12-TRUE16-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_WAVE_MODE, 25, 1), 1
-; GFX12-TRUE16-NEXT:    s_load_b128 s[0:3], s[4:5], 0x24
-; GFX12-TRUE16-NEXT:    v_and_b32_e32 v0, 0x3ff, v0
-; GFX12-TRUE16-NEXT:    s_wait_xcnt 0x0
-; GFX12-TRUE16-NEXT:    s_mov_b32 s4, 0
-; GFX12-TRUE16-NEXT:  .LBB0_1: ; %bb1
-; GFX12-TRUE16-NEXT:    ; =>This Inner Loop Header: Depth=1
-; GFX12-TRUE16-NEXT:    s_wait_kmcnt 0x0
-; GFX12-TRUE16-NEXT:    buffer_load_b32 v1, off, s[0:3], null th:TH_LOAD_NT
-; GFX12-TRUE16-NEXT:    s_wait_loadcnt 0x0
-; GFX12-TRUE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v1, v0
-; GFX12-TRUE16-NEXT:    s_or_b32 s4, vcc_lo, s4
-; GFX12-TRUE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX12-TRUE16-NEXT:    s_and_not1_b32 exec_lo, exec_lo, s4
-; GFX12-TRUE16-NEXT:    s_cbranch_execnz .LBB0_1
-; GFX12-TRUE16-NEXT:  ; %bb.2: ; %bb2
-; GFX12-TRUE16-NEXT:    s_endpgm
-; GFX12-FAKE16-LABEL: raw_ptr_atomic_buffer_ptr_load_i32:
-; GFX12-FAKE16:       ; %bb.0: ; %bb
-; GFX12-FAKE16-NEXT:    s_setreg_imm32_b32 hwreg(HW_REG_WAVE_MODE, 25, 1), 1
-; GFX12-FAKE16-NEXT:    s_load_b128 s[0:3], s[4:5], 0x24
-; GFX12-FAKE16-NEXT:    v_and_b32_e32 v0, 0x3ff, v0
-; GFX12-FAKE16-NEXT:    s_wait_xcnt 0x0
-; GFX12-FAKE16-NEXT:    s_mov_b32 s4, 0
-; GFX12-FAKE16-NEXT:  .LBB0_1: ; %bb1
-; GFX12-FAKE16-NEXT:    ; =>This Inner Loop Header: Depth=1
-; GFX12-FAKE16-NEXT:    s_wait_kmcnt 0x0
-; GFX12-FAKE16-NEXT:    buffer_load_b32 v1, off, s[0:3], null th:TH_LOAD_NT
-; GFX12-FAKE16-NEXT:    s_wait_loadcnt 0x0
-; GFX12-FAKE16-NEXT:    v_cmp_ne_u32_e32 vcc_lo, v1, v0
-; GFX12-FAKE16-NEXT:    s_or_b32 s4, vcc_lo, s4
-; GFX12-FAKE16-NEXT:    s_delay_alu instid0(SALU_CYCLE_1)
-; GFX12-FAKE16-NEXT:    s_and_not1_b32 exec_lo, exec_lo, s4
-; GFX12-FAKE16-NEXT:    s_cbranch_execnz .LBB0_1
-; GFX12-FAKE16-NEXT:  ; %bb.2: ; %bb2
-; GFX12-FAKE16-NEXT:    s_endpgm
 bb:
   %id = tail call i32 @llvm.amdgcn.workitem.id.x()
   br label %bb1

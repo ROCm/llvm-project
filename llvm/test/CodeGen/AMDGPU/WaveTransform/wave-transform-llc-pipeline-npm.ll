@@ -67,6 +67,7 @@
 ; GCN-O0-NEXT:       amdgpu-pre-wave-transform
 ; GCN-O0-NEXT:       amdgpu-wave-transform
 ; GCN-O0-NEXT:       si-wqm
+; GCN-O0-NEXT:       amdgpu-pre-ra-hazard-recognizer
 ; GCN-O0-NEXT:       amdgpu-pre-ra-long-branch-reg
 ; GCN-O0-NEXT:       regallocfast<filter=sgpr;no-clear-vregs>
 ; GCN-O0-NEXT:       si-lower-sgpr-spills
@@ -161,7 +162,7 @@
 ; GCN-O3-NEXT:     lower-invoke
 ; GCN-O3-NEXT:     unreachableblockelim
 ; GCN-O3-NEXT:     flatten-cfg
-; GCN-O3-NEXT:     sink
+; GCN-O3-NEXT:     sink<avoid-post-dominators>
 ; GCN-O3-NEXT:     amdgpu-late-codegenprepare
 ; GCN-O3-NEXT:     amdgpu-unify-divergent-exit-nodes
 ; GCN-O3-NEXT:     fix-irreducible
@@ -229,6 +230,7 @@
 ; GCN-O3-NEXT:       si-wqm
 ; GCN-O3-NEXT:       si-optimize-exec-masking-pre-ra
 ; GCN-O3-NEXT:       si-form-memory-clauses
+; GCN-O3-NEXT:       amdgpu-pre-ra-hazard-recognizer
 ; GCN-O3-NEXT:       amdgpu-pre-ra-long-branch-reg
 ; GCN-O3-NEXT:       greedy<sgpr>
 ; GCN-O3-NEXT:       virt-reg-rewriter<no-clear-vregs>
@@ -262,7 +264,7 @@
 ; GCN-O3-NEXT:       post-ra-pseudos
 ; GCN-O3-NEXT:       si-shrink-instructions
 ; GCN-O3-NEXT:       si-post-ra-bundler
-; GCN-O3-NEXT:       postmisched
+; GCN-O3-NEXT:       post-mi-sched
 ; GCN-O3-NEXT:       block-placement
 ; GCN-O3-NEXT:       fentry-insert
 ; GCN-O3-NEXT:       xray-instrumentation

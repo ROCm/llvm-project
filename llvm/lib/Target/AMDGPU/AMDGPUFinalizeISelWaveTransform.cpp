@@ -71,10 +71,6 @@ public:
       SmallVectorImpl<AMDGPU::Incoming> &Incomings) const override {}
   void replaceDstReg(Register NewReg, Register OldReg,
                      MachineBasicBlock *MBB) override {}
-  void buildMergeLaneMasks(MachineBasicBlock &MBB,
-                           MachineBasicBlock::iterator I, const DebugLoc &DL,
-                           Register DstReg, Register PrevReg,
-                           Register CurReg) override {}
   void constrainAsLaneMask(AMDGPU::Incoming &In) override {}
 
   bool widenVreg1s();

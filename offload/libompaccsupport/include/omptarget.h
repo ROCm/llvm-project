@@ -132,6 +132,7 @@ private:
   using PostProcFuncTy = std::function<int()>;
   llvm::SmallVector<PostProcFuncTy> PostProcessingFunctions;
 
+  /// The liboffload queue; created on first use by getQueue().
   ol_queue_handle_t Queue = nullptr;
   DeviceTy &Device;
 
@@ -160,11 +161,31 @@ public:
   }
 
   /// Downstream: the queue's __tgt_async_info, used for OMPT device tracing
-  /// and forced synchronous execution.
+  /// and forced synchronous execution. Creates the queue on first use, like
+  /// getQueue(), because every caller is about to enqueue work on it.
   operator __tgt_async_info *();
 
-  /// Get the underlying queue handle.
-  ol_queue_handle_t getQueue() const { return Queue; }
+  /// Get the underlying queue handle, creating the queue on first use. Use
+  /// this when work is about to be enqueued. The queue is created lazily so
+  /// that constructs that do not enqueue any work (e.g., a 'target data'
+  /// region with only 'use_device_addr') do not pay for creating, querying,
+  /// and destroying a queue. Returns nullptr if the queue cannot be created.
+  ol_queue_handle_t getQueue() {
+    // No synchronization is needed here. An AsyncInfoTy is never accessed by
+    // more than one thread at a time. For 'target nowait' tasks, the instance
+    // is stored in the task and may be accessed by different threads over the
+    // task's lifetime (the task is re-enqueued and later queried through
+    // __tgt_target_nowait_query by whichever thread dequeues it), but the
+    // task is only executed by one thread at a time and libomp's task queues
+    // order these accesses.
+    if (!Queue)
+      createQueue();
+    return Queue;
+  }
+
+  /// Get the underlying queue handle without creating it. Returns nullptr if
+  /// no work has been enqueued through getQueue() yet.
+  ol_queue_handle_t getQueueIfCreated() const { return Queue; }
 
   /// Synchronize all pending actions.
   ///
@@ -216,6 +237,9 @@ private:
   ///
   /// \returns true if empty, false otherwise.
   bool isQueueEmpty() const;
+
+  /// Create the liboffload queue. On failure, Queue remains nullptr.
+  void createQueue();
 };
 
 // Wrapper for task stored async info objects.

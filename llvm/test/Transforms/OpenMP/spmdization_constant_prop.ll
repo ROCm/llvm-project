@@ -145,9 +145,9 @@ define internal i32 @__kmpc_target_init(ptr nofree noundef nonnull align 8 deref
 ; CHECK-NEXT:  [[ENTRY:.*:]]
 ; CHECK-NEXT:    br label %[[IF_THEN:.*]]
 ; CHECK:       [[IF_THEN]]:
-; CHECK-NEXT:    [[TMP0:%.*]] = call i32 @llvm.amdgcn.workitem.id.x() #[[ATTR12]], !range [[RNG10:![0-9]+]]
-; CHECK-NEXT:    [[TMP1:%.*]] = call i32 @llvm.amdgcn.workgroup.id.x() #[[ATTR12]]
-; CHECK-NEXT:    [[TMP2:%.*]] = call align 4 dereferenceable(64) ptr addrspace(4) @llvm.amdgcn.dispatch.ptr() #[[ATTR12]]
+; CHECK-NEXT:    [[TMP0:%.*]] = call i32 @llvm.amdgcn.workitem.id.x() #[[ATTR13:[0-9]+]], !range [[RNG10:![0-9]+]]
+; CHECK-NEXT:    [[TMP1:%.*]] = call i32 @llvm.amdgcn.workgroup.id.x() #[[ATTR13]]
+; CHECK-NEXT:    [[TMP2:%.*]] = call align 4 dereferenceable(64) ptr addrspace(4) @llvm.amdgcn.dispatch.ptr() #[[ATTR13]]
 ; CHECK-NEXT:    [[TMP3:%.*]] = getelementptr i8, ptr addrspace(4) [[TMP2]], i64 12
 ; CHECK-NEXT:    [[TMP4:%.*]] = load i32, ptr addrspace(4) [[TMP3]], align 4, !invariant.load [[META11:![0-9]+]]
 ; CHECK-NEXT:    [[TMP5:%.*]] = getelementptr i8, ptr addrspace(4) [[TMP2]], i64 4
@@ -155,9 +155,9 @@ define internal i32 @__kmpc_target_init(ptr nofree noundef nonnull align 8 deref
 ; CHECK-NEXT:    [[CONV_I_I7_I_I_I:%.*]] = zext i16 [[TMP6]] to i32
 ; CHECK-NEXT:    [[MUL_I_I8_I_I_I:%.*]] = mul i32 [[TMP1]], [[CONV_I_I7_I_I_I]]
 ; CHECK-NEXT:    [[SUB_I_I9_I_I_I:%.*]] = sub i32 [[TMP4]], [[MUL_I_I8_I_I_I]]
-; CHECK-NEXT:    [[TMP7:%.*]] = call range(i32 1, 1025) i32 @llvm.umin.i32(i32 [[SUB_I_I9_I_I_I]], i32 [[CONV_I_I7_I_I_I]]) #[[ATTR12]]
+; CHECK-NEXT:    [[TMP7:%.*]] = call range(i32 1, 1025) i32 @llvm.umin.i32(i32 [[SUB_I_I9_I_I_I]], i32 [[CONV_I_I7_I_I_I]]) #[[ATTR13]]
 ; CHECK-NEXT:    [[CMP4_I_I_I:%.*]] = icmp ult i32 [[TMP0]], [[TMP7]]
-; CHECK-NEXT:    call void @llvm.assume(i1 [[CMP4_I_I_I]]) #[[ATTR13:[0-9]+]]
+; CHECK-NEXT:    call void @llvm.assume(i1 [[CMP4_I_I_I]]) #[[ATTR14:[0-9]+]]
 ; CHECK-NEXT:    [[CMP_I_I8:%.*]] = icmp eq i32 [[TMP0]], 0
 ; CHECK-NEXT:    br i1 [[CMP_I_I8]], label %[[IF_THEN_I:.*]], label %[[_ZN4OMPX5STATE4INITEB_EXIT_CRITEDGE:.*]]
 ; CHECK:       [[IF_THEN_I]]:
@@ -168,7 +168,7 @@ define internal i32 @__kmpc_target_init(ptr nofree noundef nonnull align 8 deref
 ; CHECK-NEXT:    br label %[[_ZN4OMPX5STATE4INITEB_EXIT]]
 ; CHECK:       [[_ZN4OMPX5STATE4INITEB_EXIT]]:
 ; CHECK-NEXT:    [[ARRAYIDX_I:%.*]] = getelementptr inbounds [1024 x ptr], ptr addrspace(3) @_ZN12_GLOBAL__N_112ThreadStatesE, i32 0, i32 [[TMP0]]
-; CHECK-NEXT:    call fastcc void @_ZN4ompx11synchronize14threadsAlignedEv() #[[ATTR14:[0-9]+]]
+; CHECK-NEXT:    call fastcc void @_ZN4ompx11synchronize14threadsAlignedEv() #[[ATTR15:[0-9]+]]
 ; CHECK-NEXT:    br label %[[IF_END:.*]]
 ; CHECK:       [[IF_ELSE:.*:]]
 ; CHECK-NEXT:    unreachable
@@ -179,8 +179,8 @@ define internal i32 @__kmpc_target_init(ptr nofree noundef nonnull align 8 deref
 ; CHECK:       [[_ZN4OMPX5STATE4INITEB_EXIT55:.*:]]
 ; CHECK-NEXT:    unreachable
 ; CHECK:       [[IF_END]]:
-; CHECK-NEXT:    [[TMP8:%.*]] = call i32 @llvm.amdgcn.workgroup.id.x() #[[ATTR12]]
-; CHECK-NEXT:    [[TMP9:%.*]] = call align 4 dereferenceable(64) ptr addrspace(4) @llvm.amdgcn.dispatch.ptr() #[[ATTR12]]
+; CHECK-NEXT:    [[TMP8:%.*]] = call i32 @llvm.amdgcn.workgroup.id.x() #[[ATTR13]]
+; CHECK-NEXT:    [[TMP9:%.*]] = call align 4 dereferenceable(64) ptr addrspace(4) @llvm.amdgcn.dispatch.ptr() #[[ATTR13]]
 ; CHECK-NEXT:    [[TMP10:%.*]] = getelementptr i8, ptr addrspace(4) [[TMP9]], i64 12
 ; CHECK-NEXT:    [[TMP11:%.*]] = load i32, ptr addrspace(4) [[TMP10]], align 4, !invariant.load [[META11]]
 ; CHECK-NEXT:    [[TMP12:%.*]] = getelementptr i8, ptr addrspace(4) [[TMP9]], i64 4
@@ -188,21 +188,21 @@ define internal i32 @__kmpc_target_init(ptr nofree noundef nonnull align 8 deref
 ; CHECK-NEXT:    [[CONV_I_I_I_I_I73:%.*]] = zext i16 [[TMP13]] to i32
 ; CHECK-NEXT:    [[MUL_I_I_I_I_I74:%.*]] = mul i32 [[TMP8]], [[CONV_I_I_I_I_I73]]
 ; CHECK-NEXT:    [[SUB_I_I_I_I_I75:%.*]] = sub i32 [[TMP11]], [[MUL_I_I_I_I_I74]]
-; CHECK-NEXT:    [[TMP14:%.*]] = call range(i32 1, 1025) i32 @llvm.umin.i32(i32 [[SUB_I_I_I_I_I75]], i32 [[CONV_I_I_I_I_I73]]) #[[ATTR12]]
-; CHECK-NEXT:    [[TMP15:%.*]] = call i32 @llvm.amdgcn.workitem.id.x() #[[ATTR12]]
+; CHECK-NEXT:    [[TMP14:%.*]] = call range(i32 1, 1025) i32 @llvm.umin.i32(i32 [[SUB_I_I_I_I_I75]], i32 [[CONV_I_I_I_I_I73]]) #[[ATTR13]]
+; CHECK-NEXT:    [[TMP15:%.*]] = call i32 @llvm.amdgcn.workitem.id.x() #[[ATTR13]]
 ; CHECK-NEXT:    [[CMP_I_I_I79:%.*]] = icmp ult i32 [[TMP15]], [[TMP14]]
-; CHECK-NEXT:    call void @llvm.assume(i1 [[CMP_I_I_I79]]) #[[ATTR12]]
+; CHECK-NEXT:    call void @llvm.assume(i1 [[CMP_I_I_I79]]) #[[ATTR13]]
 ; CHECK-NEXT:    br label %[[_ZN4OMPX7MAPPING12GETBLOCKSIZEEB_EXIT_I64:.*]]
 ; CHECK:       [[_ZN4OMPX7MAPPING12GETBLOCKSIZEEB_EXIT_I64]]:
-; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR12]]
-; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR12]]
-; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR12]]
-; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR12]]
-; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR12]]
-; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR12]]
+; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR13]]
+; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR13]]
+; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR13]]
+; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR13]]
+; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR13]]
+; CHECK-NEXT:    call void @llvm.assume(i1 true) #[[ATTR13]]
 ; CHECK-NEXT:    [[TMP16:%.*]] = load i32, ptr addrspace(3) @IsSPMDMode, align 4, !tbaa [[INT_TBAA13]]
 ; CHECK-NEXT:    [[TOBOOL_I59_I:%.*]] = icmp ne i32 [[TMP16]], 0
-; CHECK-NEXT:    call void @llvm.assume(i1 [[TOBOOL_I59_I]]) #[[ATTR12]]
+; CHECK-NEXT:    call void @llvm.assume(i1 [[TOBOOL_I59_I]]) #[[ATTR13]]
 ; CHECK-NEXT:    br label %[[_ZN14DEBUGENTRYRAIID2EV_EXIT250:.*]]
 ; CHECK:       [[_ZN4OMPX7MAPPING23ISINITIALTHREADINLEVEL0EB_EXIT:.*:]]
 ; CHECK-NEXT:    unreachable

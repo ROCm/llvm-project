@@ -18,6 +18,7 @@
 #include "AMDGPUResourceUsageAnalysis.h"
 #include "MCTargetDesc/AMDGPUTargetStreamer.h"
 #include "SIProgramInfo.h"
+#include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/SetVector.h"
 #include "llvm/CodeGen/AsmPrinter.h"
 
@@ -50,6 +51,10 @@ private:
       *ResourceUsage;
 
   MCResourceInfo RI;
+
+  // Recorded while the MachineFunction exists; validateMCResourceInfo only has
+  // the Function.
+  DenseMap<const Function *, unsigned> MaxNumSGPRs;
 
   SIProgramInfo CurrentProgramInfo;
 

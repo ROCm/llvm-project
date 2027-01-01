@@ -655,7 +655,6 @@ lltok::Kind LLLexer::LexIdentifier() {
   KEYWORD(no_sanitize_address);
   KEYWORD(no_sanitize_hwaddress);
   KEYWORD(sanitize_address_dyninit);
-  KEYWORD(sanitized_padded_global);
 
   KEYWORD(ccc);
   KEYWORD(fastcc);
@@ -921,6 +920,8 @@ lltok::Kind LLLexer::LexIdentifier() {
   KEYWORD(memProf);
   KEYWORD(notcold);
   KEYWORD(ambiguous);
+  KEYWORD(sectionInfo);
+  KEYWORD(outputSectionName);
 
 #undef KEYWORD
 

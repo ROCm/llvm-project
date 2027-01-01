@@ -16,6 +16,7 @@ config.llvm_root = _fwd(os.path.dirname(config.llvm_tools_dir))
 config.comgr_obj_dir = config.my_obj_root
 config.comgr_lib_dir = _fwd(os.path.dirname(config.my_obj_root))
 config.comgr_resource_dir_file = _fwd(r'@GEN_RESOURCE_DIR_FILE@')
+config.lit_tools_dir = _fwd(r'@LLVM_LIT_TOOLS_DIR@')
 
 # Needed for clang, llvm-dis, etc.
 config.environment['PATH'] = os.pathsep.join([config.llvm_tools_dir,
@@ -35,6 +36,9 @@ config.environment['LLVM_PATH'] = config.environment.get('LLVM_PATH',
 # Needed for Comgr test binaries
 config.environment['PATH'] = os.pathsep.join([config.comgr_obj_dir,
                                               config.environment['PATH']])
+
+import lit.llvm
+lit.llvm.initialize(lit_config, config)
 
 lit_config.load_config(
       config, os.path.join(config.my_src_root, "lit.cfg.py"))
