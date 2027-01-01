@@ -22,6 +22,7 @@
 #include "llvm/ADT/Statistic.h"
 #include "llvm/CodeGen/MachineBasicBlock.h"
 #include "llvm/CodeGen/MachineBranchProbabilityInfo.h"
+#include "llvm/CodeGen/MachineCycleAnalysis.h"
 #include "llvm/CodeGen/MachineFunction.h"
 #include "llvm/CodeGen/MachineInstr.h"
 #include "llvm/CodeGen/MachineInstrBuilder.h"
@@ -41,6 +42,7 @@
 #include "llvm/Target/TargetMachine.h"
 #include <cassert>
 #include <iterator>
+#include <optional>
 #include <utility>
 
 using namespace llvm;
@@ -238,6 +240,27 @@ bool TailDuplicator::tailDuplicateAndUpdate(
   return true;
 }
 
+/// Return true if duplicating \p TailBB could add an entry to a cycle that
+/// \p TailBB enters. Each copy branches straight to the successors of
+/// \p TailBB, so this happens if two of them are in the cycle, or if one is and
+/// \p TailBB stays an entry, which needs predecessors inside the cycle and at
+/// least two outside of it.
+static bool mayAddCycleEntries(const MachineCycleInfo &CI,
+                               MachineBasicBlock &TailBB) {
+  for (CycleRef C = CI.getCycle(&TailBB); C; C = CI.getParentCycle(C)) {
+    if (!CI.isEntry(C, &TailBB))
+      continue;
+    auto IsInside = [&](MachineBasicBlock *MBB) { return CI.contains(C, MBB); };
+    if (count_if(TailBB.successors(), IsInside) > 1)
+      return true;
+    unsigned NumPredsOutside =
+        TailBB.pred_size() - count_if(TailBB.predecessors(), IsInside);
+    if (NumPredsOutside > 1)
+      return true;
+  }
+  return false;
+}
+
 /// Look for small blocks that are unconditionally branched to and do not fall
 /// through. Tail-duplicate their instructions into their predecessors to
 /// eliminate (dynamic) branches.
@@ -249,6 +272,11 @@ bool TailDuplicator::tailDuplicateBlocks() {
     VerifyPHIs(*MF, true);
   }
 
+  // Computed only for candidates that may add cycle entries, and recomputed
+  // after the CFG changes.
+  bool PreserveCycleEntries = TII->shouldTailDupPreserveCycleEntries(*MF);
+  std::optional<MachineCycleInfo> CI;
+
   for (MachineBasicBlock &MBB :
        llvm::make_early_inc_range(llvm::drop_begin(*MF))) {
     if (NumTails == Opts->tail_dup_limit)
@@ -259,7 +287,20 @@ bool TailDuplicator::tailDuplicateBlocks() {
     if (!shouldTailDuplicate(IsSimple, MBB))
       continue;
 
-    MadeChange |= tailDuplicateAndUpdate(IsSimple, &MBB, nullptr);
+    if (PreserveCycleEntries && (MBB.succ_size() > 1 || MBB.pred_size() > 2)) {
+      if (!CI) {
+        CI.emplace();
+        CI->compute(*MF);
+      }
+
+      if (mayAddCycleEntries(*CI, MBB))
+        continue;
+    }
+
+    if (tailDuplicateAndUpdate(IsSimple, &MBB, nullptr)) {
+      MadeChange = true;
+      CI.reset();
+    }
   }
 
   if (PreRegAlloc && Opts->tail_dup_verify)
