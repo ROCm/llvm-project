@@ -309,7 +309,7 @@ bool isAMDGPUPrintfModule(mlir::ModuleOp module) {
           cir::CIRDialect::getTripleAttrName()))
     tripleStr = tripleAttr.getValue();
   llvm::Triple triple(tripleStr);
-  return triple.isAMDGPU() ||
+  return triple.isAMDGCN() ||
          (triple.isSPIRV() && triple.getVendor() == llvm::Triple::AMD);
 }
 

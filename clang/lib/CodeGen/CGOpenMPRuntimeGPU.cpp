@@ -739,7 +739,7 @@ void CGOpenMPRuntimeGPU::GenerateMetaData(CodeGenModule &CGM,
                                           const OMPExecutableDirective &D,
                                           llvm::Function *&OutlinedFn,
                                           bool IsGeneric) {
-  if (!CGM.getTriple().isAMDGPU())
+  if (!CGM.getTriple().isAMDGCN())
     return;
 
   int FlatAttr = 0;
@@ -1091,7 +1091,7 @@ void CGOpenMPRuntimeGPU::emitTargetOutlinedFunction(
   if (Mode) {
     // For AMDGPU, check if a no-loop or big-jump-loop kernel should be
     // generated and if so, set metadata that can be used by codegen.
-    if (CGM.getTriple().isAMDGPU()) {
+    if (CGM.getTriple().isAMDGCN()) {
       assert(CGM.getLangOpts().OpenMPIsTargetDevice && "Unexpected host path");
       CodeGenModule::NoLoopXteamErr NxStatus = CGM.checkAndSetNoLoopKernel(D);
       DEBUG_WITH_TYPE(NO_LOOP_XTEAM_RED,

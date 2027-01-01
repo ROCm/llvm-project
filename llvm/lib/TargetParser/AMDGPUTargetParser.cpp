@@ -923,7 +923,7 @@ TargetID TargetID::createFromSubtargetFeatures(const Triple &TT, StringRef CPU,
 
 std::optional<TargetID> TargetID::parse(const Triple &TT,
                                         StringRef ProcAndFeatures) {
-  if (!TT.isAMDGPU())
+  if (!TT.isAMDGCN())
     return std::nullopt;
 
   // Filter out unrecognized subarch suffixes.

@@ -5292,13 +5292,13 @@ public:
     // as passes here.
     mlir::OpPassManager mathConversionPM("builtin.module");
 
-    bool isAMDGPU = fir::getTargetTriple(mod).isAMDGPU();
+    bool isAMDGCN = fir::getTargetTriple(mod).isAMDGCN();
     bool isNVPTX = fir::getTargetTriple(mod).isNVPTX();
     // If compiling for AMD target some math operations must be lowered to AMD
     // GPU library calls, the rest can be converted to LLVM intrinsics, which
     // is handled in the mathToLLVM conversion. The lowering to libm calls is
     // not needed since all math operations are handled this way.
-    if (isAMDGPU) {
+    if (isAMDGCN) {
       mathConversionPM.addPass(mlir::createConvertMathToROCDL());
       mathConversionPM.addPass(mlir::createConvertComplexToROCDLLibraryCalls());
     }
@@ -5378,7 +5378,7 @@ public:
         typeConverter, pattern, /*abortOnFailure=*/true, &symbolTables);
     // Math operations that have not been converted yet must be converted
     // to Libm.
-    if (!isAMDGPU && !isNVPTX)
+    if (!isAMDGCN && !isNVPTX)
       mlir::populateMathToLibmConversionPatterns(pattern);
     mlir::populateComplexToLLVMConversionPatterns(typeConverter, pattern);
     mlir::index::populateIndexToLLVMConversionPatterns(typeConverter, pattern);

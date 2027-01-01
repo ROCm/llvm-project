@@ -22,3 +22,7 @@ breaks smoke-fort and smoke-fort-limbo
 breaks build of rocprofiler-sdk
 [Clang][Inliner] Enable module-local optimizer hints by default (#238529)
 ---
+SPIRV-LLVM-Translator (amd-staging) still calls Triple::isAMDGCN; breaks SPIRV CI and Multi-Arch compiler-runtime builds
+Remove Triple::isAMDGCN (#257824)
+---
+

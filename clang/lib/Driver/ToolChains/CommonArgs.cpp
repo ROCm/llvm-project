@@ -395,7 +395,7 @@ static bool shouldIgnoreUnsupportedTargetFeature(const Arg &TargetFeatureArg,
                                                  llvm::Triple T,
                                                  StringRef Processor) {
   // Warn no-cumode for AMDGCN processors not supporing WGP mode.
-  if (!T.isAMDGPU())
+  if (!T.isAMDGCN())
     return false;
   llvm::AMDGPU::GPUKind GPUKind = llvm::AMDGPU::parseArchAMDGCN(Processor);
   if (llvm::AMDGPU::getFeatureBitset(GPUKind).test(
@@ -1079,7 +1079,7 @@ void tools::addLTOOptions(const ToolChain &ToolChain, const ArgList &Args,
                           const InputInfoList &Inputs, bool IsThinLTO) {
   const llvm::Triple &Triple = ToolChain.getTriple();
   const bool IsOSAIX = Triple.isOSAIX();
-  const bool IsAMDGCN = Triple.isAMDGPU();
+  const bool IsAMDGCN = Triple.isAMDGCN();
   StringRef Linker = Args.getLastArgValue(options::OPT_fuse_ld_EQ);
   const char *LinkerPath = Args.MakeArgString(ToolChain.GetLinkerPath());
   const Driver &D = ToolChain.getDriver();
@@ -1802,7 +1802,7 @@ static bool hostNeedsOffloadRt(
       const ToolChain *DevTC = Entry.second;
       // FIXME: CUDA/HIPSPV copy the host mask and ignore device sanitizers.
       const llvm::Triple &TT = DevTC->getTriple();
-      if (!TT.isAMDGPU())
+      if (!TT.isAMDGCN())
         continue;
 
       for (BoundArch BA :
@@ -2339,7 +2339,7 @@ tools::ParsePICArgs(const ToolChain &ToolChain, const ArgList &Args) {
   }
 
   // AMDGPU-specific defaults for PIC.
-  if (Triple.isAMDGPU())
+  if (Triple.isAMDGCN())
     PIC = true;
 
   // The last argument relating to either PIC or PIE wins, and no
@@ -2948,7 +2948,7 @@ bool tools::shouldUseAMDGPUObjectLinking(const ToolChain &TC,
                                          const llvm::opt::ArgList &Args,
                                          Action::OffloadKind Kind,
                                          bool AssumeRDC) {
-  if (!TC.getTriple().isAMDGPU())
+  if (!TC.getTriple().isAMDGCN())
     return false;
 
   // Only HIP and CUDA device code can use object linking. Non-RDC device code
@@ -3078,11 +3078,11 @@ void tools::addOpenMPDeviceRTL(const Driver &D,
   LibraryPaths.emplace_back(P);
 
   OptSpecifier LibomptargetBCPathOpt =
-      Triple.isAMDGPU()  ? options::OPT_libomptarget_amdgpu_bc_path_EQ
+      Triple.isAMDGCN()  ? options::OPT_libomptarget_amdgpu_bc_path_EQ
       : Triple.isNVPTX() ? options::OPT_libomptarget_nvptx_bc_path_EQ
                          : options::OPT_libomptarget_spirv_bc_path_EQ;
 
-  StringRef ArchPrefix = Triple.isAMDGPU()  ? "amdgpu"
+  StringRef ArchPrefix = Triple.isAMDGCN()  ? "amdgpu"
                          : Triple.isNVPTX() ? "nvptx"
                                             : "spirv";
   std::string LibOmpTargetName = ("libomptarget-" + ArchPrefix + ".bc").str();
@@ -3195,7 +3195,7 @@ bool tools::addOpenCLBuiltinsLib(const Driver &D, const llvm::Triple &TT,
     return true;
 
   llvm::Triple::SubArchType SubArch = TT.getSubArch();
-  if (TT.isAMDGPU() && SubArch != llvm::Triple::NoSubArch) {
+  if (TT.isAMDGCN() && SubArch != llvm::Triple::NoSubArch) {
     // For AMDGPU with a subarch, try major version and generic fallbacks.
     // 1. Specific subarch (e.g., amdgpu9.0a-amd-amdhsa)
     // 2. Major subarch (e.g., amdgpu9-amd-amdhsa)

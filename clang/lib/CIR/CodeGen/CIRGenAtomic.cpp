@@ -172,13 +172,13 @@ static void setAMDGPUAtomicMetadata(CIRGenFunction &cgf, mlir::Operation *op,
   assert(!cir::MissingFeatures::atomicAMDGPUAvailableVisibleMMRA());
 
   const llvm::Triple &triple = cgf.cgm.getTriple();
-  bool isAMDGPU = triple.isAMDGPU();
+  bool isAMDGCN = triple.isAMDGCN();
   bool isAMDSPIRV = triple.isSPIRV() && triple.getVendor() == llvm::Triple::AMD;
-  if (!isAMDGPU && !isAMDSPIRV)
+  if (!isAMDGCN && !isAMDSPIRV)
     return;
 
   // Lowering keeps this only on a flat pointer.
-  if (isAMDGPU && expr->threadPrivateMemoryAtomicsAreUndefined())
+  if (isAMDGCN && expr->threadPrivateMemoryAtomicsAreUndefined())
     cir::setUnitAttr(op, cir::UnitAttrKind::AMDGPUNoPrivateAddrSpace);
 
   // Only a read-modify-write instruction carries these; a plain load, store or

@@ -458,7 +458,7 @@ void CodeGenFunction::EmitStaticVarDecl(const VarDecl &D,
   // amdgcn does not support initializers in LDS
   if ((var->getType()->getAddressSpace() ==
        CGM.getContext().getTargetAddressSpace(LangAS::cuda_shared)) &&
-      (CGM.getContext().getTargetInfo().getTriple().isAMDGPU()))
+      (CGM.getContext().getTargetInfo().getTriple().isAMDGCN()))
     var->setInitializer(
         llvm::UndefValue::get(var->getValueType()));
 
@@ -2780,7 +2780,7 @@ void CodeGenFunction::EmitParmDecl(const VarDecl &D, ParamValue Arg,
 
   QualType Ty = D.getType();
   assert((getLangOpts().OpenCL || Ty.getAddressSpace() == LangAS::Default
-         || (CGM.getContext().getTargetInfo().getTriple().isAMDGPU()))
+         || (CGM.getContext().getTargetInfo().getTriple().isAMDGCN()))
          && "parameter has non-default address space in non-OpenCL mode");
 
   // Use better IR generation for certain implicit parameters.

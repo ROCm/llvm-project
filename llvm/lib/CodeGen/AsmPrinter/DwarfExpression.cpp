@@ -1085,7 +1085,7 @@ std::optional<NewOpResult> DwarfExpression::traverse(DIOp::Arg Arg,
     // constant value (0) for now.
     unsigned AMDGPUGlobalAddrSpace = 1;
     unsigned AMDGPUConstantAddrSpace = 4;
-    if ((AP.TM.getTargetTriple().isAMDGPU()) &&
+    if ((AP.TM.getTargetTriple().isAMDGCN()) &&
         (GV->getAddressSpace() != AMDGPUGlobalAddrSpace &&
          GV->getAddressSpace() != AMDGPUConstantAddrSpace)) {
       emitConstu(0);
@@ -1115,7 +1115,7 @@ std::optional<NewOpResult> DwarfExpression::traverse(DIOp::Arg Arg,
     unsigned AMDGPUGlobalAddrSpace = 1;
     unsigned AMDGPUConstantAddrSpace = 4;
     if (const auto *GVar = dyn_cast<GlobalVariable>(GV)) {
-      if (AP.TM.getTargetTriple().isAMDGPU() &&
+      if (AP.TM.getTargetTriple().isAMDGCN() &&
           GVar->getAddressSpace() != AMDGPUGlobalAddrSpace &&
           GVar->getAddressSpace() != AMDGPUConstantAddrSpace) {
         emitConstu(0);

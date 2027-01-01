@@ -810,7 +810,7 @@ void CodeGenAction::generateLLVMIR() {
   MLIRToLLVMPassPipelineConfig config(level, opts, mathOpts);
   config.fpMaxminBehavior = invoc.getLoweringOpts().getFPMaxminBehavior();
   llvm::Triple pipelineTriple(invoc.getTargetOpts().triple);
-  config.SkipConvertComplexPow = pipelineTriple.isAMDGPU();
+  config.SkipConvertComplexPow = pipelineTriple.isAMDGCN();
   fir::registerDefaultInlinerPass(config);
 
   if (auto vsr = getVScaleRange(ci)) {

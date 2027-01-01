@@ -5054,7 +5054,7 @@ void ModuleBitcodeWriterBase::writePerModuleFunctionSummaryRecord(
 
   // Emit optional AMDGPU per-function information immediately after the
   // corresponding function summary.
-  if (M.getTargetTriple().isAMDGPU())
+  if (M.getTargetTriple().isAMDGCN())
     writeAMDGPUSummaryRecord(Stream, F);
 
   writeFunctionHeapProfileRecords(

@@ -668,7 +668,7 @@ static Address castValueFromUintptr(CodeGenFunction &CGF, SourceLocation Loc,
   ASTContext &Ctx = CGF.getContext();
 
   Address Addr = AddrLV.getAddress();
-  if (Ctx.getTargetInfo().getTriple().isAMDGPU() &&
+  if (Ctx.getTargetInfo().getTriple().isAMDGCN() &&
       CGF.CGM.getLangOpts().OpenMPIsTargetDevice) {
     auto *Ty = CGF.ConvertType(Ctx.getPointerType(DstType));
     auto *PTy = dyn_cast<llvm::PointerType>(Ty);
@@ -819,7 +819,7 @@ static llvm::Function *emitOutlinedFunctionPrologue(
 
   SmallVector<CanQualType, 16> argCanQualTypes;
   if (CGM.getLangOpts().OpenMPIsTargetDevice && argsNeedAddrSpace &&
-      (Ctx.getTargetInfo().getTriple().isAMDGPU())) {
+      (Ctx.getTargetInfo().getTriple().isAMDGCN())) {
     // We need Canonical Param Types WITH addrspace qualifier
     for (const auto &Arg : TargetArgs) {
       clang::LangAS address_space = Arg->getType().getAddressSpace();
@@ -835,7 +835,7 @@ static llvm::Function *emitOutlinedFunctionPrologue(
   // Create the function declaration.
   const CGFunctionInfo &FuncInfo =
       (CGM.getLangOpts().OpenMPIsTargetDevice && argsNeedAddrSpace &&
-       (Ctx.getTargetInfo().getTriple().isAMDGPU()))
+       (Ctx.getTargetInfo().getTriple().isAMDGCN()))
           ? CGM.getTypes().arrangeLLVMFunctionInfo(
                 Ctx.VoidTy, FnInfoOpts::None, argCanQualTypes,
                 FunctionType::ExtInfo(), {}, RequiredArgs::All, nullptr)
