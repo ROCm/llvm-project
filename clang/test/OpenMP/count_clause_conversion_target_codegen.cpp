@@ -437,7 +437,7 @@ void task_limit() {
 //.
 // BARE: [[META8]] = !{[[META9:![0-9]+]]}
 // BARE: [[META9]] = distinct !{[[META9]], [[META10:![0-9]+]], !".omp_outlined.: %.part_id."}
-// BARE: [[META10]] = distinct !{[[META10]], i1 true, !".omp_outlined."}
+// BARE: [[META10]] = distinct !{[[META10]], !".omp_outlined."}
 // BARE: [[META11]] = !{[[META12:![0-9]+]]}
 // BARE: [[META12]] = distinct !{[[META12]], [[META10]], !".omp_outlined.: %.privates."}
 // BARE: [[META13]] = !{[[META14:![0-9]+]]}
@@ -449,7 +449,7 @@ void task_limit() {
 //.
 // TASK: [[META4]] = !{[[META5:![0-9]+]]}
 // TASK: [[META5]] = distinct !{[[META5]], [[META6:![0-9]+]], !".omp_outlined.: %.part_id."}
-// TASK: [[META6]] = distinct !{[[META6]], i1 true, !".omp_outlined."}
+// TASK: [[META6]] = distinct !{[[META6]], !".omp_outlined."}
 // TASK: [[META7]] = !{[[META8:![0-9]+]]}
 // TASK: [[META8]] = distinct !{[[META8]], [[META6]], !".omp_outlined.: %.privates."}
 // TASK: [[META9]] = !{[[META10:![0-9]+]]}
