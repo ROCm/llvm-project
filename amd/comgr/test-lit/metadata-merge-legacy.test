@@ -1,0 +1,41 @@
+// Clang no longer emits v2 or v3 code objects. Read the original fixtures.
+// DEFINE: %{legacy} = %S/../test/source/legacy
+// DEFINE: %{check} = %FileCheck %s --match-full-lines
+
+// Only the first YAML note is read from a linked v2 code object.
+// RUN: dump-metadata %{legacy}/source1-v2.o | %{check} --check-prefix=V2-FIRST
+// RUN: dump-metadata %{legacy}/source2-v2.o | %{check} --check-prefix=V2-SECOND
+// RUN: dump-metadata %{legacy}/shared12-v2.so | %{check} --check-prefix=V2-FIRST
+// V2-FIRST: Kernels: list[1]
+// V2-FIRST: Name: test1_v2
+// V2-SECOND: Kernels: list[1]
+// V2-SECOND: Name: test2_v2
+
+// RUN: dump-metadata %{legacy}/source1-v3.o | %{check} --check-prefix=V3-FIRST
+// RUN: dump-metadata %{legacy}/source2-v3.o | %{check} --check-prefix=V3-SECOND
+// V3-FIRST: amdhsa.kernels: list[1]
+// V3-FIRST: .name: test1_v3
+// V3-SECOND: amdhsa.kernels: list[1]
+// V3-SECOND: .name: test2_v3
+
+// The second note supplies the printf table. Identical tables merge once.
+// RUN: dump-metadata %{legacy}/shared12-v3.so amdhsa.kernels amdhsa.printf amdhsa.version \
+// RUN:   | %{check} --check-prefixes=MERGED,PAIR12,PRINTF,VERSION
+// RUN: dump-metadata %{legacy}/shared23-v3.so amdhsa.kernels amdhsa.printf amdhsa.version \
+// RUN:   | %{check} --check-prefixes=MERGED,PAIR23,PRINTF,VERSION
+// MERGED: amdhsa.kernels: list[2]
+// PAIR12: .name: test1_v3
+// PAIR12: .name: test2_v3
+// PAIR23: .name: test2_v3
+// PAIR23: .name: test3_v3
+// PRINTF: amdhsa.printf: list[1]
+// PRINTF-NEXT: - 1:0:foo
+
+// A different metadata version in the second note prevents a kernel merge.
+// RUN: dump-metadata %{legacy}/shared14-v3.so amdhsa.kernels amdhsa.version \
+// RUN:   | %{check} --check-prefixes=MISMATCH,VERSION
+// MISMATCH: amdhsa.kernels: list[1]
+// MISMATCH: .name: test1_v3
+// VERSION: amdhsa.version: list[2]
+// VERSION-NEXT: - 1
+// VERSION-NEXT: - 0
