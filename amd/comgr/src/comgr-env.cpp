@@ -124,7 +124,7 @@ LogLevel parseLogLevel(StringRef Requested, bool VerboseFallback) {
   if (Requested.getAsInteger(10, Numeric))
     return VerboseFallback ? LogLevel::Debug : LogLevel::Error;
 
-  unsigned Max = static_cast<unsigned>(LogLevel::Debug);
+  unsigned Max = static_cast<unsigned>(LogLevel::Trace);
   return static_cast<LogLevel>(std::min(Numeric, Max));
 }
 
