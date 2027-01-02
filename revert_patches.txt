@@ -14,6 +14,4 @@ debug/merge conflicts
 ASAN-DEBUG lib breaks
 "[clang][DebugInfo] Emit static local variables in their lexical block scope (#213153)" (#4465) (2 hours ago) <Scott Linder>
 ---
-[DebugInfo] Accept DW_OP_xderef_size and DW_OP_lit1..DW_OP_lit31. (#227839)
----
 
