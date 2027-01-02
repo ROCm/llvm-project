@@ -229,6 +229,36 @@ infrastructure are described first, followed by tool-specific sections.
 
 #### New check aliases
 
+- Renamed {doc}`fuchsia-virtual-inheritance
+  <clang-tidy/checks/fuchsia/virtual-inheritance>` to
+  {doc}`misc-virtual-inheritance
+  <clang-tidy/checks/misc/virtual-inheritance>`
+  keeping initial check as an alias to the new one.
+
+- Renamed {doc}`google-global-names-in-headers
+  <clang-tidy/checks/google/global-names-in-headers>` to
+  {doc}`misc-global-using-in-header
+  <clang-tidy/checks/misc/global-using-in-header>`
+  keeping initial check as an alias to the new one.
+
+- Renamed {doc}`google-readability-namespace-comments
+  <clang-tidy/checks/google/readability-namespace-comments>` to
+  {doc}`readability-namespace-comment
+  <clang-tidy/checks/readability/namespace-comment>`
+  keeping initial check as an alias to the new one.
+
+- Renamed {doc}`google-runtime-operator
+  <clang-tidy/checks/google/runtime-operator>` to
+  {doc}`bugprone-overloaded-address-of-operator
+  <clang-tidy/checks/bugprone/overloaded-address-of-operator>`
+  keeping initial check as an alias to the new one.
+
+- Renamed {doc}`llvm-namespace-comment
+  <clang-tidy/checks/llvm/namespace-comment>` to
+  {doc}`readability-namespace-comment
+  <clang-tidy/checks/readability/namespace-comment>`
+  keeping initial check as an alias to the new one.
+
 #### Changes in existing checks
 
 - Improved {doc}`bugprone-argument-comment
@@ -332,6 +362,16 @@ infrastructure are described first, followed by tool-specific sections.
   instead of the class name, whenever the destructor is user-declared. The
   diagnostics are still emitted at the class name for implicitly declared
   destructors.
+
+- Improved {doc}`google-build-explicit-make-pair
+  <clang-tidy/checks/google/build-explicit-make-pair>` check by fixing a
+  fix-it that changed the type of the pair when an argument is implicitly
+  converted to a class type, e.g. from a string literal to `std::string`.
+
+- Improved {doc}`google-default-arguments
+  <clang-tidy/checks/google/default-arguments>` check by no longer warning on
+  out-of-line method definitions that only inherit default arguments from the
+  declaration in the class.
 
 - Improved {doc}`llvm-header-guard
   <clang-tidy/checks/llvm/header-guard>` check by no longer requiring a header
