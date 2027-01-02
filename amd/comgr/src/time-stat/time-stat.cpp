@@ -55,27 +55,16 @@ static void dump() {
   PS.reset();
 }
 
-static void getLogFile(std::string &PerfLog) {
-  if (std::optional<StringRef> RedirectLogs = env::getRedirectLogs()) {
-    PerfLog = (*RedirectLogs).str();
-    return;
-  }
-  PerfLog = "PerfStatsLog.txt";
-}
-
-bool initTimeStatistics(std::string LogFile) {
+static bool initTimeStatistics() {
   // Thread-safe lazy init: call_once creates PS and registers the atexit dump
   // exactly once, even if concurrent Comgr calls reach here simultaneously.
   static std::once_flag InitFlag;
-  std::call_once(InitFlag, [&LogFile]() {
+  std::call_once(InitFlag, []() {
     if (!env::needTimeStatistics())
       return;
 
-    if (LogFile == "")
-      getLogFile(LogFile);
-
     std::unique_ptr<PerfStats> Stats = std::make_unique<PerfStats>();
-    if (!Stats->init(LogFile)) {
+    if (!Stats->init()) {
       std::cerr << "TimeStatistics failed to initialize\n";
       return;
     }
@@ -95,8 +84,7 @@ void ProfilePoint::finish() {
 }
 
 ProfilePoint::ProfilePoint(StringRef Tag) : Name(Tag) {
-  initTimeStatistics("");
-  if (PS) {
+  if (initTimeStatistics()) {
     StartTime = PS->getCurrentTime();
   }
 }
@@ -110,9 +98,7 @@ ProfilePoint::~ProfilePoint() {
 void mergeStats(llvm::ArrayRef<PerfStatRecord> Records) {
   // Lazily stand up the sink (and the atexit dump) exactly as ProfilePoint
   // does; a no-op when AMD_COMGR_TIME_STATISTICS is unset.
-  if (!initTimeStatistics(""))
-    return;
-  if (PS)
+  if (initTimeStatistics())
     PS->mergeStats(Records);
 }
 

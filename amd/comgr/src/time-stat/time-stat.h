@@ -10,8 +10,10 @@
 #define AMD_COMGR_TIME_STAT_H
 
 #include "comgr-env.h"
+#include "comgr-logger.h"
 #include "perf-timer.h"
 #include "ts-interface.h"
+#include "llvm/ADT/SmallString.h"
 #include "llvm/ADT/StringMap.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/Format.h"
@@ -19,11 +21,11 @@
 
 #include "amd_comgr.h"
 #include <algorithm>
-#include <functional>
 #include <iostream>
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <string>
 
 #ifndef _WIN32
 #include <cerrno>
@@ -45,9 +47,7 @@ struct ProfileData {
 };
 
 class PerfStats {
-  std::unique_ptr<llvm::raw_fd_ostream,
-                  std::function<void(llvm::raw_fd_ostream *)>>
-      Log;
+  std::unique_ptr<llvm::raw_fd_ostream> File;
   PerfTimer PT;
 
   // Guards ProfileDataMap so addToStats / mergeStats / dumpPerfStats are safe
@@ -56,32 +56,52 @@ class PerfStats {
   llvm::StringMap<ProfileData> ProfileDataMap;
 
 public:
-  PerfStats() {}
-  bool init(std::string LogFile) {
+  bool init() {
+    if (!PT.init())
+      return false;
+
+    std::string LogFile = "PerfStatsLog.txt";
+    bool Append = false;
+    if (env::getRedirectLogs()) {
+      Logger &Log = getLogger();
+      if (!Log.hasSink()) {
+        llvm::errs() << "comgr: " << Log.getSinkError() << '\n';
+        return false;
+      }
+      // Stream redirects use the logger directly. For a named file, keep
+      // O_NOFOLLOW and append after any diagnostics written by the logger.
+      if (Log.getRedirectFilename().empty())
+        return true;
+      LogFile = Log.getRedirectFilename().str();
+      Append = true;
+    }
+
     std::error_code EC;
-    std::unique_ptr<llvm::raw_fd_ostream> LogF;
 #ifndef _WIN32
     // Open with O_NOFOLLOW so a symlink pre-planted at the log path is not
     // followed. The path may be caller-influenced (AMD_COMGR_REDIRECT_LOGS) or
     // default to a CWD-relative file, so refuse to write through a symlink.
     // The mode matches raw_fd_ostream's default (all_read | all_write); the
     // process umask applies as usual.
-    int FD = ::open(LogFile.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW,
+    int Flags = O_WRONLY | O_CREAT | O_NOFOLLOW | (Append ? O_APPEND : O_TRUNC);
+    int FD = ::open(LogFile.c_str(), Flags,
                     llvm::sys::fs::all_read | llvm::sys::fs::all_write);
     if (FD < 0) {
       EC = std::error_code(errno, std::generic_category());
     } else {
-      LogF.reset(new (std::nothrow)
+      File.reset(new (std::nothrow)
                      llvm::raw_fd_ostream(FD, /*shouldClose=*/true));
-      if (!LogF) {
+      if (!File) {
         ::close(FD);
         EC = std::make_error_code(std::errc::not_enough_memory);
       }
     }
 #else
-    LogF.reset(new (std::nothrow)
-                   llvm::raw_fd_ostream(LogFile, EC, llvm::sys::fs::OF_Text));
-    if (!EC && !LogF)
+    llvm::sys::fs::OpenFlags Flags = llvm::sys::fs::OF_Text;
+    if (Append)
+      Flags |= llvm::sys::fs::OF_Append;
+    File.reset(new (std::nothrow) llvm::raw_fd_ostream(LogFile, EC, Flags));
+    if (!EC && !File)
       EC = std::make_error_code(std::errc::not_enough_memory);
 #endif
     if (EC) {
@@ -89,12 +109,6 @@ public:
                 << EC.message() << "\n ";
       return false;
     }
-    Log = std::move(LogF);
-
-    // Initialize Timer
-    if (!PT.init())
-      return false;
-
     return true;
   }
 
@@ -128,6 +142,8 @@ public:
   void dumpPerfStats() {
     std::lock_guard<std::mutex> Lock(Mtx);
     llvm::StringRef Unit = env::getTimeStatisticsGranularity();
+    llvm::SmallString<1024> Buffer;
+    llvm::raw_svector_ostream OS(Buffer);
     for (const auto &Item : ProfileDataMap) {
       const ProfileData &D = Item.getValue();
       const double MinT =
@@ -135,13 +151,18 @@ public:
       // Keep the granularity unit last so existing consumers that anchor on it
       // (e.g. the time-statistics.cl "grep 'ms$'" check) still match; the extra
       // columns are inserted before it.
-      *Log << llvm::format("%-50s", Item.getKey().str().c_str())
-           << llvm::format("%6d", D.Counter) << " calls "
-           << llvm::format("%10.4f", D.TimeTaken)
-           << llvm::format("  min %10.4f  max %10.4f  patches %6llu", MinT,
-                           D.MaxTime,
-                           static_cast<unsigned long long>(D.Patches))
-           << " " << Unit << "\n";
+      OS << llvm::format("%-50s", Item.getKey().str().c_str())
+         << llvm::format("%6d", D.Counter) << " calls "
+         << llvm::format("%10.4f", D.TimeTaken)
+         << llvm::format("  min %10.4f  max %10.4f  patches %6llu", MinT,
+                         D.MaxTime, static_cast<unsigned long long>(D.Patches))
+         << " " << Unit << "\n";
+    }
+    if (File) {
+      *File << Buffer;
+    } else {
+      getLogger().writeToSink(Buffer);
+      getLogger().sinkFlush();
     }
   }
 
