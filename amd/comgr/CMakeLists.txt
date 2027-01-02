@@ -616,6 +616,19 @@ if (NOT WIN32)
       ${CMAKE_DL_LIBS})
 endif()
 
+set(COMGR_ABI_BASELINE "" CACHE FILEPATH
+  "Reference Comgr shared library for check-comgr-abi")
+if(COMGR_ABI_BASELINE)
+  if(NOT COMGR_BUILD_SHARED_LIBS OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    message(FATAL_ERROR "check-comgr-abi requires a Linux shared library build")
+  endif()
+  add_custom_target(check-comgr-abi
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/utils/check_abi.py"
+            "${COMGR_ABI_BASELINE}" "$<TARGET_FILE:amd_comgr>"
+    DEPENDS amd_comgr
+    VERBATIM)
+endif()
+
 include(CTest)
 
 if(BUILD_TESTING)
