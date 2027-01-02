@@ -572,6 +572,11 @@ amd_comgr_status_t executeSPIRVTranslator(ArrayRef<const char *> Args,
 
 } // namespace
 
+static bool isOpenCL(amd_comgr_language_t Language) {
+  return Language == AMD_COMGR_LANGUAGE_OPENCL_1_2 ||
+         Language == AMD_COMGR_LANGUAGE_OPENCL_2_0;
+}
+
 static bool needsPreprocessing(DataObject *O) {
   if (O->DataKind != AMD_COMGR_DATA_KIND_SOURCE)
     return false;
@@ -1397,8 +1402,8 @@ amd_comgr_status_t AMDGPUCompiler::processFile(DataObject *Input,
     Argv.push_back(Saver.save(StringRef(LibcxxPath)).data());
   }
 
-  // TODO: Enable this for OpenCL as well (SWDEV-377546)
-  if (getLanguage() == AMD_COMGR_LANGUAGE_HIP && env::shouldSaveLLVMTemps()) {
+  if (env::shouldSaveLLVMTemps() &&
+      (getLanguage() == AMD_COMGR_LANGUAGE_HIP || isOpenCL(getLanguage()))) {
     Argv.push_back("-save-temps=obj");
   }
 
@@ -1493,10 +1498,7 @@ amd_comgr_status_t AMDGPUCompiler::addIncludeFlags() {
   if (none_of(InSet->DataObjects, needsPreprocessing))
     return AMD_COMGR_STATUS_SUCCESS;
 
-  amd_comgr_language_t Language = ActionInfo->Language;
-  switch (Language) {
-  case AMD_COMGR_LANGUAGE_OPENCL_1_2:
-  case AMD_COMGR_LANGUAGE_OPENCL_2_0: {
+  if (isOpenCL(getLanguage())) {
     SmallString<128> OpenCLCBasePath = IncludeDir;
     sys::path::append(OpenCLCBasePath, "opencl-c-base.h");
     if (auto Status =
@@ -1507,10 +1509,6 @@ amd_comgr_status_t AMDGPUCompiler::addIncludeFlags() {
     Args.push_back(Saver.save(OpenCLCBasePath.c_str()).data());
     Args.push_back("-Xclang");
     Args.push_back("-fdeclare-opencl-builtins");
-    break;
-  }
-  default:
-    break;
   }
 
   if (ActionInfo->Path) {
@@ -1536,12 +1534,17 @@ amd_comgr_status_t AMDGPUCompiler::addIncludeFlags() {
     Args.push_back("-fno-validate-pch");
   }
 
-  bool CacheEnabled = CommandCache::get(LogS) != nullptr;
-  if (PrecompiledHeaders.empty() && CacheEnabled) {
+  bool SplitForCache = CommandCache::get(LogS) && PrecompiledHeaders.empty();
+  if (SplitForCache) {
     // The -no-integrated-cpp is used to split the preprocessing stage from the
     // rest of the compilation jobs. The cache doesn't handle source-code input,
     // but can handle preprocessed input (to avoid dealing with includes).
     Args.push_back("-no-integrated-cpp");
+  }
+
+  // -save-temps also splits preprocessing from compilation.
+  if (SplitForCache ||
+      (isOpenCL(getLanguage()) && env::shouldSaveLLVMTemps())) {
     // The -dD option is used to keep the #define directives in the preprocessed
     // output. When -fdeclare-opencl-builtins is used, the opencl builtin
     // semantic analysis queries the preprocessor for macro definitions that
