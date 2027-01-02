@@ -43,6 +43,16 @@ Logger::Logger(LogLevel Level, StringRef RedirectTarget)
   openSink(RedirectTarget);
 }
 
+Logger::~Logger() {
+  std::scoped_lock<std::mutex> Lock(Mutex);
+  if (!SinkFile)
+    return;
+  // Logging is best effort; a failed log write must not abort the process.
+  SinkFile->close();
+  SinkFile->clear_error();
+  Sink = nullptr;
+}
+
 void Logger::openSink(StringRef RedirectLog) {
   if (RedirectLog == "stdout" || RedirectLog == "-") {
     Sink = &outs();
